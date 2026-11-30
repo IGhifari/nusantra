@@ -1,0 +1,189 @@
+-- Transit Companion (KRL & TransJakarta) - MVP Database Schema
+-- Target: PostgreSQL 15+ with PostGIS
+-- Covers PRD v0.2 core tables: stops, routes, route_stops, transfers, fares,
+-- devices, reports, report_votes.
+
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- 1. stops (KRL stations & TransJakarta shelters/bus stops)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS stops (
+    id              BIGSERIAL PRIMARY KEY,
+    external_id     TEXT NOT NULL UNIQUE,           -- e.g. 'krl:B01', 'tj:<gtfs_stop_id>'
+    code            TEXT,                           -- e.g. 'B01'
+    name            TEXT NOT NULL,
+    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    latitude        DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude       DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    geom            GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
+                        ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                    ) STORED,
+    metadata        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_stops_geom ON stops USING GIST (geom);
+CREATE INDEX IF NOT EXISTS idx_stops_mode ON stops (mode) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_stops_name_lower ON stops (LOWER(name));
+
+-- ---------------------------------------------------------------------------
+-- 2. routes (KRL lines & TransJakarta corridors)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS routes (
+    id                  BIGSERIAL PRIMARY KEY,
+    external_id         TEXT NOT NULL UNIQUE,       -- e.g. 'krl:bogor-line', 'tj:<gtfs_route_id>'
+    code                TEXT,                       -- e.g. 'B', '1', '9A'
+    name                TEXT NOT NULL,
+    mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    color_hex           TEXT,                       -- e.g. '#D62828'
+    avg_headway_minutes NUMERIC(5,2) NOT NULL DEFAULT 10.0 CHECK (avg_headway_minutes > 0),
+    avg_stop_minutes    NUMERIC(5,2) NOT NULL DEFAULT 3.0 CHECK (avg_stop_minutes > 0),
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_routes_mode ON routes (mode) WHERE is_active;
+
+-- ---------------------------------------------------------------------------
+-- 3. route_stops (ordered stop sequence per route & direction)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_stops (
+    id                      BIGSERIAL PRIMARY KEY,
+    route_id                BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    stop_id                 BIGINT NOT NULL REFERENCES stops(id) ON DELETE CASCADE,
+    direction_id            SMALLINT NOT NULL DEFAULT 0 CHECK (direction_id IN (0, 1)),
+    stop_sequence           INTEGER NOT NULL CHECK (stop_sequence >= 1),
+    distance_from_prev_km   NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (distance_from_prev_km >= 0),
+    cumulative_distance_km  NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (cumulative_distance_km >= 0),
+    est_minutes_from_prev   NUMERIC(5,2) CHECK (est_minutes_from_prev >= 0),
+    UNIQUE (route_id, direction_id, stop_sequence),
+    UNIQUE (route_id, direction_id, stop_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_route_stops_stop_id ON route_stops (stop_id);
+CREATE INDEX IF NOT EXISTS idx_route_stops_route_dir ON route_stops (route_id, direction_id, stop_sequence);
+
+-- ---------------------------------------------------------------------------
+-- 4. transfers (manually mapped intermodal / walking transfer edges)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS transfers (
+    id               BIGSERIAL PRIMARY KEY,
+    from_stop_id     BIGINT NOT NULL REFERENCES stops(id) ON DELETE CASCADE,
+    to_stop_id       BIGINT NOT NULL REFERENCES stops(id) ON DELETE CASCADE,
+    walk_distance_m  INTEGER CHECK (walk_distance_m >= 0),
+    walk_minutes     NUMERIC(4,1) NOT NULL CHECK (walk_minutes >= 0),
+    is_bidirectional BOOLEAN NOT NULL DEFAULT TRUE,
+    notes            TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (from_stop_id, to_stop_id),
+    CHECK (from_stop_id <> to_stop_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_transfers_from ON transfers (from_stop_id);
+CREATE INDEX IF NOT EXISTS idx_transfers_to ON transfers (to_stop_id);
+
+-- ---------------------------------------------------------------------------
+-- 5. fares (versioned fare rules with effective date range)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fares (
+    id                BIGSERIAL PRIMARY KEY,
+    code              TEXT NOT NULL UNIQUE,         -- e.g. 'KRL-REG', 'TJ-REG', 'TJ-PAGI', 'TJ-MIKRO'
+    mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    service_name      TEXT NOT NULL,
+    scheme            TEXT NOT NULL CHECK (scheme IN ('distance', 'flat')),
+    base_fare_idr     INTEGER NOT NULL CHECK (base_fare_idr >= 0),
+    base_distance_km  NUMERIC(6,2) CHECK (base_distance_km >= 0),
+    step_fare_idr     INTEGER NOT NULL DEFAULT 0 CHECK (step_fare_idr >= 0),
+    step_distance_km  NUMERIC(6,2) CHECK (step_distance_km > 0),
+    max_fare_idr      INTEGER CHECK (max_fare_idr >= 0),
+    active_hours      TEXT NOT NULL DEFAULT '00:00-24:00',
+    valid_from        DATE NOT NULL,
+    valid_to          DATE,
+    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+    notes             TEXT,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (valid_to IS NULL OR valid_to >= valid_from)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fares_mode_valid ON fares (mode, valid_from, valid_to) WHERE is_active;
+
+-- ---------------------------------------------------------------------------
+-- 6. devices (anonymous guest identities for MVP, no login required - FR-16)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS devices (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    fingerprint_hash TEXT UNIQUE,
+    is_blocked       BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------------------------------------------------------------------------
+-- 7. reports (crowdsourced crowding & disruption reports - FR-9..FR-14, FR-17)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reports (
+    id                BIGSERIAL PRIMARY KEY,
+    stop_id           BIGINT NOT NULL REFERENCES stops(id) ON DELETE CASCADE,
+    device_id         UUID NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    category          TEXT NOT NULL CHECK (category IN ('crowding', 'disruption')),
+    severity          TEXT NOT NULL,
+    note              VARCHAR(140),
+    upvote_count      INTEGER NOT NULL DEFAULT 0 CHECK (upvote_count >= 0),
+    abuse_flag_count  INTEGER NOT NULL DEFAULT 0 CHECK (abuse_flag_count >= 0),
+    is_hidden         BOOLEAN NOT NULL DEFAULT FALSE,
+    hidden_reason     TEXT,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at        TIMESTAMPTZ NOT NULL,
+    CHECK (
+        (category = 'crowding'   AND severity IN ('lengang', 'ramai', 'penuh_sesak')) OR
+        (category = 'disruption' AND severity IN ('keterlambatan', 'jalur_terganggu', 'lainnya'))
+    ),
+    CHECK (expires_at > created_at)
+);
+
+-- Fast feed & station status summary (FR-11, FR-13)
+CREATE INDEX IF NOT EXISTS idx_reports_stop_active
+    ON reports (stop_id, expires_at DESC, created_at DESC)
+    WHERE NOT is_hidden;
+
+-- Fast rate-limit check: max 5 reports/device/hour (FR-14)
+CREATE INDEX IF NOT EXISTS idx_reports_device_recent
+    ON reports (device_id, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 8. report_votes (1 upvote & 1 abuse flag per device per report - FR-12, FR-17)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS report_votes (
+    report_id   BIGINT NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+    device_id   UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    vote_type   TEXT NOT NULL DEFAULT 'upvote' CHECK (vote_type IN ('upvote', 'abuse_flag')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (report_id, device_id, vote_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_votes_report ON report_votes (report_id, vote_type);
+
+-- ---------------------------------------------------------------------------
+-- View: active_reports (hides expired and moderated reports)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW active_reports AS
+SELECT
+    r.id,
+    r.stop_id,
+    r.device_id,
+    r.category,
+    r.severity,
+    r.note,
+    r.upvote_count,
+    r.abuse_flag_count,
+    r.created_at,
+    r.expires_at
+FROM reports r
+WHERE r.is_hidden = FALSE
+  AND r.expires_at > NOW();

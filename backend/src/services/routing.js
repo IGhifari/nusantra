@@ -1,0 +1,319 @@
+import { pool } from '../config/db.js';
+
+function getCurrentWibHour() {
+  const now = new Date();
+  const utcHours = now.getUTCHours();
+  return (utcHours + 7) % 24;
+}
+
+function toIsoDate(val) {
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  return String(val).slice(0, 10);
+}
+
+function computeFareIdr(mode, distanceKm, fareRules) {
+  const today = new Date().toISOString().slice(0, 10);
+  const wibHour = getCurrentWibHour();
+
+  const candidates = fareRules.filter((f) => {
+    if (!f.is_active || f.mode !== mode) return false;
+    const from = toIsoDate(f.valid_from);
+    const to = toIsoDate(f.valid_to);
+    if (from && from > today) return false;
+    if (to && to < today) return false;
+    return true;
+  });
+
+  if (mode === 'krl') {
+    const rule = candidates.find((f) => f.scheme === 'distance') || candidates[0];
+    if (!rule) return 3000;
+    const baseKm = Number(rule.base_distance_km ?? 25);
+    const stepKm = Number(rule.step_distance_km ?? 10);
+    const extraKm = Math.max(0, distanceKm - baseKm);
+    const steps = extraKm > 0 ? Math.ceil(extraKm / stepKm) : 0;
+    const raw = rule.base_fare_idr + steps * rule.step_fare_idr;
+    return rule.max_fare_idr ? Math.min(rule.max_fare_idr, raw) : raw;
+  }
+
+  // TransJakarta: pick morning fare (05:00-07:00) if active, else regular flat fare
+  const morning = wibHour >= 5 && wibHour < 7
+    ? candidates.find((f) => f.code === 'TJ-PAGI')
+    : null;
+  const reg = candidates.find((f) => f.code === 'TJ-REG') || candidates[0];
+  return (morning || reg)?.base_fare_idr ?? 3500;
+}
+
+async function loadNetworkData() {
+  const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes] = await Promise.all([
+    pool.query('SELECT id, code, name, mode, latitude, longitude, metadata FROM stops WHERE is_active = TRUE'),
+    pool.query('SELECT id, code, name, mode, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE'),
+    pool.query(`
+      SELECT route_id, stop_id, direction_id, stop_sequence, distance_from_prev_km, est_minutes_from_prev
+      FROM route_stops
+      ORDER BY route_id, direction_id, stop_sequence
+    `),
+    pool.query('SELECT from_stop_id, to_stop_id, walk_distance_m, walk_minutes, is_bidirectional, notes FROM transfers'),
+    pool.query('SELECT * FROM fares WHERE is_active = TRUE'),
+  ]);
+
+  const stopsById = new Map(stopsRes.rows.map((s) => [Number(s.id), s]));
+  const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
+
+  // Adjacency list: stopId -> Edge[]
+  const adj = new Map();
+  const addEdge = (fromId, edge) => {
+    if (!adj.has(fromId)) adj.set(fromId, []);
+    adj.get(fromId).push(edge);
+  };
+
+  // Group route_stops by (route_id, direction_id)
+  const seqGroups = new Map();
+  for (const rs of routeStopsRes.rows) {
+    const key = `${rs.route_id}:${rs.direction_id}`;
+    if (!seqGroups.has(key)) seqGroups.set(key, []);
+    seqGroups.get(key).push(rs);
+  }
+
+  for (const list of seqGroups.values()) {
+    for (let i = 1; i < list.length; i++) {
+      const prev = list[i - 1];
+      const curr = list[i];
+      const route = routesById.get(Number(curr.route_id));
+      if (!route) continue;
+      const minutes = curr.est_minutes_from_prev != null
+        ? Number(curr.est_minutes_from_prev)
+        : Number(route.avg_stop_minutes || 3);
+      addEdge(Number(prev.stop_id), {
+        kind: 'ride',
+        toStopId: Number(curr.stop_id),
+        routeId: Number(curr.route_id),
+        directionId: curr.direction_id,
+        minutes,
+        distanceKm: Number(curr.distance_from_prev_km || 0),
+      });
+    }
+  }
+
+  // Add manual intermodal transfer edges
+  for (const tr of transfersRes.rows) {
+    const fromId = Number(tr.from_stop_id);
+    const toId = Number(tr.to_stop_id);
+    const base = {
+      kind: 'transfer',
+      routeId: null,
+      minutes: Number(tr.walk_minutes),
+      walkDistanceM: tr.walk_distance_m,
+      notes: tr.notes,
+    };
+    addEdge(fromId, { ...base, toStopId: toId });
+    if (tr.is_bidirectional) {
+      addEdge(toId, { ...base, toStopId: fromId });
+    }
+  }
+
+  return { stopsById, routesById, adj, fareRules: faresRes.rows };
+}
+
+/**
+ * Dijkstra over (stopId, currentRouteId) states so boarding wait time
+ * (avg_headway_minutes / 2) is charged once per route boarding.
+ */
+function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set()) {
+  const { routesById, adj } = network;
+  const startKey = `${fromStopId}:none`;
+
+  const dist = new Map([[startKey, 0]]);
+  const prev = new Map(); // stateKey -> { prevKey, edge, fromStopId }
+  const visited = new Set();
+
+  // Simple priority queue (graph size for Jabodetabek MVP is small: < 1000 nodes)
+  const queue = [{ key: startKey, stopId: fromStopId, routeId: null, cost: 0 }];
+
+  let bestEndKey = null;
+  let bestEndCost = Infinity;
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const curr = queue.shift();
+    if (visited.has(curr.key)) continue;
+    visited.add(curr.key);
+
+    if (curr.stopId === toStopId) {
+      bestEndKey = curr.key;
+      bestEndCost = curr.cost;
+      break;
+    }
+
+    const edges = adj.get(curr.stopId) || [];
+    for (const edge of edges) {
+      const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
+      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}`;
+      if (visited.has(nextKey)) continue;
+
+      let stepCost = edge.minutes;
+      // Add average wait time (headway / 2) when boarding a new route
+      if (edge.kind === 'ride' && curr.routeId !== edge.routeId) {
+        const route = routesById.get(edge.routeId);
+        stepCost += Number(route?.avg_headway_minutes || 10) / 2;
+      }
+
+      const edgeSig = `${curr.stopId}->${edge.toStopId}:${edge.routeId ?? 'walk'}`;
+      if (penaltyEdgeKeys.has(edgeSig)) {
+        stepCost *= 1.8;
+      }
+
+      const nextCost = curr.cost + stepCost;
+      if (nextCost < (dist.get(nextKey) ?? Infinity)) {
+        dist.set(nextKey, nextCost);
+        prev.set(nextKey, { prevKey: curr.key, edge, fromStopId: curr.stopId, edgeSig });
+        queue.push({ key: nextKey, stopId: edge.toStopId, routeId: nextRouteId, cost: nextCost });
+      }
+    }
+  }
+
+  if (!bestEndKey || !Number.isFinite(bestEndCost)) return null;
+
+  const pathEdges = [];
+  let cursor = bestEndKey;
+  while (prev.has(cursor)) {
+    const step = prev.get(cursor);
+    pathEdges.push(step);
+    cursor = step.prevKey;
+  }
+  pathEdges.reverse();
+  return pathEdges;
+}
+
+function summarizePath(pathEdges, network) {
+  const { stopsById, routesById, fareRules } = network;
+  const legs = [];
+
+  for (const step of pathEdges) {
+    const { edge, fromStopId } = step;
+    const fromStop = stopsById.get(fromStopId);
+    const toStop = stopsById.get(edge.toStopId);
+
+    if (edge.kind === 'transfer') {
+      legs.push({
+        type: 'transfer',
+        mode: 'walk',
+        from_stop: { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+        to_stop: { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+        walk_distance_m: edge.walkDistanceM,
+        est_minutes: Math.round(edge.minutes),
+        notes: edge.notes || null,
+        stops: [
+          { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+          { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+        ],
+      });
+      continue;
+    }
+
+    const lastLeg = legs[legs.length - 1];
+    if (lastLeg && lastLeg.type === 'ride' && lastLeg.route_id === edge.routeId) {
+      lastLeg.to_stop = { id: toStop.id, code: toStop.code, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude };
+      lastLeg.stop_count += 1;
+      lastLeg.distance_km = Number((lastLeg.distance_km + edge.distanceKm).toFixed(2));
+      lastLeg.est_ride_minutes = Number((lastLeg.est_ride_minutes + edge.minutes).toFixed(1));
+      lastLeg.stops.push({ id: toStop.id, code: toStop.code, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude });
+    } else {
+      const route = routesById.get(edge.routeId);
+      const waitMin = Number((Number(route.avg_headway_minutes || 10) / 2).toFixed(1));
+      legs.push({
+        type: 'ride',
+        mode: route.mode,
+        route_id: Number(route.id),
+        route_code: route.code,
+        route_name: route.name,
+        color_hex: route.color_hex,
+        from_stop: { id: fromStop.id, code: fromStop.code, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+        to_stop: { id: toStop.id, code: toStop.code, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+        stop_count: 1,
+        distance_km: Number(edge.distanceKm.toFixed(2)),
+        est_wait_minutes: waitMin,
+        est_ride_minutes: Number(edge.minutes.toFixed(1)),
+        stops: [
+          { id: fromStop.id, code: fromStop.code, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+          { id: toStop.id, code: toStop.code, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+        ],
+      });
+    }
+  }
+
+  let totalMinutes = 0;
+  let totalFareIdr = 0;
+  let totalDistanceKm = 0;
+  let prevRideMode = null;
+
+  for (const leg of legs) {
+    if (leg.type === 'ride') {
+      // TransJakarta BRT corridor-to-corridor transfers inside a halte share one flat fare
+      if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
+        leg.est_fare_idr = 0;
+      } else {
+        leg.est_fare_idr = computeFareIdr(leg.mode, leg.distance_km, fareRules);
+      }
+      totalFareIdr += leg.est_fare_idr;
+      totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
+      totalDistanceKm += leg.distance_km;
+      prevRideMode = leg.mode;
+    } else {
+      totalMinutes += leg.est_minutes;
+      prevRideMode = null;
+    }
+  }
+
+  return {
+    label: 'estimasi',
+    total_est_minutes: Math.round(totalMinutes),
+    total_est_fare_idr: totalFareIdr,
+    total_distance_km: Number(totalDistanceKm.toFixed(1)),
+    transfer_count: legs.filter((l) => l.type === 'transfer').length,
+    legs,
+  };
+}
+
+/**
+ * Plans up to 3 distinct routes between fromStopId and toStopId (FR-5..FR-8).
+ */
+export async function planRoutes(fromStopId, toStopId) {
+  const network = await loadNetworkData();
+
+  if (!network.stopsById.has(fromStopId) || !network.stopsById.has(toStopId)) {
+    return { error: 'Stop not found', status: 404 };
+  }
+  if (fromStopId === toStopId) {
+    return { error: 'Origin and destination must be different', status: 400 };
+  }
+
+  const results = [];
+  const seenSignatures = new Set();
+  const penaltyEdges = new Set();
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const pathEdges = runDijkstra(fromStopId, toStopId, network, penaltyEdges);
+    if (!pathEdges) break;
+
+    const sig = pathEdges.map((p) => p.edgeSig).join('|');
+    if (!seenSignatures.has(sig)) {
+      seenSignatures.add(sig);
+      results.push(summarizePath(pathEdges, network));
+    }
+
+    // Penalize middle edges of found route to discover distinct alternatives if any exist
+    for (const p of pathEdges) {
+      penaltyEdges.add(p.edgeSig);
+    }
+  }
+
+  results.sort((a, b) => a.total_est_minutes - b.total_est_minutes);
+
+  return {
+    origin: network.stopsById.get(fromStopId),
+    destination: network.stopsById.get(toStopId),
+    assumptions: 'Waktu tempuh dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway rata-rata, dan aturan tarif statis.',
+    routes: results,
+  };
+}
