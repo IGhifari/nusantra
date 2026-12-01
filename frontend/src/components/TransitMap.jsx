@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const DEFAULT_CENTER = [-6.35, 106.83];
+const DEFAULT_CENTER = [-6.32, 106.825];
 const DEFAULT_ZOOM = 11;
 
 export default function TransitMap({ stops, selectedStop, activeRoute, userLocation, onSelectStop }) {
@@ -21,8 +21,10 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
     const map = L.map(containerRef.current, {
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
-      zoomControl: true,
+      zoomControl: false,
     });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -42,7 +44,7 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
     };
   }, []);
 
-  // Draw active planned route polylines
+  // Draw active planned route polylines + origin/destination endpoint halos
   useEffect(() => {
     const map = mapRef.current;
     const layer = routeLayerRef.current;
@@ -60,19 +62,44 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
       L.polyline(coords, {
         color: isWalk ? '#475569' : (leg.color_hex || '#D62828'),
         weight: isWalk ? 4 : 6,
-        opacity: 0.9,
-        dashArray: isWalk ? '6 6' : undefined,
+        opacity: 0.92,
+        dashArray: isWalk ? '6 8' : undefined,
       }).addTo(layer);
 
       routeBounds.push(...coords);
     }
 
+    const firstLeg = activeRoute.legs[0];
+    const lastLeg = activeRoute.legs[activeRoute.legs.length - 1];
+    if (firstLeg?.from_stop) {
+      L.circleMarker([firstLeg.from_stop.latitude, firstLeg.from_stop.longitude], {
+        radius: 10,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#10b981',
+        fillOpacity: 1,
+      })
+        .bindTooltip(`Asal: ${firstLeg.from_stop.name}`, { direction: 'top' })
+        .addTo(layer);
+    }
+    if (lastLeg?.to_stop) {
+      L.circleMarker([lastLeg.to_stop.latitude, lastLeg.to_stop.longitude], {
+        radius: 10,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#e11d48',
+        fillOpacity: 1,
+      })
+        .bindTooltip(`Tujuan: ${lastLeg.to_stop.name}`, { direction: 'top' })
+        .addTo(layer);
+    }
+
     if (routeBounds.length > 0) {
-      map.fitBounds(routeBounds, { padding: [32, 32], maxZoom: 14 });
+      map.fitBounds(routeBounds, { padding: [40, 40], maxZoom: 14 });
     }
   }, [activeRoute]);
 
-  // Draw stop markers
+  // Draw station/stop markers
   useEffect(() => {
     const map = mapRef.current;
     const layer = markersLayerRef.current;
@@ -88,7 +115,7 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
       const color = isKrl ? '#D62828' : '#0055A5';
 
       const marker = L.circleMarker([stop.latitude, stop.longitude], {
-        radius: isKrl ? 7 : 5,
+        radius: isKrl ? 7 : 6,
         color: '#ffffff',
         weight: 2,
         fillColor: color,
@@ -103,12 +130,12 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
         : '';
 
       marker.bindPopup(
-        `<div style="min-width:165px;">
+        `<div style="min-width:170px;">
           <div style="font-weight:700;font-size:14px;">${stop.name}</div>
           <div style="font-size:12px;color:#475569;">${stop.mode.toUpperCase()}${stop.code ? ` · ${stop.code}` : ''}</div>
           ${distNote}
           ${transitNote}
-          <div style="margin-top:6px;"><a href="/stops/${stop.id}" style="color:#1d4ed8;font-size:12px;text-decoration:underline;">Detail &amp; Laporan</a></div>
+          <div style="margin-top:6px;"><a href="/stops/${stop.id}" style="color:#1d4ed8;font-size:12px;font-weight:600;text-decoration:underline;">Detail &amp; Laporan Komunitas &rarr;</a></div>
         </div>`
       );
 
@@ -122,7 +149,7 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
     }
 
     if (bounds.length > 0 && !selectedStop && !activeRoute) {
-      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
     }
   }, [stops, onSelectStop, selectedStop, activeRoute]);
 
@@ -160,10 +187,21 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
   }, [userLocation]);
 
   return (
-    <div
-      ref={containerRef}
-      className="h-[360px] w-full rounded-xl border border-slate-200 dark:border-slate-800 sm:h-[420px]"
-      aria-label="Peta stasiun KRL dan halte TransJakarta"
-    />
+    <div className="relative h-full w-full">
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        aria-label="Peta stasiun KRL dan halte TransJakarta"
+      />
+      {/* Floating map legend */}
+      <div className="pointer-events-none absolute right-3 top-3 z-[400] flex flex-wrap gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-200">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D62828]" /> KRL Bogor Line
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#0055A5]" /> TransJakarta
+        </span>
+      </div>
+    </div>
   );
 }

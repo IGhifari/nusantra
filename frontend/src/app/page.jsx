@@ -2,12 +2,14 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import StopAutocomplete from '../components/StopAutocomplete';
+import RouteTimeline from '../components/RouteTimeline';
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[360px] w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 sm:h-[420px]">
+    <div className="flex h-full w-full items-center justify-center bg-slate-100 text-sm text-slate-500 dark:bg-slate-900">
       Memuat peta OpenStreetMap...
     </div>
   ),
@@ -15,19 +17,17 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-function formatRupiah(amount) {
-  return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
-}
-
 export default function HomePage() {
-  const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('route'); // 'route' | 'explore'
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
+  const [query, setQuery] = useState('');
+  const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'transjakarta'
   const [selectedStop, setSelectedStop] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
   const [status, setStatus] = useState('Memuat daftar stasiun/halte...');
 
-  // Route planner state (FR-4..FR-8)
+  // Route planner state
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
   const [planResult, setPlanResult] = useState(null);
@@ -35,7 +35,7 @@ export default function HomePage() {
   const [planError, setPlanError] = useState('');
   const [planning, setPlanning] = useState(false);
 
-  // Load full list once for route planner dropdowns
+  // Load full list once for autocomplete & presets
   useEffect(() => {
     fetch(`${API_URL}/api/stops?limit=500`)
       .then((r) => r.json())
@@ -43,23 +43,23 @@ export default function HomePage() {
         const list = data.stops || [];
         setAllStops(list);
         if (list.length >= 2) {
-          const jkt = list.find((s) => s.code === 'B01') || list[0];
-          const bgr = list.find((s) => s.code === 'B26') || list[list.length - 1];
-          setFromId(String(jkt.id));
-          setToId(String(bgr.id));
+          const bgr = list.find((s) => s.code === 'B26') || list[0];
+          const bhi = list.find((s) => s.code === 'TJ1-BHI') || list[list.length - 1];
+          setFromId(String(bgr.id));
+          setToId(String(bhi.id));
         }
       })
       .catch(() => {});
   }, []);
 
-  // Filtered stops list for map & search
+  // Load filtered stops for explore list & map
   useEffect(() => {
     const controller = new AbortController();
-    const url = query.trim()
-      ? `${API_URL}/api/stops?q=${encodeURIComponent(query.trim())}`
-      : `${API_URL}/api/stops?limit=100`;
+    const params = new URLSearchParams({ limit: '200' });
+    if (query.trim()) params.set('q', query.trim());
+    if (modeFilter !== 'all') params.set('mode', modeFilter);
 
-    fetch(url, { signal: controller.signal })
+    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((data) => {
         setStops(data.stops || []);
@@ -72,24 +72,33 @@ export default function HomePage() {
       });
 
     return () => controller.abort();
-  }, [query]);
+  }, [query, modeFilter]);
 
-  async function handlePlanRoute(e) {
-    e.preventDefault();
+  const presets = useMemo(() => {
+    const byCode = new Map(allStops.map((s) => [s.code, s]));
+    const items = [
+      { label: 'Bogor → Bundaran HI', from: byCode.get('B26'), to: byCode.get('TJ1-BHI') },
+      { label: 'Depok → Blok M', from: byCode.get('B21'), to: byCode.get('TJ1-BLM') },
+      { label: 'Jakarta Kota → Bogor', from: byCode.get('B01'), to: byCode.get('B26') },
+    ];
+    return items.filter((p) => p.from && p.to);
+  }, [allStops]);
+
+  async function executePlan(srcId, dstId) {
     setPlanError('');
     setPlanResult(null);
-    if (!fromId || !toId) {
+    if (!srcId || !dstId) {
       setPlanError('Pilih stasiun/halte asal dan tujuan.');
       return;
     }
-    if (fromId === toId) {
+    if (srcId === dstId) {
       setPlanError('Asal dan tujuan tidak boleh sama.');
       return;
     }
 
     setPlanning(true);
     try {
-      const res = await fetch(`${API_URL}/api/routes/plan?from=${fromId}&to=${toId}`);
+      const res = await fetch(`${API_URL}/api/routes/plan?from=${srcId}&to=${dstId}`);
       const data = await res.json();
       if (!res.ok) {
         setPlanError(data.error || 'Gagal mencari rute.');
@@ -105,6 +114,11 @@ export default function HomePage() {
     }
   }
 
+  function handlePlanSubmit(e) {
+    e.preventDefault();
+    executePlan(fromId, toId);
+  }
+
   function handleSwap() {
     setFromId(toId);
     setToId(fromId);
@@ -115,6 +129,7 @@ export default function HomePage() {
       setStatus('Browser tidak mendukung geolocation.');
       return;
     }
+    setActiveTab('explore');
     setStatus('Mencari stasiun/halte terdekat...');
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -137,186 +152,279 @@ export default function HomePage() {
   const activeRoute = planResult?.routes?.[selectedRouteIdx] || null;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6">
-      <header className="mb-4">
-        <h1 className="text-2xl font-bold">Transit Companion</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          MVP KRL Bogor Line &amp; TransJakarta — Peta, rute gabungan, dan laporan komunitas.
-        </p>
-      </header>
-
-      {/* Route Planner Card (FR-4..FR-8) */}
-      <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-base font-semibold">Perencana Rute</h2>
-        <form onSubmit={handlePlanRoute} className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto]">
-          <select
-            aria-label="Asal"
-            value={fromId}
-            onChange={(e) => setFromId(e.target.value)}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+    <div className="flex min-h-screen flex-col lg:h-screen lg:flex-row lg:overflow-hidden">
+      {/* Left Sidebar (Desktop) / Bottom Content (Mobile) */}
+      <aside className="order-2 flex w-full flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:order-1 lg:h-full lg:w-[430px] lg:shrink-0 lg:border-r lg:border-t-0">
+        {/* Brand Header */}
+        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F3864] text-xs font-extrabold tracking-tight text-white shadow-sm">
+              TC
+            </div>
+            <div>
+              <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white">
+                Transit Companion
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                KRL Bogor Line &amp; TransJakarta
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin"
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-900"
           >
-            {allStops.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.mode.toUpperCase()})
-              </option>
-            ))}
-          </select>
+            Admin
+          </Link>
+        </header>
 
-          <button
-            type="button"
-            onClick={handleSwap}
-            className="min-h-[44px] rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-            title="Tukar asal dan tujuan"
-          >
-            Tukar
-          </button>
+        {/* Segmented Navigation Tabs */}
+        <div className="border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setActiveTab('route')}
+              className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
+                activeTab === 'route'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              Perencana Rute
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('explore')}
+              className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
+                activeTab === 'explore'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              Stasiun &amp; Halte ({allStops.length})
+            </button>
+          </div>
+        </div>
 
-          <select
-            aria-label="Tujuan"
-            value={toId}
-            onChange={(e) => setToId(e.target.value)}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
-          >
-            {allStops.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.mode.toUpperCase()})
-              </option>
-            ))}
-          </select>
+        {/* Scrollable Panel Body */}
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          {activeTab === 'route' ? (
+            <div className="space-y-4">
+              <form onSubmit={handlePlanSubmit} className="space-y-2.5">
+                <div className="relative space-y-2">
+                  <StopAutocomplete
+                    label="Asal"
+                    placeholder="Pilih stasiun/halte asal..."
+                    stops={allStops}
+                    valueId={fromId}
+                    onSelect={setFromId}
+                    dotColor="bg-emerald-500"
+                  />
+                  <StopAutocomplete
+                    label="Tujuan"
+                    placeholder="Pilih stasiun/halte tujuan..."
+                    stops={allStops}
+                    valueId={toId}
+                    onSelect={setToId}
+                    dotColor="bg-rose-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSwap}
+                    title="Tukar asal dan tujuan"
+                    className="absolute right-12 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    ⇅
+                  </button>
+                </div>
 
-          <button
-            type="submit"
-            disabled={planning}
-            className="min-h-[44px] rounded-lg bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-          >
-            {planning ? 'Mencari...' : 'Cari Rute'}
-          </button>
-        </form>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={planning}
+                    className="min-h-[44px] flex-1 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
+                  </button>
+                  {planResult && (
+                    <button
+                      type="button"
+                      onClick={() => setPlanResult(null)}
+                      className="min-h-[44px] rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </form>
 
-        {planError && <p className="mt-2 text-xs text-red-600">{planError}</p>}
-
-        {planResult && (
-          <div className="mt-4 space-y-3">
-            {planResult.routes.length === 0 ? (
-              <p className="text-sm text-slate-500">Tidak ditemukan rute yang menghubungkan dua titik ini.</p>
-            ) : (
-              planResult.routes.map((route, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setSelectedRouteIdx(idx)}
-                  className={`cursor-pointer rounded-lg border p-3 transition ${
-                    idx === selectedRouteIdx
-                      ? 'border-red-600 bg-red-50/50 dark:border-red-500 dark:bg-red-950/20'
-                      : 'border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold">
-                      Alternatif {idx + 1} · ~{route.total_est_minutes} menit · {formatRupiah(route.total_est_fare_idr)}
-                    </div>
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                      Estimasi · {route.total_distance_km} km
-                    </span>
+              {/* Quick Demo Presets */}
+              {presets.length > 0 && (
+                <div>
+                  <div className="mb-1.5 text-[11px] font-medium text-slate-400">Rute populer:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {presets.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => {
+                          setFromId(String(p.from.id));
+                          setToId(String(p.to.id));
+                          executePlan(String(p.from.id), String(p.to.id));
+                        }}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
                   </div>
-                  <ol className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
-                    {route.legs.map((leg, lIdx) => (
-                      <li key={lIdx}>
-                        {leg.type === 'ride' ? (
-                          <span>
-                            Naik <strong>{leg.route_name}</strong> dari <strong>{leg.from_stop.name}</strong> ke{' '}
-                            <strong>{leg.to_stop.name}</strong> ({leg.stop_count} perhentian, {leg.distance_km} km,
-                            tunggu ~{leg.est_wait_minutes} mnt + jalan ~{leg.est_ride_minutes} mnt,{' '}
-                            {formatRupiah(leg.est_fare_idr)})
+                </div>
+              )}
+
+              {planError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                  {planError}
+                </div>
+              )}
+
+              {/* Route Results Timeline */}
+              {planResult && (
+                <div className="space-y-3">
+                  {planResult.routes.length === 0 ? (
+                    <p className="text-sm text-slate-500">
+                      Tidak ditemukan rute yang menghubungkan dua titik ini.
+                    </p>
+                  ) : (
+                    planResult.routes.map((route, idx) => (
+                      <RouteTimeline
+                        key={idx}
+                        route={route}
+                        index={idx}
+                        isSelected={idx === selectedRouteIdx}
+                        onSelect={() => setSelectedRouteIdx(idx)}
+                      />
+                    ))
+                  )}
+                  <p className="text-[11px] leading-relaxed text-slate-400">
+                    {planResult.assumptions}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Explore Tab */
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setSelectedStop(null);
+                    setQuery(e.target.value);
+                  }}
+                  placeholder="Cari stasiun atau halte..."
+                  className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={handleNearby}
+                  className="min-h-[44px] rounded-xl bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800"
+                >
+                  Terdekat
+                </button>
+              </div>
+
+              {/* Mode filter pills */}
+              <div className="flex gap-1.5">
+                {[
+                  { id: 'all', label: 'Semua' },
+                  { id: 'krl', label: 'KRL' },
+                  { id: 'transjakarta', label: 'TransJakarta' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setModeFilter(m.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                      modeFilter === m.id
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-400'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-xs text-slate-500">{status}</p>
+
+              <ul className="space-y-2">
+                {stops.map((stop) => {
+                  const isSelected = selectedStop?.id === stop.id;
+                  const isKrl = stop.mode === 'krl';
+                  return (
+                    <li
+                      key={stop.id}
+                      className={`flex items-center justify-between rounded-xl border p-3 transition ${
+                        isSelected
+                          ? 'border-red-600 bg-red-50/70 dark:border-red-500 dark:bg-red-950/30'
+                          : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStop(stop)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                              isKrl ? 'bg-[#D62828]' : 'bg-[#0055A5]'
+                            }`}
+                          />
+                          <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                            {stop.name}
                           </span>
-                        ) : (
-                          <span>
-                            Pindah jalan kaki dari <strong>{leg.from_stop.name}</strong> ke{' '}
-                            <strong>{leg.to_stop.name}</strong> (~{leg.est_minutes} mnt)
+                        </div>
+                        <div className="mt-0.5 pl-4 text-xs text-slate-500">
+                          {isKrl ? 'KRL' : 'TransJakarta'} {stop.code ? `· ${stop.code}` : ''}
+                          {stop.metadata?.bus_transit ? ` · ${stop.metadata.bus_transit}` : ''}
+                        </div>
+                      </button>
+                      <div className="ml-2 flex shrink-0 items-center gap-2">
+                        {typeof stop.distance_m === 'number' && (
+                          <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                            {stop.distance_m} m
                           </span>
                         )}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))
-            )}
-            <p className="text-xs text-slate-500">{planResult.assumptions}</p>
-          </div>
-        )}
-      </section>
+                        <Link
+                          href={`/stops/${stop.id}`}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          Detail
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      </aside>
 
-      <div className="mb-4">
+      {/* Right Full-Height Interactive Map */}
+      <section className="order-1 h-[44vh] w-full lg:order-2 lg:h-full lg:flex-1">
         <TransitMap
           stops={stops}
           selectedStop={selectedStop}
           activeRoute={activeRoute}
           userLocation={userLocation}
-          onSelectStop={setSelectedStop}
-        />
-      </div>
-
-      <div className="mb-3 flex gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setSelectedStop(null);
-            setQuery(e.target.value);
+          onSelectStop={(stop) => {
+            setSelectedStop(stop);
           }}
-          placeholder="Cari stasiun KRL atau halte TransJakarta..."
-          className="min-h-[44px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         />
-        <button
-          type="button"
-          onClick={handleNearby}
-          className="min-h-[44px] rounded-lg bg-blue-700 px-4 text-sm font-medium text-white hover:bg-blue-800"
-        >
-          Terdekat
-        </button>
-      </div>
-
-      <p className="mb-3 text-xs text-slate-500">{status}</p>
-
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {stops.map((stop) => {
-          const isSelected = selectedStop?.id === stop.id;
-          return (
-            <li
-              key={stop.id}
-              className={`flex min-h-[44px] items-center justify-between rounded-lg border p-3 transition ${
-                isSelected
-                  ? 'border-red-600 bg-red-50 dark:border-red-500 dark:bg-red-950/30'
-                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setSelectedStop(stop)}
-                className="flex-1 text-left"
-              >
-                <div className="font-medium">{stop.name}</div>
-                <div className="text-xs text-slate-500">
-                  {stop.mode.toUpperCase()} {stop.code ? `· ${stop.code}` : ''}
-                  {stop.metadata?.bus_transit ? ` · ${stop.metadata.bus_transit}` : ''}
-                </div>
-              </button>
-              <div className="ml-2 flex items-center gap-2">
-                {typeof stop.distance_m === 'number' && (
-                  <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                    {stop.distance_m} m
-                  </span>
-                )}
-                <Link
-                  href={`/stops/${stop.id}`}
-                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                >
-                  Detail
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </main>
+      </section>
+    </div>
   );
 }
