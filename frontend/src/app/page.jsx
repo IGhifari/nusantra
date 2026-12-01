@@ -41,14 +41,16 @@ export default function HomePage() {
 
   // Load full stop list once for autocomplete & presets
   useEffect(() => {
-    fetch(`${API_URL}/api/stops?limit=500`)
+    fetch(`${API_URL}/api/stops?limit=1000`)
       .then((r) => r.json())
       .then((data) => {
         const list = data.stops || [];
         setAllStops(list);
         if (list.length >= 2) {
           const bgr = list.find((s) => s.code === 'B26') || list[0];
-          const bhi = list.find((s) => s.code === 'TJ1-BHI') || list[list.length - 1];
+          const bhi =
+            list.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')) ||
+            list[list.length - 1];
           setFromId(String(bgr.id));
           setToId(String(bhi.id));
         }
@@ -135,9 +137,12 @@ export default function HomePage() {
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
+    const findTj = (kw) =>
+      allStops.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw));
     const items = [
-      { label: 'Bogor → Bundaran HI', from: byCode.get('B26'), to: byCode.get('TJ1-BHI') },
-      { label: 'Depok → Blok M', from: byCode.get('B21'), to: byCode.get('TJ1-BLM') },
+      { label: 'Bogor → Bundaran HI', from: byCode.get('B26'), to: findTj('bundaran hi') },
+      { label: 'Depok → Blok M', from: byCode.get('B21'), to: findTj('blok m') },
+      { label: 'Cawang → Monas', from: byCode.get('B11'), to: findTj('monumen nasional') },
       { label: 'Jakarta Kota → Bogor', from: byCode.get('B01'), to: byCode.get('B26') },
     ];
     return items.filter((p) => p.from && p.to);

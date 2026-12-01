@@ -195,19 +195,27 @@ function summarizePath(pathEdges, network) {
     const toStop = stopsById.get(edge.toStopId);
 
     if (edge.kind === 'transfer') {
-      legs.push({
-        type: 'transfer',
-        mode: 'walk',
-        from_stop: { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
-        to_stop: { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
-        walk_distance_m: edge.walkDistanceM,
-        est_minutes: Math.round(edge.minutes),
-        notes: edge.notes || null,
-        stops: [
-          { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
-          { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
-        ],
-      });
+      const lastLeg = legs[legs.length - 1];
+      if (lastLeg && lastLeg.type === 'transfer') {
+        lastLeg.to_stop = { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude };
+        lastLeg.walk_distance_m = (lastLeg.walk_distance_m || 0) + (edge.walkDistanceM || 0);
+        lastLeg.est_minutes = Math.round(lastLeg.est_minutes + edge.minutes);
+        lastLeg.stops.push({ id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude });
+      } else {
+        legs.push({
+          type: 'transfer',
+          mode: 'walk',
+          from_stop: { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+          to_stop: { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+          walk_distance_m: edge.walkDistanceM,
+          est_minutes: Math.round(edge.minutes),
+          notes: edge.notes || null,
+          stops: [
+            { id: fromStop.id, name: fromStop.name, latitude: fromStop.latitude, longitude: fromStop.longitude },
+            { id: toStop.id, name: toStop.name, latitude: toStop.latitude, longitude: toStop.longitude },
+          ],
+        });
+      }
       continue;
     }
 
@@ -249,7 +257,7 @@ function summarizePath(pathEdges, network) {
 
   for (const leg of legs) {
     if (leg.type === 'ride') {
-      // TransJakarta BRT corridor-to-corridor transfers inside a halte share one flat fare
+      // TransJakarta BRT corridor-to-corridor transfers inside a halte/hub share one flat fare
       if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
         leg.est_fare_idr = 0;
       } else {
@@ -261,7 +269,15 @@ function summarizePath(pathEdges, network) {
       prevRideMode = leg.mode;
     } else {
       totalMinutes += leg.est_minutes;
-      prevRideMode = null;
+      // Keep prevRideMode='transjakarta' across short internal BRT hub/platform walks (<= 150 m)
+      const isInternalBrtTransfer =
+        prevRideMode === 'transjakarta' &&
+        typeof leg.walk_distance_m === 'number' &&
+        leg.walk_distance_m <= 150 &&
+        String(leg.notes || '').includes('TransJakarta');
+      if (!isInternalBrtTransfer) {
+        prevRideMode = null;
+      }
     }
   }
 

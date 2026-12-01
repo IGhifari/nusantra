@@ -38,7 +38,7 @@ const LIVE_STATUS_SELECT = `
 router.get('/', async (req, res, next) => {
   try {
     const { q, mode, has_reports, limit = 100 } = req.query;
-    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 500);
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 1000);
     const params = [];
     const where = ['s.is_active = TRUE'];
 

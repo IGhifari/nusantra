@@ -57,11 +57,23 @@ const seedSql = fs.readFileSync(path.join(rootDir, 'db', 'seeds', 'krl_bogor_see
 await client.query(seedSql);
 console.log('Applied db/seeds/krl_bogor_seed.sql');
 
+const tjGtfsPath = path.join(rootDir, 'db', 'seeds', 'tj_gtfs_seed.sql');
 const tjStarterPath = path.join(rootDir, 'db', 'seeds', 'tj_starter_seed.sql');
-if (fs.existsSync(tjStarterPath)) {
+if (fs.existsSync(tjGtfsPath)) {
+  const tjSql = fs.readFileSync(tjGtfsPath, 'utf-8');
+  await client.query(tjSql);
+  console.log('Applied db/seeds/tj_gtfs_seed.sql');
+} else if (fs.existsSync(tjStarterPath)) {
   const tjSql = fs.readFileSync(tjStarterPath, 'utf-8');
   await client.query(tjSql);
   console.log('Applied db/seeds/tj_starter_seed.sql');
+}
+
+const transfersPath = path.join(rootDir, 'db', 'seeds', 'transfers_krl_tj.sql');
+if (fs.existsSync(transfersPath)) {
+  const trSql = fs.readFileSync(transfersPath, 'utf-8');
+  await client.query(trSql);
+  console.log('Applied db/seeds/transfers_krl_tj.sql');
 }
 
 // 3. Verify row counts & PostGIS nearest-station query (around Monas: -6.175392, 106.827153)
