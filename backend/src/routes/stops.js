@@ -3,29 +3,67 @@ import { pool } from '../config/db.js';
 
 const router = Router();
 
-// FR-1 & FR-2: List or search stops by name and optional mode ('krl' | 'transjakarta')
+const LIVE_STATUS_CTE = `
+  WITH stop_live AS (
+    SELECT
+      stop_id,
+      COUNT(*)::int AS report_count,
+      MAX(created_at) AS latest_at,
+      (
+        SELECT json_build_object('category', r2.category, 'severity', r2.severity)
+        FROM active_reports r2
+        WHERE r2.stop_id = ar.stop_id
+        GROUP BY r2.category, r2.severity
+        ORDER BY SUM(1 + r2.upvote_count) DESC, MAX(r2.created_at) DESC
+        LIMIT 1
+      ) AS top_report
+    FROM active_reports ar
+    GROUP BY stop_id
+  )
+`;
+
+const LIVE_STATUS_SELECT = `
+  CASE
+    WHEN sl.stop_id IS NULL THEN NULL
+    ELSE json_build_object(
+      'category', sl.top_report->>'category',
+      'severity', sl.top_report->>'severity',
+      'report_count', sl.report_count,
+      'latest_at', sl.latest_at
+    )
+  END AS live_status
+`;
+
+// FR-1 & FR-2: List or search stops by name, mode, and optional has_reports=true
 router.get('/', async (req, res, next) => {
   try {
-    const { q, mode, limit = 100 } = req.query;
+    const { q, mode, has_reports, limit = 100 } = req.query;
     const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 500);
     const params = [];
-    const where = ['is_active = TRUE'];
+    const where = ['s.is_active = TRUE'];
 
     if (mode === 'krl' || mode === 'transjakarta') {
       params.push(mode);
-      where.push(`mode = $${params.length}`);
+      where.push(`s.mode = $${params.length}`);
     }
     if (typeof q === 'string' && q.trim().length > 0) {
       params.push(`%${q.trim().toLowerCase()}%`);
-      where.push(`LOWER(name) LIKE $${params.length}`);
+      where.push(`LOWER(s.name) LIKE $${params.length}`);
+    }
+    if (has_reports === 'true' || has_reports === '1') {
+      where.push('sl.stop_id IS NOT NULL');
     }
 
     params.push(safeLimit);
     const sql = `
-      SELECT id, external_id, code, name, mode, latitude, longitude, metadata
-      FROM stops
+      ${LIVE_STATUS_CTE}
+      SELECT
+        s.id, s.external_id, s.code, s.name, s.mode, s.latitude, s.longitude, s.metadata,
+        ${LIVE_STATUS_SELECT}
+      FROM stops s
+      LEFT JOIN stop_live sl ON sl.stop_id = s.id
       WHERE ${where.join(' AND ')}
-      ORDER BY mode, name
+      ORDER BY (sl.stop_id IS NOT NULL) DESC, s.mode, s.name
       LIMIT $${params.length}
     `;
     const { rows } = await pool.query(sql, params);
@@ -48,12 +86,15 @@ router.get('/nearby', async (req, res, next) => {
     }
 
     const sql = `
+      ${LIVE_STATUS_CTE}
       SELECT
-        id, external_id, code, name, mode, latitude, longitude, metadata,
-        ROUND(ST_Distance(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography))::int AS distance_m
-      FROM stops
-      WHERE is_active = TRUE
-        AND ST_DWithin(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+        s.id, s.external_id, s.code, s.name, s.mode, s.latitude, s.longitude, s.metadata,
+        ROUND(ST_Distance(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography))::int AS distance_m,
+        ${LIVE_STATUS_SELECT}
+      FROM stops s
+      LEFT JOIN stop_live sl ON sl.stop_id = s.id
+      WHERE s.is_active = TRUE
+        AND ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
       ORDER BY distance_m ASC
       LIMIT $4
     `;
@@ -64,7 +105,7 @@ router.get('/nearby', async (req, res, next) => {
   }
 });
 
-// Stop detail + active community reports
+// Stop detail + active community reports + FR-13 summary
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseInt(req.params.id, 10);
@@ -89,7 +130,6 @@ router.get('/:id', async (req, res, next) => {
       [id]
     );
 
-    // FR-13: Station status summary from reports in the last 30 minutes
     const recent30 = reportsRes.rows.filter(
       (r) => Date.now() - new Date(r.created_at).getTime() <= 30 * 60 * 1000
     );

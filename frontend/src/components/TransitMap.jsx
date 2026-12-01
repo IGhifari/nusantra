@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { getStatusMeta } from '../lib/statusStyles';
 
 const DEFAULT_CENTER = [-6.32, 106.825];
 const DEFAULT_ZOOM = 11;
@@ -99,7 +100,7 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
     }
   }, [activeRoute]);
 
-  // Draw station/stop markers
+  // Draw station/stop markers with live crowding/disruption halos
   useEffect(() => {
     const map = mapRef.current;
     const layer = markersLayerRef.current;
@@ -112,16 +113,37 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
 
     for (const stop of stops) {
       const isKrl = stop.mode === 'krl';
-      const color = isKrl ? '#D62828' : '#0055A5';
+      const statusMeta = getStatusMeta(stop.live_status);
+      const baseColor = isKrl ? '#D62828' : '#0055A5';
+      const fillColor = statusMeta ? statusMeta.hex : baseColor;
+
+      // Outer halo ring for stations with active community reports
+      if (statusMeta) {
+        L.circleMarker([stop.latitude, stop.longitude], {
+          radius: 14,
+          color: statusMeta.hex,
+          weight: 2,
+          opacity: 0.75,
+          fillColor: statusMeta.hex,
+          fillOpacity: 0.25,
+          interactive: false,
+        }).addTo(layer);
+      }
 
       const marker = L.circleMarker([stop.latitude, stop.longitude], {
-        radius: isKrl ? 7 : 6,
+        radius: statusMeta ? 8 : (isKrl ? 7 : 6),
         color: '#ffffff',
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.95,
+        weight: 2.5,
+        fillColor,
+        fillOpacity: 0.98,
       });
 
+      const statusBadge = statusMeta
+        ? `<div style="margin-top:6px;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:${statusMeta.hex}20;color:${statusMeta.hex};font-size:11px;font-weight:700;">
+             <span style="width:7px;height:7px;border-radius:999px;background:${statusMeta.hex};display:inline-block;"></span>
+             ${statusMeta.label} · ${stop.live_status.report_count} laporan aktif
+           </div>`
+        : '';
       const transitNote = stop.metadata?.bus_transit
         ? `<div style="margin-top:4px;font-size:12px;color:#0f766e;">Transit: ${stop.metadata.bus_transit}</div>`
         : '';
@@ -130,12 +152,13 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
         : '';
 
       marker.bindPopup(
-        `<div style="min-width:170px;">
+        `<div style="min-width:185px;">
           <div style="font-weight:700;font-size:14px;">${stop.name}</div>
           <div style="font-size:12px;color:#475569;">${stop.mode.toUpperCase()}${stop.code ? ` · ${stop.code}` : ''}</div>
+          ${statusBadge}
           ${distNote}
           ${transitNote}
-          <div style="margin-top:6px;"><a href="/stops/${stop.id}" style="color:#1d4ed8;font-size:12px;font-weight:600;text-decoration:underline;">Detail &amp; Laporan Komunitas &rarr;</a></div>
+          <div style="margin-top:8px;"><a href="/stops/${stop.id}" style="color:#1d4ed8;font-size:12px;font-weight:600;text-decoration:underline;">Detail &amp; Lapor Kondisi &rarr;</a></div>
         </div>`
       );
 
@@ -193,14 +216,27 @@ export default function TransitMap({ stops, selectedStop, activeRoute, userLocat
         className="h-full w-full"
         aria-label="Peta stasiun KRL dan halte TransJakarta"
       />
-      {/* Floating map legend */}
-      <div className="pointer-events-none absolute right-3 top-3 z-[400] flex flex-wrap gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-200">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D62828]" /> KRL Bogor Line
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#0055A5]" /> TransJakarta
-        </span>
+      {/* Floating map legend (modes + live crowding status) */}
+      <div className="pointer-events-none absolute right-3 top-3 z-[400] flex flex-col gap-1 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-2 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/95 dark:text-slate-200">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#D62828]" /> KRL
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#0055A5]" /> TransJakarta
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200 pt-1 dark:border-slate-700">
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#16a34a] ring-2 ring-[#16a34a]/30" /> Lengang
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b] ring-2 ring-[#f59e0b]/30" /> Ramai
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#dc2626] ring-2 ring-[#dc2626]/30" /> Penuh/Gangguan
+          </span>
+        </div>
       </div>
     </div>
   );

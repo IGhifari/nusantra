@@ -2,9 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import StopAutocomplete from '../components/StopAutocomplete';
 import RouteTimeline from '../components/RouteTimeline';
+import { getStatusMeta } from '../lib/statusStyles';
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
@@ -16,16 +17,19 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 });
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState('route'); // 'route' | 'explore'
+  const [activeTab, setActiveTab] = useState('route');
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'transjakarta'
+  const [onlyReported, setOnlyReported] = useState(false);
   const [selectedStop, setSelectedStop] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
   const [status, setStatus] = useState('Memuat daftar stasiun/halte...');
+  const [wsLive, setWsLive] = useState(false);
 
   // Route planner state
   const [fromId, setFromId] = useState('');
@@ -35,7 +39,7 @@ export default function HomePage() {
   const [planError, setPlanError] = useState('');
   const [planning, setPlanning] = useState(false);
 
-  // Load full list once for autocomplete & presets
+  // Load full stop list once for autocomplete & presets
   useEffect(() => {
     fetch(`${API_URL}/api/stops?limit=500`)
       .then((r) => r.json())
@@ -52,27 +56,82 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
-  // Load filtered stops for explore list & map
-  useEffect(() => {
-    const controller = new AbortController();
-    const params = new URLSearchParams({ limit: '200' });
-    if (query.trim()) params.set('q', query.trim());
-    if (modeFilter !== 'all') params.set('mode', modeFilter);
+  const fetchFilteredStops = useCallback(
+    async (signal) => {
+      const params = new URLSearchParams({ limit: '200' });
+      if (query.trim()) params.set('q', query.trim());
+      if (modeFilter !== 'all') params.set('mode', modeFilter);
+      if (onlyReported) params.set('has_reports', 'true');
 
-    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
-      .then((r) => r.json())
-      .then((data) => {
+      try {
+        const res = await fetch(`${API_URL}/api/stops?${params.toString()}`, { signal });
+        const data = await res.json();
         setStops(data.stops || []);
         setStatus(`${data.count ?? 0} perhentian ditemukan`);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (err.name !== 'AbortError') {
           setStatus('Backend belum berjalan atau tidak dapat dijangkau.');
         }
-      });
+      }
+    },
+    [query, modeFilter, onlyReported]
+  );
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchFilteredStops(controller.signal);
     return () => controller.abort();
-  }, [query, modeFilter]);
+  }, [fetchFilteredStops]);
+
+  // Global WebSocket subscription for live map crowding badges
+  useEffect(() => {
+    let ws;
+    try {
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => {
+        setWsLive(true);
+        ws.send(JSON.stringify({ type: 'subscribe_all' }));
+      };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'new_report' && msg.data) {
+            const rep = msg.data;
+            const updateList = (prev) =>
+              prev.map((s) =>
+                Number(s.id) === Number(rep.stop_id)
+                  ? {
+                      ...s,
+                      live_status: {
+                        category: rep.category,
+                        severity: rep.severity,
+                        report_count: (s.live_status?.report_count || 0) + 1,
+                        latest_at: rep.created_at,
+                      },
+                    }
+                  : s
+              );
+            setStops(updateList);
+            setAllStops(updateList);
+          }
+        } catch {
+          // Ignore malformed WS message
+        }
+      };
+      ws.onclose = () => setWsLive(false);
+      ws.onerror = () => setWsLive(false);
+    } catch {
+      setWsLive(false);
+    }
+    return () => {
+      if (ws && ws.readyState <= 1) ws.close();
+    };
+  }, []);
+
+  const reportedCount = useMemo(
+    () => allStops.filter((s) => Boolean(s.live_status)).length,
+    [allStops]
+  );
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
@@ -162,9 +221,19 @@ export default function HomePage() {
               TC
             </div>
             <div>
-              <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white">
-                Transit Companion
-              </h1>
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white">
+                  Transit Companion
+                </h1>
+                {wsLive && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                    title="Pembaruan laporan live aktif"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 KRL Bogor Line &amp; TransJakarta
               </p>
@@ -258,7 +327,6 @@ export default function HomePage() {
                 </div>
               </form>
 
-              {/* Quick Demo Presets */}
               {presets.length > 0 && (
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-slate-400">Rute populer:</div>
@@ -287,7 +355,6 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Route Results Timeline */}
               {planResult && (
                 <div className="space-y-3">
                   {planResult.routes.length === 0 ? (
@@ -334,8 +401,8 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {/* Mode filter pills */}
-              <div className="flex gap-1.5">
+              {/* Mode + Live Report filter pills */}
+              <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'all', label: 'Semua' },
                   { id: 'krl', label: 'KRL' },
@@ -354,6 +421,17 @@ export default function HomePage() {
                     {m.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setOnlyReported((v) => !v)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    onlyReported
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300'
+                  }`}
+                >
+                  Ada Laporan ({reportedCount})
+                </button>
               </div>
 
               <p className="text-xs text-slate-500">{status}</p>
@@ -362,6 +440,8 @@ export default function HomePage() {
                 {stops.map((stop) => {
                   const isSelected = selectedStop?.id === stop.id;
                   const isKrl = stop.mode === 'krl';
+                  const statusMeta = getStatusMeta(stop.live_status);
+
                   return (
                     <li
                       key={stop.id}
@@ -376,15 +456,27 @@ export default function HomePage() {
                         onClick={() => setSelectedStop(stop)}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                              isKrl ? 'bg-[#D62828]' : 'bg-[#0055A5]'
-                            }`}
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: statusMeta
+                                ? statusMeta.hex
+                                : isKrl
+                                  ? '#D62828'
+                                  : '#0055A5',
+                            }}
                           />
                           <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                             {stop.name}
                           </span>
+                          {statusMeta && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusMeta.badgeClass}`}
+                            >
+                              {statusMeta.label} ({stop.live_status.report_count})
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 pl-4 text-xs text-slate-500">
                           {isKrl ? 'KRL' : 'TransJakarta'} {stop.code ? `· ${stop.code}` : ''}
@@ -420,9 +512,7 @@ export default function HomePage() {
           selectedStop={selectedStop}
           activeRoute={activeRoute}
           userLocation={userLocation}
-          onSelectStop={(stop) => {
-            setSelectedStop(stop);
-          }}
+          onSelectStop={setSelectedStop}
         />
       </section>
     </div>
