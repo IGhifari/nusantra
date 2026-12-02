@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Idempotent importer for KRL Bogor Line stations and fare rules from stasiun_bogor_line.xlsx.
+Idempotent importer for KRL Bogor Line stations and fare rules from data/stasiun_bogor_line.xlsx.
 
 Generates a re-runnable PostgreSQL SQL seed file (using ON CONFLICT DO UPDATE)
 and optionally executes it against a database via psql.
@@ -203,7 +203,7 @@ def build_sql(stations, fares) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="Import KRL Bogor Line and Fares from Excel to PostgreSQL SQL.")
-    parser.add_argument("--excel", default="stasiun_bogor_line.xlsx", help="Path to stasiun_bogor_line.xlsx")
+    parser.add_argument("--excel", default="data/stasiun_bogor_line.xlsx", help="Path to data/stasiun_bogor_line.xlsx")
     parser.add_argument("--output-sql", default="db/seeds/krl_bogor_seed.sql", help="Output SQL seed path")
     parser.add_argument("--database-url", help="Optional PostgreSQL connection URL to execute via psql")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print summary without writing files")

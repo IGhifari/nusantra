@@ -2,19 +2,26 @@
 
 Web app ringan (PWA) untuk perencanaan rute gabungan KRL Bogor Line + TransJakarta beserta estimasi tarif, waktu tempuh, dan laporan komunitas (kepadatan dan gangguan).
 
-## Struktur Proyek
+## Struktur Proyek (Monorepo npm workspaces)
 
-- `PRD Transit Companion (KRL & TransJakarta).md` — Dokumen spesifikasi produk (v0.2).
-- `stasiun_bogor_line.xlsx` — Data 24 stasiun aktif KRL Bogor Line (koordinat OSM, jarak segmen) dan aturan tarif.
+- `apps/`
+  - `apps/web/` (`@transit/web`) — Next.js 15 App Router + Tailwind CSS + Leaflet (PWA).
+  - `apps/api/` (`@transit/api`) — Express.js REST API + WebSocket (`pg`, `ws`).
+- `packages/`
+  - `packages/shared/` (`@transit/shared`) — Konstanta bersama (mode transportasi, kategori/severity laporan, TTL).
 - `db/`
   - `schema.sql` — Skema PostgreSQL + PostGIS (8 tabel inti + view `active_reports`).
   - `scripts/import_krl_excel.py` — Skrip impor idempotent dari Excel ke SQL seed.
   - `scripts/import_gtfs_tj.py` — Skrip impor idempotent dari GTFS TransJakarta ke SQL seed.
   - `seeds/krl_bogor_seed.sql` — Seed SQL siap pakai untuk KRL Bogor Line dan tarif.
-- `backend/` — Express.js REST API + WebSocket (`pg`, `ws`).
-- `frontend/` — Next.js App Router + Tailwind CSS + Leaflet (PWA).
+- `data/`
+  - `stasiun_bogor_line.xlsx` — Data 24 stasiun aktif KRL Bogor Line (koordinat OSM, jarak segmen) dan aturan tarif.
+- `docs/`
+  - `prd.md` — Dokumen spesifikasi produk (v0.2).
 
 ## Setup Lokal
+
+Prasyarat: Node.js >= 20 (disarankan Node 22, lihat `.nvmrc`), PostgreSQL + PostGIS.
 
 ### 1. Database (PostgreSQL + PostGIS)
 
@@ -31,22 +38,29 @@ python db/scripts/import_gtfs_tj.py --gtfs db/data/gtfs_tj.zip --output-sql db/s
 psql "postgres://postgres:postgres@localhost:5432/transit_companion" -v ON_ERROR_STOP=1 -f db/seeds/tj_gtfs_seed.sql
 ```
 
-### 2. Backend
+### 2. Konfigurasi Environment
 
 ```powershell
-cd backend
-copy .env.example .env
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env.local
+```
+
+Sesuaikan nilai `DATABASE_URL`, `ADMIN_KEY`, dll. di `apps/api/.env`.
+
+### 3. Install & Jalankan (dari root)
+
+```powershell
 npm install
 npm run dev
 ```
 
-### 3. Frontend
+Perintah lain yang tersedia dari root:
 
 ```powershell
-cd frontend
-copy .env.example .env.local
-npm install
-npm run dev
+npm run dev:web                        # Hanya Next.js (http://localhost:3000)
+npm run dev:api                        # Hanya Express API (http://localhost:4000)
+npm run build                          # Build semua workspace yang punya script build
+node apps/api/src/scripts/testRouting.js  # Uji routing engine lokal
 ```
 
 ## Sumber Data & Atribusi

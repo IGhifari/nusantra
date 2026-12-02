@@ -1,16 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
+import { EXPIRY_MINUTES, VALID_SEVERITIES } from '@transit/shared';
 import { pool } from '../config/db.js';
-
-const VALID_SEVERITIES = {
-  crowding: new Set(['lengang', 'ramai', 'penuh_sesak']),
-  disruption: new Set(['keterlambatan', 'jalur_terganggu', 'lainnya']),
-};
-
-const EXPIRY_MINUTES = {
-  crowding: 60,
-  disruption: 180,
-};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
