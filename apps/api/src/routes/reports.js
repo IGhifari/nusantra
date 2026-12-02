@@ -1,0 +1,144 @@
+import { Router } from 'express';
+import { VALID_SEVERITIES } from '@transit/shared';
+import { requireAdmin } from '../middleware/requireAdmin.js';
+import {
+  createReport,
+  deleteReport,
+  flagReport,
+  hideReport,
+  listAdminReports,
+  upvoteReport,
+} from '../services/report.service.js';
+
+export function createReportsRouter(broadcastStopReport) {
+  const router = Router();
+
+  // FR-9, FR-11, FR-14, FR-15, FR-16: Submit a community report (guest device)
+  router.post('/', async (req, res, next) => {
+    try {
+      const stopId = parseInt(req.body?.stop_id, 10);
+      const category = String(req.body?.category || '').trim();
+      const severity = String(req.body?.severity || '').trim();
+      const rawNote = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+
+      if (Number.isNaN(stopId)) {
+        return res.status(400).json({ error: 'stop_id harus berupa angka yang valid' });
+      }
+      if (!VALID_SEVERITIES[category] || !VALID_SEVERITIES[category].has(severity)) {
+        return res.status(400).json({ error: 'category atau severity tidak valid' });
+      }
+      if (rawNote.length > 140) {
+        return res.status(400).json({ error: 'Catatan maksimal 140 karakter' });
+      }
+
+      const result = await createReport({
+        stopId,
+        category,
+        severity,
+        note: rawNote,
+        rawDeviceId: req.header('x-device-id'),
+      });
+      if (result.error) {
+        return res.status(result.status).json({ error: result.error });
+      }
+
+      if (typeof broadcastStopReport === 'function') {
+        broadcastStopReport(stopId, result.report);
+      }
+
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // FR-12: Upvote a report (1 vote per device per report)
+  router.post('/:id/upvote', async (req, res, next) => {
+    try {
+      const reportId = parseInt(req.params.id, 10);
+      if (Number.isNaN(reportId)) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const result = await upvoteReport(reportId, req.header('x-device-id'));
+      if (result.error) {
+        return res.status(result.status).json({ error: result.error });
+      }
+
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // FR-17: Report abuse on a report (1 flag per device per report)
+  router.post('/:id/flag', async (req, res, next) => {
+    try {
+      const reportId = parseInt(req.params.id, 10);
+      if (Number.isNaN(reportId)) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const result = await flagReport(reportId, req.header('x-device-id'));
+      if (result.error) {
+        return res.status(result.status).json({ error: result.error });
+      }
+
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // FR-17: List reports for admin moderation (sorted by abuse flags, then newest)
+  router.get('/admin', requireAdmin, async (_req, res, next) => {
+    try {
+      const rows = await listAdminReports();
+      res.json({ count: rows.length, reports: rows });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // FR-17: Simple admin moderation endpoint to hide/unhide a report
+  router.patch('/:id/hide', requireAdmin, async (req, res, next) => {
+    try {
+      const reportId = parseInt(req.params.id, 10);
+      if (Number.isNaN(reportId)) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const isHidden = req.body?.is_hidden !== false;
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : 'Moderated by admin';
+      const report = await hideReport(reportId, { isHidden, reason });
+      if (!report) {
+        return res.status(404).json({ error: 'Laporan tidak ditemukan' });
+      }
+
+      res.json({ report });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // FR-17: Permanent delete report (admin)
+  router.delete('/:id', requireAdmin, async (req, res, next) => {
+    try {
+      const reportId = parseInt(req.params.id, 10);
+      if (Number.isNaN(reportId)) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const deleted = await deleteReport(reportId);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Laporan tidak ditemukan' });
+      }
+
+      res.json({ deleted: true, id: reportId });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  return router;
+}

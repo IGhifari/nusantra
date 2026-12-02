@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { pool } from '../config/db.js';
 import { planRoutes } from '../services/routing.js';
 

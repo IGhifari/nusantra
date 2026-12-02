@@ -1,0 +1,168 @@
+import crypto from 'node:crypto';
+import { EXPIRY_MINUTES } from '@transit/shared';
+import { pool } from '../config/db.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function ensureDevice(rawDeviceId) {
+  const deviceId = typeof rawDeviceId === 'string' && UUID_RE.test(rawDeviceId.trim())
+    ? rawDeviceId.trim()
+    : crypto.randomUUID();
+
+  const { rows } = await pool.query(
+    `INSERT INTO devices (id, last_seen_at)
+     VALUES ($1::uuid, NOW())
+     ON CONFLICT (id) DO UPDATE SET last_seen_at = NOW()
+     RETURNING id, is_blocked`,
+    [deviceId]
+  );
+  return rows[0];
+}
+
+export async function createReport({ stopId, category, severity, note, rawDeviceId }) {
+  const device = await ensureDevice(rawDeviceId);
+  if (device.is_blocked) {
+    return { status: 403, error: 'Perangkat ini diblokir' };
+  }
+
+  // FR-14: Rate limit — max 5 reports per device per hour
+  const rateRes = await pool.query(
+    `SELECT COUNT(*)::int AS cnt
+     FROM reports
+     WHERE device_id = $1::uuid
+       AND created_at > NOW() - INTERVAL '1 hour'`,
+    [device.id]
+  );
+  if (rateRes.rows[0].cnt >= 5) {
+    return {
+      status: 429,
+      error: 'Batas maksimal 5 laporan per jam tercapai. Coba lagi nanti.',
+    };
+  }
+
+  // Verify stop exists
+  const stopCheck = await pool.query('SELECT id FROM stops WHERE id = $1 AND is_active = TRUE', [stopId]);
+  if (stopCheck.rowCount === 0) {
+    return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
+  }
+
+  const ttlMinutes = EXPIRY_MINUTES[category];
+  const insertRes = await pool.query(
+    `INSERT INTO reports (stop_id, device_id, category, severity, note, expires_at)
+     VALUES ($1, $2::uuid, $3, $4, $5, NOW() + ($6 || ' minutes')::interval)
+     RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, created_at, expires_at`,
+    [stopId, device.id, category, severity, note || null, String(ttlMinutes)]
+  );
+
+  return { device_id: device.id, report: insertRes.rows[0] };
+}
+
+export async function upvoteReport(reportId, rawDeviceId) {
+  const client = await pool.connect();
+  try {
+    const device = await ensureDevice(rawDeviceId);
+
+    await client.query('BEGIN');
+    const voteRes = await client.query(
+      `INSERT INTO report_votes (report_id, device_id, vote_type)
+       VALUES ($1, $2::uuid, 'upvote')
+       ON CONFLICT DO NOTHING
+       RETURNING report_id`,
+      [reportId, device.id]
+    );
+
+    if (voteRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 409, error: 'Kamu sudah memberi upvote pada laporan ini' };
+    }
+
+    const updRes = await client.query(
+      `UPDATE reports
+       SET upvote_count = upvote_count + 1
+       WHERE id = $1
+       RETURNING id, stop_id, upvote_count`,
+      [reportId]
+    );
+    await client.query('COMMIT');
+
+    if (updRes.rowCount === 0) {
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+
+    return { device_id: device.id, report: updRes.rows[0] };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function flagReport(reportId, rawDeviceId) {
+  const client = await pool.connect();
+  try {
+    const device = await ensureDevice(rawDeviceId);
+
+    await client.query('BEGIN');
+    const flagRes = await client.query(
+      `INSERT INTO report_votes (report_id, device_id, vote_type)
+       VALUES ($1, $2::uuid, 'abuse_flag')
+       ON CONFLICT DO NOTHING
+       RETURNING report_id`,
+      [reportId, device.id]
+    );
+
+    if (flagRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 409, error: 'Kamu sudah melaporkan penyalahgunaan pada laporan ini' };
+    }
+
+    const updRes = await client.query(
+      `UPDATE reports
+       SET abuse_flag_count = abuse_flag_count + 1
+       WHERE id = $1
+       RETURNING id, abuse_flag_count`,
+      [reportId]
+    );
+    await client.query('COMMIT');
+
+    if (updRes.rowCount === 0) {
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+
+    return { device_id: device.id, report: updRes.rows[0] };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function listAdminReports() {
+  const { rows } = await pool.query(
+    `SELECT r.id, r.stop_id, s.name AS stop_name, s.mode AS stop_mode,
+            r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count,
+            r.is_hidden, r.hidden_reason, r.created_at, r.expires_at
+     FROM reports r
+     JOIN stops s ON s.id = r.stop_id
+     ORDER BY r.abuse_flag_count DESC, r.created_at DESC
+     LIMIT 100`
+  );
+  return rows;
+}
+
+export async function hideReport(reportId, { isHidden, reason }) {
+  const upd = await pool.query(
+    `UPDATE reports SET is_hidden = $2, hidden_reason = $3
+     WHERE id = $1
+     RETURNING id, is_hidden, hidden_reason`,
+    [reportId, isHidden, isHidden ? reason : null]
+  );
+  return upd.rowCount === 0 ? null : upd.rows[0];
+}
+
+export async function deleteReport(reportId) {
+  const del = await pool.query('DELETE FROM reports WHERE id = $1 RETURNING id', [reportId]);
+  return del.rowCount === 0 ? null : del.rows[0];
+}

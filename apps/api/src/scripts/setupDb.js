@@ -1,15 +1,16 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '..', '..', '..');
+dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+const rootDir = path.resolve(__dirname, '..', '..', '..', '..');
 
 const rawUrl = process.env.DATABASE_URL;
 if (!rawUrl) {
-  console.error('Error: DATABASE_URL is missing in backend/.env');
+  console.error('Error: DATABASE_URL is missing in apps/api/.env');
   process.exit(1);
 }
 

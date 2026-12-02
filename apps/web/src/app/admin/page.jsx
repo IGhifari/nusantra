@@ -82,7 +82,7 @@ export default function AdminModerationPage() {
           type="password"
           value={adminKey}
           onChange={(e) => setAdminKey(e.target.value)}
-          placeholder="Masukkan ADMIN_KEY dari backend/.env"
+          placeholder="Masukkan ADMIN_KEY dari apps/api/.env"
           className="min-h-[44px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         />
         <button
