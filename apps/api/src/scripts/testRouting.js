@@ -1,12 +1,5 @@
-import dotenv from 'dotenv';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
-
-const { pool } = await import('../config/db.js');
-const { planRoutes } = await import('../services/routing.js');
+import { pool } from '../config/db.js';
+import { planRoutes } from '../services/routing.js';
 
 const stats = await pool.query(`
   SELECT

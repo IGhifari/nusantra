@@ -1,41 +1,18 @@
 import { WebSocketServer } from 'ws';
 
 /**
- * Attaches WebSocket server for live station/stop report updates (FR-15).
+ * Creates a WebSocket hub for live station/stop report updates (FR-15).
+ * Can be created before Express app/http.Server to avoid circular dependencies,
+ * then attached via hub.attach(server).
+ *
  * Clients send:
  *   - { "type": "subscribe", "stopId": 123 }   (single stop detail page)
  *   - { "type": "subscribe_all" }              (main map live status updates)
  */
-export function attachWebSocket(server) {
-  const wss = new WebSocketServer({ server, path: '/ws' });
+export function createWebSocketHub() {
   const subscriptions = new Map(); // stopId -> Set<WebSocket>
   const globalSubscribers = new Set();
-
-  wss.on('connection', (ws) => {
-    ws.subscribedStopId = null;
-
-    ws.on('message', (raw) => {
-      try {
-        const msg = JSON.parse(raw.toString());
-        if (msg.type === 'subscribe' && msg.stopId) {
-          unsubscribe(ws);
-          const key = String(msg.stopId);
-          if (!subscriptions.has(key)) subscriptions.set(key, new Set());
-          subscriptions.get(key).add(ws);
-          ws.subscribedStopId = key;
-          ws.send(JSON.stringify({ type: 'subscribed', stopId: key }));
-        } else if (msg.type === 'subscribe_all') {
-          unsubscribe(ws);
-          globalSubscribers.add(ws);
-          ws.send(JSON.stringify({ type: 'subscribed_all' }));
-        }
-      } catch {
-        // Ignore malformed payloads
-      }
-    });
-
-    ws.on('close', () => unsubscribe(ws));
-  });
+  let wss = null;
 
   function unsubscribe(ws) {
     globalSubscribers.delete(ws);
@@ -62,5 +39,43 @@ export function attachWebSocket(server) {
     }
   }
 
-  return { wss, broadcastStopReport };
+  function attach(server) {
+    wss = new WebSocketServer({ server, path: '/ws' });
+
+    wss.on('connection', (ws) => {
+      ws.subscribedStopId = null;
+
+      ws.on('message', (raw) => {
+        try {
+          const msg = JSON.parse(raw.toString());
+          if (msg.type === 'subscribe' && msg.stopId) {
+            unsubscribe(ws);
+            const key = String(msg.stopId);
+            if (!subscriptions.has(key)) subscriptions.set(key, new Set());
+            subscriptions.get(key).add(ws);
+            ws.subscribedStopId = key;
+            ws.send(JSON.stringify({ type: 'subscribed', stopId: key }));
+          } else if (msg.type === 'subscribe_all') {
+            unsubscribe(ws);
+            globalSubscribers.add(ws);
+            ws.send(JSON.stringify({ type: 'subscribed_all' }));
+          }
+        } catch {
+          // Ignore malformed payloads
+        }
+      });
+
+      ws.on('close', () => unsubscribe(ws));
+    });
+
+    return wss;
+  }
+
+  return { attach, broadcastStopReport };
+}
+
+export function attachWebSocket(server) {
+  const hub = createWebSocketHub();
+  const wss = hub.attach(server);
+  return { wss, broadcastStopReport: hub.broadcastStopReport };
 }
