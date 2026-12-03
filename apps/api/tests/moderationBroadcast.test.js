@@ -12,8 +12,12 @@ vi.mock('../src/config/env.js', () => {
     adminFailedPer15Min: 20,
     newDevicesPerIpHour: 60,
   });
+  const DEFAULT_MODERATION = Object.freeze({
+    autoHideFlagThreshold: 3,
+  });
   return {
     DEFAULT_RATE_LIMITS,
+    DEFAULT_MODERATION,
     env: {
       nodeEnv: 'test',
       port: 4000,
@@ -22,6 +26,7 @@ vi.mock('../src/config/env.js', () => {
       adminKey: 'super-secret-admin-key-for-testing-1234',
       trustProxy: false,
       rateLimits: DEFAULT_RATE_LIMITS,
+      moderation: DEFAULT_MODERATION,
     },
     parseTrustProxy: () => false,
   };
@@ -66,9 +71,16 @@ describe('Group D: Moderation WebSocket broadcast', () => {
     });
 
     // Hide report
-    pool.query.mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ id: 55, stop_id: 24, is_hidden: true, hidden_reason: 'spam' }],
+    pool.connect.mockResolvedValueOnce({
+      query: vi.fn()
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: 55, stop_id: 24, is_hidden: true, hidden_reason: 'spam' }],
+        }) // UPDATE
+        .mockResolvedValueOnce({ rowCount: 1 }) // INSERT moderation_log
+        .mockResolvedValueOnce({}), // COMMIT
+      release: vi.fn(),
     });
     const rHide = await request(app)
       .patch('/api/reports/55/hide')
@@ -83,9 +95,16 @@ describe('Group D: Moderation WebSocket broadcast', () => {
     broadcastReportRemoved.mockClear();
 
     // Unhide report (should NOT broadcast report_removed)
-    pool.query.mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ id: 55, stop_id: 24, is_hidden: false, hidden_reason: null }],
+    pool.connect.mockResolvedValueOnce({
+      query: vi.fn()
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: 55, stop_id: 24, is_hidden: false, hidden_reason: null }],
+        }) // UPDATE
+        .mockResolvedValueOnce({ rowCount: 1 }) // INSERT moderation_log
+        .mockResolvedValueOnce({}), // COMMIT
+      release: vi.fn(),
     });
     const rUnhide = await request(app)
       .patch('/api/reports/55/hide')
@@ -95,9 +114,16 @@ describe('Group D: Moderation WebSocket broadcast', () => {
     expect(broadcastReportRemoved).not.toHaveBeenCalled();
 
     // Delete report
-    pool.query.mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ id: 56, stop_id: 24 }],
+    pool.connect.mockResolvedValueOnce({
+      query: vi.fn()
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: 56, stop_id: 24 }],
+        }) // DELETE
+        .mockResolvedValueOnce({ rowCount: 1 }) // INSERT moderation_log
+        .mockResolvedValueOnce({}), // COMMIT
+      release: vi.fn(),
     });
     const rDel = await request(app)
       .delete('/api/reports/56')

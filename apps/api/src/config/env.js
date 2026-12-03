@@ -24,6 +24,10 @@ export const DEFAULT_CLEANUP = Object.freeze({
   deviceRetentionDays: 90,
 });
 
+export const DEFAULT_MODERATION = Object.freeze({
+  autoHideFlagThreshold: 3,
+});
+
 export function parseTrustProxy(raw) {
   if (raw === undefined || raw === null) return false;
   const trimmed = String(raw).trim();
@@ -149,6 +153,15 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
+  const moderation = Object.freeze({
+    autoHideFlagThreshold: parsePositiveIntEnv(
+      source.AUTO_HIDE_FLAG_THRESHOLD,
+      DEFAULT_MODERATION.autoHideFlagThreshold,
+      'AUTO_HIDE_FLAG_THRESHOLD',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
+
   return Object.freeze({
     nodeEnv,
     port,
@@ -158,6 +171,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     trustProxy: parseTrustProxy(source.TRUST_PROXY),
     rateLimits,
     cleanup,
+    moderation,
   });
 }
 
