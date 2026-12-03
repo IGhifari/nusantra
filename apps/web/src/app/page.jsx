@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StopAutocomplete from '../components/StopAutocomplete';
 import RouteTimeline from '../components/RouteTimeline';
 import OfflineBanner from '../components/OfflineBanner';
@@ -11,8 +11,8 @@ import { getStatusMeta } from '../lib/statusStyles';
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-slate-100 text-sm text-slate-500 dark:bg-slate-900">
-      Memuat peta OpenStreetMap...
+    <div className="flex h-full w-full items-center justify-center bg-[#ececec] text-sm text-zinc-500">
+      Memuat peta Jabodetabek...
     </div>
   ),
 });
@@ -20,12 +20,80 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
 
+function formatRupiah(amount) {
+  return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
+}
+
+function getShortModeBadge(mode) {
+  if (mode === 'krl') return 'KRL';
+  if (mode === 'mrt') return 'MRT';
+  if (mode === 'lrt') return 'LRT';
+  return 'TJ';
+}
+
+function getStopLineLabel(stop) {
+  if (stop.mode === 'mrt') {
+    return 'MRT Jakarta (Utara–Selatan)';
+  }
+  if (stop.mode === 'lrt') {
+    if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jakarta';
+    }
+    if (stop.metadata?.line === 'bekasi' || /^BK\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jabodebek (Bekasi Line)';
+    }
+    if (stop.metadata?.line === 'cibubur' || /^CB\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jabodebek (Cibubur Line)';
+    }
+    return 'LRT Jabodebek (Cibubur & Bekasi)';
+  }
+  if (stop.mode === 'krl') {
+    if (stop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop.code || ''))) {
+      return 'KA Bandara Soekarno-Hatta';
+    }
+    if (stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Tanjung Priok Line';
+    }
+    if (stop.code === 'B01') return 'KRL Bogor & Tanjung Priok';
+    if (stop.code === 'C07') return 'KRL Cikarang & Tanjung Priok';
+    if (stop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Tangerang Line';
+    }
+    if (stop.code === 'C09') return 'KRL Cikarang, Tangerang & KA Bandara';
+    if (stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Rangkasbitung Line';
+    }
+    if (stop.code === 'C10') return 'KRL Cikarang & Rangkasbitung';
+    if (stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Cikarang Line';
+    }
+    if (stop.code === 'B09') return 'KRL Bogor, Cikarang & KA Bandara';
+    if (stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))) {
+      return 'KRL Bogor Line (Cabang Nambo)';
+    }
+    return 'KRL Bogor Line';
+  }
+  return 'TransJakarta';
+}
+
+function formatLegModeName(leg) {
+  if (leg.mode === 'krl') return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
+  if (leg.mode === 'mrt') return 'MRT Jakarta';
+  if (leg.mode === 'lrt') {
+    if (leg.route_code === 'CB') return 'LRT Cibubur';
+    if (leg.route_code === 'BK') return 'LRT Bekasi';
+    if (leg.route_code === 'LJ') return 'LRT Jakarta';
+    return `LRT ${leg.route_code || ''}`.trim();
+  }
+  return `TJ ${leg.route_code}`;
+}
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
-  const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'transjakarta'
+  const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'mrt' | 'lrt' | 'transjakarta'
   const [onlyReported, setOnlyReported] = useState(false);
   const [selectedStop, setSelectedStop] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
@@ -40,6 +108,8 @@ export default function HomePage() {
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
   const [planError, setPlanError] = useState('');
   const [planning, setPlanning] = useState(false);
+
+  const searchInputRef = useRef(null);
 
   // Load full stop list once for autocomplete & presets
   useEffect(() => {
@@ -64,7 +134,7 @@ export default function HomePage() {
 
   const fetchFilteredStops = useCallback(
     async (signal) => {
-      const params = new URLSearchParams({ limit: '200' });
+      const params = new URLSearchParams({ limit: '1000' });
       if (query.trim()) params.set('q', query.trim());
       if (modeFilter !== 'all') params.set('mode', modeFilter);
       if (onlyReported) params.set('has_reports', 'true');
@@ -78,7 +148,7 @@ export default function HomePage() {
         setStops(list);
         setStatus(
           fromCache
-            ? `${list.length} perhentian tersimpan (offline, tanpa status langsung)`
+            ? `${list.length} perhentian tersimpan (offline)`
             : `${data.count ?? 0} perhentian ditemukan`
         );
       } catch (err) {
@@ -161,20 +231,68 @@ export default function HomePage() {
     [allStops]
   );
 
+  const krlCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'krl').length,
+    [allStops]
+  );
+
+  const mrtCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'mrt').length,
+    [allStops]
+  );
+
+  const lrtCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'lrt').length,
+    [allStops]
+  );
+
+  const tjCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'transjakarta').length,
+    [allStops]
+  );
+
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
     const findTj = (kw) =>
       allStops.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw));
     const items = [
-      { label: 'Bogor → Bundaran HI', from: byCode.get('B26'), to: findTj('bundaran hi') },
-      { label: 'Depok → Blok M', from: byCode.get('B21'), to: findTj('blok m') },
-      { label: 'Cawang → Monas', from: byCode.get('B11'), to: findTj('monumen nasional') },
-      { label: 'Jakarta Kota → Bogor', from: byCode.get('B01'), to: byCode.get('B26') },
+      {
+        label: 'Bogor → Bundaran HI',
+        sub: 'KRL Bogor Line + MRT / TransJakarta',
+        badge: 'POPULER',
+        badgeClass: 'bg-[#c8f53b] text-zinc-900',
+        from: byCode.get('B26'),
+        to: byCode.get('M13') || findTj('bundaran hi'),
+      },
+      {
+        label: 'Lebak Bulus → Bundaran HI',
+        sub: 'MRT Jakarta (Utara–Selatan)',
+        badge: 'MRT LANGSUNG',
+        badgeClass: 'bg-[#0D9488]/15 text-[#0F766E]',
+        from: byCode.get('M01'),
+        to: byCode.get('M13'),
+      },
+      {
+        label: 'Jatimulya → Dukuh Atas',
+        sub: 'LRT Jabodebek Bekasi Line',
+        badge: 'LRT LANGSUNG',
+        badgeClass: 'bg-[#7C3AED]/15 text-[#6D28D9]',
+        from: byCode.get('BK14'),
+        to: byCode.get('JB01'),
+      },
+      {
+        label: 'Pegangsaan Dua → Manggarai',
+        sub: 'LRT Jakarta (Fase 1A + 1B)',
+        badge: 'LRT JAKARTA',
+        badgeClass: 'bg-[#D97706]/15 text-[#B45309]',
+        from: byCode.get('LJ01'),
+        to: byCode.get('LJ11'),
+      },
     ];
     return items.filter((p) => p.from && p.to);
   }, [allStops]);
 
-  async function executePlan(srcId, dstId) {
+  const executePlan = useCallback(async (srcId, dstId) => {
     setPlanError('');
     setPlanResult(null);
     if (!srcId || !dstId) {
@@ -202,7 +320,7 @@ export default function HomePage() {
     } finally {
       setPlanning(false);
     }
-  }
+  }, []);
 
   function handlePlanSubmit(e) {
     e.preventDefault();
@@ -214,12 +332,13 @@ export default function HomePage() {
     setToId(fromId);
   }
 
-  function handleNearby() {
+  const handleNearby = useCallback(() => {
     if (!navigator.geolocation) {
       setStatus('Browser tidak mendukung geolocation.');
       return;
     }
     setActiveTab('explore');
+    setOnlyReported(false);
     setStatus('Mencari stasiun/halte terdekat...');
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -237,132 +356,317 @@ export default function HomePage() {
       },
       () => setStatus('Izin lokasi ditolak.')
     );
-  }
+  }, []);
+
+  const handleOpenSearch = useCallback(() => {
+    setActiveTab('explore');
+    setOnlyReported(false);
+    setTimeout(() => searchInputRef.current?.focus(), 60);
+  }, []);
 
   const activeRoute = planResult?.routes?.[selectedRouteIdx] || null;
+  const activeRouteModes = useMemo(() => {
+    if (!activeRoute?.legs) return '';
+    const rides = activeRoute.legs.filter((l) => l.type === 'ride');
+    return rides.map(formatLegModeName).join(' → ');
+  }, [activeRoute]);
+
+  const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
 
   return (
-    <div className="flex min-h-screen flex-col lg:h-screen lg:flex-row lg:overflow-hidden">
-      {/* Left Sidebar (Desktop) / Bottom Content (Mobile) */}
-      <aside className="order-2 flex w-full flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:order-1 lg:h-full lg:w-[430px] lg:shrink-0 lg:border-r lg:border-t-0">
-        {/* Brand Header */}
-        <OfflineBanner isStaleData={isStaleCache} />
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F3864] text-xs font-extrabold tracking-tight text-white shadow-sm">
-              TC
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white">
-                  Transit Companion
-                </h1>
-                {wsLive && (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                    title="Pembaruan laporan live aktif"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                KRL Bogor Line &amp; TransJakarta
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/admin"
-            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-900"
+    <div className="relative flex min-h-screen w-full flex-col bg-[#ececec] lg:h-screen lg:overflow-hidden">
+      {/* Full-bleed monochrome interactive map canvas */}
+      <div className="relative h-[46vh] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
+        <TransitMap
+          stops={stops}
+          selectedStop={selectedStop}
+          activeRoute={activeRoute}
+          userLocation={userLocation}
+          onSelectStop={setSelectedStop}
+          onNearby={handleNearby}
+          onOpenSearch={handleOpenSearch}
+        />
+      </div>
+
+      {/* Floating slim left icon rail (desktop) */}
+      <nav
+        aria-label="Navigasi utama"
+        className="pointer-events-auto fixed bottom-4 left-4 top-4 z-[450] hidden w-[60px] flex-col items-center justify-between rounded-2xl border border-zinc-200/80 bg-white py-3.5 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.12),0_2px_8px_-2px_rgba(0,0,0,0.05)] lg:flex"
+      >
+        {/* Brand mark */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('route');
+            setOnlyReported(false);
+          }}
+          title="Transit Companion"
+          className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-zinc-900 bg-white text-[11px] font-extrabold tracking-tight text-zinc-900 transition hover:bg-zinc-900 hover:text-white"
+        >
+          TC
+        </button>
+
+        {/* Center nav icons */}
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('route');
+              setOnlyReported(false);
+            }}
+            title="Perencana Rute"
+            aria-label="Perencana Rute"
+            aria-pressed={activeTab === 'route'}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              activeTab === 'route'
+                ? 'bg-zinc-900 text-white shadow-sm'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+            }`}
           >
-            Admin
-          </Link>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="6" cy="19" r="3" />
+              <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+              <circle cx="18" cy="5" r="3" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('explore');
+              setOnlyReported(false);
+            }}
+            title="Stasiun & Halte"
+            aria-label="Stasiun & Halte"
+            aria-pressed={activeTab === 'explore' && !onlyReported}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              activeTab === 'explore' && !onlyReported
+                ? 'bg-zinc-900 text-white shadow-sm'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+            }`}
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('explore');
+              setOnlyReported(true);
+            }}
+            title={`Laporan Live (${reportedCount})`}
+            aria-label={`Laporan Live, ${reportedCount} titik aktif`}
+            aria-pressed={activeTab === 'explore' && onlyReported}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              activeTab === 'explore' && onlyReported
+                ? 'bg-zinc-900 text-white shadow-sm'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+            }`}
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+              <path d="M12 8v4l2.5 2.5" />
+            </svg>
+            {reportedCount > 0 && (
+              <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#c8f53b] ring-2 ring-white" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNearby}
+            title="Halte Terdekat"
+            aria-label="Cari Halte Terdekat"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="3 11 22 2 13 21 11 13 3 11" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Bottom Admin link */}
+        <Link
+          href="/admin"
+          title="Panel Moderasi Admin"
+          aria-label="Panel Moderasi Admin"
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+        >
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </Link>
+      </nav>
+
+      {/* Floating main drawer card (left on desktop, bottom panel on mobile) */}
+      <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden bg-white lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-2xl lg:border lg:border-zinc-200/80 lg:shadow-[0_12px_36px_-10px_rgba(0,0,0,0.12),0_2px_8px_-2px_rgba(0,0,0,0.05)]">
+        <OfflineBanner isStaleData={isStaleCache} />
+
+        {/* Drawer Header */}
+        <header className="flex items-center justify-between px-5 pb-3 pt-4">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[18px] font-bold tracking-tight text-zinc-900">
+              {activeTab === 'route' ? 'Perjalanan' : 'Stasiun & Halte'}
+            </h1>
+            {wsLive && (
+              <span
+                role="status"
+                aria-atomic="true"
+                className="inline-flex items-center gap-1 rounded-full bg-[#c8f53b] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-zinc-900"
+                title="Pembaruan laporan live aktif"
+              >
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-900" />
+                LIVE
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {planResult && activeTab === 'route' && (
+              <button
+                type="button"
+                onClick={() => setPlanResult(null)}
+                title="Reset rute"
+                className="min-h-[36px] rounded-full border border-zinc-200 px-3 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900"
+              >
+                Reset
+              </button>
+            )}
+            <Link
+              href="/admin"
+              title="Moderasi Admin"
+              aria-label="Moderasi Admin"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900 lg:hidden"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="5" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="19" r="1.5" fill="currentColor" />
+              </svg>
+            </Link>
+          </div>
         </header>
 
-        {/* Segmented Navigation Tabs */}
-        <div className="border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
-          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+        {/* Pill segmented tabs */}
+        <div className="px-5 pb-3.5">
+          <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-full bg-[#f4f4f5] p-1">
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'route'}
               onClick={() => setActiveTab('route')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-full text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'route'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-zinc-900 text-white shadow-sm'
+                  : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              Perencana Rute
+              Rute
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'explore'}
               onClick={() => setActiveTab('explore')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-full text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'explore'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-zinc-900 text-white shadow-sm'
+                  : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              Stasiun &amp; Halte ({allStops.length})
+              Halte ({allStops.length})
             </button>
           </div>
         </div>
 
-        {/* Scrollable Panel Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4">
+        {/* Scrollable Drawer Body */}
+        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {activeTab === 'route' ? (
-            <div className="space-y-4">
-              <form onSubmit={handlePlanSubmit} className="space-y-2.5">
+            <div className="space-y-3.5">
+              {/* Origin & Destination Form */}
+              <form onSubmit={handlePlanSubmit} className="space-y-2">
                 <div className="relative space-y-2">
                   <StopAutocomplete
-                    label="Asal"
+                    label="Stasiun atau halte asal"
                     placeholder="Pilih stasiun/halte asal..."
                     stops={allStops}
                     valueId={fromId}
                     onSelect={setFromId}
-                    dotColor="bg-emerald-500"
+                    markerVariant="solid"
                   />
                   <StopAutocomplete
-                    label="Tujuan"
+                    label="Stasiun atau halte tujuan"
                     placeholder="Pilih stasiun/halte tujuan..."
                     stops={allStops}
                     valueId={toId}
                     onSelect={setToId}
-                    dotColor="bg-rose-600"
+                    markerVariant="ring"
                   />
                   <button
                     type="button"
                     onClick={handleSwap}
                     title="Tukar asal dan tujuan"
-                    className="absolute right-12 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                    aria-label="Tukar asal dan tujuan"
+                    className="absolute right-11 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-sm transition-colors hover:border-zinc-900 hover:text-zinc-900 lg:h-8 lg:w-8"
                   >
-                    ⇅
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M7 16V4m0 0-3 3m3-3 3 3" />
+                      <path d="M17 8v12m0 0 3-3m-3 3-3-3" />
+                    </svg>
                   </button>
                 </div>
 
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={planning}
-                    className="min-h-[44px] flex-1 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
-                  >
-                    {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
-                  </button>
-                  {planResult && (
-                    <button
-                      type="button"
-                      onClick={() => setPlanResult(null)}
-                      className="min-h-[44px] rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
+                <button
+                  type="submit"
+                  disabled={planning}
+                  className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
+                </button>
               </form>
 
-              {presets.length > 0 && (
-                <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-slate-400">Rute populer:</div>
-                  <div className="flex flex-wrap gap-1.5">
+              {planError && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                  {planError}
+                </div>
+              )}
+
+              {/* Route results list */}
+              {planResult ? (
+                <div className="space-y-2.5">
+                  {planResult.routes.length === 0 ? (
+                    <div className="rounded-xl bg-[#f6f6f7] p-4 text-center text-xs text-zinc-600">
+                      Tidak ditemukan rute yang menghubungkan dua titik ini.
+                    </div>
+                  ) : (
+                    planResult.routes.map((route, idx) => (
+                      <RouteTimeline
+                        key={idx}
+                        route={route}
+                        index={idx}
+                        origin={planResult.origin}
+                        destination={planResult.destination}
+                        isSelected={idx === selectedRouteIdx}
+                        onSelect={() => setSelectedRouteIdx(idx)}
+                      />
+                    ))
+                  )}
+                  <p className="pt-1 text-[11px] leading-relaxed text-zinc-500">
+                    {planResult.assumptions}
+                  </p>
+                </div>
+              ) : (
+                /* Popular routes styled as clean reference list cards before first search */
+                presets.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      Rute populer
+                    </div>
                     {presets.map((p) => (
                       <button
                         key={p.label}
@@ -372,42 +676,23 @@ export default function HomePage() {
                           setToId(String(p.to.id));
                           executePlan(String(p.from.id), String(p.to.id));
                         }}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                        className="flex min-h-[44px] w-full items-start justify-between gap-2 rounded-xl bg-[#f6f6f7] px-3.5 py-3 text-left transition-colors hover:bg-zinc-200/70"
                       >
-                        {p.label}
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold tracking-tight text-zinc-900">
+                            {p.label}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-zinc-600">{p.sub}</div>
+                        </div>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${p.badgeClass}`}
+                        >
+                          {p.badge}
+                        </span>
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {planError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-                  {planError}
-                </div>
-              )}
-
-              {planResult && (
-                <div className="space-y-3">
-                  {planResult.routes.length === 0 ? (
-                    <p className="text-sm text-slate-500">
-                      Tidak ditemukan rute yang menghubungkan dua titik ini.
-                    </p>
-                  ) : (
-                    planResult.routes.map((route, idx) => (
-                      <RouteTimeline
-                        key={idx}
-                        route={route}
-                        index={idx}
-                        isSelected={idx === selectedRouteIdx}
-                        onSelect={() => setSelectedRouteIdx(idx)}
-                      />
-                    ))
-                  )}
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    {planResult.assumptions}
-                  </p>
-                </div>
+                )
               )}
             </div>
           ) : (
@@ -415,39 +700,44 @@ export default function HomePage() {
             <div className="space-y-3">
               <div className="flex gap-2">
                 <input
+                  ref={searchInputRef}
                   type="search"
+                  aria-label="Cari stasiun atau halte"
                   value={query}
                   onChange={(e) => {
                     setSelectedStop(null);
                     setQuery(e.target.value);
                   }}
                   placeholder="Cari stasiun atau halte..."
-                  className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-900"
+                  className="min-h-[44px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-[13.5px] text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-zinc-900 focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={handleNearby}
-                  className="min-h-[44px] rounded-xl bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800"
+                  className="min-h-[44px] rounded-xl bg-zinc-900 px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-zinc-800"
                 >
                   Terdekat
                 </button>
               </div>
 
-              {/* Mode + Live Report filter pills */}
-              <div className="flex flex-wrap gap-1.5">
+              {/* Filter pills */}
+              <div role="group" aria-label="Filter moda dan laporan" className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'all', label: 'Semua' },
                   { id: 'krl', label: 'KRL' },
+                  { id: 'mrt', label: 'MRT' },
+                  { id: 'lrt', label: 'LRT' },
                   { id: 'transjakarta', label: 'TransJakarta' },
                 ].map((m) => (
                   <button
                     key={m.id}
                     type="button"
+                    aria-pressed={modeFilter === m.id}
                     onClick={() => setModeFilter(m.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    className={`min-h-[36px] rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                       modeFilter === m.id
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-400'
+                        ? 'bg-zinc-900 text-white'
+                        : 'bg-[#f4f4f5] text-zinc-700 hover:bg-zinc-200/80'
                     }`}
                   >
                     {m.label}
@@ -455,79 +745,80 @@ export default function HomePage() {
                 ))}
                 <button
                   type="button"
+                  aria-pressed={onlyReported}
                   onClick={() => setOnlyReported((v) => !v)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  className={`min-h-[36px] rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                     onlyReported
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300'
+                      ? 'bg-[#c8f53b] text-zinc-900'
+                      : 'bg-[#f4f4f5] text-zinc-700 hover:bg-zinc-200/80'
                   }`}
                 >
-                  Ada Laporan ({reportedCount})
+                  Laporan ({reportedCount})
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500">{status}</p>
+              <p role="status" aria-live="polite" className="text-[11.5px] text-zinc-500">
+                {status}
+              </p>
 
               <ul className="space-y-2">
                 {stops.map((stop) => {
                   const isSelected = selectedStop?.id === stop.id;
-                  const isKrl = stop.mode === 'krl';
                   const statusMeta = getStatusMeta(stop.live_status);
 
                   return (
                     <li
                       key={stop.id}
-                      className={`flex items-center justify-between rounded-xl border p-3 transition ${
+                      className={`transition-colors ${
                         isSelected
-                          ? 'border-red-600 bg-red-50/70 dark:border-red-500 dark:bg-red-950/30'
-                          : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
+                          ? 'rounded-2xl border-[1.5px] border-zinc-900 bg-white p-3.5 shadow-[0_6px_20px_-10px_rgba(0,0,0,0.12)]'
+                          : 'rounded-xl bg-[#f6f6f7] hover:bg-zinc-200/70'
                       }`}
                     >
                       <button
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedStop(stop)}
-                        className="min-w-0 flex-1 text-left"
+                        className={`flex min-h-[44px] w-full items-start justify-between gap-2 text-left ${
+                          isSelected ? '' : 'px-3.5 py-3'
+                        }`}
                       >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor: statusMeta
-                                ? statusMeta.hex
-                                : isKrl
-                                  ? '#D62828'
-                                  : '#0055A5',
-                            }}
-                          />
-                          <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold tracking-tight text-zinc-900">
                             {stop.name}
-                          </span>
-                          {statusMeta && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusMeta.badgeClass}`}
-                            >
-                              {statusMeta.label} ({stop.live_status.report_count})
-                            </span>
-                          )}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-zinc-600">
+                            {getStopLineLabel(stop)}
+                            {stop.code ? ` · ${stop.code}` : ''}
+                            {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
+                          </div>
                         </div>
-                        <div className="mt-0.5 pl-4 text-xs text-slate-500">
-                          {isKrl ? 'KRL' : 'TransJakarta'} {stop.code ? `· ${stop.code}` : ''}
-                          {stop.metadata?.bus_transit ? ` · ${stop.metadata.bus_transit}` : ''}
-                        </div>
-                      </button>
-                      <div className="ml-2 flex shrink-0 items-center gap-2">
-                        {typeof stop.distance_m === 'number' && (
-                          <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                            {stop.distance_m} m
-                          </span>
-                        )}
-                        <Link
-                          href={`/stops/${stop.id}`}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                            statusMeta
+                              ? statusMeta.badgeClass
+                              : 'bg-zinc-200/90 text-zinc-700'
+                          }`}
                         >
-                          Detail
-                        </Link>
-                      </div>
+                          {statusMeta ? statusMeta.label : getShortModeBadge(stop.mode)}
+                        </span>
+                      </button>
+
+                      {isSelected && (
+                        <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-2.5">
+                          <span className="text-[11.5px] text-zinc-600">
+                            {stop.live_status
+                              ? `${stop.live_status.report_count} laporan aktif`
+                              : 'Belum ada laporan terbaru'}
+                          </span>
+                          <Link
+                            href={`/stops/${stop.id}`}
+                            className="inline-flex min-h-[36px] items-center rounded-full bg-zinc-900 px-3.5 py-1 text-[11.5px] font-semibold text-white transition-colors hover:bg-zinc-800"
+                          >
+                            Detail &amp; Lapor
+                          </Link>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -535,17 +826,194 @@ export default function HomePage() {
             </div>
           )}
         </div>
-      </aside>
+      </main>
 
-      {/* Right Full-Height Interactive Map */}
-      <section className="order-1 h-[44vh] w-full lg:order-2 lg:h-full lg:flex-1">
-        <TransitMap
-          stops={stops}
-          selectedStop={selectedStop}
-          activeRoute={activeRoute}
-          userLocation={userLocation}
-          onSelectStop={setSelectedStop}
-        />
+      {/* Floating bottom-right summary card over the map (exact reference bottom card) */}
+      <section
+        aria-label="Ringkasan rute atau perhentian aktif"
+        className="pointer-events-auto fixed bottom-4 left-[468px] right-4 z-[450] hidden rounded-2xl border border-zinc-200/80 bg-white px-5 py-4 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.12),0_2px_8px_-2px_rgba(0,0,0,0.05)] lg:block"
+      >
+        {activeRoute && planResult ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h2 className="truncate text-[15px] font-bold tracking-tight text-zinc-900">
+                  {planResult.origin?.name} &rarr; {planResult.destination?.name}
+                </h2>
+                <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white">
+                  ~{activeRoute.total_est_minutes} MNT
+                </span>
+                {activeRoute.fare_estimated && (
+                  <span className="shrink-0 rounded-full bg-[#e9d5ff] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-purple-950">
+                    TARIF PERKIRAAN
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {planResult.origin?.id && (
+                  <Link
+                    href={`/stops/${planResult.origin.id}`}
+                    className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-900 transition hover:border-zinc-900"
+                  >
+                    Lapor Kondisi
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-zinc-500">Asal</div>
+                <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
+                  {planResult.origin?.name}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-zinc-500">Tujuan</div>
+                <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
+                  {planResult.destination?.name}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-zinc-500">Rangkaian Moda</div>
+                <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
+                  {activeRouteModes}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Jarak</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {activeRoute.total_distance_km} km
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Estimasi Tarif</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {formatRupiah(activeRoute.total_est_fare_idr)}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : selectedStop ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h2 className="truncate text-[15px] font-bold tracking-tight text-zinc-900">
+                  {selectedStop.name}
+                </h2>
+                <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white">
+                  {selectedStop.mode === 'transjakarta' ? 'TRANSJAKARTA' : selectedStop.mode.toUpperCase()}
+                </span>
+                {selectedStopMeta && (
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider ${selectedStopMeta.badgeClass}`}
+                  >
+                    {selectedStopMeta.label}
+                  </span>
+                )}
+              </div>
+              <Link
+                href={`/stops/${selectedStop.id}`}
+                className="shrink-0 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-900 transition hover:border-zinc-900"
+              >
+                Detail &amp; Lapor
+              </Link>
+            </div>
+
+            <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Kode</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {selectedStop.code || '-'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Moda</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {getStopLineLabel(selectedStop)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Status Live</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {selectedStopMeta ? selectedStopMeta.label : 'Normal'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Laporan Aktif</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {selectedStop.live_status?.report_count || 0} laporan
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Koordinat</div>
+                <div className="mt-0.5 truncate text-[12px] font-semibold text-zinc-900">
+                  {Number(selectedStop.latitude).toFixed(4)}, {Number(selectedStop.longitude).toFixed(4)}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h2 className="truncate text-[15px] font-bold tracking-tight text-zinc-900">
+                  Jaringan Transit Jabodetabek
+                </h2>
+                <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white">
+                  {wsLive ? 'LIVE FEED' : 'SIAP'}
+                </span>
+              </div>
+              {presets[0] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('route');
+                    setFromId(String(presets[0].from.id));
+                    setToId(String(presets[0].to.id));
+                    executePlan(String(presets[0].from.id), String(presets[0].to.id));
+                  }}
+                  className="shrink-0 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-900 transition hover:border-zinc-900"
+                >
+                  Coba Rute Populer
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Stasiun KRL</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {krlCount} stasiun
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">MRT &amp; LRT</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {mrtCount} MRT · {lrtCount} LRT
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Halte TransJakarta</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {tjCount} halte
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Titik Dilaporkan</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {reportedCount} titik aktif
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-zinc-500">Status Feed</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {wsLive ? 'WebSocket Aktif' : 'Polling'}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

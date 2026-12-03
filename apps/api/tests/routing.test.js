@@ -89,4 +89,173 @@ describe('Group F: MinHeap & routing network cache', () => {
     await planRoutes(1, 2);
     expect(pool.query).toHaveBeenCalledTimes(15);
   });
+
+  it('integrates KRL distance fare across two KRL lines without double base fare, increments transfer_count, and flags fare_estimated for PostGIS distances', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'B26', name: 'Bogor', mode: 'krl', latitude: -6.59, longitude: 106.79, metadata: {} },
+          { id: 2, code: 'B09', name: 'Manggarai', mode: 'krl', latitude: -6.21, longitude: 106.85, metadata: {} },
+          { id: 3, code: 'C21', name: 'Bekasi', mode: 'krl', latitude: -6.24, longitude: 107.0, metadata: { distance_source: 'postgis_estimated' } },
+          { id: 4, code: 'B10', name: 'Tebet', mode: 'krl', latitude: -6.22, longitude: 106.86, metadata: {} },
+          { id: 5, code: 'C12', name: 'Sudirman', mode: 'krl', latitude: -6.20, longitude: 106.82, metadata: { distance_source: 'postgis_estimated' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, code: 'B', name: 'Bogor Line', mode: 'krl', color_hex: '#D62828', avg_headway_minutes: 10, avg_stop_minutes: 3 },
+          { id: 20, code: 'C', name: 'Cikarang Line', mode: 'krl', color_hex: '#0084D6', avg_headway_minutes: 15, avg_stop_minutes: 3 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 4, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 41.8, est_minutes_from_prev: 45 },
+          { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 2.6, est_minutes_from_prev: 3 },
+          { route_id: 20, stop_id: 2, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 17.0, est_minutes_from_prev: 24 },
+          { route_id: 20, stop_id: 2, direction_id: 1, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 5, direction_id: 1, stop_sequence: 2, distance_from_prev_km: 3.0, est_minutes_from_prev: 3 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Long transfer: 44.4 km + 17.0 km = 61.4 km -> Rp7.000 (not Rp5.000 + Rp3.000 = Rp8.000)
+    const longRes = await planRoutes(1, 3);
+    const longRoute = longRes.routes[0];
+    expect(longRoute.legs).toHaveLength(2);
+    expect(longRoute.transfer_count).toBe(1);
+    expect(longRoute.total_est_fare_idr).toBe(7000);
+    expect(longRoute.legs[0].est_fare_idr).toBe(5000);
+    expect(longRoute.legs[1].est_fare_idr).toBe(2000);
+    expect(longRoute.fare_estimated).toBe(true);
+
+    // Short transfer: 2.6 km + 3.0 km = 5.6 km -> Rp3.000 (not Rp6.000)
+    const shortRes = await planRoutes(4, 5);
+    const shortRoute = shortRes.routes[0];
+    expect(shortRoute.legs).toHaveLength(2);
+    expect(shortRoute.transfer_count).toBe(1);
+    expect(shortRoute.total_est_fare_idr).toBe(3000);
+    expect(shortRoute.legs[0].est_fare_idr).toBe(3000);
+    expect(shortRoute.legs[1].est_fare_idr).toBe(0);
+    expect(shortRoute.fare_estimated).toBe(true);
+
+    // Pure Bogor Line leg (no PostGIS-estimated stops): fare_estimated stays false
+    const bogorOnly = await planRoutes(1, 2);
+    expect(bogorOnly.routes[0].fare_estimated).toBe(false);
+    expect(bogorOnly.routes[0].transfer_count).toBe(0);
+    expect(bogorOnly.routes[0].total_est_fare_idr).toBe(5000);
+  });
+
+  it('charges KA Bandara Soekarno-Hatta (route code A) separately from KRL-REG distance integration', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'B26', name: 'Bogor', mode: 'krl', latitude: -6.59, longitude: 106.79, metadata: {} },
+          { id: 2, code: 'B09', name: 'Manggarai', mode: 'krl', latitude: -6.21, longitude: 106.85, metadata: {} },
+          { id: 3, code: 'T09', name: 'Batu Ceper', mode: 'krl', latitude: -6.17, longitude: 106.66, metadata: {} },
+          { id: 4, code: 'A05', name: 'Bandara Soekarno-Hatta', mode: 'krl', latitude: -6.13, longitude: 106.65, metadata: { distance_source: 'postgis_estimated' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, code: 'B', name: 'Bogor Line', mode: 'krl', color_hex: '#D62828', avg_headway_minutes: 10, avg_stop_minutes: 3 },
+          { id: 30, code: 'A', name: 'KA Bandara Soekarno-Hatta', mode: 'krl', color_hex: '#2D2A70', avg_headway_minutes: 30, avg_stop_minutes: 9 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 44.4, est_minutes_from_prev: 48 },
+          { route_id: 30, stop_id: 2, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 30, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 24.2, est_minutes_from_prev: 37 },
+          { route_id: 30, stop_id: 4, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 5.1, est_minutes_from_prev: 11 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Bogor -> SHIA: KRL B Rp5.000 + KA Bandara A Rp70.000 = Rp75.000 (not merged into KRL-REG)
+    const bogorToAir = await planRoutes(1, 4);
+    const best = bogorToAir.routes[0];
+    expect(best.legs.map((l) => l.route_code)).toEqual(['B', 'A']);
+    expect(best.legs[0].est_fare_idr).toBe(5000);
+    expect(best.legs[1].est_fare_idr).toBe(70000);
+    expect(best.total_est_fare_idr).toBe(75000);
+    expect(best.transfer_count).toBe(1);
+    expect(best.fare_estimated).toBe(true);
+
+    // Batu Ceper -> SHIA: partial airport fare Rp35.000
+    const bprToAir = await planRoutes(3, 4);
+    expect(bprToAir.routes[0].total_est_fare_idr).toBe(35000);
+    expect(bprToAir.routes[0].fare_estimated).toBe(true);
+  });
+
+  it('integrates LRT Jabodebek Cibubur + Bekasi at Cawang while charging MRT separately', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'M01', name: 'Lebak Bulus Grab', mode: 'mrt', latitude: -6.289, longitude: 106.775, metadata: {} },
+          { id: 2, code: 'M12', name: 'Dukuh Atas BNI', mode: 'mrt', latitude: -6.201, longitude: 106.823, metadata: {} },
+          { id: 3, code: 'JB01', name: 'LRT Dukuh Atas', mode: 'lrt', latitude: -6.205, longitude: 106.826, metadata: { operator: 'lrt_jabodebek', distance_source: 'postgis_estimated' } },
+          { id: 4, code: 'JB08', name: 'LRT Cawang', mode: 'lrt', latitude: -6.246, longitude: 106.872, metadata: { operator: 'lrt_jabodebek', distance_source: 'postgis_estimated' } },
+          { id: 5, code: 'CB12', name: 'LRT Harjamukti', mode: 'lrt', latitude: -6.374, longitude: 106.896, metadata: { operator: 'lrt_jabodebek', distance_source: 'postgis_estimated' } },
+          { id: 6, code: 'BK14', name: 'LRT Jatimulya', mode: 'lrt', latitude: -6.264, longitude: 107.021, metadata: { operator: 'lrt_jabodebek', distance_source: 'postgis_estimated' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, code: 'M', name: 'MRT Jakarta', mode: 'mrt', color_hex: '#0D9488', avg_headway_minutes: 7.5, avg_stop_minutes: 2.5 },
+          { id: 20, code: 'CB', name: 'LRT Cibubur', mode: 'lrt', color_hex: '#EA580C', avg_headway_minutes: 10, avg_stop_minutes: 3.5 },
+          { id: 21, code: 'BK', name: 'LRT Bekasi', mode: 'lrt', color_hex: '#7C3AED', avg_headway_minutes: 10, avg_stop_minutes: 3.3 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 13.3, est_minutes_from_prev: 27.5 },
+          { route_id: 20, stop_id: 5, direction_id: 1, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 4, direction_id: 1, stop_sequence: 2, distance_from_prev_km: 14.3, est_minutes_from_prev: 21 },
+          { route_id: 21, stop_id: 3, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 21, stop_id: 4, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 8.3, est_minutes_from_prev: 18 },
+          { route_id: 21, stop_id: 6, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 16.9, est_minutes_from_prev: 25 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { from_stop_id: 2, to_stop_id: 3, walk_distance_m: 535, walk_minutes: 7.0, is_bidirectional: true, notes: 'JPM Dukuh Atas' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'MRT-REG', mode: 'mrt', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 1, step_fare_idr: 1000, step_distance_km: 1.2, max_fare_idr: 14000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'LRT-JB-PEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 20000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'LRT-JB-OFFPEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 10000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Harjamukti -> Jatimulya via Cawang: single integrated LRT Jabodebek fare (capped at 10000 off-peak or 20000 peak, never double-charged)
+    const cibToBks = await planRoutes(5, 6);
+    const lrtBest = cibToBks.routes[0];
+    expect(lrtBest.legs.map((l) => l.route_code)).toEqual(['CB', 'BK']);
+    expect(lrtBest.transfer_count).toBe(1);
+    expect([10000, 20000]).toContain(lrtBest.total_est_fare_idr);
+    expect(lrtBest.fare_estimated).toBe(true);
+
+    // Lebak Bulus (M01) -> Dukuh Atas BNI (M12) -> LRT Jatimulya: MRT Rp14.000 + separate LRT fare
+    const mrtToLrt = await planRoutes(1, 6);
+    const multi = mrtToLrt.routes[0];
+    expect(multi.legs.filter((l) => l.type === 'ride').map((l) => l.route_code)).toEqual(['M', 'BK']);
+    expect(multi.legs[0].est_fare_idr).toBe(14000);
+    expect([24000, 34000]).toContain(multi.total_est_fare_idr);
+  });
 });

@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { VALID_MODES } from '@transit/shared';
 
 const LIVE_STATUS_CTE = `
   WITH stop_live AS (
@@ -35,7 +36,7 @@ export async function listStops({ q, mode, hasReports, limit }) {
   const params = [];
   const where = ['s.is_active = TRUE'];
 
-  if (mode === 'krl' || mode === 'transjakarta') {
+  if (VALID_MODES.has(mode)) {
     params.push(mode);
     where.push(`s.mode = $${params.length}`);
   }

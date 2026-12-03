@@ -255,76 +255,88 @@ export default function StopDetailPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
-      <div className="mb-3 overflow-hidden rounded-lg">
+      <div className="mb-3 overflow-hidden rounded-2xl">
         <OfflineBanner message="Mode offline — laporan komunitas langsung tidak tersedia saat offline." />
       </div>
       <div className="mb-4 flex items-center justify-between">
-        <Link href="/" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-400">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-900 shadow-sm transition hover:border-zinc-900"
+        >
           &larr; Kembali ke Peta &amp; Rute
         </Link>
-        <span className="text-xs text-slate-500">
-          {wsConnected ? 'Live (WebSocket)' : 'Polling otomatis'}
+        <span
+          className={`rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wider ${
+            wsConnected ? 'bg-[#c8f53b] text-zinc-900' : 'bg-zinc-200 text-zinc-600'
+          }`}
+        >
+          {wsConnected ? 'LIVE WEBSOCKET' : 'POLLING OTOMATIS'}
         </span>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {!data && !error && <p className="text-sm text-slate-500">Memuat informasi stasiun/halte...</p>}
+      {!data && !error && <p className="text-sm text-zinc-500">Memuat informasi stasiun/halte...</p>}
 
       {data && (
         <div className="space-y-4">
           {/* Station Header + FR-13 Status Summary */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.08)]">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-red-600">
-                  {data.stop.mode} {data.stop.code ? `· ${data.stop.code}` : ''}
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="rounded-md bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    {data.stop.mode}
+                  </span>
+                  {data.stop.code && (
+                    <span className="text-xs font-semibold text-zinc-500">{data.stop.code}</span>
+                  )}
                 </div>
-                <h1 className="mt-1 text-2xl font-bold">{data.stop.name}</h1>
-                <p className="mt-1 text-xs text-slate-500">
+                <h1 className="mt-2 text-2xl font-bold tracking-tight text-zinc-900">{data.stop.name}</h1>
+                <p className="mt-1 text-xs text-zinc-500">
                   Koordinat: {Number(data.stop.latitude).toFixed(6)}, {Number(data.stop.longitude).toFixed(6)}
                 </p>
               </div>
               {data.summary && (
-                <div className="rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                <div className="rounded-full bg-[#c8f53b] px-3 py-1.5 text-xs font-bold text-zinc-900">
                   {LABELS[data.summary.dominant_severity] || data.summary.dominant_severity} ·{' '}
-                  {data.summary.recent_count} laporan dalam {data.summary.window_minutes} menit terakhir
+                  {data.summary.recent_count} laporan ({data.summary.window_minutes} mnt)
                 </div>
               )}
             </div>
             {data.stop.metadata?.bus_transit && (
-              <p className="mt-2 text-sm text-teal-700 dark:text-teal-400">
+              <p className="mt-2.5 text-xs font-medium text-zinc-700">
                 Transit bus: {data.stop.metadata.bus_transit}
               </p>
             )}
             {data.stop.metadata?.notes && (
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{data.stop.metadata.notes}</p>
+              <p className="mt-1 text-xs text-zinc-500">{data.stop.metadata.notes}</p>
             )}
           </section>
 
           {/* FR-9: Fast Community Report Form (max 3 taps, guest) */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Laporkan Kondisi Sekarang</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.08)]">
+            <h2 className="text-base font-bold tracking-tight text-zinc-900">Laporkan Kondisi Sekarang</h2>
+            <p className="mt-0.5 text-xs text-zinc-500">
               Tanpa login (tamu). Kedaluwarsa otomatis 60 menit (kepadatan) / 3 jam (gangguan). Maks 5 laporan/jam.
             </p>
 
-            <form onSubmit={handleSubmitReport} className="mt-3 space-y-3">
+            <form onSubmit={handleSubmitReport} className="mt-3.5 space-y-3">
               {/* Tap 1: Category */}
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 rounded-full bg-[#f4f4f5] p-1">
                 {(['crowding', 'disruption']).map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => handleCategoryChange(cat)}
-                    className={`min-h-[44px] flex-1 rounded-lg border text-sm font-medium transition ${
+                    className={`min-h-[40px] rounded-full text-xs font-semibold transition ${
                       category === cat
-                        ? 'border-blue-700 bg-blue-700 text-white'
-                        : 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                        ? 'bg-zinc-900 text-white shadow-sm'
+                        : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     {LABELS[cat]}
@@ -339,10 +351,10 @@ export default function StopDetailPage() {
                     key={opt.value}
                     type="button"
                     onClick={() => setSeverity(opt.value)}
-                    className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium transition sm:text-sm ${
+                    className={`min-h-[42px] rounded-xl border px-2 text-xs font-semibold transition sm:text-sm ${
                       severity === opt.value
-                        ? 'border-red-600 bg-red-600 text-white'
-                        : 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                        ? 'border-zinc-900 bg-[#c8f53b] text-zinc-900'
+                        : 'border-transparent bg-[#f6f6f7] text-zinc-700 hover:bg-zinc-200/70'
                     }`}
                   >
                     {opt.label}
@@ -358,43 +370,47 @@ export default function StopDetailPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Catatan opsional (misal: peron 2 antre panjang, maks 140 karakter)"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="min-h-[42px] w-full rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white"
                 />
-                <div className="mt-1 text-right text-xs text-slate-400">{note.length}/140</div>
+                <div className="mt-1 text-right text-xs text-zinc-400">{note.length}/140</div>
               </div>
 
               {/* Tap 3: Submit */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] w-full rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {submitting ? 'Mengirim...' : 'Kirim Laporan'}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  {submitting ? 'Mengirim...' : 'Kirim Laporan'}
+                </button>
+              </form>
 
-            {feedback && (
-              <p className="mt-2 text-xs font-medium text-blue-700 dark:text-blue-400">{feedback}</p>
-            )}
+              {feedback && (
+                <p role="status" aria-live="polite" className="mt-2.5 text-xs font-semibold text-zinc-700">
+                  {feedback}
+                </p>
+              )}
           </section>
 
           {/* Active Community Reports List (FR-10, FR-12, FR-17) */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Laporan Komunitas Aktif ({data.reports.length})</h2>
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.08)]">
+            <h2 className="text-base font-bold tracking-tight text-zinc-900">
+              Laporan Komunitas Aktif ({data.reports.length})
+            </h2>
             {data.reports.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">
+              <p className="mt-2 text-sm text-zinc-500">
                 Belum ada laporan aktif dalam jendela waktu terbaru.
               </p>
             ) : (
               <ul className="mt-3 space-y-2.5">
                 {data.reports.map((rep) => (
-                  <li key={rep.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+                  <li key={rep.id} className="rounded-xl bg-[#f6f6f7] p-3.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="font-semibold">
+                        <span className="font-semibold text-zinc-900">
                           {LABELS[rep.severity] || rep.severity}
                         </span>
-                        <span className="ml-2 text-xs text-slate-500">
+                        <span className="ml-2 text-xs text-zinc-500">
                           {LABELS[rep.category] || rep.category} · {formatTimeAgo(rep.created_at)}
                         </span>
                       </div>
@@ -403,7 +419,7 @@ export default function StopDetailPage() {
                           type="button"
                           disabled={votedIds.has(rep.id)}
                           onClick={() => handleUpvote(rep.id)}
-                          className="min-h-[36px] rounded-md border border-slate-300 px-2.5 text-xs font-medium hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                          className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition-colors hover:border-zinc-900 disabled:opacity-50 lg:min-h-[36px]"
                         >
                           Upvote ({rep.upvote_count})
                         </button>
@@ -411,13 +427,13 @@ export default function StopDetailPage() {
                           type="button"
                           disabled={flaggedIds.has(rep.id)}
                           onClick={() => handleFlag(rep.id)}
-                          className="min-h-[36px] rounded-md border border-slate-200 px-2 text-xs text-slate-500 hover:text-red-600 disabled:opacity-50 dark:border-slate-800"
+                          className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-600 transition-colors hover:border-red-500 hover:text-red-600 disabled:opacity-50 lg:min-h-[36px]"
                         >
                           {flaggedIds.has(rep.id) ? 'Dilaporkan' : 'Laporkan'}
                         </button>
                       </div>
                     </div>
-                    {rep.note && <p className="mt-1.5 text-slate-700 dark:text-slate-300">{rep.note}</p>}
+                    {rep.note && <p className="mt-1.5 text-zinc-700">{rep.note}</p>}
                   </li>
                 ))}
               </ul>

@@ -121,4 +121,102 @@ describe('Part 1: Fare calculation & expired fare fallback', () => {
       computeFareIdr('krl', 20, SEED_FARES_PRE_MIGRATION, { now: new Date('2026-12-03T03:00:00Z') })
     ).toBe(3000);
   });
+
+  it('computes MRT Jakarta Pergub 34/2019 matrix fares and LRT Jabodebek/LRT Jakarta fares accurately', () => {
+    const warn = vi.fn();
+    const mrtLrtRules = [
+      {
+        code: 'MRT-REG',
+        mode: 'mrt',
+        scheme: 'distance',
+        base_fare_idr: 3000,
+        base_distance_km: 1,
+        step_fare_idr: 1000,
+        step_distance_km: 1.2,
+        max_fare_idr: 14000,
+        valid_from: '2026-01-01',
+        valid_to: null,
+        is_active: true,
+      },
+      {
+        code: 'LRT-JB-PEAK',
+        mode: 'lrt',
+        scheme: 'distance',
+        base_fare_idr: 5000,
+        base_distance_km: 1,
+        step_fare_idr: 700,
+        step_distance_km: 1,
+        max_fare_idr: 20000,
+        valid_from: '2026-01-01',
+        valid_to: null,
+        is_active: true,
+      },
+      {
+        code: 'LRT-JB-OFFPEAK',
+        mode: 'lrt',
+        scheme: 'distance',
+        base_fare_idr: 5000,
+        base_distance_km: 1,
+        step_fare_idr: 700,
+        step_distance_km: 1,
+        max_fare_idr: 10000,
+        valid_from: '2026-01-01',
+        valid_to: null,
+        is_active: true,
+      },
+      {
+        code: 'LRT-JKT',
+        mode: 'lrt',
+        scheme: 'flat',
+        base_fare_idr: 5000,
+        base_distance_km: null,
+        step_fare_idr: 0,
+        step_distance_km: null,
+        max_fare_idr: 5000,
+        valid_from: '2026-01-01',
+        valid_to: null,
+        is_active: true,
+      },
+    ];
+
+    // Thu 2026-12-03 00:30 UTC = 07:30 WIB (weekday peak)
+    const weekdayPeak = new Date('2026-12-03T00:30:00Z');
+    // Thu 2026-12-03 06:00 UTC = 13:00 WIB (weekday off-peak)
+    const weekdayOffPeak = new Date('2026-12-03T06:00:00Z');
+    // Sat 2026-12-05 00:30 UTC = 07:30 WIB (weekend -> always off-peak cap)
+    const weekendMorning = new Date('2026-12-05T00:30:00Z');
+
+    // MRT Jakarta official matrix
+    expect(
+      computeFare('mrt', 14.1, mrtLrtRules, { now: weekdayPeak, fromCode: 'M01', toCode: 'M13', warn })
+    ).toEqual({ fareIdr: 14000, estimated: false, ruleCode: 'MRT-REG' });
+    expect(
+      computeFare('mrt', 6.7, mrtLrtRules, { now: weekdayPeak, fromCode: 'M06', toCode: 'M13', warn })
+    ).toEqual({ fareIdr: 8000, estimated: false, ruleCode: 'MRT-REG' });
+    expect(
+      computeFare('mrt', 1.3, mrtLrtRules, { now: weekdayPeak, fromCode: 'M03', toCode: 'M04', warn })
+    ).toEqual({ fareIdr: 3000, estimated: false, ruleCode: 'MRT-REG' });
+
+    // LRT Jabodebek peak vs off-peak vs weekend
+    // 25.2 km -> 5000 + 25*700 = 22500 -> capped at 20000 (peak) / 10000 (off-peak & weekend)
+    expect(
+      computeFare('lrt', 25.2, mrtLrtRules, { now: weekdayPeak, routeCode: 'BK', warn })
+    ).toEqual({ fareIdr: 20000, estimated: false, ruleCode: 'LRT-JB-PEAK' });
+    expect(
+      computeFare('lrt', 25.2, mrtLrtRules, { now: weekdayOffPeak, routeCode: 'BK', warn })
+    ).toEqual({ fareIdr: 10000, estimated: false, ruleCode: 'LRT-JB-OFFPEAK' });
+    expect(
+      computeFare('lrt', 25.2, mrtLrtRules, { now: weekendMorning, routeCode: 'CB', warn })
+    ).toEqual({ fareIdr: 10000, estimated: false, ruleCode: 'LRT-JB-OFFPEAK' });
+    // Short 4 km hop -> 5000 + 3*700 = 7100
+    expect(
+      computeFare('lrt', 4.0, mrtLrtRules, { now: weekdayPeak, routeCode: 'CB', warn })
+    ).toEqual({ fareIdr: 7100, estimated: false, ruleCode: 'LRT-JB-PEAK' });
+
+    // LRT Jakarta flat Rp5.000
+    expect(
+      computeFare('lrt', 10.7, mrtLrtRules, { now: weekdayPeak, routeCode: 'LJ', warn })
+    ).toEqual({ fareIdr: 5000, estimated: false, ruleCode: 'LRT-JKT' });
+    expect(warn).not.toHaveBeenCalled();
+  });
 });
