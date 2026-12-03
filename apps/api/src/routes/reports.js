@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { VALID_SEVERITIES } from '@transit/shared';
 import { requireAdmin } from '../middleware/requireAdmin.js';
+import { parsePositiveIntId } from '../utils/validators.js';
 import {
   createReport,
   deleteReport,
@@ -19,12 +20,12 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
   // FR-9, FR-11, FR-14, FR-15, FR-16: Submit a community report (guest device)
   router.post('/', ...createLimit, async (req, res, next) => {
     try {
-      const stopId = parseInt(req.body?.stop_id, 10);
+      const stopId = parsePositiveIntId(req.body?.stop_id);
       const category = String(req.body?.category || '').trim();
       const severity = String(req.body?.severity || '').trim();
       const rawNote = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
 
-      if (Number.isNaN(stopId)) {
+      if (stopId === null) {
         return res.status(400).json({ error: 'stop_id harus berupa angka yang valid' });
       }
       if (!VALID_SEVERITIES[category] || !VALID_SEVERITIES[category].has(severity)) {
@@ -59,8 +60,8 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
   // FR-12: Upvote a report (1 vote per device per report)
   router.post('/:id/upvote', ...voteLimit, async (req, res, next) => {
     try {
-      const reportId = parseInt(req.params.id, 10);
-      if (Number.isNaN(reportId)) {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 
@@ -78,8 +79,8 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
   // FR-17: Report abuse on a report (1 flag per device per report)
   router.post('/:id/flag', ...voteLimit, async (req, res, next) => {
     try {
-      const reportId = parseInt(req.params.id, 10);
-      if (Number.isNaN(reportId)) {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 
@@ -107,8 +108,8 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
   // FR-17: Simple admin moderation endpoint to hide/unhide a report
   router.patch('/:id/hide', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
-      const reportId = parseInt(req.params.id, 10);
-      if (Number.isNaN(reportId)) {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 
@@ -119,7 +120,13 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
         return res.status(404).json({ error: 'Laporan tidak ditemukan' });
       }
 
-      res.json({ report });
+      res.json({
+        report: {
+          id: report.id,
+          is_hidden: report.is_hidden,
+          hidden_reason: report.hidden_reason,
+        },
+      });
     } catch (err) {
       next(err);
     }
@@ -128,8 +135,8 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
   // FR-17: Permanent delete report (admin)
   router.delete('/:id', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
-      const reportId = parseInt(req.params.id, 10);
-      if (Number.isNaN(reportId)) {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 

@@ -71,42 +71,56 @@ export async function createReport({ stopId, category, severity, note, rawDevice
   const ttlMinutes = EXPIRY_MINUTES[category];
   const insertRes = await pool.query(
     `INSERT INTO reports (stop_id, device_id, category, severity, note, expires_at)
-     VALUES ($1, $2::uuid, $3, $4, $5, NOW() + ($6 || ' minutes')::interval)
+     VALUES ($1, $2::uuid, $3, $4, $5, NOW() + make_interval(mins => $6::int))
      RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, created_at, expires_at`,
-    [stopId, device.id, category, severity, note || null, String(ttlMinutes)]
+    [stopId, device.id, category, severity, note || null, ttlMinutes]
   );
 
   return { device_id: device.id, report: insertRes.rows[0] };
 }
 
-export async function upvoteReport(reportId, rawDeviceId, clientIp) {
+async function castReportVote({ reportId, rawDeviceId, clientIp, voteType, conflictError, updateSql }) {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
   if (deviceRes.error) return deviceRes;
   const { device } = deviceRes;
+  if (device.is_blocked) {
+    return { status: 403, error: 'Perangkat ini diblokir' };
+  }
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    const reportRes = await client.query(
+      `SELECT id, is_hidden, (expires_at <= NOW()) AS is_expired
+       FROM reports
+       WHERE id = $1
+       FOR UPDATE`,
+      [reportId]
+    );
+    if (reportRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+    if (reportRes.rows[0].is_hidden || reportRes.rows[0].is_expired) {
+      await client.query('ROLLBACK');
+      return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
+    }
+
     const voteRes = await client.query(
       `INSERT INTO report_votes (report_id, device_id, vote_type)
-       VALUES ($1, $2::uuid, 'upvote')
+       VALUES ($1, $2::uuid, $3)
        ON CONFLICT DO NOTHING
        RETURNING report_id`,
-      [reportId, device.id]
+      [reportId, device.id, voteType]
     );
 
     if (voteRes.rowCount === 0) {
       await client.query('ROLLBACK');
-      return { status: 409, error: 'Kamu sudah memberi upvote pada laporan ini' };
+      return { status: 409, error: conflictError };
     }
 
-    const updRes = await client.query(
-      `UPDATE reports
-       SET upvote_count = upvote_count + 1
-       WHERE id = $1
-       RETURNING id, stop_id, upvote_count`,
-      [reportId]
-    );
+    const updRes = await client.query(updateSql, [reportId]);
     await client.query('COMMIT');
 
     if (updRes.rowCount === 0) {
@@ -116,53 +130,41 @@ export async function upvoteReport(reportId, rawDeviceId, clientIp) {
     return { device_id: device.id, report: updRes.rows[0] };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23503') {
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
     throw err;
   } finally {
     client.release();
   }
 }
 
+export async function upvoteReport(reportId, rawDeviceId, clientIp) {
+  return castReportVote({
+    reportId,
+    rawDeviceId,
+    clientIp,
+    voteType: 'upvote',
+    conflictError: 'Kamu sudah memberi upvote pada laporan ini',
+    updateSql: `UPDATE reports
+       SET upvote_count = upvote_count + 1
+       WHERE id = $1
+       RETURNING id, stop_id, upvote_count`,
+  });
+}
+
 export async function flagReport(reportId, rawDeviceId, clientIp) {
-  const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
-  const { device } = deviceRes;
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const flagRes = await client.query(
-      `INSERT INTO report_votes (report_id, device_id, vote_type)
-       VALUES ($1, $2::uuid, 'abuse_flag')
-       ON CONFLICT DO NOTHING
-       RETURNING report_id`,
-      [reportId, device.id]
-    );
-
-    if (flagRes.rowCount === 0) {
-      await client.query('ROLLBACK');
-      return { status: 409, error: 'Kamu sudah melaporkan penyalahgunaan pada laporan ini' };
-    }
-
-    const updRes = await client.query(
-      `UPDATE reports
+  return castReportVote({
+    reportId,
+    rawDeviceId,
+    clientIp,
+    voteType: 'abuse_flag',
+    conflictError: 'Kamu sudah melaporkan penyalahgunaan pada laporan ini',
+    updateSql: `UPDATE reports
        SET abuse_flag_count = abuse_flag_count + 1
        WHERE id = $1
        RETURNING id, abuse_flag_count`,
-      [reportId]
-    );
-    await client.query('COMMIT');
-
-    if (updRes.rowCount === 0) {
-      return { status: 404, error: 'Laporan tidak ditemukan' };
-    }
-
-    return { device_id: device.id, report: updRes.rows[0] };
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 export async function listAdminReports() {
@@ -182,13 +184,13 @@ export async function hideReport(reportId, { isHidden, reason }) {
   const upd = await pool.query(
     `UPDATE reports SET is_hidden = $2, hidden_reason = $3
      WHERE id = $1
-     RETURNING id, is_hidden, hidden_reason`,
+     RETURNING id, stop_id, is_hidden, hidden_reason`,
     [reportId, isHidden, isHidden ? reason : null]
   );
   return upd.rowCount === 0 ? null : upd.rows[0];
 }
 
 export async function deleteReport(reportId) {
-  const del = await pool.query('DELETE FROM reports WHERE id = $1 RETURNING id', [reportId]);
+  const del = await pool.query('DELETE FROM reports WHERE id = $1 RETURNING id, stop_id', [reportId]);
   return del.rowCount === 0 ? null : del.rows[0];
 }
