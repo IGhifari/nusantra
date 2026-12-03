@@ -2,8 +2,8 @@ import './globals.css';
 import PwaRegister from '../components/PwaRegister';
 
 export const metadata = {
-  title: 'Transit Companion — KRL & TransJakarta',
-  description: 'Rute gabungan KRL Bogor Line & TransJakarta serta laporan kondisi komunitas.',
+  title: 'Transit Companion — KRL, MRT, LRT & TransJakarta',
+  description: 'Rute gabungan KRL Commuter Line, MRT Jakarta, LRT Jabodebek, LRT Jakarta, dan TransJakarta serta laporan kondisi komunitas.',
   manifest: '/manifest.json',
 };
 

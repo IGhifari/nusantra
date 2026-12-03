@@ -282,16 +282,18 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(krlRoute.total_est_fare_idr).toBeGreaterThan(0);
     expect(krlRoute.fare_estimated).toBe(false);
 
-    // 2. Intermodal: Bogor -> Bundaran HI
+    // 2. Intermodal: Bogor -> Bundaran HI (with MRT & LRT in scope, fastest uses KRL+MRT and TJ alternative remains available)
     const multiRes = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${bundaranHiStopId}`);
     expect(multiRes.status).toBe(200);
     expect(multiRes.body.routes.length).toBeGreaterThanOrEqual(1);
     const multiRoute = multiRes.body.routes[0];
     expect(multiRoute.legs.some((l) => l.mode === 'krl')).toBe(true);
-    expect(multiRoute.legs.some((l) => l.mode === 'transjakarta')).toBe(true);
+    expect(multiRoute.legs.some((l) => l.mode !== 'krl' && l.type === 'ride')).toBe(true);
     expect(multiRoute.legs.some((l) => l.type === 'transfer')).toBe(true);
     expect(multiRoute.total_est_fare_idr).toBeGreaterThan(0);
-    expect(multiRoute.fare_estimated).toBe(false);
+    expect(
+      multiRes.body.routes.some((r) => r.legs.some((l) => l.mode === 'transjakarta'))
+    ).toBe(true);
   });
 
   it('validates TransJabodetabek P11 route, unique contiguous sequences, valid Jabodetabek coordinates, routing options, and TJ-REG/TJ-PAGI fares', async () => {
@@ -904,5 +906,101 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(mgrDu.status).toBe(200);
     expect(mgrDu.body.routes[0].legs[0].route_code).toBe('C');
     expect(mgrDu.body.routes[0].total_est_fare_idr).toBe(3000);
+  });
+
+  it('validates MRT Jakarta, LRT Jabodebek (Cibubur & Bekasi), and LRT Jakarta routes, mode filters, fares, and intermodal transfers', async () => {
+    // 1. Mode filter API supports mrt (13) and lrt (27)
+    const mrtStopsRes = await request(app).get('/api/stops?mode=mrt&limit=100');
+    expect(mrtStopsRes.status).toBe(200);
+    expect(mrtStopsRes.body.count).toBe(13);
+
+    const lrtStopsRes = await request(app).get('/api/stops?mode=lrt&limit=100');
+    expect(lrtStopsRes.status).toBe(200);
+    expect(lrtStopsRes.body.count).toBe(27);
+
+    // 2. All 4 routes exist with expected codes, colors, and station counts per direction
+    const routesRes = await pool.query(
+      `SELECT id, external_id, code, mode, color_hex
+       FROM routes
+       WHERE external_id IN ('mrt:north-south', 'lrt:jabodebek-cibubur', 'lrt:jabodebek-bekasi', 'lrt:jakarta-line')
+         AND is_active = TRUE`
+    );
+    expect(routesRes.rowCount).toBe(4);
+    const byExt = new Map(routesRes.rows.map((r) => [r.external_id, r]));
+    expect(byExt.get('mrt:north-south').color_hex).toBe('#0D9488');
+    expect(byExt.get('lrt:jabodebek-cibubur').color_hex).toBe('#EA580C');
+    expect(byExt.get('lrt:jabodebek-bekasi').color_hex).toBe('#7C3AED');
+    expect(byExt.get('lrt:jakarta-line').color_hex).toBe('#D97706');
+
+    const expectedCounts = {
+      'mrt:north-south': 13,
+      'lrt:jabodebek-cibubur': 12,
+      'lrt:jabodebek-bekasi': 14,
+      'lrt:jakarta-line': 9,
+    };
+    for (const [extId, count] of Object.entries(expectedCounts)) {
+      const seqRes = await pool.query(
+        `SELECT rs.direction_id, rs.stop_sequence, s.id AS stop_id, s.latitude, s.longitude
+         FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
+         WHERE rs.route_id = $1
+         ORDER BY rs.direction_id, rs.stop_sequence`,
+        [byExt.get(extId).id]
+      );
+      for (const dir of [0, 1]) {
+        const list = seqRes.rows.filter((r) => r.direction_id === dir);
+        expect(list).toHaveLength(count);
+        const seen = new Set();
+        list.forEach((row, idx) => {
+          expect(row.stop_sequence).toBe(idx + 1);
+          expect(seen.has(row.stop_id)).toBe(false);
+          seen.add(row.stop_id);
+          expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.50);
+          expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+          expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.50);
+          expect(Number(row.longitude)).toBeLessThanOrEqual(107.15);
+        });
+      }
+    }
+
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE code IN ('M01','M06','M12','M13','JB01','JB08','CB12','BK14','LJ01','LJ11','B09','B26')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 3. MRT Lebak Bulus -> Bundaran HI: direct 1-leg MRT (#0D9488), exact Pergub fare Rp14.000, fare_estimated=false
+    const mrtRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('M01')}&to=${stopMap.get('M13')}`);
+    expect(mrtRes.status).toBe(200);
+    const mrtBest = mrtRes.body.routes[0];
+    expect(mrtBest.legs).toHaveLength(1);
+    expect(mrtBest.legs[0].mode).toBe('mrt');
+    expect(mrtBest.legs[0].route_code).toBe('M');
+    expect(mrtBest.total_est_fare_idr).toBe(14000);
+    expect(mrtBest.fare_estimated).toBe(false);
+
+    // 4. LRT Jakarta Pegangsaan Dua -> Manggarai: direct 1-leg LJ, flat Rp5.000
+    const ljRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('LJ11')}`);
+    expect(ljRes.status).toBe(200);
+    const ljBest = ljRes.body.routes[0];
+    expect(ljBest.legs).toHaveLength(1);
+    expect(ljBest.legs[0].mode).toBe('lrt');
+    expect(ljBest.legs[0].route_code).toBe('LJ');
+    expect(ljBest.total_est_fare_idr).toBe(5000);
+
+    // 5. LRT Jabodebek Harjamukti -> Jatimulya: 2-leg CB + BK via Cawang, integrated fare (Rp10.000 off-peak / Rp20.000 peak)
+    const jbRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('CB12')}&to=${stopMap.get('BK14')}`);
+    expect(jbRes.status).toBe(200);
+    const jbBest = jbRes.body.routes[0];
+    expect(jbBest.legs.map((l) => l.route_code)).toEqual(['CB', 'BK']);
+    expect(jbBest.transfer_count).toBe(1);
+    expect([10000, 20000]).toContain(jbBest.total_est_fare_idr);
+    expect(jbBest.fare_estimated).toBe(true);
+
+    // 6. Intermodal LRT Jakarta Pegangsaan Dua -> KRL Bogor: uses LJ + Manggarai transfer + KRL B
+    const ljToBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('B26')}`);
+    expect(ljToBgr.status).toBe(200);
+    const ljToBgrModes = ljToBgr.body.routes[0].legs.filter((l) => l.type === 'ride').map((l) => l.route_code);
+    expect(ljToBgrModes).toContain('LJ');
+    expect(ljToBgrModes).toContain('B');
   });
 });

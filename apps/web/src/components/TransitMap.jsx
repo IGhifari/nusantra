@@ -83,30 +83,61 @@ function getKrlStopColor(stop) {
   return '#D62828';
 }
 
+function getStopColor(stop) {
+  if (stop.mode === 'mrt') {
+    return '#0D9488';
+  }
+  if (stop.mode === 'lrt') {
+    if (stop?.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(String(stop?.code || ''))) {
+      return '#D97706';
+    }
+    if (stop?.metadata?.line === 'bekasi' || /^BK\d+/i.test(String(stop?.code || ''))) {
+      return '#7C3AED';
+    }
+    return '#EA580C';
+  }
+  if (stop.mode === 'krl') {
+    return getKrlStopColor(stop);
+  }
+  return '#0055A5';
+}
+
 function buildPopupHtml(stop, statusMeta) {
   const isKrl = stop.mode === 'krl';
+  const isMrt = stop.mode === 'mrt';
+  const isLrt = stop.mode === 'lrt';
   const isBasoetta = isKrl && (stop?.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop?.code || '')));
   const isPink = isKrl && (stop?.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop?.code || '')));
   const isTangerang = isKrl && (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || '')));
   const isRangkas = isKrl && (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || '')));
   const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
   const isNambo = isKrl && (stop?.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop?.code || '')));
-  const modeLabel = isKrl
-    ? isBasoetta
-      ? 'KA BANDARA'
-      : isPink
-        ? 'KRL TANJUNG PRIOK'
-        : isTangerang
-          ? 'KRL TANGERANG'
-          : isRangkas
-            ? 'KRL RANGKASBITUNG'
-            : isCikarang
-              ? 'KRL CIKARANG'
-              : isNambo
-                ? 'KRL BOGOR (NAMBO)'
-                : 'KRL BOGOR'
-    : 'TRANSJAKARTA';
-  const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
+  const modeLabel = isMrt
+    ? 'MRT JAKARTA'
+    : isLrt
+      ? stop?.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(String(stop?.code || ''))
+        ? 'LRT JAKARTA'
+        : stop?.metadata?.line === 'bekasi' || /^BK\d+/i.test(String(stop?.code || ''))
+          ? 'LRT JABODEBEK (BEKASI)'
+          : stop?.metadata?.line === 'cibubur' || /^CB\d+/i.test(String(stop?.code || ''))
+            ? 'LRT JABODEBEK (CIBUBUR)'
+            : 'LRT JABODEBEK'
+      : isKrl
+        ? isBasoetta
+          ? 'KA BANDARA'
+          : isPink
+            ? 'KRL TANJUNG PRIOK'
+            : isTangerang
+              ? 'KRL TANGERANG'
+              : isRangkas
+                ? 'KRL RANGKASBITUNG'
+                : isCikarang
+                  ? 'KRL CIKARANG'
+                  : isNambo
+                    ? 'KRL BOGOR (NAMBO)'
+                    : 'KRL BOGOR'
+        : 'TRANSJAKARTA';
+  const badgeBg = isKrl || isMrt || isLrt ? getStopColor(stop) : '#18181b';
 
   const statusHtml = statusMeta
     ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${statusMeta.hex}33;color:#18181b;font-size:10px;font-weight:700;letter-spacing:0.02em;">
@@ -243,10 +274,10 @@ export default function TransitMap({
           lineJoin: 'round',
         }).addTo(layer);
       } else {
-        const isKrlLeg = leg.mode === 'krl';
-        const strokeColor = isKrlLeg ? leg.color_hex || '#D62828' : '#18181b';
+        const isRailLeg = leg.mode === 'krl' || leg.mode === 'mrt' || leg.mode === 'lrt';
+        const strokeColor = isRailLeg ? leg.color_hex || '#D62828' : '#18181b';
 
-        // Subtle white halo + sharp route stroke (KRL by line color_hex, TJ in charcoal)
+        // Subtle white halo + sharp route stroke (rail modes by line color_hex, TJ in charcoal)
         L.polyline(coords, {
           color: '#ffffff',
           weight: 7.5,
@@ -257,9 +288,9 @@ export default function TransitMap({
 
         L.polyline(coords, {
           color: strokeColor,
-          weight: isKrlLeg ? 4 : 3.2,
+          weight: isRailLeg ? 4 : 3.2,
           opacity: 0.98,
-          dashArray: !isKrlLeg && i > 0 ? '4 6' : undefined,
+          dashArray: !isRailLeg && i > 0 ? '4 6' : undefined,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
@@ -473,14 +504,88 @@ export default function TransitMap({
       ).addTo(layer);
     }
 
+    // Draw MRT Jakarta & LRT (Jabodebek + LRT Jakarta) base corridors
+    const railByCode = new Map(
+      stops
+        .filter((s) => (s.mode === 'mrt' || s.mode === 'lrt') && s.code)
+        .map((s) => [String(s.code).toUpperCase(), s])
+    );
+
+    const mrtStops = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12', 'M13']
+      .map((c) => railByCode.get(c))
+      .filter(Boolean);
+    if (mrtStops.length >= 2) {
+      L.polyline(
+        mrtStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#0D9488',
+          weight: hasActiveRoute ? 2 : 3.5,
+          opacity: hasActiveRoute ? 0.28 : 0.84,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const lrtCibuburStops = ['JB01', 'JB02', 'JB03', 'JB04', 'JB05', 'JB06', 'JB07', 'JB08', 'CB09', 'CB10', 'CB11', 'CB12']
+      .map((c) => railByCode.get(c))
+      .filter(Boolean);
+    if (lrtCibuburStops.length >= 2) {
+      L.polyline(
+        lrtCibuburStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#EA580C',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.8,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const lrtBekasiStops = ['JB08', 'BK09', 'BK10', 'BK11', 'BK12', 'BK13', 'BK14']
+      .map((c) => railByCode.get(c))
+      .filter(Boolean);
+    if (lrtBekasiStops.length >= 2) {
+      L.polyline(
+        lrtBekasiStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#7C3AED',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.8,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const lrtJakartaStops = ['LJ01', 'LJ02', 'LJ03', 'LJ04', 'LJ05', 'LJ06', 'LJ07', 'LJ08', 'LJ11']
+      .map((c) => railByCode.get(c))
+      .filter(Boolean);
+    if (lrtJakartaStops.length >= 2) {
+      L.polyline(
+        lrtJakartaStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#D97706',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.82,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
     for (const stop of stops) {
-      const isKrl = stop.mode === 'krl';
+      const isRail = stop.mode === 'krl' || stop.mode === 'mrt' || stop.mode === 'lrt';
       const statusMeta = getStatusMeta(stop.live_status);
       const isSelected = selectedStop && Number(selectedStop.id) === Number(stop.id);
       const isOnRoute = routeStopIds.has(Number(stop.id));
 
-      // KRL Bogor dots in red (#D62828), KRL Cikarang dots in blue (#0084D6), TransJakarta dots in navy (#0055A5)
-      const baseColor = isKrl ? getKrlStopColor(stop) : '#0055A5';
+      const baseColor = getStopColor(stop);
       const fillColor = statusMeta ? statusMeta.hex : baseColor;
       const dimmed = hasActiveRoute && !isOnRoute && !isSelected && !statusMeta;
 
@@ -489,7 +594,7 @@ export default function TransitMap({
         radius = 7.5;
       } else if (statusMeta) {
         radius = 6.5;
-      } else if (isKrl) {
+      } else if (isRail) {
         radius = zoomLevel >= 14 ? 6.5 : zoomLevel >= 12 ? 5.2 : 4.5;
       } else {
         radius = zoomLevel >= 14 ? 5 : zoomLevel >= 12 ? 3.8 : 2.8;
@@ -506,10 +611,10 @@ export default function TransitMap({
       const marker = L.circleMarker([stop.latitude, stop.longitude], {
         radius,
         color: '#ffffff',
-        weight: dimmed ? 0.8 : isKrl ? 2 : 1.2,
+        weight: dimmed ? 0.8 : isRail ? 2 : 1.2,
         opacity: dimmed ? 0.25 : 0.95,
         fillColor,
-        fillOpacity: dimmed ? 0.18 : isKrl ? 0.96 : 0.82,
+        fillOpacity: dimmed ? 0.18 : isRail ? 0.96 : 0.82,
         className: dimmed ? '' : 'tc-dot-shadow',
       });
 
@@ -600,7 +705,7 @@ export default function TransitMap({
       <div
         ref={containerRef}
         className="h-full w-full"
-        aria-label="Peta stasiun KRL dan halte TransJakarta"
+        aria-label="Peta stasiun KRL, MRT, LRT, dan halte TransJakarta"
       />
 
       {/* Top-right floating square icon controls (min 44x44 touch target on mobile) */}

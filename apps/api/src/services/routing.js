@@ -262,11 +262,20 @@ function summarizePath(pathEdges, network) {
   let totalMinutes = 0;
   let totalFareIdr = 0;
   let totalDistanceKm = 0;
-  let prevRideMode = null;
+  let prevOperator = null;
   let krlGroupDistanceKm = 0;
   let krlGroupPaidSoFar = 0;
+  let lrtJbGroupDistanceKm = 0;
+  let lrtJbGroupPaidSoFar = 0;
   let fareEstimated = false;
   let sameStopTransfers = 0;
+
+  const resetRailGroups = () => {
+    krlGroupDistanceKm = 0;
+    krlGroupPaidSoFar = 0;
+    lrtJbGroupDistanceKm = 0;
+    lrtJbGroupPaidSoFar = 0;
+  };
 
   for (let i = 0; i < legs.length; i++) {
     const leg = legs[i];
@@ -277,18 +286,19 @@ function summarizePath(pathEdges, network) {
 
       if (leg.mode === 'krl' && leg.route_code === 'A') {
         // KA Bandara Soekarno-Hatta uses separate non-integrated tickets/gates (not KRL-REG)
-        krlGroupDistanceKm = 0;
-        krlGroupPaidSoFar = 0;
+        resetRailGroups();
         leg.est_fare_idr = computeBasoettaFareIdr(leg);
         fareEstimated = true;
         totalFareIdr += leg.est_fare_idr;
         totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
         totalDistanceKm += leg.distance_km;
-        prevRideMode = null;
+        prevOperator = 'basoetta';
         continue;
       }
 
       if (leg.mode === 'krl') {
+        lrtJbGroupDistanceKm = 0;
+        lrtJbGroupPaidSoFar = 0;
         // Flag fare_estimated if any stop on this KRL leg uses PostGIS-estimated station distances
         const usesEstimatedDist = (leg.stops || []).some((st) => {
           const fullStop = stopsById.get(Number(st.id));
@@ -299,7 +309,7 @@ function summarizePath(pathEdges, network) {
         }
 
         // Consecutive KRL legs inside the paid rail system share one integrated distance fare
-        if (prevRideMode === 'krl') {
+        if (prevOperator === 'krl') {
           krlGroupDistanceKm = Number((krlGroupDistanceKm + leg.distance_km).toFixed(2));
           const fareResult = computeFare('krl', krlGroupDistanceKm, fareRules);
           const incrementalFare = Math.max(0, fareResult.fareIdr - krlGroupPaidSoFar);
@@ -317,35 +327,95 @@ function summarizePath(pathEdges, network) {
             fareEstimated = true;
           }
         }
-      } else if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
-        // TransJakarta BRT corridor-to-corridor transfers inside a halte/hub share one flat fare
-        leg.est_fare_idr = 0;
-      } else {
+        prevOperator = 'krl';
+      } else if (leg.mode === 'lrt' && leg.route_code === 'LJ') {
+        // LRT Jakarta uses flat Rp5.000 per trip, separate from LRT Jabodebek
+        resetRailGroups();
+        const fareResult = computeFare('lrt', leg.distance_km, fareRules, {
+          routeCode: 'LJ',
+          service: 'lrt_jakarta',
+        });
+        leg.est_fare_idr = fareResult.fareIdr;
+        if (fareResult.estimated) {
+          fareEstimated = true;
+        }
+        prevOperator = 'lrt_jakarta';
+      } else if (leg.mode === 'lrt') {
+        // LRT Jabodebek (Cibubur & Bekasi) integrates distance fare across transfers at Cawang
         krlGroupDistanceKm = 0;
         krlGroupPaidSoFar = 0;
+        const usesEstimatedDist = (leg.stops || []).some((st) => {
+          const fullStop = stopsById.get(Number(st.id));
+          return fullStop?.metadata?.distance_source === 'postgis_estimated';
+        });
+        if (usesEstimatedDist) {
+          fareEstimated = true;
+        }
+
+        if (prevOperator === 'lrt_jabodebek') {
+          lrtJbGroupDistanceKm = Number((lrtJbGroupDistanceKm + leg.distance_km).toFixed(2));
+          const fareResult = computeFare('lrt', lrtJbGroupDistanceKm, fareRules, {
+            routeCode: leg.route_code,
+            service: 'lrt_jabodebek',
+          });
+          const incrementalFare = Math.max(0, fareResult.fareIdr - lrtJbGroupPaidSoFar);
+          leg.est_fare_idr = incrementalFare;
+          lrtJbGroupPaidSoFar = fareResult.fareIdr;
+          if (fareResult.estimated) {
+            fareEstimated = true;
+          }
+        } else {
+          lrtJbGroupDistanceKm = leg.distance_km;
+          const fareResult = computeFare('lrt', lrtJbGroupDistanceKm, fareRules, {
+            routeCode: leg.route_code,
+            service: 'lrt_jabodebek',
+          });
+          leg.est_fare_idr = fareResult.fareIdr;
+          lrtJbGroupPaidSoFar = fareResult.fareIdr;
+          if (fareResult.estimated) {
+            fareEstimated = true;
+          }
+        }
+        prevOperator = 'lrt_jabodebek';
+      } else if (leg.mode === 'mrt') {
+        resetRailGroups();
+        const fareResult = computeFare('mrt', leg.distance_km, fareRules, {
+          fromCode: leg.from_stop?.code,
+          toCode: leg.to_stop?.code,
+        });
+        leg.est_fare_idr = fareResult.fareIdr;
+        if (fareResult.estimated) {
+          fareEstimated = true;
+        }
+        prevOperator = 'mrt';
+      } else if (leg.mode === 'transjakarta' && prevOperator === 'transjakarta') {
+        // TransJakarta BRT corridor-to-corridor transfers inside a halte/hub share one flat fare
+        leg.est_fare_idr = 0;
+        prevOperator = 'transjakarta';
+      } else {
+        resetRailGroups();
         const fareResult = computeFare(leg.mode, leg.distance_km, fareRules);
         leg.est_fare_idr = fareResult.fareIdr;
         if (fareResult.estimated) {
           fareEstimated = true;
         }
+        prevOperator = leg.mode;
       }
 
       totalFareIdr += leg.est_fare_idr;
       totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
       totalDistanceKm += leg.distance_km;
-      prevRideMode = leg.mode;
     } else {
       totalMinutes += leg.est_minutes;
-      // Keep prevRideMode='transjakarta' across short internal BRT hub/platform walks (<= 150 m)
+      // Keep prevOperator='transjakarta' across short internal BRT hub/platform walks (<= 150 m)
       const isInternalBrtTransfer =
-        prevRideMode === 'transjakarta' &&
+        prevOperator === 'transjakarta' &&
         typeof leg.walk_distance_m === 'number' &&
         leg.walk_distance_m <= 150 &&
         String(leg.notes || '').includes('TransJakarta');
       if (!isInternalBrtTransfer) {
-        prevRideMode = null;
-        krlGroupDistanceKm = 0;
-        krlGroupPaidSoFar = 0;
+        prevOperator = null;
+        resetRailGroups();
       }
     }
   }

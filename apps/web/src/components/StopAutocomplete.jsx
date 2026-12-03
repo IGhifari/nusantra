@@ -120,7 +120,7 @@ export default function StopAutocomplete({
         />
         {selected && (
           <span className="shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-zinc-800">
-            {selected.mode === 'krl' ? 'KRL' : 'TJ'}
+            {selected.mode === 'transjakarta' ? 'TJ' : selected.mode.toUpperCase()}
           </span>
         )}
       </div>
@@ -162,10 +162,16 @@ export default function StopAutocomplete({
                       className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase ${
                         stop.mode === 'krl'
                           ? 'bg-zinc-900 text-white'
-                          : 'bg-[#e9d5ff] text-purple-950'
+                          : stop.mode === 'mrt'
+                            ? 'bg-[#0D9488] text-white'
+                            : stop.mode === 'lrt'
+                              ? 'bg-[#EA580C] text-white'
+                              : 'bg-[#e9d5ff] text-purple-950'
                       }`}
                     >
-                      {stop.mode === 'krl' ? `KRL ${stop.code || ''}` : `TJ ${stop.code || ''}`}
+                      {stop.mode === 'transjakarta'
+                        ? `TJ ${stop.code || ''}`
+                        : `${stop.mode.toUpperCase()} ${stop.code || ''}`}
                     </span>
                   </button>
                 </li>

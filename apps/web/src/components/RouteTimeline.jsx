@@ -7,18 +7,26 @@ function formatRupiah(amount) {
   return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
 }
 
+function formatRideBadge(leg) {
+  if (leg.mode === 'krl') {
+    return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
+  }
+  if (leg.mode === 'mrt') {
+    return 'MRT Jakarta';
+  }
+  if (leg.mode === 'lrt') {
+    if (leg.route_code === 'CB') return 'LRT Cibubur';
+    if (leg.route_code === 'BK') return 'LRT Bekasi';
+    if (leg.route_code === 'LJ') return 'LRT Jakarta';
+    return `LRT ${leg.route_code || ''}`.trim();
+  }
+  return `TJ ${leg.route_code}`;
+}
+
 function buildModeChain(legs) {
   const rides = (legs || []).filter((l) => l.type === 'ride');
   if (rides.length === 0) return 'Jalan kaki';
-  return rides
-    .map((l) =>
-      l.mode === 'krl'
-        ? l.route_code === 'A'
-          ? 'KA Bandara'
-          : `KRL ${l.route_code}`
-        : `TJ ${l.route_code}`
-    )
-    .join(' → ');
+  return rides.map(formatRideBadge).join(' → ');
 }
 
 export default function RouteTimeline({ route, index, origin, destination, isSelected, onSelect }) {
@@ -157,7 +165,7 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
         <div className="mt-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-[11px] font-bold text-white">
-              {firstStop.code || (firstStop.mode === 'krl' ? 'KRL' : 'TJ')}
+              {firstStop.code || (firstStop.mode === 'transjakarta' ? 'TJ' : firstStop.mode.toUpperCase())}
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-zinc-500">Keberangkatan</div>
@@ -224,8 +232,8 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
         <div className="mt-2.5 space-y-3 border-t border-zinc-100 pt-3">
           {route.legs.map((leg, legIdx) => {
             const isWalk = leg.type === 'transfer';
-            const isKrl = !isWalk && leg.mode === 'krl';
-            const legColor = isKrl ? leg.color_hex || '#D62828' : '#18181b';
+            const isRail = !isWalk && (leg.mode === 'krl' || leg.mode === 'mrt' || leg.mode === 'lrt');
+            const legColor = isRail ? leg.color_hex || '#D62828' : '#18181b';
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 
@@ -265,15 +273,17 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
                         className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
                         style={{ backgroundColor: legColor }}
                       >
-                        {isKrl ? (leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`) : `TJ ${leg.route_code}`}
+                        {formatRideBadge(leg)}
                       </span>
                       <span>tunggu ~{leg.est_wait_minutes} mnt</span>
                       <span>· jalan ~{leg.est_ride_minutes} mnt</span>
                       <span className="font-semibold text-zinc-900">
                         · {leg.est_fare_idr === 0
-                          ? isKrl
+                          ? leg.mode === 'krl'
                             ? 'Terintegrasi (transit KRL)'
-                            : 'Gratis (transit BRT)'
+                            : leg.mode === 'lrt'
+                              ? 'Terintegrasi (transit LRT)'
+                              : 'Gratis (transit BRT)'
                           : formatRupiah(leg.est_fare_idr)}
                       </span>
                     </div>

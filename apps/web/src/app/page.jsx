@@ -24,12 +24,76 @@ function formatRupiah(amount) {
   return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
 }
 
+function getShortModeBadge(mode) {
+  if (mode === 'krl') return 'KRL';
+  if (mode === 'mrt') return 'MRT';
+  if (mode === 'lrt') return 'LRT';
+  return 'TJ';
+}
+
+function getStopLineLabel(stop) {
+  if (stop.mode === 'mrt') {
+    return 'MRT Jakarta (Utara–Selatan)';
+  }
+  if (stop.mode === 'lrt') {
+    if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jakarta';
+    }
+    if (stop.metadata?.line === 'bekasi' || /^BK\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jabodebek (Bekasi Line)';
+    }
+    if (stop.metadata?.line === 'cibubur' || /^CB\d+/i.test(String(stop.code || ''))) {
+      return 'LRT Jabodebek (Cibubur Line)';
+    }
+    return 'LRT Jabodebek (Cibubur & Bekasi)';
+  }
+  if (stop.mode === 'krl') {
+    if (stop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop.code || ''))) {
+      return 'KA Bandara Soekarno-Hatta';
+    }
+    if (stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Tanjung Priok Line';
+    }
+    if (stop.code === 'B01') return 'KRL Bogor & Tanjung Priok';
+    if (stop.code === 'C07') return 'KRL Cikarang & Tanjung Priok';
+    if (stop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Tangerang Line';
+    }
+    if (stop.code === 'C09') return 'KRL Cikarang, Tangerang & KA Bandara';
+    if (stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Rangkasbitung Line';
+    }
+    if (stop.code === 'C10') return 'KRL Cikarang & Rangkasbitung';
+    if (stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))) {
+      return 'KRL Cikarang Line';
+    }
+    if (stop.code === 'B09') return 'KRL Bogor, Cikarang & KA Bandara';
+    if (stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))) {
+      return 'KRL Bogor Line (Cabang Nambo)';
+    }
+    return 'KRL Bogor Line';
+  }
+  return 'TransJakarta';
+}
+
+function formatLegModeName(leg) {
+  if (leg.mode === 'krl') return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
+  if (leg.mode === 'mrt') return 'MRT Jakarta';
+  if (leg.mode === 'lrt') {
+    if (leg.route_code === 'CB') return 'LRT Cibubur';
+    if (leg.route_code === 'BK') return 'LRT Bekasi';
+    if (leg.route_code === 'LJ') return 'LRT Jakarta';
+    return `LRT ${leg.route_code || ''}`.trim();
+  }
+  return `TJ ${leg.route_code}`;
+}
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
-  const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'transjakarta'
+  const [modeFilter, setModeFilter] = useState('all'); // 'all' | 'krl' | 'mrt' | 'lrt' | 'transjakarta'
   const [onlyReported, setOnlyReported] = useState(false);
   const [selectedStop, setSelectedStop] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
@@ -172,6 +236,16 @@ export default function HomePage() {
     [allStops]
   );
 
+  const mrtCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'mrt').length,
+    [allStops]
+  );
+
+  const lrtCount = useMemo(
+    () => allStops.filter((s) => s.mode === 'lrt').length,
+    [allStops]
+  );
+
   const tjCount = useMemo(
     () => allStops.filter((s) => s.mode === 'transjakarta').length,
     [allStops]
@@ -184,35 +258,35 @@ export default function HomePage() {
     const items = [
       {
         label: 'Bogor → Bundaran HI',
-        sub: 'KRL Bogor Line + TransJakarta',
+        sub: 'KRL Bogor Line + MRT / TransJakarta',
         badge: 'POPULER',
         badgeClass: 'bg-[#c8f53b] text-zinc-900',
         from: byCode.get('B26'),
-        to: findTj('bundaran hi'),
+        to: byCode.get('M13') || findTj('bundaran hi'),
       },
       {
-        label: 'Depok → Blok M',
-        sub: 'KRL Bogor Line + TransJakarta',
-        badge: 'LINTAS MODA',
-        badgeClass: 'bg-[#e9d5ff] text-purple-950',
-        from: byCode.get('B21'),
-        to: findTj('blok m'),
+        label: 'Lebak Bulus → Bundaran HI',
+        sub: 'MRT Jakarta (Utara–Selatan)',
+        badge: 'MRT LANGSUNG',
+        badgeClass: 'bg-[#0D9488]/15 text-[#0F766E]',
+        from: byCode.get('M01'),
+        to: byCode.get('M13'),
       },
       {
-        label: 'Cawang → Monas',
-        sub: 'KRL Bogor Line + Koridor TJ',
-        badge: 'LINTAS MODA',
-        badgeClass: 'bg-[#e9d5ff] text-purple-950',
-        from: byCode.get('B11'),
-        to: findTj('monumen nasional'),
+        label: 'Jatimulya → Dukuh Atas',
+        sub: 'LRT Jabodebek Bekasi Line',
+        badge: 'LRT LANGSUNG',
+        badgeClass: 'bg-[#7C3AED]/15 text-[#6D28D9]',
+        from: byCode.get('BK14'),
+        to: byCode.get('JB01'),
       },
       {
-        label: 'Jakarta Kota → Bogor',
-        sub: 'KRL Commuter Line Bogor',
-        badge: 'KRL LANGSUNG',
-        badgeClass: 'bg-zinc-200/80 text-zinc-700',
-        from: byCode.get('B01'),
-        to: byCode.get('B26'),
+        label: 'Pegangsaan Dua → Manggarai',
+        sub: 'LRT Jakarta (Fase 1A + 1B)',
+        badge: 'LRT JAKARTA',
+        badgeClass: 'bg-[#D97706]/15 text-[#B45309]',
+        from: byCode.get('LJ01'),
+        to: byCode.get('LJ11'),
       },
     ];
     return items.filter((p) => p.from && p.to);
@@ -294,9 +368,7 @@ export default function HomePage() {
   const activeRouteModes = useMemo(() => {
     if (!activeRoute?.legs) return '';
     const rides = activeRoute.legs.filter((l) => l.type === 'ride');
-    return rides
-      .map((l) => (l.mode === 'krl' ? `KRL ${l.route_code}` : `TJ ${l.route_code}`))
-      .join(' → ');
+    return rides.map(formatLegModeName).join(' → ');
   }, [activeRoute]);
 
   const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
@@ -653,6 +725,8 @@ export default function HomePage() {
                 {[
                   { id: 'all', label: 'Semua' },
                   { id: 'krl', label: 'KRL' },
+                  { id: 'mrt', label: 'MRT' },
+                  { id: 'lrt', label: 'LRT' },
                   { id: 'transjakarta', label: 'TransJakarta' },
                 ].map((m) => (
                   <button
@@ -690,7 +764,6 @@ export default function HomePage() {
               <ul className="space-y-2">
                 {stops.map((stop) => {
                   const isSelected = selectedStop?.id === stop.id;
-                  const isKrl = stop.mode === 'krl';
                   const statusMeta = getStatusMeta(stop.live_status);
 
                   return (
@@ -715,31 +788,7 @@ export default function HomePage() {
                             {stop.name}
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-zinc-600">
-                            {isKrl
-                              ? stop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop.code || ''))
-                                ? 'KA Bandara Soekarno-Hatta'
-                                : stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop.code || ''))
-                                  ? 'KRL Tanjung Priok Line'
-                                  : stop.code === 'B01'
-                                    ? 'KRL Bogor & Tanjung Priok'
-                                    : stop.code === 'C07'
-                                      ? 'KRL Cikarang & Tanjung Priok'
-                                      : stop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop.code || ''))
-                                        ? 'KRL Tangerang Line'
-                                        : stop.code === 'C09'
-                                          ? 'KRL Cikarang, Tangerang & KA Bandara'
-                                          : stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))
-                                            ? 'KRL Rangkasbitung Line'
-                                            : stop.code === 'C10'
-                                              ? 'KRL Cikarang & Rangkasbitung'
-                                              : stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
-                                                ? 'KRL Cikarang Line'
-                                                : stop.code === 'B09'
-                                                  ? 'KRL Bogor, Cikarang & KA Bandara'
-                                                  : stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))
-                                                    ? 'KRL Bogor Line (Cabang Nambo)'
-                                                    : 'KRL Bogor Line'
-                              : 'TransJakarta'}
+                            {getStopLineLabel(stop)}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
                           </div>
@@ -751,7 +800,7 @@ export default function HomePage() {
                               : 'bg-zinc-200/90 text-zinc-700'
                           }`}
                         >
-                          {statusMeta ? statusMeta.label : isKrl ? 'KRL' : 'TJ'}
+                          {statusMeta ? statusMeta.label : getShortModeBadge(stop.mode)}
                         </span>
                       </button>
 
@@ -853,7 +902,7 @@ export default function HomePage() {
                   {selectedStop.name}
                 </h2>
                 <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white">
-                  {selectedStop.mode === 'krl' ? 'KRL' : 'TRANSJAKARTA'}
+                  {selectedStop.mode === 'transjakarta' ? 'TRANSJAKARTA' : selectedStop.mode.toUpperCase()}
                 </span>
                 {selectedStopMeta && (
                   <span
@@ -881,31 +930,7 @@ export default function HomePage() {
               <div>
                 <div className="text-[11px] font-medium text-zinc-500">Moda</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
-                  {selectedStop.mode === 'krl'
-                    ? selectedStop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(selectedStop.code || ''))
-                      ? 'KA Bandara Soekarno-Hatta'
-                      : selectedStop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(selectedStop.code || ''))
-                        ? 'KRL Tanjung Priok Line'
-                        : selectedStop.code === 'B01'
-                          ? 'KRL Bogor & Tanjung Priok'
-                          : selectedStop.code === 'C07'
-                            ? 'KRL Cikarang & Tanjung Priok'
-                            : selectedStop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(selectedStop.code || ''))
-                              ? 'KRL Tangerang Line'
-                              : selectedStop.code === 'C09'
-                                ? 'KRL Cikarang, Tangerang & KA Bandara'
-                                : selectedStop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(selectedStop.code || ''))
-                                  ? 'KRL Rangkasbitung Line'
-                                  : selectedStop.code === 'C10'
-                                    ? 'KRL Cikarang & Rangkasbitung'
-                                    : selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
-                                      ? 'KRL Cikarang Line'
-                                      : selectedStop.code === 'B09'
-                                        ? 'KRL Bogor, Cikarang & KA Bandara'
-                                        : selectedStop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(selectedStop.code || ''))
-                                          ? 'KRL Bogor Line (Cabang Nambo)'
-                                          : 'KRL Bogor Line'
-                    : 'TransJakarta'}
+                  {getStopLineLabel(selectedStop)}
                 </div>
               </div>
               <div>
@@ -963,6 +988,12 @@ export default function HomePage() {
                 </div>
               </div>
               <div>
+                <div className="text-[11px] font-medium text-zinc-500">MRT &amp; LRT</div>
+                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
+                  {mrtCount} MRT · {lrtCount} LRT
+                </div>
+              </div>
+              <div>
                 <div className="text-[11px] font-medium text-zinc-500">Halte TransJakarta</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {tjCount} halte
@@ -972,12 +1003,6 @@ export default function HomePage() {
                 <div className="text-[11px] font-medium text-zinc-500">Titik Dilaporkan</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {reportedCount} titik aktif
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-medium text-zinc-500">Cakupan</div>
-                <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
-                  Bogor – Jakarta
                 </div>
               </div>
               <div>

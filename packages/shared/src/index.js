@@ -1,7 +1,11 @@
 export const TRANSIT_MODES = Object.freeze({
   KRL: 'krl',
   TRANSJAKARTA: 'transjakarta',
+  MRT: 'mrt',
+  LRT: 'lrt',
 });
+
+export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));
 
 export const REPORT_CATEGORIES = Object.freeze({
   CROWDING: 'crowding',
