@@ -18,6 +18,16 @@ export const DEFAULT_RATE_LIMITS = Object.freeze({
   newDevicesPerIpHour: 60,
 });
 
+export const DEFAULT_CLEANUP = Object.freeze({
+  intervalMin: 10,
+  reportRetentionDays: 7,
+  deviceRetentionDays: 90,
+});
+
+export const DEFAULT_MODERATION = Object.freeze({
+  autoHideFlagThreshold: 3,
+});
+
 export function parseTrustProxy(raw) {
   if (raw === undefined || raw === null) return false;
   const trimmed = String(raw).trim();
@@ -122,6 +132,36 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
+  const cleanup = Object.freeze({
+    intervalMin: parsePositiveIntEnv(
+      source.CLEANUP_INTERVAL_MIN,
+      DEFAULT_CLEANUP.intervalMin,
+      'CLEANUP_INTERVAL_MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+    reportRetentionDays: parsePositiveIntEnv(
+      source.REPORT_RETENTION_DAYS,
+      DEFAULT_CLEANUP.reportRetentionDays,
+      'REPORT_RETENTION_DAYS',
+      { warn: warnFn, shouldWarn }
+    ),
+    deviceRetentionDays: parsePositiveIntEnv(
+      source.DEVICE_RETENTION_DAYS,
+      DEFAULT_CLEANUP.deviceRetentionDays,
+      'DEVICE_RETENTION_DAYS',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
+
+  const moderation = Object.freeze({
+    autoHideFlagThreshold: parsePositiveIntEnv(
+      source.AUTO_HIDE_FLAG_THRESHOLD,
+      DEFAULT_MODERATION.autoHideFlagThreshold,
+      'AUTO_HIDE_FLAG_THRESHOLD',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
+
   return Object.freeze({
     nodeEnv,
     port,
@@ -130,6 +170,8 @@ export function buildEnv(source = process.env, { warn } = {}) {
     adminKey: adminKey || undefined,
     trustProxy: parseTrustProxy(source.TRUST_PROXY),
     rateLimits,
+    cleanup,
+    moderation,
   });
 }
 

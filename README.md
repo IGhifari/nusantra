@@ -86,7 +86,9 @@ transit-companion/
 │   └── shared/                     # @transit/shared — Konstanta bersama (mode, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                  # Skema PostgreSQL + PostGIS (8 tabel inti + view active_reports)
+│   ├── migrations/                 # Migrasi SQL idempotent berurutan (001_*.sql, dst.)
 │   ├── scripts/
+│   │   ├── migrate.mjs             # Runner migrasi ke container transit-db
 │   │   ├── import_krl_excel.py     # Impor idempotent Excel KRL -> SQL seed
 │   │   └── import_gtfs_tj.py       # Impor idempotent GTFS TransJakarta -> SQL seed
 │   └── seeds/
@@ -116,7 +118,9 @@ transit-companion/
 | `npm run db:up` | Menyalakan container PostgreSQL + PostGIS di background (`docker compose up -d db`) |
 | `npm run db:down` | Menghentikan container database (`docker compose down`) |
 | `npm run db:logs` | Melihat log container database secara live |
-| `npm run db:reset` | Menghapus volume data lalu membuat ulang database beserta seluruh seed (`down -v` + `up -d`) |
+| `npm run db:reset` | Menghapus volume data lalu membuat ulang database beserta seluruh seed dan migrasi (`down -v` + `up -d`) |
+| `npm run db:migrate` | Menjalankan seluruh file `db/migrations/*.sql` secara berurutan ke container `transit-db` yang sedang berjalan |
+| `npm run db:test:setup` | Membuat database `transit_companion_test` di container `transit-db` lalu memuat schema, seed, dan migrasi untuk integration test |
 | `npm run db:psql` | Membuka sesi `psql` interaktif langsung ke container `transit-db` |
 
 ## Variabel Environment
@@ -137,6 +141,11 @@ transit-companion/
 | `RATE_LIMIT_PLAN_PER_MIN` | `60` | Batas pencarian rute (`GET /api/routes/plan`) per IP per menit |
 | `RATE_LIMIT_ADMIN_FAILED_PER_15MIN` | `20` | Batas percobaan admin gagal (`401`) per IP per 15 menit (permintaan sukses tidak dihitung) |
 | `RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR` | `60` | Batas pembuatan identitas device tamu baru per IP per jam |
+| `CLEANUP_INTERVAL_MIN` | `10` | Interval job pembersihan data kedaluwarsa (menit) |
+| `REPORT_RETENTION_DAYS` | `7` | Jumlah hari penyimpanan laporan setelah kedaluwarsa sebelum dihapus otomatis |
+| `DEVICE_RETENTION_DAYS` | `90` | Jumlah hari tidak aktif sebelum device tamu tanpa laporan dihapus otomatis |
+| `AUTO_HIDE_FLAG_THRESHOLD` | `3` | Jumlah flag dari device unik agar laporan otomatis disembunyikan (`auto_flags`) |
+| `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
 
 Membuat `ADMIN_KEY` yang kuat (64 karakter hex):
 

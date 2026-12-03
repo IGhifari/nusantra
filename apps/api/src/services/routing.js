@@ -1,5 +1,5 @@
 import { pool } from '../config/db.js';
-import { computeFareIdr } from './fare.service.js';
+import { computeFare } from './fare.service.js';
 import { MinHeap } from '../utils/minHeap.js';
 
 const NETWORK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -242,6 +242,7 @@ function summarizePath(pathEdges, network) {
   let totalFareIdr = 0;
   let totalDistanceKm = 0;
   let prevRideMode = null;
+  let fareEstimated = false;
 
   for (const leg of legs) {
     if (leg.type === 'ride') {
@@ -249,7 +250,11 @@ function summarizePath(pathEdges, network) {
       if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
         leg.est_fare_idr = 0;
       } else {
-        leg.est_fare_idr = computeFareIdr(leg.mode, leg.distance_km, fareRules);
+        const fareResult = computeFare(leg.mode, leg.distance_km, fareRules);
+        leg.est_fare_idr = fareResult.fareIdr;
+        if (fareResult.estimated) {
+          fareEstimated = true;
+        }
       }
       totalFareIdr += leg.est_fare_idr;
       totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
@@ -273,6 +278,7 @@ function summarizePath(pathEdges, network) {
     label: 'estimasi',
     total_est_minutes: Math.round(totalMinutes),
     total_est_fare_idr: totalFareIdr,
+    fare_estimated: fareEstimated,
     total_distance_km: Number(totalDistanceKm.toFixed(1)),
     transfer_count: legs.filter((l) => l.type === 'transfer').length,
     legs,

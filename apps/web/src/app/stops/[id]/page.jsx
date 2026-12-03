@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import OfflineBanner from '../../../components/OfflineBanner';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
@@ -254,6 +255,9 @@ export default function StopDetailPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
+      <div className="mb-3 overflow-hidden rounded-lg">
+        <OfflineBanner message="Mode offline — laporan komunitas langsung tidak tersedia saat offline." />
+      </div>
       <div className="mb-4 flex items-center justify-between">
         <Link href="/" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-400">
           &larr; Kembali ke Peta &amp; Rute

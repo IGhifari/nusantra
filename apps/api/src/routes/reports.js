@@ -8,6 +8,7 @@ import {
   flagReport,
   hideReport,
   listAdminReports,
+  listModerationLogs,
   upvoteReport,
 } from '../services/report.service.js';
 
@@ -81,7 +82,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
     }
   });
 
-  // FR-17: Report abuse on a report (1 flag per device per report)
+  // FR-17: Report abuse on a report (1 flag per device per report; auto-hides on threshold)
   router.post('/:id/flag', ...voteLimit, async (req, res, next) => {
     try {
       const reportId = parsePositiveIntId(req.params.id);
@@ -94,7 +95,15 @@ export function createReportsRouter(broadcasters, limiters = {}) {
         return res.status(result.status).json({ error: result.error });
       }
 
-      res.json(result);
+      if (result.auto_hidden && typeof broadcastReportRemoved === 'function') {
+        broadcastReportRemoved(result.stop_id, result.report.id);
+      }
+
+      res.json({
+        device_id: result.device_id,
+        report: result.report,
+        auto_hidden: result.auto_hidden,
+      });
     } catch (err) {
       next(err);
     }
@@ -105,6 +114,24 @@ export function createReportsRouter(broadcasters, limiters = {}) {
     try {
       const rows = await listAdminReports();
       res.json({ count: rows.length, reports: rows });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Audit log moderasi dengan paginasi
+  router.get('/admin/log', ...adminLimit, requireAdmin, async (req, res, next) => {
+    try {
+      const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+      const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+      const result = await listModerationLogs({ limit, offset });
+      res.json({
+        count: result.logs.length,
+        total: result.total,
+        limit: result.limit,
+        offset: result.offset,
+        logs: result.logs,
+      });
     } catch (err) {
       next(err);
     }

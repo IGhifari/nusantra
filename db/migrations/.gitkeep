@@ -1,0 +1,1 @@
+# Idempotent SQL migrations are stored here (001_*.sql, 002_*.sql, ...).

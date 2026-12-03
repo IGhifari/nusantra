@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import StopAutocomplete from '../components/StopAutocomplete';
 import RouteTimeline from '../components/RouteTimeline';
+import OfflineBanner from '../components/OfflineBanner';
 import { getStatusMeta } from '../lib/statusStyles';
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
@@ -30,6 +31,7 @@ export default function HomePage() {
   const [userLocation, setUserLocation] = useState(null);
   const [status, setStatus] = useState('Memuat daftar stasiun/halte...');
   const [wsLive, setWsLive] = useState(false);
+  const [isStaleCache, setIsStaleCache] = useState(false);
 
   // Route planner state
   const [fromId, setFromId] = useState('');
@@ -44,7 +46,9 @@ export default function HomePage() {
     fetch(`${API_URL}/api/stops?limit=1000`)
       .then((r) => r.json())
       .then((data) => {
-        const list = data.stops || [];
+        const fromCache = Boolean(data?.cached);
+        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+        if (fromCache) setIsStaleCache(true);
         setAllStops(list);
         if (list.length >= 2) {
           const bgr = list.find((s) => s.code === 'B26') || list[0];
@@ -68,8 +72,15 @@ export default function HomePage() {
       try {
         const res = await fetch(`${API_URL}/api/stops?${params.toString()}`, { signal });
         const data = await res.json();
-        setStops(data.stops || []);
-        setStatus(`${data.count ?? 0} perhentian ditemukan`);
+        const fromCache = Boolean(data?.cached) || res.headers.get('X-Transit-Cache') === 'stale';
+        setIsStaleCache(fromCache);
+        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+        setStops(list);
+        setStatus(
+          fromCache
+            ? `${list.length} perhentian tersimpan (offline, tanpa status langsung)`
+            : `${data.count ?? 0} perhentian ditemukan`
+        );
       } catch (err) {
         if (err.name !== 'AbortError') {
           setStatus('Backend belum berjalan atau tidak dapat dijangkau.');
@@ -235,6 +246,7 @@ export default function HomePage() {
       {/* Left Sidebar (Desktop) / Bottom Content (Mobile) */}
       <aside className="order-2 flex w-full flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:order-1 lg:h-full lg:w-[430px] lg:shrink-0 lg:border-r lg:border-t-0">
         {/* Brand Header */}
+        <OfflineBanner isStaleData={isStaleCache} />
         <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F3864] text-xs font-extrabold tracking-tight text-white shadow-sm">

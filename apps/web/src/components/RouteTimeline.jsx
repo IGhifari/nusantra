@@ -32,6 +32,11 @@ export default function RouteTimeline({ route, index, isSelected, onSelect }) {
           <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             {formatRupiah(route.total_est_fare_idr)}
           </span>
+          {route.fare_estimated && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+              perkiraan
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           {route.transfer_count > 0 && (
