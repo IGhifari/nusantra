@@ -65,6 +65,9 @@ function getDesktopPadding() {
 }
 
 function getKrlStopColor(stop) {
+  if (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || ''))) {
+    return '#15803D';
+  }
   if (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || ''))) {
     return '#0084D6';
   }
@@ -73,8 +76,15 @@ function getKrlStopColor(stop) {
 
 function buildPopupHtml(stop, statusMeta) {
   const isKrl = stop.mode === 'krl';
+  const isRangkas = isKrl && (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || '')));
   const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
-  const modeLabel = isKrl ? (isCikarang ? 'KRL CIKARANG' : 'KRL BOGOR') : 'TRANSJAKARTA';
+  const modeLabel = isKrl
+    ? isRangkas
+      ? 'KRL RANGKASBITUNG'
+      : isCikarang
+        ? 'KRL CIKARANG'
+        : 'KRL BOGOR'
+    : 'TRANSJAKARTA';
   const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
 
   const statusHtml = statusMeta
@@ -353,6 +363,25 @@ export default function TransitMap({
           }
         ).addTo(layer);
       }
+    }
+
+    const rangkasCodes = [
+      'C10', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09', 'R10',
+      'R11', 'R12', 'R14', 'R15', 'R16', 'R18', 'R19', 'R20', 'R21', 'R22',
+    ];
+    const rangkasStops = rangkasCodes.map((c) => krlByCode.get(c)).filter(Boolean);
+    if (rangkasStops.length >= 2) {
+      L.polyline(
+        rangkasStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#15803D',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
     }
 
     for (const stop of stops) {

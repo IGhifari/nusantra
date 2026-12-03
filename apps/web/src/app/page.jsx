@@ -716,11 +716,15 @@ export default function HomePage() {
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-zinc-600">
                             {isKrl
-                              ? stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
-                                ? 'KRL Cikarang Line'
-                                : stop.code === 'B09'
-                                  ? 'KRL Bogor & Cikarang'
-                                  : 'KRL Bogor Line'
+                              ? stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))
+                                ? 'KRL Rangkasbitung Line'
+                                : stop.code === 'C10'
+                                  ? 'KRL Cikarang & Rangkasbitung'
+                                  : stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
+                                    ? 'KRL Cikarang Line'
+                                    : stop.code === 'B09'
+                                      ? 'KRL Bogor & Cikarang'
+                                      : 'KRL Bogor Line'
                               : 'TransJakarta'}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
@@ -864,11 +868,15 @@ export default function HomePage() {
                 <div className="text-[11px] font-medium text-zinc-500">Moda</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStop.mode === 'krl'
-                    ? selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
-                      ? 'KRL Cikarang Line'
-                      : selectedStop.code === 'B09'
-                        ? 'KRL Bogor & Cikarang'
-                        : 'KRL Bogor Line'
+                    ? selectedStop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(selectedStop.code || ''))
+                      ? 'KRL Rangkasbitung Line'
+                      : selectedStop.code === 'C10'
+                        ? 'KRL Cikarang & Rangkasbitung'
+                        : selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
+                          ? 'KRL Cikarang Line'
+                          : selectedStop.code === 'B09'
+                            ? 'KRL Bogor & Cikarang'
+                            : 'KRL Bogor Line'
                     : 'TransJakarta'}
                 </div>
               </div>

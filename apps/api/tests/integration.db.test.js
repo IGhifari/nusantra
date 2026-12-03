@@ -506,4 +506,110 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       expect(best.fare_estimated).toBe(false);
     }
   });
+
+  it('validates KRL Rangkasbitung Line (Green Line) route, sequences, Jatake station, integrated multi-line KRL fares, and Bogor/Cikarang non-regression', async () => {
+    // 1. Route exists with code R and green color #15803D
+    const routeRes = await pool.query(
+      "SELECT id, external_id, code, name, mode, color_hex FROM routes WHERE external_id = 'krl:rangkasbitung-line' AND is_active = TRUE"
+    );
+    expect(routeRes.rowCount).toBe(1);
+    expect(routeRes.rows[0].code).toBe('R');
+    expect(routeRes.rows[0].mode).toBe('krl');
+    expect(routeRes.rows[0].color_hex).toBe('#15803D');
+
+    // No duplicate Tanah Abang
+    const thbCount = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM stops WHERE mode = 'krl' AND LOWER(name) = 'tanah abang'"
+    );
+    expect(thbCount.rows[0].cnt).toBe(1);
+
+    // Contiguous unique sequences 1..20 per direction + Jabodetabek-Banten bbox + Jatake between Cicayur and Parung Panjang
+    const seqRes = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km,
+              s.id AS stop_id, s.code, s.name, s.latitude, s.longitude
+       FROM route_stops rs
+       JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [routeRes.rows[0].id]
+    );
+    const byDir = new Map();
+    for (const row of seqRes.rows) {
+      if (!byDir.has(row.direction_id)) byDir.set(row.direction_id, []);
+      byDir.get(row.direction_id).push(row);
+    }
+    expect(byDir.get(0)).toHaveLength(20);
+    expect(byDir.get(1)).toHaveLength(20);
+
+    for (const [, list] of byDir.entries()) {
+      const seen = new Set();
+      list.forEach((row, idx) => {
+        expect(row.stop_sequence).toBe(idx + 1);
+        expect(seen.has(row.stop_id)).toBe(false);
+        seen.add(row.stop_id);
+        expect(Number.isFinite(Number(row.latitude))).toBe(true);
+        expect(Number.isFinite(Number(row.longitude))).toBe(true);
+        expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.75);
+        expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+        expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.2);
+        expect(Number(row.longitude)).toBeLessThanOrEqual(107.2);
+        if (idx === 0) expect(Number(row.distance_from_prev_km)).toBe(0);
+        else expect(Number(row.distance_from_prev_km)).toBeGreaterThan(0);
+      });
+    }
+
+    const dir0Codes = byDir.get(0).map((s) => s.code);
+    expect(dir0Codes.indexOf('R11')).toBe(dir0Codes.indexOf('R10') + 1);
+    expect(dir0Codes.indexOf('R12')).toBe(dir0Codes.indexOf('R11') + 1);
+
+    // Resolve station IDs
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE mode = 'krl' AND code IN ('B01','B09','B26','C10','C21','R03','R08','R11','R22')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 2. Serpong -> Tanah Abang: direct 1-leg KRL R (#15803D), Rp3.000, fare_estimated=true
+    const srpThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('C10')}`);
+    expect(srpThb.status).toBe(200);
+    const srpThbBest = srpThb.body.routes[0];
+    expect(srpThbBest.legs).toHaveLength(1);
+    expect(srpThbBest.legs[0].route_code).toBe('R');
+    expect(srpThbBest.legs[0].color_hex).toBe('#15803D');
+    expect(srpThbBest.transfer_count).toBe(0);
+    expect(srpThbBest.total_est_fare_idr).toBe(3000);
+    expect(srpThbBest.fare_estimated).toBe(true);
+
+    // 3. Rangkasbitung -> Tanah Abang: direct 1-leg KRL R, Rp8.000, fare_estimated=true
+    const rkThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R22')}&to=${stopMap.get('C10')}`);
+    expect(rkThb.status).toBe(200);
+    const rkThbBest = rkThb.body.routes[0];
+    expect(rkThbBest.legs).toHaveLength(1);
+    expect(rkThbBest.legs[0].route_code).toBe('R');
+    expect(rkThbBest.transfer_count).toBe(0);
+    expect(rkThbBest.total_est_fare_idr).toBe(8000);
+    expect(rkThbBest.fare_estimated).toBe(true);
+
+    // 4. Serpong -> Manggarai: 2-leg KRL (R -> Tanah Abang -> C -> Manggarai), transfer_count=1, integrated Rp4.000
+    const srpMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B09')}`);
+    expect(srpMgr.status).toBe(200);
+    const srpMgrBest = srpMgr.body.routes[0];
+    expect(srpMgrBest.legs).toHaveLength(2);
+    expect(srpMgrBest.legs[0].route_code).toBe('R');
+    expect(srpMgrBest.legs[0].to_stop.code).toBe('C10');
+    expect(srpMgrBest.legs[1].route_code).toBe('C');
+    expect(srpMgrBest.legs[1].from_stop.code).toBe('C10');
+    expect(srpMgrBest.transfer_count).toBe(1);
+    expect(srpMgrBest.total_est_fare_idr).toBe(4000);
+    expect(srpMgrBest.fare_estimated).toBe(true);
+
+    // 5. Serpong -> Bogor: 3-leg KRL (R -> C -> B), transfer_count=2, integrated Rp8.000
+    const srpBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B26')}`);
+    expect(srpBgr.status).toBe(200);
+    const srpBgrBest = srpBgr.body.routes[0];
+    expect(srpBgrBest.legs.map((l) => l.route_code)).toEqual(['R', 'C', 'B']);
+    expect(srpBgrBest.transfer_count).toBe(2);
+    expect(srpBgrBest.total_est_fare_idr).toBe(8000);
+    expect(srpBgrBest.fare_estimated).toBe(true);
+  });
 });
