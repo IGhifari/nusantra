@@ -43,20 +43,47 @@ describe('Group B: Admin key validation & timing-safe comparison', () => {
 
   it('fails to start in production when ADMIN_KEY is missing, short, or default placeholder', () => {
     expect(() =>
-      buildEnv({ NODE_ENV: 'production', PORT: '4000' })
+      buildEnv({ NODE_ENV: 'production', PORT: '4000', CORS_ORIGIN: 'https://app.example.com' })
     ).toThrow(/Refusing to start in production/i);
 
     expect(() =>
-      buildEnv({ NODE_ENV: 'production', PORT: '4000', ADMIN_KEY: 'short-key-123' })
+      buildEnv({
+        NODE_ENV: 'production',
+        PORT: '4000',
+        CORS_ORIGIN: 'https://app.example.com',
+        ADMIN_KEY: 'short-key-123',
+      })
     ).toThrow(/at least 24 characters/i);
 
     expect(() =>
-      buildEnv({ NODE_ENV: 'production', PORT: '4000', ADMIN_KEY: 'change-me-admin-secret' })
+      buildEnv({
+        NODE_ENV: 'production',
+        PORT: '4000',
+        CORS_ORIGIN: 'https://app.example.com',
+        ADMIN_KEY: 'change-me-admin-secret',
+      })
     ).toThrow(/placeholder|at least 24 characters/i);
 
     const validKey = 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6';
-    const parsed = buildEnv({ NODE_ENV: 'production', PORT: '4000', ADMIN_KEY: validKey });
+    const parsed = buildEnv({
+      NODE_ENV: 'production',
+      PORT: '4000',
+      CORS_ORIGIN: 'https://app.example.com',
+      ADMIN_KEY: validKey,
+    });
     expect(parsed.adminKey).toBe(validKey);
+    expect(parsed.corsOrigin).toBe('https://app.example.com');
+  });
+
+  it('fails to start in production when CORS_ORIGIN is empty', () => {
+    const validKey = 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6';
+    expect(() =>
+      buildEnv({ NODE_ENV: 'production', PORT: '4000', ADMIN_KEY: validKey })
+    ).toThrow(/CORS_ORIGIN/i);
+
+    expect(() =>
+      buildEnv({ NODE_ENV: 'production', PORT: '4000', CORS_ORIGIN: '   ', ADMIN_KEY: validKey })
+    ).toThrow(/CORS_ORIGIN/i);
   });
 
   it('only warns in development without leaking ADMIN_KEY value', () => {

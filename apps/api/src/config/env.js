@@ -7,6 +7,16 @@ dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
 const DEFAULT_INSECURE_ADMIN_KEY = 'change-me-admin-secret';
 const MIN_ADMIN_KEY_LENGTH = 24;
+const POSITIVE_INT_RE = /^[1-9]\d*$/;
+
+export const DEFAULT_RATE_LIMITS = Object.freeze({
+  globalPerMin: 300,
+  reportsPerIpHour: 30,
+  votesPerIpHour: 120,
+  planPerMin: 60,
+  adminFailedPer15Min: 20,
+  newDevicesPerIpHour: 60,
+});
 
 export function parseTrustProxy(raw) {
   if (raw === undefined || raw === null) return false;
@@ -17,13 +27,41 @@ export function parseTrustProxy(raw) {
   return trimmed;
 }
 
-export function buildEnv(source = process.env, { warn = console.warn } = {}) {
+export function parsePositiveIntEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return defaultValue;
+  }
+  const trimmed = String(raw).trim();
+  if (POSITIVE_INT_RE.test(trimmed)) {
+    const parsed = Number(trimmed);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  if (shouldWarn && typeof warn === 'function') {
+    warn(`[config/env] Warning: Invalid ${varName} value "${trimmed}". Falling back to default (${defaultValue}).`);
+  }
+  return defaultValue;
+}
+
+export function buildEnv(source = process.env, { warn } = {}) {
   const nodeEnv = source.NODE_ENV || 'development';
+  const warnFn = warn ?? console.warn;
+  const shouldWarn = warn !== undefined || nodeEnv !== 'test';
+
   const rawPort = source.PORT || '4000';
   const port = parseInt(rawPort, 10);
   if (Number.isNaN(port) || port <= 0) {
     throw new Error(`Invalid PORT value: "${rawPort}"`);
   }
+
+  const rawCorsOrigin = typeof source.CORS_ORIGIN === 'string' ? source.CORS_ORIGIN.trim() : '';
+  if (nodeEnv === 'production' && !rawCorsOrigin) {
+    throw new Error(
+      'Refusing to start in production: CORS_ORIGIN is not set (WebSocket rejects empty Origin in production).'
+    );
+  }
+  const corsOrigin = rawCorsOrigin || 'http://localhost:3000';
 
   const adminKey = typeof source.ADMIN_KEY === 'string' ? source.ADMIN_KEY.trim() : '';
   const isWeakAdminKey =
@@ -40,18 +78,58 @@ export function buildEnv(source = process.env, { warn = console.warn } = {}) {
 
     if (nodeEnv === 'production') {
       throw new Error(`Refusing to start in production: ${reason}.`);
-    } else if (nodeEnv !== 'test' && typeof warn === 'function') {
-      warn(`[config/env] Warning: ${reason}. Set a strong ADMIN_KEY before deploying to production.`);
+    } else if (shouldWarn && typeof warnFn === 'function') {
+      warnFn(`[config/env] Warning: ${reason}. Set a strong ADMIN_KEY before deploying to production.`);
     }
   }
+
+  const rateLimits = Object.freeze({
+    globalPerMin: parsePositiveIntEnv(
+      source.RATE_LIMIT_GLOBAL_PER_MIN,
+      DEFAULT_RATE_LIMITS.globalPerMin,
+      'RATE_LIMIT_GLOBAL_PER_MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+    reportsPerIpHour: parsePositiveIntEnv(
+      source.RATE_LIMIT_REPORTS_PER_IP_HOUR,
+      DEFAULT_RATE_LIMITS.reportsPerIpHour,
+      'RATE_LIMIT_REPORTS_PER_IP_HOUR',
+      { warn: warnFn, shouldWarn }
+    ),
+    votesPerIpHour: parsePositiveIntEnv(
+      source.RATE_LIMIT_VOTES_PER_IP_HOUR,
+      DEFAULT_RATE_LIMITS.votesPerIpHour,
+      'RATE_LIMIT_VOTES_PER_IP_HOUR',
+      { warn: warnFn, shouldWarn }
+    ),
+    planPerMin: parsePositiveIntEnv(
+      source.RATE_LIMIT_PLAN_PER_MIN,
+      DEFAULT_RATE_LIMITS.planPerMin,
+      'RATE_LIMIT_PLAN_PER_MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+    adminFailedPer15Min: parsePositiveIntEnv(
+      source.RATE_LIMIT_ADMIN_FAILED_PER_15MIN,
+      DEFAULT_RATE_LIMITS.adminFailedPer15Min,
+      'RATE_LIMIT_ADMIN_FAILED_PER_15MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+    newDevicesPerIpHour: parsePositiveIntEnv(
+      source.RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR,
+      DEFAULT_RATE_LIMITS.newDevicesPerIpHour,
+      'RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
 
   return Object.freeze({
     nodeEnv,
     port,
     databaseUrl: source.DATABASE_URL,
-    corsOrigin: source.CORS_ORIGIN || 'http://localhost:3000',
+    corsOrigin,
     adminKey: adminKey || undefined,
     trustProxy: parseTrustProxy(source.TRUST_PROXY),
+    rateLimits,
   });
 }
 

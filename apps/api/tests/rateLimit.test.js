@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
+import express from 'express';
 import { createApp } from '../src/app.js';
 import { createRateLimiters } from '../src/middleware/rateLimiters.js';
+import { createRequireAdmin } from '../src/middleware/requireAdmin.js';
 import { createDeviceCreationLimiter } from '../src/utils/deviceCreationLimiter.js';
-import { parseTrustProxy } from '../src/config/env.js';
+import { buildEnv, DEFAULT_RATE_LIMITS, parseTrustProxy } from '../src/config/env.js';
 
 vi.mock('../src/config/db.js', () => ({
   pool: {
@@ -60,21 +62,88 @@ describe('Group A: Rate limiting & trust proxy', () => {
     });
   });
 
-  it('returns 429 JSON when admin endpoint limit is exceeded', async () => {
+  it('returns 429 JSON when admin endpoint failed attempts exceed limit', async () => {
     const rateLimiters = createRateLimiters({
       global: { limit: 100 },
       admin: { limit: 2, windowMs: 60_000 },
     });
     const app = createApp({ rateLimiters });
 
-    await request(app).get('/api/reports/admin');
-    await request(app).get('/api/reports/admin');
+    const r1 = await request(app).get('/api/reports/admin');
+    expect(r1.status).toBe(401);
+    const r2 = await request(app).get('/api/reports/admin');
+    expect(r2.status).toBe(401);
     const r3 = await request(app).get('/api/reports/admin');
 
     expect(r3.status).toBe(429);
     expect(r3.body).toEqual({
-      error: expect.stringMatching(/Terlalu banyak permintaan admin/i),
+      error: expect.stringMatching(/Terlalu banyak percobaan admin gagal/i),
     });
+  });
+
+  it('does not count successful admin requests toward admin rate limit', async () => {
+    const secret = 'valid-admin-secret-for-skip-success-test';
+    const { adminLimiter } = createRateLimiters({
+      admin: { limit: 2, windowMs: 60_000 },
+    });
+    const app = express();
+    app.get('/admin-test', adminLimiter, createRequireAdmin(() => secret), (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    // 5 consecutive successful requests must all pass despite limit=2
+    for (let i = 0; i < 5; i++) {
+      const ok = await request(app).get('/admin-test').set('x-admin-key', secret);
+      expect(ok.status).toBe(200);
+    }
+
+    // 2 failed attempts consume the quota, 3rd returns 429
+    expect((await request(app).get('/admin-test').set('x-admin-key', 'wrong')).status).toBe(401);
+    expect((await request(app).get('/admin-test').set('x-admin-key', 'wrong')).status).toBe(401);
+    expect((await request(app).get('/admin-test').set('x-admin-key', 'wrong')).status).toBe(429);
+  });
+
+  it('reads rate limit env vars and falls back to defaults with warning on invalid values', () => {
+    const warn = vi.fn();
+    const parsedDefault = buildEnv({
+      NODE_ENV: 'development',
+      ADMIN_KEY: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6',
+    }, { warn });
+    expect(parsedDefault.rateLimits).toEqual(DEFAULT_RATE_LIMITS);
+    expect(warn).not.toHaveBeenCalled();
+
+    const parsedValid = buildEnv({
+      NODE_ENV: 'development',
+      ADMIN_KEY: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6',
+      RATE_LIMIT_GLOBAL_PER_MIN: '500',
+      RATE_LIMIT_REPORTS_PER_IP_HOUR: '45',
+      RATE_LIMIT_VOTES_PER_IP_HOUR: '200',
+      RATE_LIMIT_PLAN_PER_MIN: '90',
+      RATE_LIMIT_ADMIN_FAILED_PER_15MIN: '10',
+      RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR: '80',
+    }, { warn });
+    expect(parsedValid.rateLimits).toEqual({
+      globalPerMin: 500,
+      reportsPerIpHour: 45,
+      votesPerIpHour: 200,
+      planPerMin: 90,
+      adminFailedPer15Min: 10,
+      newDevicesPerIpHour: 80,
+    });
+
+    const parsedInvalid = buildEnv({
+      NODE_ENV: 'development',
+      ADMIN_KEY: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6',
+      RATE_LIMIT_GLOBAL_PER_MIN: '0',
+      RATE_LIMIT_REPORTS_PER_IP_HOUR: '-10',
+      RATE_LIMIT_VOTES_PER_IP_HOUR: 'abc',
+      RATE_LIMIT_PLAN_PER_MIN: '12.5',
+    }, { warn });
+    expect(parsedInvalid.rateLimits.globalPerMin).toBe(DEFAULT_RATE_LIMITS.globalPerMin);
+    expect(parsedInvalid.rateLimits.reportsPerIpHour).toBe(DEFAULT_RATE_LIMITS.reportsPerIpHour);
+    expect(parsedInvalid.rateLimits.votesPerIpHour).toBe(DEFAULT_RATE_LIMITS.votesPerIpHour);
+    expect(parsedInvalid.rateLimits.planPerMin).toBe(DEFAULT_RATE_LIMITS.planPerMin);
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 
   it('returns 429 JSON when GET /api/routes/plan limit is exceeded', async () => {
