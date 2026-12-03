@@ -1,7 +1,17 @@
 import { pool } from '../config/db.js';
 import { computeFareIdr } from './fare.service.js';
+import { MinHeap } from '../utils/minHeap.js';
 
-async function loadNetworkData() {
+const NETWORK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+let networkCache = null; // { data, expiresAt }
+let inFlightNetworkLoad = null;
+
+export function invalidateNetworkCache() {
+  networkCache = null;
+  inFlightNetworkLoad = null;
+}
+
+async function fetchNetworkDataFromDb() {
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes] = await Promise.all([
     pool.query('SELECT id, code, name, mode, latitude, longitude, metadata FROM stops WHERE is_active = TRUE'),
     pool.query('SELECT id, code, name, mode, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE'),
@@ -72,6 +82,27 @@ async function loadNetworkData() {
   return { stopsById, routesById, adj, fareRules: faresRes.rows };
 }
 
+async function loadNetworkData() {
+  const now = Date.now();
+  if (networkCache && now < networkCache.expiresAt) {
+    return networkCache.data;
+  }
+  if (inFlightNetworkLoad) {
+    return inFlightNetworkLoad;
+  }
+
+  inFlightNetworkLoad = fetchNetworkDataFromDb()
+    .then((data) => {
+      networkCache = { data, expiresAt: Date.now() + NETWORK_CACHE_TTL_MS };
+      return data;
+    })
+    .finally(() => {
+      inFlightNetworkLoad = null;
+    });
+
+  return inFlightNetworkLoad;
+}
+
 /**
  * Dijkstra over (stopId, currentRouteId) states so boarding wait time
  * (avg_headway_minutes / 2) is charged once per route boarding.
@@ -84,15 +115,15 @@ function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set())
   const prev = new Map(); // stateKey -> { prevKey, edge, fromStopId }
   const visited = new Set();
 
-  // Simple priority queue (graph size for Jabodetabek MVP is small: < 1000 nodes)
-  const queue = [{ key: startKey, stopId: fromStopId, routeId: null, cost: 0 }];
+  let seq = 0;
+  const queue = new MinHeap((a, b) => a.cost - b.cost || a.seq - b.seq);
+  queue.push({ key: startKey, stopId: fromStopId, routeId: null, cost: 0, seq: seq++ });
 
   let bestEndKey = null;
   let bestEndCost = Infinity;
 
-  while (queue.length > 0) {
-    queue.sort((a, b) => a.cost - b.cost);
-    const curr = queue.shift();
+  while (queue.size > 0) {
+    const curr = queue.pop();
     if (visited.has(curr.key)) continue;
     visited.add(curr.key);
 
@@ -124,7 +155,7 @@ function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set())
       if (nextCost < (dist.get(nextKey) ?? Infinity)) {
         dist.set(nextKey, nextCost);
         prev.set(nextKey, { prevKey: curr.key, edge, fromStopId: curr.stopId, edgeSig });
-        queue.push({ key: nextKey, stopId: edge.toStopId, routeId: nextRouteId, cost: nextCost });
+        queue.push({ key: nextKey, stopId: edge.toStopId, routeId: nextRouteId, cost: nextCost, seq: seq++ });
       }
     }
   }
