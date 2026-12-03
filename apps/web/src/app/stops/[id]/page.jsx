@@ -376,18 +376,20 @@ export default function StopDetailPage() {
               </div>
 
               {/* Tap 3: Submit */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
-              >
-                {submitting ? 'Mengirim...' : 'Kirim Laporan'}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  {submitting ? 'Mengirim...' : 'Kirim Laporan'}
+                </button>
+              </form>
 
-            {feedback && (
-              <p className="mt-2.5 text-xs font-semibold text-zinc-700">{feedback}</p>
-            )}
+              {feedback && (
+                <p role="status" aria-live="polite" className="mt-2.5 text-xs font-semibold text-zinc-700">
+                  {feedback}
+                </p>
+              )}
           </section>
 
           {/* Active Community Reports List (FR-10, FR-12, FR-17) */}
@@ -417,7 +419,7 @@ export default function StopDetailPage() {
                           type="button"
                           disabled={votedIds.has(rep.id)}
                           onClick={() => handleUpvote(rep.id)}
-                          className="min-h-[34px] rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 transition hover:border-zinc-900 disabled:opacity-50"
+                          className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition-colors hover:border-zinc-900 disabled:opacity-50 lg:min-h-[36px]"
                         >
                           Upvote ({rep.upvote_count})
                         </button>
@@ -425,7 +427,7 @@ export default function StopDetailPage() {
                           type="button"
                           disabled={flaggedIds.has(rep.id)}
                           onClick={() => handleFlag(rep.id)}
-                          className="min-h-[34px] rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-500 transition hover:border-red-500 hover:text-red-600 disabled:opacity-50"
+                          className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-600 transition-colors hover:border-red-500 hover:text-red-600 disabled:opacity-50 lg:min-h-[36px]"
                         >
                           {flaggedIds.has(rep.id) ? 'Dilaporkan' : 'Laporkan'}
                         </button>

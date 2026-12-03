@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `tc-static-${CACHE_VERSION}`;
 const STOPS_CACHE = `tc-stops-${CACHE_VERSION}`;
 const ACTIVE_CACHES = [STATIC_CACHE, STOPS_CACHE];
@@ -7,6 +7,12 @@ const MAX_STATIC_ENTRIES = 60;
 const MAX_STOPS_ENTRIES = 20;
 
 const APP_SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg'];
+
+function isHashedImmutableAsset(url) {
+  // Next.js production bundles include content hashes (e.g. page-3a9f1c2b8d.js);
+  // unhashed dev chunks (/chunks/app/page.js) must stay network-first so edits reflect immediately.
+  return /[-.][0-9a-f]{8,}\.(?:js|css)$/i.test(url.pathname);
+}
 
 async function trimCache(cacheName, maxEntries) {
   const cache = await caches.open(cacheName);
@@ -97,20 +103,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Static assets: cache-first with bounded cache size
+  // 1. Static assets: cache-first only for hashed immutable assets & icons; network-first for unhashed dev chunks
   if (isStaticAsset(url)) {
-    event.respondWith(
-      caches.open(STATIC_CACHE).then(async (cache) => {
-        const cached = await cache.match(request);
-        if (cached) return cached;
+    const useCacheFirst =
+      isHashedImmutableAsset(url) ||
+      url.pathname === '/manifest.json' ||
+      url.pathname === '/icon.svg' ||
+      /\.(?:svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
 
-        const res = await fetch(request);
-        if (res.ok && res.type !== 'opaque') {
-          await cache.put(request, res.clone());
-          await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES);
-        }
-        return res;
-      })
+    if (useCacheFirst) {
+      event.respondWith(
+        caches.open(STATIC_CACHE).then(async (cache) => {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+
+          const res = await fetch(request);
+          if (res.ok && res.type !== 'opaque') {
+            await cache.put(request, res.clone());
+            await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES);
+          }
+          return res;
+        })
+      );
+      return;
+    }
+
+    event.respondWith(
+      fetch(request)
+        .then(async (res) => {
+          if (res.ok && res.type !== 'opaque') {
+            const cache = await caches.open(STATIC_CACHE);
+            await cache.put(request, res.clone());
+            await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES);
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

@@ -106,21 +106,23 @@ export default function AdminModerationPage() {
         <form onSubmit={fetchReports} className="mt-4 flex gap-2">
           <input
             type="password"
+            aria-label="Admin Key"
+            autoComplete="current-password"
             value={adminKey}
             onChange={(e) => setAdminKey(e.target.value)}
             placeholder="Masukkan ADMIN_KEY dari apps/api/.env"
-            className="min-h-[42px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white"
+            className="min-h-[44px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-zinc-900 focus:bg-white"
           />
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[42px] rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            className="min-h-[44px] rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
           >
             {loading ? 'Memuat...' : 'Muat Laporan'}
           </button>
         </form>
 
-        <p className="mt-2 text-xs text-zinc-500">{status}</p>
+        <p role="status" aria-live="polite" className="mt-2 text-xs text-zinc-600">{status}</p>
 
         <ul className="mt-4 space-y-2.5">
           {reports.map((rep) => (
@@ -150,14 +152,14 @@ export default function AdminModerationPage() {
                   <button
                     type="button"
                     onClick={() => toggleHide(rep)}
-                    className="min-h-[34px] rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 transition hover:border-zinc-900"
+                    className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition-colors hover:border-zinc-900 lg:min-h-[36px]"
                   >
                     {rep.is_hidden ? 'Tampilkan' : 'Sembunyikan'}
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteReport(rep.id)}
-                    className="min-h-[34px] rounded-full border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 transition hover:border-red-500 hover:bg-red-50"
+                    className="min-h-[44px] rounded-full border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50 lg:min-h-[36px]"
                   >
                     Hapus
                   </button>

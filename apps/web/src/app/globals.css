@@ -2,11 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Transit Companion Design System Tokens (mirror of design-system/transit-companion/tokens.css) */
+:root {
+  --color-primary: #18181b;
+  --color-on-primary: #ffffff;
+  --color-background: #ececec;
+  --color-foreground: #18181b;
+  --color-card: #ffffff;
+  --color-muted: #f6f6f7;
+  --color-muted-foreground: #52525b;
+  --color-label: #71717a;
+  --color-border: #e4e4e7;
+  --color-accent-lime: #c8f53b;
+  --color-accent-lavender: #e9d5ff;
+  --color-transit-krl: #d62828;
+  --color-transit-tj: #0055a5;
+  --color-ring: #18181b;
+}
+
 /* Minimalist monochrome floating-map styling */
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: #ececec;
-  color: #18181b;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  overflow-x: hidden;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Consistent accessible keyboard focus ring across all interactive controls */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
 }
 
 .leaflet-container {
@@ -129,6 +158,21 @@ body {
 
 .tc-dot-shadow {
   filter: drop-shadow(0 1px 2px rgba(24, 24, 27, 0.25));
+}
+
+/* Respect user reduced-motion preference (WCAG / ui-ux-pro-max) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tc-pulse-ring {
+    animation: none !important;
+    opacity: 0.35;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Subtle custom scrollbars for floating drawers */

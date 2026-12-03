@@ -44,6 +44,13 @@ function createHubIcon() {
   });
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 function getDesktopPadding() {
   if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
     return {
@@ -196,20 +203,23 @@ export default function TransitMap({
           lineJoin: 'round',
         }).addTo(layer);
       } else {
-        // Subtle white halo + sharp charcoal stroke (solid on primary/first ride, dashed accent on secondary)
+        const isKrlLeg = leg.mode === 'krl';
+        const strokeColor = isKrlLeg ? '#D62828' : '#18181b';
+
+        // Subtle white halo + sharp route stroke (Bogor Line KRL in red, TJ in charcoal)
         L.polyline(coords, {
           color: '#ffffff',
-          weight: 7,
-          opacity: 0.85,
+          weight: 7.5,
+          opacity: 0.9,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
 
         L.polyline(coords, {
-          color: '#18181b',
-          weight: 3.2,
-          opacity: 0.96,
-          dashArray: i > 0 ? '4 6' : undefined,
+          color: strokeColor,
+          weight: isKrlLeg ? 4 : 3.2,
+          opacity: 0.98,
+          dashArray: !isKrlLeg && i > 0 ? '4 6' : undefined,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
@@ -217,9 +227,9 @@ export default function TransitMap({
         // Minimal hollow dots along intermediate stops
         for (const st of leg.stops.slice(1, -1)) {
           L.circleMarker([st.latitude, st.longitude], {
-            radius: 3,
-            color: '#18181b',
-            weight: 1.5,
+            radius: 3.2,
+            color: strokeColor,
+            weight: 1.8,
             fillColor: '#ffffff',
             fillOpacity: 1,
             interactive: false,
@@ -293,18 +303,30 @@ export default function TransitMap({
     const hasActiveRoute = routeStopIds.size > 0;
     const bounds = [];
 
+    // Draw subtle red KRL Bogor Line base corridor connecting B01..B26
+    const krlLineStops = stops
+      .filter((s) => s.mode === 'krl' && s.code)
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    if (krlLineStops.length >= 2) {
+      const krlCoords = krlLineStops.map((s) => [s.latitude, s.longitude]);
+      L.polyline(krlCoords, {
+        color: '#D62828',
+        weight: hasActiveRoute ? 2 : 3,
+        opacity: hasActiveRoute ? 0.28 : 0.72,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(layer);
+    }
+
     for (const stop of stops) {
       const isKrl = stop.mode === 'krl';
       const statusMeta = getStatusMeta(stop.live_status);
       const isSelected = selectedStop && Number(selectedStop.id) === Number(stop.id);
       const isOnRoute = routeStopIds.has(Number(stop.id));
 
-      if (!isKrl && !statusMeta && !isSelected && !isOnRoute && zoomLevel < 12 && stops.length > 40) {
-        bounds.push([stop.latitude, stop.longitude]);
-        continue;
-      }
-
-      const baseColor = isKrl ? '#18181b' : '#71717a';
+      // KRL station dots in red (#D62828), TransJakarta shelter dots in blue (#0055A5)
+      const baseColor = isKrl ? '#D62828' : '#0055A5';
       const fillColor = statusMeta ? statusMeta.hex : baseColor;
       const dimmed = hasActiveRoute && !isOnRoute && !isSelected && !statusMeta;
 
@@ -314,13 +336,13 @@ export default function TransitMap({
       } else if (statusMeta) {
         radius = 6.5;
       } else if (isKrl) {
-        radius = zoomLevel >= 14 ? 6 : zoomLevel >= 12 ? 5 : 4;
+        radius = zoomLevel >= 14 ? 6.5 : zoomLevel >= 12 ? 5.2 : 4.5;
       } else {
-        radius = zoomLevel >= 14 ? 4.5 : zoomLevel >= 12 ? 3.5 : 2.8;
+        radius = zoomLevel >= 14 ? 5 : zoomLevel >= 12 ? 3.8 : 2.8;
       }
 
       if (statusMeta || isSelected) {
-        const ringColor = statusMeta ? statusMeta.hex : '#18181b';
+        const ringColor = statusMeta ? statusMeta.hex : baseColor;
         L.marker([stop.latitude, stop.longitude], {
           icon: createPulseIcon(ringColor, isSelected ? 28 : 22),
           interactive: false,
@@ -330,10 +352,10 @@ export default function TransitMap({
       const marker = L.circleMarker([stop.latitude, stop.longitude], {
         radius,
         color: '#ffffff',
-        weight: dimmed ? 1 : 2,
-        opacity: dimmed ? 0.3 : 0.95,
+        weight: dimmed ? 0.8 : isKrl ? 2 : 1.2,
+        opacity: dimmed ? 0.25 : 0.95,
         fillColor,
-        fillOpacity: dimmed ? 0.2 : 0.95,
+        fillOpacity: dimmed ? 0.18 : isKrl ? 0.96 : 0.82,
         className: dimmed ? '' : 'tc-dot-shadow',
       });
 
@@ -357,14 +379,17 @@ export default function TransitMap({
     }
   }, [stops, selectedStop, activeRoute, zoomLevel, onSelectStop]);
 
-  // Smooth flyTo when user selects a stop from the drawer
+  // Smooth flyTo when user selects a stop from the drawer (respects reduced motion)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedStop) return;
 
-    map.flyTo([selectedStop.latitude, selectedStop.longitude], Math.max(map.getZoom(), 14), {
-      duration: 0.5,
-    });
+    const targetZoom = Math.max(map.getZoom(), 14);
+    if (prefersReducedMotion()) {
+      map.setView([selectedStop.latitude, selectedStop.longitude], targetZoom, { animate: false });
+    } else {
+      map.flyTo([selectedStop.latitude, selectedStop.longitude], targetZoom, { duration: 0.5 });
+    }
     const marker = markerMapRef.current.get(selectedStop.id);
     if (marker) {
       marker.openPopup();
@@ -424,7 +449,7 @@ export default function TransitMap({
         aria-label="Peta stasiun KRL dan halte TransJakarta"
       />
 
-      {/* Top-right floating square icon controls (matching reference top-right search & locate buttons) */}
+      {/* Top-right floating square icon controls (min 44x44 touch target on mobile) */}
       <div className="absolute right-4 top-4 z-[400] flex items-center gap-2">
         {onOpenSearch && (
           <button
@@ -432,9 +457,9 @@ export default function TransitMap({
             onClick={onOpenSearch}
             aria-label="Cari stasiun atau halte"
             title="Cari stasiun atau halte"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200/80 bg-white text-zinc-800 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition hover:bg-zinc-50 active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-800 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition-colors hover:bg-zinc-50 lg:h-10 lg:w-10"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -444,11 +469,11 @@ export default function TransitMap({
         <button
           type="button"
           onClick={onNearby || handleRecenter}
-          aria-label="Halte terdekat"
+          aria-label="Cari halte terdekat"
           title="Cari halte terdekat"
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200/80 bg-white text-zinc-800 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition hover:bg-zinc-50 active:scale-95"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-800 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition-colors hover:bg-zinc-50 lg:h-10 lg:w-10"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
           </svg>
@@ -456,29 +481,29 @@ export default function TransitMap({
       </div>
 
       {/* Compact zoom + recenter stack below top-right controls */}
-      <div className="absolute right-4 top-16 z-[400] flex flex-col gap-2">
-        <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)]">
+      <div className="absolute right-4 top-[68px] z-[400] flex flex-col gap-2 lg:top-16">
+        <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)]">
           <button
             type="button"
             onClick={handleZoomIn}
             aria-label="Perbesar peta"
             title="Zoom in"
-            className="flex h-9 w-10 items-center justify-center text-zinc-700 transition hover:bg-zinc-50 active:scale-95"
+            className="flex h-11 w-11 items-center justify-center text-zinc-700 transition-colors hover:bg-zinc-50 lg:h-9 lg:w-10"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </button>
-          <div className="h-px bg-zinc-100" />
+          <div className="h-px bg-zinc-200/80" />
           <button
             type="button"
             onClick={handleZoomOut}
             aria-label="Perkecil peta"
             title="Zoom out"
-            className="flex h-9 w-10 items-center justify-center text-zinc-700 transition hover:bg-zinc-50 active:scale-95"
+            className="flex h-11 w-11 items-center justify-center text-zinc-700 transition-colors hover:bg-zinc-50 lg:h-9 lg:w-10"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </button>
@@ -487,11 +512,11 @@ export default function TransitMap({
         <button
           type="button"
           onClick={handleRecenter}
-          aria-label="Reset tampilan peta"
+          aria-label="Pusatkan tampilan peta"
           title="Pusatkan peta"
-          className="flex h-9 w-10 items-center justify-center rounded-xl border border-zinc-200/80 bg-white text-zinc-700 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition hover:bg-zinc-50 active:scale-95"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-700 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.14)] transition-colors hover:bg-zinc-50 lg:h-9 lg:w-10"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
             <path d="M3 3v5h5" />
           </svg>

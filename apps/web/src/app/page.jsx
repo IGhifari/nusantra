@@ -70,7 +70,7 @@ export default function HomePage() {
 
   const fetchFilteredStops = useCallback(
     async (signal) => {
-      const params = new URLSearchParams({ limit: '200' });
+      const params = new URLSearchParams({ limit: '1000' });
       if (query.trim()) params.set('q', query.trim());
       if (modeFilter !== 'all') params.set('mode', modeFilter);
       if (onlyReported) params.set('has_reports', 'true');
@@ -344,13 +344,14 @@ export default function HomePage() {
             }}
             title="Perencana Rute"
             aria-label="Perencana Rute"
-            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+            aria-pressed={activeTab === 'route'}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
               activeTab === 'route'
                 ? 'bg-zinc-900 text-white shadow-sm'
-                : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
             }`}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="6" cy="19" r="3" />
               <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
               <circle cx="18" cy="5" r="3" />
@@ -365,13 +366,14 @@ export default function HomePage() {
             }}
             title="Stasiun & Halte"
             aria-label="Stasiun & Halte"
-            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+            aria-pressed={activeTab === 'explore' && !onlyReported}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
               activeTab === 'explore' && !onlyReported
                 ? 'bg-zinc-900 text-white shadow-sm'
-                : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
             }`}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -386,19 +388,20 @@ export default function HomePage() {
               setOnlyReported(true);
             }}
             title={`Laporan Live (${reportedCount})`}
-            aria-label="Laporan Live"
-            className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
+            aria-label={`Laporan Live, ${reportedCount} titik aktif`}
+            aria-pressed={activeTab === 'explore' && onlyReported}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
               activeTab === 'explore' && onlyReported
                 ? 'bg-zinc-900 text-white shadow-sm'
-                : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900'
+                : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
             }`}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
               <path d="M12 8v4l2.5 2.5" />
             </svg>
             {reportedCount > 0 && (
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#c8f53b] ring-2 ring-white" />
+              <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#c8f53b] ring-2 ring-white" />
             )}
           </button>
 
@@ -406,10 +409,10 @@ export default function HomePage() {
             type="button"
             onClick={handleNearby}
             title="Halte Terdekat"
-            aria-label="Halte Terdekat"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+            aria-label="Cari Halte Terdekat"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="3 11 22 2 13 21 11 13 3 11" />
             </svg>
           </button>
@@ -420,9 +423,9 @@ export default function HomePage() {
           href="/admin"
           title="Panel Moderasi Admin"
           aria-label="Panel Moderasi Admin"
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
@@ -430,7 +433,7 @@ export default function HomePage() {
       </nav>
 
       {/* Floating main drawer card (left on desktop, bottom panel on mobile) */}
-      <aside className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden bg-white lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-2xl lg:border lg:border-zinc-200/80 lg:shadow-[0_12px_36px_-10px_rgba(0,0,0,0.12),0_2px_8px_-2px_rgba(0,0,0,0.05)]">
+      <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden bg-white lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-2xl lg:border lg:border-zinc-200/80 lg:shadow-[0_12px_36px_-10px_rgba(0,0,0,0.12),0_2px_8px_-2px_rgba(0,0,0,0.05)]">
         <OfflineBanner isStaleData={isStaleCache} />
 
         {/* Drawer Header */}
@@ -441,10 +444,12 @@ export default function HomePage() {
             </h1>
             {wsLive && (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-[#c8f53b] px-2 py-0.5 text-[9.5px] font-bold tracking-wider text-zinc-900"
+                role="status"
+                aria-atomic="true"
+                className="inline-flex items-center gap-1 rounded-full bg-[#c8f53b] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-zinc-900"
                 title="Pembaruan laporan live aktif"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-zinc-900" />
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-900" />
                 LIVE
               </span>
             )}
@@ -455,7 +460,7 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setPlanResult(null)}
                 title="Reset rute"
-                className="rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-900 hover:text-zinc-900"
+                className="min-h-[36px] rounded-full border border-zinc-200 px-3 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900"
               >
                 Reset
               </button>
@@ -464,9 +469,9 @@ export default function HomePage() {
               href="/admin"
               title="Moderasi Admin"
               aria-label="Moderasi Admin"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 transition hover:border-zinc-900 hover:text-zinc-900 lg:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900 lg:hidden"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="5" r="1.5" fill="currentColor" />
                 <circle cx="12" cy="12" r="1.5" fill="currentColor" />
                 <circle cx="12" cy="19" r="1.5" fill="currentColor" />
@@ -475,13 +480,15 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Pill segmented tabs (exact dark charcoal pill from reference) */}
+        {/* Pill segmented tabs */}
         <div className="px-5 pb-3.5">
-          <div className="grid grid-cols-2 rounded-full bg-[#f4f4f5] p-1">
+          <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-full bg-[#f4f4f5] p-1">
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'route'}
               onClick={() => setActiveTab('route')}
-              className={`min-h-[38px] rounded-full text-[12.5px] font-semibold transition ${
+              className={`min-h-[44px] rounded-full text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'route'
                   ? 'bg-zinc-900 text-white shadow-sm'
                   : 'text-zinc-600 hover:text-zinc-900'
@@ -491,8 +498,10 @@ export default function HomePage() {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'explore'}
               onClick={() => setActiveTab('explore')}
-              className={`min-h-[38px] rounded-full text-[12.5px] font-semibold transition ${
+              className={`min-h-[44px] rounded-full text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'explore'
                   ? 'bg-zinc-900 text-white shadow-sm'
                   : 'text-zinc-600 hover:text-zinc-900'
@@ -504,14 +513,14 @@ export default function HomePage() {
         </div>
 
         {/* Scrollable Drawer Body */}
-        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-5">
+        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {activeTab === 'route' ? (
             <div className="space-y-3.5">
               {/* Origin & Destination Form */}
               <form onSubmit={handlePlanSubmit} className="space-y-2">
                 <div className="relative space-y-2">
                   <StopAutocomplete
-                    label="Asal"
+                    label="Stasiun atau halte asal"
                     placeholder="Pilih stasiun/halte asal..."
                     stops={allStops}
                     valueId={fromId}
@@ -519,7 +528,7 @@ export default function HomePage() {
                     markerVariant="solid"
                   />
                   <StopAutocomplete
-                    label="Tujuan"
+                    label="Stasiun atau halte tujuan"
                     placeholder="Pilih stasiun/halte tujuan..."
                     stops={allStops}
                     valueId={toId}
@@ -531,23 +540,26 @@ export default function HomePage() {
                     onClick={handleSwap}
                     title="Tukar asal dan tujuan"
                     aria-label="Tukar asal dan tujuan"
-                    className="absolute right-11 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-bold text-zinc-700 shadow-sm transition hover:border-zinc-900 hover:text-zinc-900"
+                    className="absolute right-11 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-sm transition-colors hover:border-zinc-900 hover:text-zinc-900 lg:h-8 lg:w-8"
                   >
-                    ⇅
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M7 16V4m0 0-3 3m3-3 3 3" />
+                      <path d="M17 8v12m0 0 3-3m-3 3-3-3" />
+                    </svg>
                   </button>
                 </div>
 
                 <button
                   type="submit"
                   disabled={planning}
-                  className="min-h-[42px] w-full rounded-xl bg-zinc-900 px-4 text-[13px] font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                  className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
                 >
                   {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
                 </button>
               </form>
 
               {planError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
                   {planError}
                 </div>
               )}
@@ -556,7 +568,7 @@ export default function HomePage() {
               {planResult ? (
                 <div className="space-y-2.5">
                   {planResult.routes.length === 0 ? (
-                    <div className="rounded-xl bg-[#f6f6f7] p-4 text-center text-xs text-zinc-500">
+                    <div className="rounded-xl bg-[#f6f6f7] p-4 text-center text-xs text-zinc-600">
                       Tidak ditemukan rute yang menghubungkan dua titik ini.
                     </div>
                   ) : (
@@ -572,7 +584,7 @@ export default function HomePage() {
                       />
                     ))
                   )}
-                  <p className="pt-1 text-[10.5px] leading-relaxed text-zinc-400">
+                  <p className="pt-1 text-[11px] leading-relaxed text-zinc-500">
                     {planResult.assumptions}
                   </p>
                 </div>
@@ -580,7 +592,7 @@ export default function HomePage() {
                 /* Popular routes styled as clean reference list cards before first search */
                 presets.length > 0 && (
                   <div className="space-y-2 pt-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                       Rute populer
                     </div>
                     {presets.map((p) => (
@@ -592,16 +604,16 @@ export default function HomePage() {
                           setToId(String(p.to.id));
                           executePlan(String(p.from.id), String(p.to.id));
                         }}
-                        className="flex w-full items-start justify-between gap-2 rounded-xl bg-[#f6f6f7] px-3.5 py-3 text-left transition hover:bg-zinc-200/70"
+                        className="flex min-h-[44px] w-full items-start justify-between gap-2 rounded-xl bg-[#f6f6f7] px-3.5 py-3 text-left transition-colors hover:bg-zinc-200/70"
                       >
                         <div className="min-w-0">
                           <div className="truncate text-[13px] font-semibold tracking-tight text-zinc-900">
                             {p.label}
                           </div>
-                          <div className="mt-0.5 truncate text-[11px] text-zinc-500">{p.sub}</div>
+                          <div className="mt-0.5 truncate text-[11px] text-zinc-600">{p.sub}</div>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[9.5px] font-bold tracking-wider ${p.badgeClass}`}
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${p.badgeClass}`}
                         >
                           {p.badge}
                         </span>
@@ -612,31 +624,32 @@ export default function HomePage() {
               )}
             </div>
           ) : (
-            /* Explore Tab (Stops list styled identically to reference cards) */
+            /* Explore Tab */
             <div className="space-y-3">
               <div className="flex gap-2">
                 <input
                   ref={searchInputRef}
                   type="search"
+                  aria-label="Cari stasiun atau halte"
                   value={query}
                   onChange={(e) => {
                     setSelectedStop(null);
                     setQuery(e.target.value);
                   }}
                   placeholder="Cari stasiun atau halte..."
-                  className="min-h-[42px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-[13px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white"
+                  className="min-h-[44px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-[13.5px] text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-zinc-900 focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={handleNearby}
-                  className="min-h-[42px] rounded-xl bg-zinc-900 px-3.5 text-[12px] font-semibold text-white transition hover:bg-zinc-800"
+                  className="min-h-[44px] rounded-xl bg-zinc-900 px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-zinc-800"
                 >
                   Terdekat
                 </button>
               </div>
 
               {/* Filter pills */}
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label="Filter moda dan laporan" className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'all', label: 'Semua' },
                   { id: 'krl', label: 'KRL' },
@@ -645,11 +658,12 @@ export default function HomePage() {
                   <button
                     key={m.id}
                     type="button"
+                    aria-pressed={modeFilter === m.id}
                     onClick={() => setModeFilter(m.id)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    className={`min-h-[36px] rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                       modeFilter === m.id
                         ? 'bg-zinc-900 text-white'
-                        : 'bg-[#f4f4f5] text-zinc-600 hover:bg-zinc-200/80'
+                        : 'bg-[#f4f4f5] text-zinc-700 hover:bg-zinc-200/80'
                     }`}
                   >
                     {m.label}
@@ -657,18 +671,21 @@ export default function HomePage() {
                 ))}
                 <button
                   type="button"
+                  aria-pressed={onlyReported}
                   onClick={() => setOnlyReported((v) => !v)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  className={`min-h-[36px] rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                     onlyReported
                       ? 'bg-[#c8f53b] text-zinc-900'
-                      : 'bg-[#f4f4f5] text-zinc-600 hover:bg-zinc-200/80'
+                      : 'bg-[#f4f4f5] text-zinc-700 hover:bg-zinc-200/80'
                   }`}
                 >
                   Laporan ({reportedCount})
                 </button>
               </div>
 
-              <p className="text-[11px] text-zinc-400">{status}</p>
+              <p role="status" aria-live="polite" className="text-[11.5px] text-zinc-500">
+                {status}
+              </p>
 
               <ul className="space-y-2">
                 {stops.map((stop) => {
@@ -679,50 +696,51 @@ export default function HomePage() {
                   return (
                     <li
                       key={stop.id}
-                      onClick={() => setSelectedStop(stop)}
-                      className={`cursor-pointer transition ${
+                      className={`transition-colors ${
                         isSelected
                           ? 'rounded-2xl border-[1.5px] border-zinc-900 bg-white p-3.5 shadow-[0_6px_20px_-10px_rgba(0,0,0,0.12)]'
-                          : 'rounded-xl bg-[#f6f6f7] px-3.5 py-3 hover:bg-zinc-200/70'
+                          : 'rounded-xl bg-[#f6f6f7] hover:bg-zinc-200/70'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedStop(stop)}
+                        className={`flex min-h-[44px] w-full items-start justify-between gap-2 text-left ${
+                          isSelected ? '' : 'px-3.5 py-3'
+                        }`}
+                      >
                         <div className="min-w-0">
                           <div className="truncate text-[13px] font-semibold tracking-tight text-zinc-900">
                             {stop.name}
                           </div>
-                          <div className="mt-0.5 truncate text-[11px] text-zinc-500">
+                          <div className="mt-0.5 truncate text-[11px] text-zinc-600">
                             {isKrl ? 'KRL Bogor Line' : 'TransJakarta'}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[9.5px] font-bold tracking-wider ${
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
                             statusMeta
                               ? statusMeta.badgeClass
-                              : 'bg-zinc-200/80 text-zinc-600'
+                              : 'bg-zinc-200/90 text-zinc-700'
                           }`}
                         >
-                          {statusMeta
-                            ? `${statusMeta.label}`
-                            : isKrl
-                              ? 'KRL'
-                              : 'TJ'}
+                          {statusMeta ? statusMeta.label : isKrl ? 'KRL' : 'TJ'}
                         </span>
-                      </div>
+                      </button>
 
                       {isSelected && (
                         <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-2.5">
-                          <span className="text-[11px] text-zinc-500">
+                          <span className="text-[11.5px] text-zinc-600">
                             {stop.live_status
                               ? `${stop.live_status.report_count} laporan aktif`
                               : 'Belum ada laporan terbaru'}
                           </span>
                           <Link
                             href={`/stops/${stop.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-zinc-800"
+                            className="inline-flex min-h-[36px] items-center rounded-full bg-zinc-900 px-3.5 py-1 text-[11.5px] font-semibold text-white transition-colors hover:bg-zinc-800"
                           >
                             Detail &amp; Lapor
                           </Link>
@@ -735,7 +753,7 @@ export default function HomePage() {
             </div>
           )}
         </div>
-      </aside>
+      </main>
 
       {/* Floating bottom-right summary card over the map (exact reference bottom card) */}
       <section
@@ -772,31 +790,31 @@ export default function HomePage() {
 
             <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
               <div className="min-w-0">
-                <div className="text-[10.5px] font-medium text-zinc-400">Asal</div>
+                <div className="text-[11px] font-medium text-zinc-500">Asal</div>
                 <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
                   {planResult.origin?.name}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-medium text-zinc-400">Tujuan</div>
+                <div className="text-[11px] font-medium text-zinc-500">Tujuan</div>
                 <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
                   {planResult.destination?.name}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-medium text-zinc-400">Rangkaian Moda</div>
+                <div className="text-[11px] font-medium text-zinc-500">Rangkaian Moda</div>
                 <div className="mt-0.5 truncate text-[12.5px] font-semibold text-zinc-900">
                   {activeRouteModes}
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Jarak</div>
+                <div className="text-[11px] font-medium text-zinc-500">Jarak</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {activeRoute.total_distance_km} km
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Estimasi Tarif</div>
+                <div className="text-[11px] font-medium text-zinc-500">Estimasi Tarif</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {formatRupiah(activeRoute.total_est_fare_idr)}
                 </div>
@@ -831,31 +849,31 @@ export default function HomePage() {
 
             <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Kode</div>
+                <div className="text-[11px] font-medium text-zinc-500">Kode</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStop.code || '-'}
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Moda</div>
+                <div className="text-[11px] font-medium text-zinc-500">Moda</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStop.mode === 'krl' ? 'KRL Bogor Line' : 'TransJakarta'}
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Status Live</div>
+                <div className="text-[11px] font-medium text-zinc-500">Status Live</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStopMeta ? selectedStopMeta.label : 'Normal'}
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Laporan Aktif</div>
+                <div className="text-[11px] font-medium text-zinc-500">Laporan Aktif</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStop.live_status?.report_count || 0} laporan
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Koordinat</div>
+                <div className="text-[11px] font-medium text-zinc-500">Koordinat</div>
                 <div className="mt-0.5 truncate text-[12px] font-semibold text-zinc-900">
                   {Number(selectedStop.latitude).toFixed(4)}, {Number(selectedStop.longitude).toFixed(4)}
                 </div>
@@ -891,31 +909,31 @@ export default function HomePage() {
 
             <div className="mt-3 grid grid-cols-5 gap-4 border-t border-zinc-100 pt-3">
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Stasiun KRL</div>
+                <div className="text-[11px] font-medium text-zinc-500">Stasiun KRL</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {krlCount} stasiun
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Halte TransJakarta</div>
+                <div className="text-[11px] font-medium text-zinc-500">Halte TransJakarta</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {tjCount} halte
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Titik Dilaporkan</div>
+                <div className="text-[11px] font-medium text-zinc-500">Titik Dilaporkan</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {reportedCount} titik aktif
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Cakupan</div>
+                <div className="text-[11px] font-medium text-zinc-500">Cakupan</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   Bogor – Jakarta
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-medium text-zinc-400">Status Feed</div>
+                <div className="text-[11px] font-medium text-zinc-500">Status Feed</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {wsLive ? 'WebSocket Aktif' : 'Polling'}
                 </div>
