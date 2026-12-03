@@ -11,7 +11,12 @@ import {
   upvoteReport,
 } from '../services/report.service.js';
 
-export function createReportsRouter(broadcastStopReport, limiters = {}) {
+export function createReportsRouter(broadcasters, limiters = {}) {
+  const broadcastStopReport =
+    typeof broadcasters === 'function' ? broadcasters : broadcasters?.broadcastStopReport;
+  const broadcastReportRemoved =
+    typeof broadcasters === 'function' ? undefined : broadcasters?.broadcastReportRemoved;
+
   const router = Router();
   const createLimit = limiters.createReportLimiter ? [limiters.createReportLimiter] : [];
   const voteLimit = limiters.voteLimiter ? [limiters.voteLimiter] : [];
@@ -120,6 +125,10 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
         return res.status(404).json({ error: 'Laporan tidak ditemukan' });
       }
 
+      if (report.is_hidden && typeof broadcastReportRemoved === 'function') {
+        broadcastReportRemoved(report.stop_id, report.id);
+      }
+
       res.json({
         report: {
           id: report.id,
@@ -143,6 +152,10 @@ export function createReportsRouter(broadcastStopReport, limiters = {}) {
       const deleted = await deleteReport(reportId);
       if (!deleted) {
         return res.status(404).json({ error: 'Laporan tidak ditemukan' });
+      }
+
+      if (typeof broadcastReportRemoved === 'function') {
+        broadcastReportRemoved(deleted.stop_id, deleted.id);
       }
 
       res.json({ deleted: true, id: reportId });

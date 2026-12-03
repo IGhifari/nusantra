@@ -122,6 +122,27 @@ export default function StopDetailPage() {
                 },
               };
             });
+          } else if (msg.type === 'report_removed' && msg.report_id != null) {
+            setData((prev) => {
+              if (!prev) return prev;
+              const nextReports = prev.reports.filter(
+                (r) => Number(r.id) !== Number(msg.report_id)
+              );
+              if (nextReports.length === prev.reports.length) return prev;
+              return {
+                ...prev,
+                reports: nextReports,
+                summary:
+                  nextReports.length === 0
+                    ? null
+                    : prev.summary
+                      ? {
+                          ...prev.summary,
+                          recent_count: Math.max(0, (prev.summary.recent_count || 1) - 1),
+                        }
+                      : null,
+              };
+            });
           }
         } catch {
           // Ignore malformed WS message

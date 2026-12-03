@@ -9,7 +9,7 @@ import { createReportsRouter } from './routes/reports.js';
 import { createRateLimiters } from './middleware/rateLimiters.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
-export function createApp({ broadcastStopReport, rateLimiters, trustProxy } = {}) {
+export function createApp({ broadcastStopReport, broadcastReportRemoved, rateLimiters, trustProxy } = {}) {
   const app = express();
   const limiters = rateLimiters || createRateLimiters();
   const resolvedTrustProxy = trustProxy !== undefined ? trustProxy : env.trustProxy;
@@ -24,7 +24,7 @@ export function createApp({ broadcastStopReport, rateLimiters, trustProxy } = {}
   app.use('/api/health', healthRouter);
   app.use('/api/stops', stopsRouter);
   app.use('/api/routes', createRoutesRouter(limiters.routePlanLimiter));
-  app.use('/api/reports', createReportsRouter(broadcastStopReport, limiters));
+  app.use('/api/reports', createReportsRouter({ broadcastStopReport, broadcastReportRemoved }, limiters));
 
   app.use(errorHandler);
 

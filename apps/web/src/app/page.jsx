@@ -115,6 +115,21 @@ export default function HomePage() {
               );
             setStops(updateList);
             setAllStops(updateList);
+          } else if (msg.type === 'report_removed' && msg.stop_id != null) {
+            const removeFromList = (prev) =>
+              prev.map((s) => {
+                if (Number(s.id) !== Number(msg.stop_id) || !s.live_status) return s;
+                const nextCount = (s.live_status.report_count || 1) - 1;
+                return {
+                  ...s,
+                  live_status:
+                    nextCount <= 0
+                      ? null
+                      : { ...s.live_status, report_count: nextCount },
+                };
+              });
+            setStops(removeFromList);
+            setAllStops(removeFromList);
           }
         } catch {
           // Ignore malformed WS message

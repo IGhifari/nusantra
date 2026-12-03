@@ -25,8 +25,8 @@ export function createWebSocketHub() {
     ws.subscribedStopId = null;
   }
 
-  function broadcastStopReport(stopId, payload) {
-    const message = JSON.stringify({ type: 'new_report', stopId: String(stopId), data: payload });
+  function sendToStopAndGlobal(stopId, payloadObj) {
+    const message = JSON.stringify(payloadObj);
 
     const clients = subscriptions.get(String(stopId));
     if (clients) {
@@ -37,6 +37,22 @@ export function createWebSocketHub() {
     for (const client of globalSubscribers) {
       if (client.readyState === 1) client.send(message);
     }
+  }
+
+  function broadcastStopReport(stopId, payload) {
+    sendToStopAndGlobal(stopId, {
+      type: 'new_report',
+      stopId: String(stopId),
+      data: payload,
+    });
+  }
+
+  function broadcastReportRemoved(stopId, reportId) {
+    sendToStopAndGlobal(stopId, {
+      type: 'report_removed',
+      report_id: Number(reportId),
+      stop_id: Number(stopId),
+    });
   }
 
   function attach(server) {
@@ -71,11 +87,15 @@ export function createWebSocketHub() {
     return wss;
   }
 
-  return { attach, broadcastStopReport };
+  return { attach, broadcastStopReport, broadcastReportRemoved };
 }
 
 export function attachWebSocket(server) {
   const hub = createWebSocketHub();
   const wss = hub.attach(server);
-  return { wss, broadcastStopReport: hub.broadcastStopReport };
+  return {
+    wss,
+    broadcastStopReport: hub.broadcastStopReport,
+    broadcastReportRemoved: hub.broadcastReportRemoved,
+  };
 }
