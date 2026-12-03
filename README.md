@@ -1,5 +1,7 @@
 # Transit Companion (KRL & TransJakarta)
 
+[![CI](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml)
+
 Web app ringan (PWA) untuk perencanaan rute gabungan KRL Bogor Line + TransJakarta beserta estimasi tarif, waktu tempuh, dan laporan komunitas (kepadatan dan gangguan).
 
 ## Prasyarat
