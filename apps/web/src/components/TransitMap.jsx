@@ -65,6 +65,12 @@ function getDesktopPadding() {
 }
 
 function getKrlStopColor(stop) {
+  if (stop?.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop?.code || ''))) {
+    return '#2D2A70';
+  }
+  if (stop?.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop?.code || ''))) {
+    return '#DB2777';
+  }
   if (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || ''))) {
     return '#964B00';
   }
@@ -79,20 +85,26 @@ function getKrlStopColor(stop) {
 
 function buildPopupHtml(stop, statusMeta) {
   const isKrl = stop.mode === 'krl';
+  const isBasoetta = isKrl && (stop?.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop?.code || '')));
+  const isPink = isKrl && (stop?.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop?.code || '')));
   const isTangerang = isKrl && (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || '')));
   const isRangkas = isKrl && (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || '')));
   const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
   const isNambo = isKrl && (stop?.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop?.code || '')));
   const modeLabel = isKrl
-    ? isTangerang
-      ? 'KRL TANGERANG'
-      : isRangkas
-        ? 'KRL RANGKASBITUNG'
-        : isCikarang
-          ? 'KRL CIKARANG'
-          : isNambo
-            ? 'KRL BOGOR (NAMBO)'
-            : 'KRL BOGOR'
+    ? isBasoetta
+      ? 'KA BANDARA'
+      : isPink
+        ? 'KRL TANJUNG PRIOK'
+        : isTangerang
+          ? 'KRL TANGERANG'
+          : isRangkas
+            ? 'KRL RANGKASBITUNG'
+            : isCikarang
+              ? 'KRL CIKARANG'
+              : isNambo
+                ? 'KRL BOGOR (NAMBO)'
+                : 'KRL BOGOR'
     : 'TRANSJAKARTA';
   const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
 
@@ -419,6 +431,41 @@ export default function TransitMap({
           color: '#964B00',
           weight: hasActiveRoute ? 2 : 3,
           opacity: hasActiveRoute ? 0.28 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const pinkStops = ['B01', 'C07', 'TP03', 'TP04', 'TP05']
+      .map((c) => krlByCode.get(c))
+      .filter(Boolean);
+    if (pinkStops.length >= 2) {
+      L.polyline(
+        pinkStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#DB2777',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.78,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const basoettaStops = ['B09', 'C11', 'C09', 'T06', 'T09', 'A05']
+      .map((c) => krlByCode.get(c))
+      .filter(Boolean);
+    if (basoettaStops.length >= 2) {
+      L.polyline(
+        basoettaStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#2D2A70',
+          weight: hasActiveRoute ? 2 : 2.8,
+          opacity: hasActiveRoute ? 0.3 : 0.8,
+          dashArray: '6 5',
           lineCap: 'round',
           lineJoin: 'round',
           interactive: false,

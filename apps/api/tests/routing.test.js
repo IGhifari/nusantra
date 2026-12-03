@@ -151,4 +151,52 @@ describe('Group F: MinHeap & routing network cache', () => {
     expect(bogorOnly.routes[0].transfer_count).toBe(0);
     expect(bogorOnly.routes[0].total_est_fare_idr).toBe(5000);
   });
+
+  it('charges KA Bandara Soekarno-Hatta (route code A) separately from KRL-REG distance integration', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'B26', name: 'Bogor', mode: 'krl', latitude: -6.59, longitude: 106.79, metadata: {} },
+          { id: 2, code: 'B09', name: 'Manggarai', mode: 'krl', latitude: -6.21, longitude: 106.85, metadata: {} },
+          { id: 3, code: 'T09', name: 'Batu Ceper', mode: 'krl', latitude: -6.17, longitude: 106.66, metadata: {} },
+          { id: 4, code: 'A05', name: 'Bandara Soekarno-Hatta', mode: 'krl', latitude: -6.13, longitude: 106.65, metadata: { distance_source: 'postgis_estimated' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, code: 'B', name: 'Bogor Line', mode: 'krl', color_hex: '#D62828', avg_headway_minutes: 10, avg_stop_minutes: 3 },
+          { id: 30, code: 'A', name: 'KA Bandara Soekarno-Hatta', mode: 'krl', color_hex: '#2D2A70', avg_headway_minutes: 30, avg_stop_minutes: 9 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 44.4, est_minutes_from_prev: 48 },
+          { route_id: 30, stop_id: 2, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 30, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 24.2, est_minutes_from_prev: 37 },
+          { route_id: 30, stop_id: 4, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 5.1, est_minutes_from_prev: 11 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Bogor -> SHIA: KRL B Rp5.000 + KA Bandara A Rp70.000 = Rp75.000 (not merged into KRL-REG)
+    const bogorToAir = await planRoutes(1, 4);
+    const best = bogorToAir.routes[0];
+    expect(best.legs.map((l) => l.route_code)).toEqual(['B', 'A']);
+    expect(best.legs[0].est_fare_idr).toBe(5000);
+    expect(best.legs[1].est_fare_idr).toBe(70000);
+    expect(best.total_est_fare_idr).toBe(75000);
+    expect(best.transfer_count).toBe(1);
+    expect(best.fare_estimated).toBe(true);
+
+    // Batu Ceper -> SHIA: partial airport fare Rp35.000
+    const bprToAir = await planRoutes(3, 4);
+    expect(bprToAir.routes[0].total_est_fare_idr).toBe(35000);
+    expect(bprToAir.routes[0].fare_estimated).toBe(true);
+  });
 });

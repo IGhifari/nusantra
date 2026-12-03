@@ -806,4 +806,103 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(nmoBksBest.total_est_fare_idr).toBe(7000);
     expect(nmoBksBest.fare_estimated).toBe(true);
   });
+
+  it('validates Pink Line (Tanjung Priok + one-way JIS) and KA Bandara Basoetta routes, separate airport fares, and city KRL non-regression', async () => {
+    // 1. Both routes exist with expected codes and colors
+    const routesRes = await pool.query(
+      `SELECT id, external_id, code, name, mode, color_hex
+       FROM routes
+       WHERE external_id IN ('krl:tanjung-priok-line', 'krl:basoetta') AND is_active = TRUE
+       ORDER BY external_id`
+    );
+    expect(routesRes.rowCount).toBe(2);
+    const byExt = new Map(routesRes.rows.map((r) => [r.external_id, r]));
+    expect(byExt.get('krl:tanjung-priok-line').code).toBe('TP');
+    expect(byExt.get('krl:tanjung-priok-line').color_hex).toBe('#DB2777');
+    expect(byExt.get('krl:basoetta').code).toBe('A');
+    expect(byExt.get('krl:basoetta').color_hex).toBe('#2D2A70');
+
+    // Verify Pink Line sequences (dir 0 = 4 stops passing JIS, dir 1 = 5 stops stopping at JIS)
+    const pinkSeq = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, s.code, s.latitude, s.longitude
+       FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [byExt.get('krl:tanjung-priok-line').id]
+    );
+    const pink0 = pinkSeq.rows.filter((r) => r.direction_id === 0);
+    const pink1 = pinkSeq.rows.filter((r) => r.direction_id === 1);
+    expect(pink0.map((r) => r.code)).toEqual(['B01', 'C07', 'TP03', 'TP05']);
+    expect(pink1.map((r) => r.code)).toEqual(['TP05', 'TP04', 'TP03', 'C07', 'B01']);
+
+    // Verify KA Bandara sequences (6 stops each direction, 48 min total ride)
+    const airSeq = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, rs.est_minutes_from_prev, s.code, s.latitude, s.longitude
+       FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [byExt.get('krl:basoetta').id]
+    );
+    const air0 = airSeq.rows.filter((r) => r.direction_id === 0);
+    const air1 = airSeq.rows.filter((r) => r.direction_id === 1);
+    expect(air0.map((r) => r.code)).toEqual(['B09', 'C11', 'C09', 'T06', 'T09', 'A05']);
+    expect(air1.map((r) => r.code)).toEqual(['A05', 'T09', 'T06', 'C09', 'C11', 'B09']);
+    expect(air0.reduce((sum, r) => sum + Number(r.est_minutes_from_prev), 0)).toBe(48);
+    expect(air1.reduce((sum, r) => sum + Number(r.est_minutes_from_prev), 0)).toBe(48);
+
+    // Resolve station IDs
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE mode = 'krl' AND code IN ('B01','B09','B26','C09','T09','TP04','TP05','A05')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 2. Jakarta Kota -> Tanjung Priok: direct 1-leg Pink Line TP, Rp3.000
+    const jakTpk = await request(app).get(`/api/routes/plan?from=${stopMap.get('B01')}&to=${stopMap.get('TP05')}`);
+    expect(jakTpk.status).toBe(200);
+    const jakTpkBest = jakTpk.body.routes[0];
+    expect(jakTpkBest.legs).toHaveLength(1);
+    expect(jakTpkBest.legs[0].route_code).toBe('TP');
+    expect(jakTpkBest.legs[0].color_hex).toBe('#DB2777');
+    expect(jakTpkBest.total_est_fare_idr).toBe(3000);
+    expect(jakTpkBest.fare_estimated).toBe(true);
+
+    // 3. JIS (TP04) -> Jakarta Kota: direct 1-leg westbound Pink Line TP, Rp3.000
+    const jisJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('TP04')}&to=${stopMap.get('B01')}`);
+    expect(jisJak.status).toBe(200);
+    expect(jisJak.body.routes[0].legs).toHaveLength(1);
+    expect(jisJak.body.routes[0].legs[0].route_code).toBe('TP');
+    expect(jisJak.body.routes[0].total_est_fare_idr).toBe(3000);
+
+    // 4. Manggarai -> Bandara SHIA: direct 1-leg KA Bandara (A), 63 min, Rp70.000, fare_estimated=true
+    const mgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('A05')}`);
+    expect(mgrAir.status).toBe(200);
+    const mgrAirBest = mgrAir.body.routes[0];
+    expect(mgrAirBest.legs).toHaveLength(1);
+    expect(mgrAirBest.legs[0].route_code).toBe('A');
+    expect(mgrAirBest.legs[0].color_hex).toBe('#2D2A70');
+    expect(mgrAirBest.total_est_minutes).toBe(63);
+    expect(mgrAirBest.total_est_fare_idr).toBe(70000);
+    expect(mgrAirBest.fare_estimated).toBe(true);
+
+    // 5. Batu Ceper -> Bandara SHIA: partial airport fare Rp35.000
+    const bprAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('T09')}&to=${stopMap.get('A05')}`);
+    expect(bprAir.status).toBe(200);
+    expect(bprAir.body.routes[0].legs).toHaveLength(1);
+    expect(bprAir.body.routes[0].total_est_fare_idr).toBe(35000);
+
+    // 6. Bogor -> Bandara SHIA: KRL B (Rp5.000) + KA Bandara A (Rp70.000) = Rp75.000 (separate non-integrated fare)
+    const bgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('A05')}`);
+    expect(bgrAir.status).toBe(200);
+    const bgrAirBest = bgrAir.body.routes[0];
+    expect(bgrAirBest.legs.map((l) => l.route_code)).toEqual(['B', 'A']);
+    expect(bgrAirBest.transfer_count).toBe(1);
+    expect(bgrAirBest.total_est_fare_idr).toBe(75000);
+
+    // 7. Non-regression: Manggarai -> Duri still prefers Cikarang Line C (Rp3.000), not KA Bandara
+    const mgrDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('C09')}`);
+    expect(mgrDu.status).toBe(200);
+    expect(mgrDu.body.routes[0].legs[0].route_code).toBe('C');
+    expect(mgrDu.body.routes[0].total_est_fare_idr).toBe(3000);
+  });
 });

@@ -716,21 +716,29 @@ export default function HomePage() {
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-zinc-600">
                             {isKrl
-                              ? stop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop.code || ''))
-                                ? 'KRL Tangerang Line'
-                                : stop.code === 'C09'
-                                  ? 'KRL Cikarang & Tangerang'
-                                  : stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))
-                                    ? 'KRL Rangkasbitung Line'
-                                    : stop.code === 'C10'
-                                      ? 'KRL Cikarang & Rangkasbitung'
-                                      : stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
-                                        ? 'KRL Cikarang Line'
-                                        : stop.code === 'B09'
-                                          ? 'KRL Bogor & Cikarang'
-                                          : stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))
-                                            ? 'KRL Bogor Line (Cabang Nambo)'
-                                            : 'KRL Bogor Line'
+                              ? stop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(stop.code || ''))
+                                ? 'KA Bandara Soekarno-Hatta'
+                                : stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(stop.code || ''))
+                                  ? 'KRL Tanjung Priok Line'
+                                  : stop.code === 'B01'
+                                    ? 'KRL Bogor & Tanjung Priok'
+                                    : stop.code === 'C07'
+                                      ? 'KRL Cikarang & Tanjung Priok'
+                                      : stop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop.code || ''))
+                                        ? 'KRL Tangerang Line'
+                                        : stop.code === 'C09'
+                                          ? 'KRL Cikarang, Tangerang & KA Bandara'
+                                          : stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop.code || ''))
+                                            ? 'KRL Rangkasbitung Line'
+                                            : stop.code === 'C10'
+                                              ? 'KRL Cikarang & Rangkasbitung'
+                                              : stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
+                                                ? 'KRL Cikarang Line'
+                                                : stop.code === 'B09'
+                                                  ? 'KRL Bogor, Cikarang & KA Bandara'
+                                                  : stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))
+                                                    ? 'KRL Bogor Line (Cabang Nambo)'
+                                                    : 'KRL Bogor Line'
                               : 'TransJakarta'}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
@@ -874,21 +882,29 @@ export default function HomePage() {
                 <div className="text-[11px] font-medium text-zinc-500">Moda</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
                   {selectedStop.mode === 'krl'
-                    ? selectedStop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(selectedStop.code || ''))
-                      ? 'KRL Tangerang Line'
-                      : selectedStop.code === 'C09'
-                        ? 'KRL Cikarang & Tangerang'
-                        : selectedStop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(selectedStop.code || ''))
-                          ? 'KRL Rangkasbitung Line'
-                          : selectedStop.code === 'C10'
-                            ? 'KRL Cikarang & Rangkasbitung'
-                            : selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
-                              ? 'KRL Cikarang Line'
-                              : selectedStop.code === 'B09'
-                                ? 'KRL Bogor & Cikarang'
-                                : selectedStop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(selectedStop.code || ''))
-                                  ? 'KRL Bogor Line (Cabang Nambo)'
-                                  : 'KRL Bogor Line'
+                    ? selectedStop.metadata?.line === 'basoetta' || /^A\d+/i.test(String(selectedStop.code || ''))
+                      ? 'KA Bandara Soekarno-Hatta'
+                      : selectedStop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(String(selectedStop.code || ''))
+                        ? 'KRL Tanjung Priok Line'
+                        : selectedStop.code === 'B01'
+                          ? 'KRL Bogor & Tanjung Priok'
+                          : selectedStop.code === 'C07'
+                            ? 'KRL Cikarang & Tanjung Priok'
+                            : selectedStop.metadata?.line === 'tangerang' || /^T\d+/i.test(String(selectedStop.code || ''))
+                              ? 'KRL Tangerang Line'
+                              : selectedStop.code === 'C09'
+                                ? 'KRL Cikarang, Tangerang & KA Bandara'
+                                : selectedStop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(selectedStop.code || ''))
+                                  ? 'KRL Rangkasbitung Line'
+                                  : selectedStop.code === 'C10'
+                                    ? 'KRL Cikarang & Rangkasbitung'
+                                    : selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
+                                      ? 'KRL Cikarang Line'
+                                      : selectedStop.code === 'B09'
+                                        ? 'KRL Bogor, Cikarang & KA Bandara'
+                                        : selectedStop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(selectedStop.code || ''))
+                                          ? 'KRL Bogor Line (Cabang Nambo)'
+                                          : 'KRL Bogor Line'
                     : 'TransJakarta'}
                 </div>
               </div>

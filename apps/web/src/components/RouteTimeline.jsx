@@ -11,7 +11,13 @@ function buildModeChain(legs) {
   const rides = (legs || []).filter((l) => l.type === 'ride');
   if (rides.length === 0) return 'Jalan kaki';
   return rides
-    .map((l) => (l.mode === 'krl' ? `KRL ${l.route_code}` : `TJ ${l.route_code}`))
+    .map((l) =>
+      l.mode === 'krl'
+        ? l.route_code === 'A'
+          ? 'KA Bandara'
+          : `KRL ${l.route_code}`
+        : `TJ ${l.route_code}`
+    )
     .join(' → ');
 }
 
@@ -259,7 +265,7 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
                         className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
                         style={{ backgroundColor: legColor }}
                       >
-                        {isKrl ? `KRL ${leg.route_code}` : `TJ ${leg.route_code}`}
+                        {isKrl ? (leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`) : `TJ ${leg.route_code}`}
                       </span>
                       <span>tunggu ~{leg.est_wait_minutes} mnt</span>
                       <span>· jalan ~{leg.est_ride_minutes} mnt</span>

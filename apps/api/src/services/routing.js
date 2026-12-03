@@ -173,6 +173,27 @@ function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set())
   return pathEdges;
 }
 
+const AIRPORT_CITY_CODES = new Set(['B09', 'C11', 'C09']);
+const AIRPORT_OUTER_CODES = new Set(['T06', 'T09']);
+
+/**
+ * Computes separate non-subsidized KA Bandara Soekarno-Hatta (Basoetta, route code 'A') partial fare.
+ * Airport rail uses separate ticket gates and is never merged into KRL-REG distance integration.
+ */
+function computeBasoettaFareIdr(leg) {
+  const fromCode = String(leg.from_stop?.code || '').toUpperCase();
+  const toCode = String(leg.to_stop?.code || '').toUpperCase();
+  const touchesAirport = fromCode === 'A05' || toCode === 'A05';
+  if (touchesAirport) {
+    const other = fromCode === 'A05' ? toCode : fromCode;
+    return AIRPORT_OUTER_CODES.has(other) ? 35000 : 70000;
+  }
+  if (AIRPORT_CITY_CODES.has(fromCode) && AIRPORT_CITY_CODES.has(toCode)) {
+    return 10000;
+  }
+  return 35000;
+}
+
 function summarizePath(pathEdges, network) {
   const { stopsById, routesById, fareRules } = network;
   const legs = [];
@@ -252,6 +273,19 @@ function summarizePath(pathEdges, network) {
     if (leg.type === 'ride') {
       if (i > 0 && legs[i - 1].type === 'ride') {
         sameStopTransfers += 1;
+      }
+
+      if (leg.mode === 'krl' && leg.route_code === 'A') {
+        // KA Bandara Soekarno-Hatta uses separate non-integrated tickets/gates (not KRL-REG)
+        krlGroupDistanceKm = 0;
+        krlGroupPaidSoFar = 0;
+        leg.est_fare_idr = computeBasoettaFareIdr(leg);
+        fareEstimated = true;
+        totalFareIdr += leg.est_fare_idr;
+        totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
+        totalDistanceKm += leg.distance_km;
+        prevRideMode = null;
+        continue;
       }
 
       if (leg.mode === 'krl') {
