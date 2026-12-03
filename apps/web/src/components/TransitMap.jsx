@@ -82,6 +82,7 @@ function buildPopupHtml(stop, statusMeta) {
   const isTangerang = isKrl && (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || '')));
   const isRangkas = isKrl && (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || '')));
   const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
+  const isNambo = isKrl && (stop?.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop?.code || '')));
   const modeLabel = isKrl
     ? isTangerang
       ? 'KRL TANGERANG'
@@ -89,7 +90,9 @@ function buildPopupHtml(stop, statusMeta) {
         ? 'KRL RANGKASBITUNG'
         : isCikarang
           ? 'KRL CIKARANG'
-          : 'KRL BOGOR'
+          : isNambo
+            ? 'KRL BOGOR (NAMBO)'
+            : 'KRL BOGOR'
     : 'TRANSJAKARTA';
   const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
 
@@ -339,6 +342,23 @@ export default function TransitMap({
     if (bogorLineStops.length >= 2) {
       L.polyline(
         bogorLineStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#D62828',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const namboBranchStops = ['B22', 'B23N', 'B24N', 'B26N']
+      .map((c) => krlByCode.get(c))
+      .filter(Boolean);
+    if (namboBranchStops.length >= 2) {
+      L.polyline(
+        namboBranchStops.map((s) => [s.latitude, s.longitude]),
         {
           color: '#D62828',
           weight: hasActiveRoute ? 2 : 3,

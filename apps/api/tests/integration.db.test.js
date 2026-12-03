@@ -703,4 +703,107 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(tngSrpBest.total_est_fare_idr).toBe(6000);
     expect(tngSrpBest.fare_estimated).toBe(true);
   });
+
+  it('validates KRL Bogor Line Nambo branch (Red Line), sequences, Pondok Rajeg/Cibinong/Nambo, integrated KRL fares, and non-regression', async () => {
+    // 1. Route exists with code B, red color #D62828, and Gapeka 2026 headway 60 min
+    const routeRes = await pool.query(
+      "SELECT id, external_id, code, name, mode, color_hex, avg_headway_minutes FROM routes WHERE external_id = 'krl:bogor-line-nambo' AND is_active = TRUE"
+    );
+    expect(routeRes.rowCount).toBe(1);
+    expect(routeRes.rows[0].code).toBe('B');
+    expect(routeRes.rows[0].mode).toBe('krl');
+    expect(routeRes.rows[0].color_hex).toBe('#D62828');
+    expect(Number(routeRes.rows[0].avg_headway_minutes)).toBe(60);
+
+    // No duplicate Citayam
+    const citayamCount = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM stops WHERE mode = 'krl' AND LOWER(name) = 'citayam'"
+    );
+    expect(citayamCount.rows[0].cnt).toBe(1);
+
+    // Contiguous unique sequences 1..24 per direction + Jabodetabek bbox + branch order B22 -> B23N -> B24N -> B26N
+    const seqRes = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km,
+              s.id AS stop_id, s.code, s.name, s.latitude, s.longitude
+       FROM route_stops rs
+       JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [routeRes.rows[0].id]
+    );
+    const byDir = new Map();
+    for (const row of seqRes.rows) {
+      if (!byDir.has(row.direction_id)) byDir.set(row.direction_id, []);
+      byDir.get(row.direction_id).push(row);
+    }
+    expect(byDir.get(0)).toHaveLength(24);
+    expect(byDir.get(1)).toHaveLength(24);
+
+    for (const [, list] of byDir.entries()) {
+      const seen = new Set();
+      list.forEach((row, idx) => {
+        expect(row.stop_sequence).toBe(idx + 1);
+        expect(seen.has(row.stop_id)).toBe(false);
+        seen.add(row.stop_id);
+        expect(Number.isFinite(Number(row.latitude))).toBe(true);
+        expect(Number.isFinite(Number(row.longitude))).toBe(true);
+        expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.75);
+        expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+        expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.50);
+        expect(Number(row.longitude)).toBeLessThanOrEqual(107.15);
+        if (idx === 0) expect(Number(row.distance_from_prev_km)).toBe(0);
+        else expect(Number(row.distance_from_prev_km)).toBeGreaterThan(0);
+      });
+    }
+
+    const dir0Tail = byDir.get(0).slice(-4).map((s) => s.code);
+    expect(dir0Tail).toEqual(['B22', 'B23N', 'B24N', 'B26N']);
+
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE mode = 'krl' AND code IN ('B01','B09','B22','B26','B23N','B24N','B26N','C21')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 2. Nambo -> Jakarta Kota: direct 1-leg KRL B (#D62828), Rp6.000, fare_estimated=true
+    const nmoJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B01')}`);
+    expect(nmoJak.status).toBe(200);
+    const nmoJakBest = nmoJak.body.routes[0];
+    expect(nmoJakBest.legs).toHaveLength(1);
+    expect(nmoJakBest.legs[0].route_code).toBe('B');
+    expect(nmoJakBest.legs[0].color_hex).toBe('#D62828');
+    expect(nmoJakBest.transfer_count).toBe(0);
+    expect(nmoJakBest.total_est_fare_idr).toBe(6000);
+    expect(nmoJakBest.fare_estimated).toBe(true);
+
+    // 3. Cibinong -> Manggarai: direct 1-leg KRL B, Rp4.000, fare_estimated=true
+    const cbnMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B24N')}&to=${stopMap.get('B09')}`);
+    expect(cbnMgr.status).toBe(200);
+    const cbnMgrBest = cbnMgr.body.routes[0];
+    expect(cbnMgrBest.legs).toHaveLength(1);
+    expect(cbnMgrBest.legs[0].route_code).toBe('B');
+    expect(cbnMgrBest.transfer_count).toBe(0);
+    expect(cbnMgrBest.total_est_fare_idr).toBe(4000);
+    expect(cbnMgrBest.fare_estimated).toBe(true);
+
+    // 4. Nambo -> Bogor: 2-leg KRL via Citayam, transfer_count=1, integrated Rp4.000
+    const nmoBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B26')}`);
+    expect(nmoBgr.status).toBe(200);
+    const nmoBgrBest = nmoBgr.body.routes[0];
+    expect(nmoBgrBest.legs).toHaveLength(2);
+    expect(nmoBgrBest.legs[0].to_stop.code).toBe('B22');
+    expect(nmoBgrBest.legs[1].from_stop.code).toBe('B22');
+    expect(nmoBgrBest.transfer_count).toBe(1);
+    expect(nmoBgrBest.total_est_fare_idr).toBe(4000);
+    expect(nmoBgrBest.fare_estimated).toBe(true);
+
+    // 5. Nambo -> Bekasi: 2-leg KRL (B Nambo -> Manggarai -> C Bekasi), transfer_count=1, integrated Rp7.000
+    const nmoBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('C21')}`);
+    expect(nmoBks.status).toBe(200);
+    const nmoBksBest = nmoBks.body.routes[0];
+    expect(nmoBksBest.legs.map((l) => l.route_code)).toEqual(['B', 'C']);
+    expect(nmoBksBest.transfer_count).toBe(1);
+    expect(nmoBksBest.total_est_fare_idr).toBe(7000);
+    expect(nmoBksBest.fare_estimated).toBe(true);
+  });
 });

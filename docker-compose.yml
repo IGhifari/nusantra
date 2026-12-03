@@ -20,6 +20,7 @@ services:
       - ./db/migrations/004_add_krl_cikarang_line.sql:/docker-entrypoint-initdb.d/08_004_add_krl_cikarang_line.sql:ro
       - ./db/migrations/005_add_krl_rangkasbitung_line.sql:/docker-entrypoint-initdb.d/09_005_add_krl_rangkasbitung_line.sql:ro
       - ./db/migrations/006_add_krl_tangerang_line.sql:/docker-entrypoint-initdb.d/10_006_add_krl_tangerang_line.sql:ro
+      - ./db/migrations/007_add_krl_bogor_nambo_branch.sql:/docker-entrypoint-initdb.d/11_007_add_krl_bogor_nambo_branch.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-transit_companion}"]
       interval: 5s

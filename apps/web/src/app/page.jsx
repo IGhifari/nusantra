@@ -728,7 +728,9 @@ export default function HomePage() {
                                         ? 'KRL Cikarang Line'
                                         : stop.code === 'B09'
                                           ? 'KRL Bogor & Cikarang'
-                                          : 'KRL Bogor Line'
+                                          : stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(stop.code || ''))
+                                            ? 'KRL Bogor Line (Cabang Nambo)'
+                                            : 'KRL Bogor Line'
                               : 'TransJakarta'}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
@@ -884,7 +886,9 @@ export default function HomePage() {
                               ? 'KRL Cikarang Line'
                               : selectedStop.code === 'B09'
                                 ? 'KRL Bogor & Cikarang'
-                                : 'KRL Bogor Line'
+                                : selectedStop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(String(selectedStop.code || ''))
+                                  ? 'KRL Bogor Line (Cabang Nambo)'
+                                  : 'KRL Bogor Line'
                     : 'TransJakarta'}
                 </div>
               </div>
