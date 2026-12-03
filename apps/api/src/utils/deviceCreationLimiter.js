@@ -1,9 +1,10 @@
+import { DEFAULT_RATE_LIMITS, env } from '../config/env.js';
+
 const DEFAULT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const DEFAULT_MAX_DEVICES = 20;
 
 export function createDeviceCreationLimiter({
   windowMs = DEFAULT_WINDOW_MS,
-  maxDevices = DEFAULT_MAX_DEVICES,
+  maxDevices = env.rateLimits?.newDevicesPerIpHour ?? DEFAULT_RATE_LIMITS.newDevicesPerIpHour,
 } = {}) {
   const buckets = new Map(); // ip -> number[] (timestamps)
 

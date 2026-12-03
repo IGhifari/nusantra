@@ -3,17 +3,29 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import WebSocket from 'ws';
 
-vi.mock('../src/config/env.js', () => ({
-  env: {
-    nodeEnv: 'test',
-    port: 4000,
-    databaseUrl: 'postgres://localhost/test',
-    corsOrigin: 'http://localhost:3000',
-    adminKey: 'super-secret-admin-key-for-testing-1234',
-    trustProxy: false,
-  },
-  parseTrustProxy: () => false,
-}));
+vi.mock('../src/config/env.js', () => {
+  const DEFAULT_RATE_LIMITS = Object.freeze({
+    globalPerMin: 300,
+    reportsPerIpHour: 30,
+    votesPerIpHour: 120,
+    planPerMin: 60,
+    adminFailedPer15Min: 20,
+    newDevicesPerIpHour: 60,
+  });
+  return {
+    DEFAULT_RATE_LIMITS,
+    env: {
+      nodeEnv: 'test',
+      port: 4000,
+      databaseUrl: 'postgres://localhost/test',
+      corsOrigin: 'http://localhost:3000',
+      adminKey: 'super-secret-admin-key-for-testing-1234',
+      trustProxy: false,
+      rateLimits: DEFAULT_RATE_LIMITS,
+    },
+    parseTrustProxy: () => false,
+  };
+});
 
 vi.mock('../src/config/db.js', () => ({
   pool: {

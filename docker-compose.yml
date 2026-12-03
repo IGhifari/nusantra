@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: transit-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-transit_companion}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - transit_db_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./db/seeds/krl_bogor_seed.sql:/docker-entrypoint-initdb.d/02_krl_bogor_seed.sql:ro
+      - ./db/seeds/tj_gtfs_seed.sql:/docker-entrypoint-initdb.d/03_tj_gtfs_seed.sql:ro
+      - ./db/seeds/transfers_krl_tj.sql:/docker-entrypoint-initdb.d/04_transfers_krl_tj.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-transit_companion}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  transit_db_data:

@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: transit_companion
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d transit_companion"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/transit_companion
+      CORS_ORIGIN: http://localhost:3000
+      ADMIN_KEY: ci-dummy-admin-key-at-least-24-chars-long
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Load database schema and seeds
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/krl_bogor_seed.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/tj_gtfs_seed.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/transfers_krl_tj.sql
+
+      - name: Lint workspaces
+        run: npm run lint --workspaces --if-present
+
+      - name: Run API tests
+        run: npm run test --workspace=@transit/api
+
+      - name: Build web app
+        run: npm run build --workspace=@transit/web
