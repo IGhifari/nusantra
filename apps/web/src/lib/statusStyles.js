@@ -1,33 +1,33 @@
 export const STATUS_META = {
   lengang: {
-    label: 'Lengang',
-    hex: '#16a34a',
-    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+    label: 'LENGANG',
+    hex: '#a3e635',
+    badgeClass: 'bg-[#c8f53b] text-zinc-900',
   },
   ramai: {
-    label: 'Ramai',
-    hex: '#f59e0b',
-    badgeClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+    label: 'RAMAI',
+    hex: '#a855f7',
+    badgeClass: 'bg-[#e9d5ff] text-purple-950',
   },
   penuh_sesak: {
-    label: 'Penuh Sesak',
-    hex: '#dc2626',
-    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    label: 'PENUH SESAK',
+    hex: '#ef4444',
+    badgeClass: 'bg-red-100 text-red-900',
   },
   keterlambatan: {
-    label: 'Terlambat',
-    hex: '#dc2626',
-    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    label: 'TERLAMBAT',
+    hex: '#ef4444',
+    badgeClass: 'bg-red-100 text-red-900',
   },
   jalur_terganggu: {
-    label: 'Jalur Terganggu',
-    hex: '#dc2626',
-    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    label: 'TERGANGGU',
+    hex: '#ef4444',
+    badgeClass: 'bg-red-100 text-red-900',
   },
   lainnya: {
-    label: 'Gangguan',
-    hex: '#dc2626',
-    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    label: 'GANGGUAN',
+    hex: '#ef4444',
+    badgeClass: 'bg-red-100 text-red-900',
   },
 };
 

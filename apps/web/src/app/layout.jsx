@@ -8,13 +8,13 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#1f3864',
+  themeColor: '#18181b',
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
-      <body className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+      <body className="min-h-screen bg-[#ececec] text-zinc-900 antialiased selection:bg-[#c8f53b] selection:text-zinc-900">
         <PwaRegister />
         {children}
       </body>
