@@ -64,9 +64,18 @@ function getDesktopPadding() {
   };
 }
 
+function getKrlStopColor(stop) {
+  if (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || ''))) {
+    return '#0084D6';
+  }
+  return '#D62828';
+}
+
 function buildPopupHtml(stop, statusMeta) {
   const isKrl = stop.mode === 'krl';
-  const modeLabel = isKrl ? 'KRL' : 'TRANSJAKARTA';
+  const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
+  const modeLabel = isKrl ? (isCikarang ? 'KRL CIKARANG' : 'KRL BOGOR') : 'TRANSJAKARTA';
+  const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
 
   const statusHtml = statusMeta
     ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${statusMeta.hex}33;color:#18181b;font-size:10px;font-weight:700;letter-spacing:0.02em;">
@@ -87,7 +96,7 @@ function buildPopupHtml(stop, statusMeta) {
   return `
     <div style="min-width:210px;max-width:255px;padding:14px 15px 13px;">
       <div style="display:flex;align-items:center;gap:6px;padding-right:20px;">
-        <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:#18181b;color:#ffffff;font-size:9.5px;font-weight:700;letter-spacing:0.04em;">
+        <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:${badgeBg};color:#ffffff;font-size:9.5px;font-weight:700;letter-spacing:0.04em;">
           ${modeLabel}
         </span>
         ${stop.code ? `<span style="font-size:11px;font-weight:600;color:#71717a;">${stop.code}</span>` : ''}
@@ -204,9 +213,9 @@ export default function TransitMap({
         }).addTo(layer);
       } else {
         const isKrlLeg = leg.mode === 'krl';
-        const strokeColor = isKrlLeg ? '#D62828' : '#18181b';
+        const strokeColor = isKrlLeg ? leg.color_hex || '#D62828' : '#18181b';
 
-        // Subtle white halo + sharp route stroke (Bogor Line KRL in red, TJ in charcoal)
+        // Subtle white halo + sharp route stroke (KRL by line color_hex, TJ in charcoal)
         L.polyline(coords, {
           color: '#ffffff',
           weight: 7.5,
@@ -303,20 +312,47 @@ export default function TransitMap({
     const hasActiveRoute = routeStopIds.size > 0;
     const bounds = [];
 
-    // Draw subtle red KRL Bogor Line base corridor connecting B01..B26
-    const krlLineStops = stops
-      .filter((s) => s.mode === 'krl' && s.code)
-      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
-    if (krlLineStops.length >= 2) {
-      const krlCoords = krlLineStops.map((s) => [s.latitude, s.longitude]);
-      L.polyline(krlCoords, {
-        color: '#D62828',
-        weight: hasActiveRoute ? 2 : 3,
-        opacity: hasActiveRoute ? 0.28 : 0.72,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-      }).addTo(layer);
+    // Draw KRL base corridors separately per line (Bogor Line red #D62828, Cikarang Line blue #0084D6)
+    const krlByCode = new Map(
+      stops.filter((s) => s.mode === 'krl' && s.code).map((s) => [String(s.code).toUpperCase(), s])
+    );
+
+    const bogorLineStops = stops
+      .filter((s) => s.mode === 'krl' && /^B\d+$/i.test(String(s.code || '')))
+      .sort((a, b) => Number(String(a.code).slice(1)) - Number(String(b.code).slice(1)));
+    if (bogorLineStops.length >= 2) {
+      L.polyline(
+        bogorLineStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#D62828',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const cikarangCorridors = [
+      ['C26', 'C25', 'C24', 'C23', 'C22', 'C21', 'C20', 'C19', 'C18', 'C17', 'C16', 'C15', 'C14', 'B09', 'C12', 'C11', 'C10', 'C09', 'C08', 'C07'],
+      ['C15', 'C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07'],
+    ];
+    for (const seqCodes of cikarangCorridors) {
+      const corridorStops = seqCodes.map((c) => krlByCode.get(c)).filter(Boolean);
+      if (corridorStops.length >= 2) {
+        L.polyline(
+          corridorStops.map((s) => [s.latitude, s.longitude]),
+          {
+            color: '#0084D6',
+            weight: hasActiveRoute ? 2 : 3,
+            opacity: hasActiveRoute ? 0.28 : 0.72,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false,
+          }
+        ).addTo(layer);
+      }
     }
 
     for (const stop of stops) {
@@ -325,8 +361,8 @@ export default function TransitMap({
       const isSelected = selectedStop && Number(selectedStop.id) === Number(stop.id);
       const isOnRoute = routeStopIds.has(Number(stop.id));
 
-      // KRL station dots in red (#D62828), TransJakarta shelter dots in blue (#0055A5)
-      const baseColor = isKrl ? '#D62828' : '#0055A5';
+      // KRL Bogor dots in red (#D62828), KRL Cikarang dots in blue (#0084D6), TransJakarta dots in navy (#0055A5)
+      const baseColor = isKrl ? getKrlStopColor(stop) : '#0055A5';
       const fillColor = statusMeta ? statusMeta.hex : baseColor;
       const dimmed = hasActiveRoute && !isOnRoute && !isSelected && !statusMeta;
 

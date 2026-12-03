@@ -242,20 +242,60 @@ function summarizePath(pathEdges, network) {
   let totalFareIdr = 0;
   let totalDistanceKm = 0;
   let prevRideMode = null;
+  let krlGroupDistanceKm = 0;
+  let krlGroupPaidSoFar = 0;
   let fareEstimated = false;
+  let sameStopTransfers = 0;
 
-  for (const leg of legs) {
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
     if (leg.type === 'ride') {
-      // TransJakarta BRT corridor-to-corridor transfers inside a halte/hub share one flat fare
-      if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
+      if (i > 0 && legs[i - 1].type === 'ride') {
+        sameStopTransfers += 1;
+      }
+
+      if (leg.mode === 'krl') {
+        // Flag fare_estimated if any stop on this KRL leg uses PostGIS-estimated station distances
+        const usesEstimatedDist = (leg.stops || []).some((st) => {
+          const fullStop = stopsById.get(Number(st.id));
+          return fullStop?.metadata?.distance_source === 'postgis_estimated';
+        });
+        if (usesEstimatedDist) {
+          fareEstimated = true;
+        }
+
+        // Consecutive KRL legs inside the paid rail system share one integrated distance fare
+        if (prevRideMode === 'krl') {
+          krlGroupDistanceKm = Number((krlGroupDistanceKm + leg.distance_km).toFixed(2));
+          const fareResult = computeFare('krl', krlGroupDistanceKm, fareRules);
+          const incrementalFare = Math.max(0, fareResult.fareIdr - krlGroupPaidSoFar);
+          leg.est_fare_idr = incrementalFare;
+          krlGroupPaidSoFar = fareResult.fareIdr;
+          if (fareResult.estimated) {
+            fareEstimated = true;
+          }
+        } else {
+          krlGroupDistanceKm = leg.distance_km;
+          const fareResult = computeFare('krl', krlGroupDistanceKm, fareRules);
+          leg.est_fare_idr = fareResult.fareIdr;
+          krlGroupPaidSoFar = fareResult.fareIdr;
+          if (fareResult.estimated) {
+            fareEstimated = true;
+          }
+        }
+      } else if (leg.mode === 'transjakarta' && prevRideMode === 'transjakarta') {
+        // TransJakarta BRT corridor-to-corridor transfers inside a halte/hub share one flat fare
         leg.est_fare_idr = 0;
       } else {
+        krlGroupDistanceKm = 0;
+        krlGroupPaidSoFar = 0;
         const fareResult = computeFare(leg.mode, leg.distance_km, fareRules);
         leg.est_fare_idr = fareResult.fareIdr;
         if (fareResult.estimated) {
           fareEstimated = true;
         }
       }
+
       totalFareIdr += leg.est_fare_idr;
       totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
       totalDistanceKm += leg.distance_km;
@@ -270,6 +310,8 @@ function summarizePath(pathEdges, network) {
         String(leg.notes || '').includes('TransJakarta');
       if (!isInternalBrtTransfer) {
         prevRideMode = null;
+        krlGroupDistanceKm = 0;
+        krlGroupPaidSoFar = 0;
       }
     }
   }
@@ -280,7 +322,7 @@ function summarizePath(pathEdges, network) {
     total_est_fare_idr: totalFareIdr,
     fare_estimated: fareEstimated,
     total_distance_km: Number(totalDistanceKm.toFixed(1)),
-    transfer_count: legs.filter((l) => l.type === 'transfer').length,
+    transfer_count: legs.filter((l) => l.type === 'transfer').length + sameStopTransfers,
     legs,
   };
 }

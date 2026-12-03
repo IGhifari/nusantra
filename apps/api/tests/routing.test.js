@@ -89,4 +89,66 @@ describe('Group F: MinHeap & routing network cache', () => {
     await planRoutes(1, 2);
     expect(pool.query).toHaveBeenCalledTimes(15);
   });
+
+  it('integrates KRL distance fare across two KRL lines without double base fare, increments transfer_count, and flags fare_estimated for PostGIS distances', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'B26', name: 'Bogor', mode: 'krl', latitude: -6.59, longitude: 106.79, metadata: {} },
+          { id: 2, code: 'B09', name: 'Manggarai', mode: 'krl', latitude: -6.21, longitude: 106.85, metadata: {} },
+          { id: 3, code: 'C21', name: 'Bekasi', mode: 'krl', latitude: -6.24, longitude: 107.0, metadata: { distance_source: 'postgis_estimated' } },
+          { id: 4, code: 'B10', name: 'Tebet', mode: 'krl', latitude: -6.22, longitude: 106.86, metadata: {} },
+          { id: 5, code: 'C12', name: 'Sudirman', mode: 'krl', latitude: -6.20, longitude: 106.82, metadata: { distance_source: 'postgis_estimated' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, code: 'B', name: 'Bogor Line', mode: 'krl', color_hex: '#D62828', avg_headway_minutes: 10, avg_stop_minutes: 3 },
+          { id: 20, code: 'C', name: 'Cikarang Line', mode: 'krl', color_hex: '#0084D6', avg_headway_minutes: 15, avg_stop_minutes: 3 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 4, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 41.8, est_minutes_from_prev: 45 },
+          { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 2.6, est_minutes_from_prev: 3 },
+          { route_id: 20, stop_id: 2, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 17.0, est_minutes_from_prev: 24 },
+          { route_id: 20, stop_id: 2, direction_id: 1, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 5, direction_id: 1, stop_sequence: 2, distance_from_prev_km: 3.0, est_minutes_from_prev: 3 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Long transfer: 44.4 km + 17.0 km = 61.4 km -> Rp7.000 (not Rp5.000 + Rp3.000 = Rp8.000)
+    const longRes = await planRoutes(1, 3);
+    const longRoute = longRes.routes[0];
+    expect(longRoute.legs).toHaveLength(2);
+    expect(longRoute.transfer_count).toBe(1);
+    expect(longRoute.total_est_fare_idr).toBe(7000);
+    expect(longRoute.legs[0].est_fare_idr).toBe(5000);
+    expect(longRoute.legs[1].est_fare_idr).toBe(2000);
+    expect(longRoute.fare_estimated).toBe(true);
+
+    // Short transfer: 2.6 km + 3.0 km = 5.6 km -> Rp3.000 (not Rp6.000)
+    const shortRes = await planRoutes(4, 5);
+    const shortRoute = shortRes.routes[0];
+    expect(shortRoute.legs).toHaveLength(2);
+    expect(shortRoute.transfer_count).toBe(1);
+    expect(shortRoute.total_est_fare_idr).toBe(3000);
+    expect(shortRoute.legs[0].est_fare_idr).toBe(3000);
+    expect(shortRoute.legs[1].est_fare_idr).toBe(0);
+    expect(shortRoute.fare_estimated).toBe(true);
+
+    // Pure Bogor Line leg (no PostGIS-estimated stops): fare_estimated stays false
+    const bogorOnly = await planRoutes(1, 2);
+    expect(bogorOnly.routes[0].fare_estimated).toBe(false);
+    expect(bogorOnly.routes[0].transfer_count).toBe(0);
+    expect(bogorOnly.routes[0].total_est_fare_idr).toBe(5000);
+  });
 });

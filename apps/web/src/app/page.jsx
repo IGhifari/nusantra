@@ -715,7 +715,13 @@ export default function HomePage() {
                             {stop.name}
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-zinc-600">
-                            {isKrl ? 'KRL Bogor Line' : 'TransJakarta'}
+                            {isKrl
+                              ? stop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop.code || ''))
+                                ? 'KRL Cikarang Line'
+                                : stop.code === 'B09'
+                                  ? 'KRL Bogor & Cikarang'
+                                  : 'KRL Bogor Line'
+                              : 'TransJakarta'}
                             {stop.code ? ` · ${stop.code}` : ''}
                             {typeof stop.distance_m === 'number' ? ` · ${stop.distance_m} m` : ''}
                           </div>
@@ -857,7 +863,13 @@ export default function HomePage() {
               <div>
                 <div className="text-[11px] font-medium text-zinc-500">Moda</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-zinc-900">
-                  {selectedStop.mode === 'krl' ? 'KRL Bogor Line' : 'TransJakarta'}
+                  {selectedStop.mode === 'krl'
+                    ? selectedStop.metadata?.line === 'cikarang' || /^C\d+/i.test(String(selectedStop.code || ''))
+                      ? 'KRL Cikarang Line'
+                      : selectedStop.code === 'B09'
+                        ? 'KRL Bogor & Cikarang'
+                        : 'KRL Bogor Line'
+                    : 'TransJakarta'}
                 </div>
               </div>
               <div>

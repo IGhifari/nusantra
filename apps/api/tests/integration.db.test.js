@@ -375,4 +375,135 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     });
     expect(fare06).toEqual({ fareIdr: 2000, estimated: false, ruleCode: 'TJ-PAGI' });
   });
+
+  it('validates KRL Cikarang Line (Blue Line) routes, sequences, Jabodetabek coords, transfers, integrated KRL fares, and Bogor Line non-regression', async () => {
+    // 1. Both Cikarang Line corridors exist with blue color #0084D6
+    const routesRes = await pool.query(
+      `SELECT id, external_id, code, name, mode, color_hex
+       FROM routes
+       WHERE external_id IN ('krl:cikarang-line', 'krl:cikarang-line-senen') AND is_active = TRUE
+       ORDER BY external_id`
+    );
+    expect(routesRes.rowCount).toBe(2);
+    for (const r of routesRes.rows) {
+      expect(r.code).toBe('C');
+      expect(r.mode).toBe('krl');
+      expect(r.color_hex).toBe('#0084D6');
+    }
+
+    // Verify contiguous unique stop_sequence 1..N per route & direction, valid Jabodetabek bbox, no duplicate Manggarai
+    const manggaraiCount = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM stops WHERE mode = 'krl' AND LOWER(name) = 'manggarai'"
+    );
+    expect(manggaraiCount.rows[0].cnt).toBe(1);
+
+    for (const route of routesRes.rows) {
+      const seqRes = await pool.query(
+        `SELECT rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km,
+                s.id AS stop_id, s.code, s.name, s.latitude, s.longitude
+         FROM route_stops rs
+         JOIN stops s ON s.id = rs.stop_id
+         WHERE rs.route_id = $1
+         ORDER BY rs.direction_id, rs.stop_sequence`,
+        [route.id]
+      );
+
+      const byDir = new Map();
+      for (const row of seqRes.rows) {
+        if (!byDir.has(row.direction_id)) byDir.set(row.direction_id, []);
+        byDir.get(row.direction_id).push(row);
+      }
+
+      expect(byDir.has(0)).toBe(true);
+      expect(byDir.has(1)).toBe(true);
+
+      for (const [, list] of byDir.entries()) {
+        expect(list.length).toBeGreaterThanOrEqual(18);
+        const seenStops = new Set();
+        list.forEach((row, idx) => {
+          expect(row.stop_sequence).toBe(idx + 1);
+          expect(seenStops.has(row.stop_id)).toBe(false);
+          seenStops.add(row.stop_id);
+          expect(Number.isFinite(Number(row.latitude))).toBe(true);
+          expect(Number.isFinite(Number(row.longitude))).toBe(true);
+          expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.75);
+          expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+          expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.5);
+          expect(Number(row.longitude)).toBeLessThanOrEqual(107.2);
+          if (idx === 0) {
+            expect(Number(row.distance_from_prev_km)).toBe(0);
+          } else {
+            expect(Number(row.distance_from_prev_km)).toBeGreaterThan(0);
+          }
+        });
+      }
+
+      // Pasar Senen (C04) stops counterclockwise (dir 0) and is pass-through clockwise (dir 1)
+      if (route.external_id === 'krl:cikarang-line-senen') {
+        expect(byDir.get(0).some((s) => s.code === 'C04')).toBe(true);
+        expect(byDir.get(1).some((s) => s.code === 'C04')).toBe(false);
+      }
+    }
+
+    // Resolve station IDs for routing assertions
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE mode = 'krl' AND code IN ('B01','B05','B09','B11','B21','B26','C10','C21','C26')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 2. Bekasi -> Manggarai: direct 1-leg KRL C (#0084D6), Rp3.000, fare_estimated=true
+    const bksMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('C21')}&to=${stopMap.get('B09')}`);
+    expect(bksMgr.status).toBe(200);
+    const bksMgrBest = bksMgr.body.routes[0];
+    expect(bksMgrBest.legs).toHaveLength(1);
+    expect(bksMgrBest.legs[0].route_code).toBe('C');
+    expect(bksMgrBest.legs[0].color_hex).toBe('#0084D6');
+    expect(bksMgrBest.transfer_count).toBe(0);
+    expect(bksMgrBest.total_est_fare_idr).toBe(3000);
+    expect(bksMgrBest.fare_estimated).toBe(true);
+
+    // 3. Cikarang -> Tanah Abang: direct 1-leg KRL C via Manggarai, Rp5.000, fare_estimated=true
+    const ckrThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('C26')}&to=${stopMap.get('C10')}`);
+    expect(ckrThb.status).toBe(200);
+    const ckrThbBest = ckrThb.body.routes[0];
+    expect(ckrThbBest.legs).toHaveLength(1);
+    expect(ckrThbBest.legs[0].route_code).toBe('C');
+    expect(ckrThbBest.transfer_count).toBe(0);
+    expect(ckrThbBest.total_est_fare_idr).toBe(5000);
+    expect(ckrThbBest.fare_estimated).toBe(true);
+
+    // 4. Bogor -> Bekasi: 2-leg KRL (Bogor B -> Manggarai -> Cikarang C), transfer_count=1, integrated fare Rp7.000 (no double Rp3.000)
+    const bgrBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('C21')}`);
+    expect(bgrBks.status).toBe(200);
+    const bgrBksBest = bgrBks.body.routes[0];
+    expect(bgrBksBest.legs).toHaveLength(2);
+    expect(bgrBksBest.legs[0].route_code).toBe('B');
+    expect(bgrBksBest.legs[0].to_stop.code).toBe('B09');
+    expect(bgrBksBest.legs[1].route_code).toBe('C');
+    expect(bgrBksBest.legs[1].from_stop.code).toBe('B09');
+    expect(bgrBksBest.transfer_count).toBe(1);
+    expect(bgrBksBest.total_est_fare_idr).toBe(7000);
+    expect(bgrBksBest.fare_estimated).toBe(true);
+
+    // 5. Existing Bogor Line routes are UNCHANGED (exact baseline comparison)
+    const baselines = [
+      { from: 'B01', to: 'B26', min: 74, fare: 6000, km: 54.1 },
+      { from: 'B26', to: 'B09', min: 53, fare: 5000, km: 44.4 },
+      { from: 'B21', to: 'B05', min: 50, fare: 4000, km: 27.9 },
+      { from: 'B26', to: 'B11', min: 47, fare: 5000, km: 40.5 },
+    ];
+    for (const b of baselines) {
+      const res = await request(app).get(`/api/routes/plan?from=${stopMap.get(b.from)}&to=${stopMap.get(b.to)}`);
+      expect(res.status).toBe(200);
+      const best = res.body.routes[0];
+      expect(best.legs).toHaveLength(1);
+      expect(best.legs[0].route_code).toBe('B');
+      expect(best.total_est_minutes).toBe(b.min);
+      expect(best.total_est_fare_idr).toBe(b.fare);
+      expect(best.total_distance_km).toBe(b.km);
+      expect(best.transfer_count).toBe(0);
+      expect(best.fare_estimated).toBe(false);
+    }
+  });
 });

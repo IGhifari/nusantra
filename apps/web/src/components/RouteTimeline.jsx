@@ -219,6 +219,7 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
           {route.legs.map((leg, legIdx) => {
             const isWalk = leg.type === 'transfer';
             const isKrl = !isWalk && leg.mode === 'krl';
+            const legColor = isKrl ? leg.color_hex || '#D62828' : '#18181b';
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 
@@ -228,15 +229,16 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
                   aria-hidden="true"
                   className="absolute bottom-1 left-[5px] top-2 w-0.5"
                   style={{
-                    backgroundColor: isWalk ? 'transparent' : isKrl ? '#D62828' : '#18181b',
+                    backgroundColor: isWalk ? 'transparent' : legColor,
                     borderLeft: isWalk ? '2px dashed #71717a' : undefined,
                   }}
                 />
                 <span
                   aria-hidden="true"
                   className={`absolute left-0 top-1.5 h-3 w-3 rounded-full border-2 border-white ${
-                    isWalk ? 'bg-zinc-500' : isKrl ? 'bg-[#D62828]' : 'bg-zinc-900'
+                    isWalk ? 'bg-zinc-500' : ''
                   }`}
+                  style={!isWalk ? { backgroundColor: legColor } : undefined}
                 />
 
                 {isWalk ? (
@@ -254,16 +256,19 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
                     <div className="font-semibold text-zinc-900">{leg.from_stop.name}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-600">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${
-                          isKrl ? 'bg-[#D62828]' : 'bg-zinc-900'
-                        }`}
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
+                        style={{ backgroundColor: legColor }}
                       >
                         {isKrl ? `KRL ${leg.route_code}` : `TJ ${leg.route_code}`}
                       </span>
                       <span>tunggu ~{leg.est_wait_minutes} mnt</span>
                       <span>· jalan ~{leg.est_ride_minutes} mnt</span>
                       <span className="font-semibold text-zinc-900">
-                        · {leg.est_fare_idr === 0 ? 'Gratis (transit BRT)' : formatRupiah(leg.est_fare_idr)}
+                        · {leg.est_fare_idr === 0
+                          ? isKrl
+                            ? 'Terintegrasi (transit KRL)'
+                            : 'Gratis (transit BRT)'
+                          : formatRupiah(leg.est_fare_idr)}
                       </span>
                     </div>
 
