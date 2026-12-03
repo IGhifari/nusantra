@@ -14,6 +14,7 @@ services:
       - ./db/seeds/krl_bogor_seed.sql:/docker-entrypoint-initdb.d/02_krl_bogor_seed.sql:ro
       - ./db/seeds/tj_gtfs_seed.sql:/docker-entrypoint-initdb.d/03_tj_gtfs_seed.sql:ro
       - ./db/seeds/transfers_krl_tj.sql:/docker-entrypoint-initdb.d/04_transfers_krl_tj.sql:ro
+      - ./db/migrations/001_extend_tj_fares.sql:/docker-entrypoint-initdb.d/05_001_extend_tj_fares.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-transit_companion}"]
       interval: 5s
