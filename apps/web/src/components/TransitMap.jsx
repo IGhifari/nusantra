@@ -65,6 +65,9 @@ function getDesktopPadding() {
 }
 
 function getKrlStopColor(stop) {
+  if (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || ''))) {
+    return '#964B00';
+  }
   if (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || ''))) {
     return '#15803D';
   }
@@ -76,14 +79,17 @@ function getKrlStopColor(stop) {
 
 function buildPopupHtml(stop, statusMeta) {
   const isKrl = stop.mode === 'krl';
+  const isTangerang = isKrl && (stop?.metadata?.line === 'tangerang' || /^T\d+/i.test(String(stop?.code || '')));
   const isRangkas = isKrl && (stop?.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(String(stop?.code || '')));
   const isCikarang = isKrl && (stop?.metadata?.line === 'cikarang' || /^C\d+/i.test(String(stop?.code || '')));
   const modeLabel = isKrl
-    ? isRangkas
-      ? 'KRL RANGKASBITUNG'
-      : isCikarang
-        ? 'KRL CIKARANG'
-        : 'KRL BOGOR'
+    ? isTangerang
+      ? 'KRL TANGERANG'
+      : isRangkas
+        ? 'KRL RANGKASBITUNG'
+        : isCikarang
+          ? 'KRL CIKARANG'
+          : 'KRL BOGOR'
     : 'TRANSJAKARTA';
   const badgeBg = isKrl ? getKrlStopColor(stop) : '#18181b';
 
@@ -375,6 +381,22 @@ export default function TransitMap({
         rangkasStops.map((s) => [s.latitude, s.longitude]),
         {
           color: '#15803D',
+          weight: hasActiveRoute ? 2 : 3,
+          opacity: hasActiveRoute ? 0.28 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }
+      ).addTo(layer);
+    }
+
+    const tangerangCodes = ['C09', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11'];
+    const tangerangStops = tangerangCodes.map((c) => krlByCode.get(c)).filter(Boolean);
+    if (tangerangStops.length >= 2) {
+      L.polyline(
+        tangerangStops.map((s) => [s.latitude, s.longitude]),
+        {
+          color: '#964B00',
           weight: hasActiveRoute ? 2 : 3,
           opacity: hasActiveRoute ? 0.28 : 0.72,
           lineCap: 'round',

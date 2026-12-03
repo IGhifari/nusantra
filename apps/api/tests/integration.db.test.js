@@ -612,4 +612,95 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(srpBgrBest.total_est_fare_idr).toBe(8000);
     expect(srpBgrBest.fare_estimated).toBe(true);
   });
+
+  it('validates KRL Tangerang Line (Brown Line) route, sequences, Duri reuse, integrated multi-line KRL fares, and non-regression', async () => {
+    // 1. Route exists with code T and brown color #964B00
+    const routeRes = await pool.query(
+      "SELECT id, external_id, code, name, mode, color_hex FROM routes WHERE external_id = 'krl:tangerang-line' AND is_active = TRUE"
+    );
+    expect(routeRes.rowCount).toBe(1);
+    expect(routeRes.rows[0].code).toBe('T');
+    expect(routeRes.rows[0].mode).toBe('krl');
+    expect(routeRes.rows[0].color_hex).toBe('#964B00');
+
+    // No duplicate Duri
+    const duriCount = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM stops WHERE mode = 'krl' AND LOWER(name) = 'duri'"
+    );
+    expect(duriCount.rows[0].cnt).toBe(1);
+
+    // Contiguous unique sequences 1..11 per direction + Jabodetabek-Banten bbox
+    const seqRes = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km,
+              s.id AS stop_id, s.code, s.name, s.latitude, s.longitude
+       FROM route_stops rs
+       JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [routeRes.rows[0].id]
+    );
+    const byDir = new Map();
+    for (const row of seqRes.rows) {
+      if (!byDir.has(row.direction_id)) byDir.set(row.direction_id, []);
+      byDir.get(row.direction_id).push(row);
+    }
+    expect(byDir.get(0)).toHaveLength(11);
+    expect(byDir.get(1)).toHaveLength(11);
+
+    for (const [, list] of byDir.entries()) {
+      const seen = new Set();
+      list.forEach((row, idx) => {
+        expect(row.stop_sequence).toBe(idx + 1);
+        expect(seen.has(row.stop_id)).toBe(false);
+        seen.add(row.stop_id);
+        expect(Number.isFinite(Number(row.latitude))).toBe(true);
+        expect(Number.isFinite(Number(row.longitude))).toBe(true);
+        expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.35);
+        expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+        expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.55);
+        expect(Number(row.longitude)).toBeLessThanOrEqual(106.90);
+        if (idx === 0) expect(Number(row.distance_from_prev_km)).toBe(0);
+        else expect(Number(row.distance_from_prev_km)).toBeGreaterThan(0);
+      });
+    }
+
+    const stopMap = new Map();
+    const stopRows = await pool.query(
+      "SELECT id, code FROM stops WHERE mode = 'krl' AND code IN ('B09','B26','C09','R08','T11')"
+    );
+    for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
+
+    // 2. Tangerang -> Duri: direct 1-leg KRL T (#964B00), Rp3.000, fare_estimated=true
+    const tngDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('C09')}`);
+    expect(tngDu.status).toBe(200);
+    const tngDuBest = tngDu.body.routes[0];
+    expect(tngDuBest.legs).toHaveLength(1);
+    expect(tngDuBest.legs[0].route_code).toBe('T');
+    expect(tngDuBest.legs[0].color_hex).toBe('#964B00');
+    expect(tngDuBest.transfer_count).toBe(0);
+    expect(tngDuBest.total_est_fare_idr).toBe(3000);
+    expect(tngDuBest.fare_estimated).toBe(true);
+
+    // 3. Tangerang -> Manggarai: 2-leg KRL (T -> Duri -> C -> Manggarai), transfer_count=1, integrated Rp4.000
+    const tngMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('B09')}`);
+    expect(tngMgr.status).toBe(200);
+    const tngMgrBest = tngMgr.body.routes[0];
+    expect(tngMgrBest.legs).toHaveLength(2);
+    expect(tngMgrBest.legs[0].route_code).toBe('T');
+    expect(tngMgrBest.legs[0].to_stop.code).toBe('C09');
+    expect(tngMgrBest.legs[1].route_code).toBe('C');
+    expect(tngMgrBest.legs[1].from_stop.code).toBe('C09');
+    expect(tngMgrBest.transfer_count).toBe(1);
+    expect(tngMgrBest.total_est_fare_idr).toBe(4000);
+    expect(tngMgrBest.fare_estimated).toBe(true);
+
+    // 4. Tangerang -> Serpong: 3-leg KRL (T -> C -> R via Duri & Tanah Abang), transfer_count=2, integrated Rp6.000
+    const tngSrp = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('R08')}`);
+    expect(tngSrp.status).toBe(200);
+    const tngSrpBest = tngSrp.body.routes[0];
+    expect(tngSrpBest.legs.map((l) => l.route_code)).toEqual(['T', 'C', 'R']);
+    expect(tngSrpBest.transfer_count).toBe(2);
+    expect(tngSrpBest.total_est_fare_idr).toBe(6000);
+    expect(tngSrpBest.fare_estimated).toBe(true);
+  });
 });
