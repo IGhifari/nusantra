@@ -4,7 +4,10 @@ import { createApp } from './app.js';
 import { createWebSocketHub } from './ws/index.js';
 
 const wsHub = createWebSocketHub();
-const app = createApp({ broadcastStopReport: wsHub.broadcastStopReport });
+const app = createApp({
+  broadcastStopReport: wsHub.broadcastStopReport,
+  broadcastReportRemoved: wsHub.broadcastReportRemoved,
+});
 const server = http.createServer(app);
 wsHub.attach(server);
 

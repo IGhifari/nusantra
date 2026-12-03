@@ -1,0 +1,65 @@
+/**
+ * Simple binary min-heap for Dijkstra priority queue.
+ * Uses an explicit comparator (defaults to ascending numeric comparison).
+ */
+export class MinHeap {
+  constructor(compare = (a, b) => a - b) {
+    this._items = [];
+    this._compare = compare;
+  }
+
+  get size() {
+    return this._items.length;
+  }
+
+  push(item) {
+    this._items.push(item);
+    this._siftUp(this._items.length - 1);
+  }
+
+  pop() {
+    const len = this._items.length;
+    if (len === 0) return undefined;
+    const top = this._items[0];
+    const last = this._items.pop();
+    if (len > 1) {
+      this._items[0] = last;
+      this._siftDown(0);
+    }
+    return top;
+  }
+
+  _siftUp(index) {
+    let i = index;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this._compare(this._items[i], this._items[parent]) < 0) {
+        [this._items[i], this._items[parent]] = [this._items[parent], this._items[i]];
+        i = parent;
+      } else {
+        break;
+      }
+    }
+  }
+
+  _siftDown(index) {
+    let i = index;
+    const len = this._items.length;
+    while (true) {
+      const left = (i << 1) + 1;
+      const right = left + 1;
+      let smallest = i;
+
+      if (left < len && this._compare(this._items[left], this._items[smallest]) < 0) {
+        smallest = left;
+      }
+      if (right < len && this._compare(this._items[right], this._items[smallest]) < 0) {
+        smallest = right;
+      }
+      if (smallest === i) break;
+
+      [this._items[i], this._items[smallest]] = [this._items[smallest], this._items[i]];
+      i = smallest;
+    }
+  }
+}

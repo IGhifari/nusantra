@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { findNearbyStops, getStopDetail, listStops } from '../services/stop.service.js';
+import { parsePositiveIntId } from '../utils/validators.js';
 
 const router = Router();
 
@@ -39,8 +40,8 @@ router.get('/nearby', async (req, res, next) => {
 // Stop detail + active community reports + FR-13 summary
 router.get('/:id', async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id, 10);
-    if (Number.isNaN(id)) {
+    const id = parsePositiveIntId(req.params.id);
+    if (id === null) {
       return res.status(400).json({ error: 'Invalid stop id' });
     }
 

@@ -8,7 +8,8 @@ router.get('/', async (_req, res) => {
     const dbOk = await checkDbHealth();
     res.json({ status: 'ok', database: dbOk ? 'connected' : 'error' });
   } catch (err) {
-    res.status(503).json({ status: 'error', database: 'disconnected', message: err.message });
+    console.error('Database health check failed:', err);
+    res.status(503).json({ status: 'error', database: 'disconnected' });
   }
 });
 
