@@ -4,21 +4,27 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import healthRouter from './routes/health.js';
 import stopsRouter from './routes/stops.js';
-import routesRouter from './routes/routes.js';
+import { createRoutesRouter } from './routes/routes.js';
 import { createReportsRouter } from './routes/reports.js';
+import { createRateLimiters } from './middleware/rateLimiters.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
-export function createApp({ broadcastStopReport } = {}) {
+export function createApp({ broadcastStopReport, rateLimiters, trustProxy } = {}) {
   const app = express();
+  const limiters = rateLimiters || createRateLimiters();
+  const resolvedTrustProxy = trustProxy !== undefined ? trustProxy : env.trustProxy;
+
+  app.set('trust proxy', resolvedTrustProxy);
 
   app.use(helmet());
   app.use(cors({ origin: env.corsOrigin }));
   app.use(express.json({ limit: '64kb' }));
+  app.use('/api', limiters.globalLimiter);
 
   app.use('/api/health', healthRouter);
   app.use('/api/stops', stopsRouter);
-  app.use('/api/routes', routesRouter);
-  app.use('/api/reports', createReportsRouter(broadcastStopReport));
+  app.use('/api/routes', createRoutesRouter(limiters.routePlanLimiter));
+  app.use('/api/reports', createReportsRouter(broadcastStopReport, limiters));
 
   app.use(errorHandler);
 

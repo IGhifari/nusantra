@@ -10,11 +10,14 @@ import {
   upvoteReport,
 } from '../services/report.service.js';
 
-export function createReportsRouter(broadcastStopReport) {
+export function createReportsRouter(broadcastStopReport, limiters = {}) {
   const router = Router();
+  const createLimit = limiters.createReportLimiter ? [limiters.createReportLimiter] : [];
+  const voteLimit = limiters.voteLimiter ? [limiters.voteLimiter] : [];
+  const adminLimit = limiters.adminLimiter ? [limiters.adminLimiter] : [];
 
   // FR-9, FR-11, FR-14, FR-15, FR-16: Submit a community report (guest device)
-  router.post('/', async (req, res, next) => {
+  router.post('/', ...createLimit, async (req, res, next) => {
     try {
       const stopId = parseInt(req.body?.stop_id, 10);
       const category = String(req.body?.category || '').trim();
@@ -37,6 +40,7 @@ export function createReportsRouter(broadcastStopReport) {
         severity,
         note: rawNote,
         rawDeviceId: req.header('x-device-id'),
+        clientIp: req.ip,
       });
       if (result.error) {
         return res.status(result.status).json({ error: result.error });
@@ -53,14 +57,14 @@ export function createReportsRouter(broadcastStopReport) {
   });
 
   // FR-12: Upvote a report (1 vote per device per report)
-  router.post('/:id/upvote', async (req, res, next) => {
+  router.post('/:id/upvote', ...voteLimit, async (req, res, next) => {
     try {
       const reportId = parseInt(req.params.id, 10);
       if (Number.isNaN(reportId)) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 
-      const result = await upvoteReport(reportId, req.header('x-device-id'));
+      const result = await upvoteReport(reportId, req.header('x-device-id'), req.ip);
       if (result.error) {
         return res.status(result.status).json({ error: result.error });
       }
@@ -72,14 +76,14 @@ export function createReportsRouter(broadcastStopReport) {
   });
 
   // FR-17: Report abuse on a report (1 flag per device per report)
-  router.post('/:id/flag', async (req, res, next) => {
+  router.post('/:id/flag', ...voteLimit, async (req, res, next) => {
     try {
       const reportId = parseInt(req.params.id, 10);
       if (Number.isNaN(reportId)) {
         return res.status(400).json({ error: 'ID laporan tidak valid' });
       }
 
-      const result = await flagReport(reportId, req.header('x-device-id'));
+      const result = await flagReport(reportId, req.header('x-device-id'), req.ip);
       if (result.error) {
         return res.status(result.status).json({ error: result.error });
       }
@@ -91,7 +95,7 @@ export function createReportsRouter(broadcastStopReport) {
   });
 
   // FR-17: List reports for admin moderation (sorted by abuse flags, then newest)
-  router.get('/admin', requireAdmin, async (_req, res, next) => {
+  router.get('/admin', ...adminLimit, requireAdmin, async (_req, res, next) => {
     try {
       const rows = await listAdminReports();
       res.json({ count: rows.length, reports: rows });
@@ -101,7 +105,7 @@ export function createReportsRouter(broadcastStopReport) {
   });
 
   // FR-17: Simple admin moderation endpoint to hide/unhide a report
-  router.patch('/:id/hide', requireAdmin, async (req, res, next) => {
+  router.patch('/:id/hide', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
       const reportId = parseInt(req.params.id, 10);
       if (Number.isNaN(reportId)) {
@@ -122,7 +126,7 @@ export function createReportsRouter(broadcastStopReport) {
   });
 
   // FR-17: Permanent delete report (admin)
-  router.delete('/:id', requireAdmin, async (req, res, next) => {
+  router.delete('/:id', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
       const reportId = parseInt(req.params.id, 10);
       if (Number.isNaN(reportId)) {
