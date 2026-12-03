@@ -293,4 +293,86 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(multiRoute.total_est_fare_idr).toBeGreaterThan(0);
     expect(multiRoute.fare_estimated).toBe(false);
   });
+
+  it('validates TransJabodetabek P11 route, unique contiguous sequences, valid Jabodetabek coordinates, routing options, and TJ-REG/TJ-PAGI fares', async () => {
+    // 1. Route P11 exists with >= 2 stops per direction and contiguous unique stop_sequence 1..N
+    const routeRes = await pool.query(
+      "SELECT id, code, name, mode, avg_headway_minutes FROM routes WHERE external_id = 'tj:P11' AND is_active = TRUE"
+    );
+    expect(routeRes.rowCount).toBe(1);
+    expect(routeRes.rows[0].code).toBe('P11');
+    expect(routeRes.rows[0].mode).toBe('transjakarta');
+
+    const seqRes = await pool.query(
+      `SELECT rs.direction_id, rs.stop_sequence, s.id AS stop_id, s.external_id, s.name, s.latitude, s.longitude
+       FROM route_stops rs
+       JOIN stops s ON s.id = rs.stop_id
+       WHERE rs.route_id = $1
+       ORDER BY rs.direction_id, rs.stop_sequence`,
+      [routeRes.rows[0].id]
+    );
+
+    const byDir = new Map();
+    for (const row of seqRes.rows) {
+      if (!byDir.has(row.direction_id)) byDir.set(row.direction_id, []);
+      byDir.get(row.direction_id).push(row);
+    }
+
+    expect(byDir.has(0)).toBe(true);
+    expect(byDir.has(1)).toBe(true);
+    for (const [dir, list] of byDir.entries()) {
+      expect(list.length).toBeGreaterThanOrEqual(2);
+      const stopIds = new Set();
+      list.forEach((row, idx) => {
+        expect(row.stop_sequence).toBe(idx + 1);
+        expect(stopIds.has(row.stop_id)).toBe(false);
+        stopIds.add(row.stop_id);
+        expect(Number.isFinite(Number(row.latitude))).toBe(true);
+        expect(Number.isFinite(Number(row.longitude))).toBe(true);
+        // Reasonable Jabodetabek bounding box
+        expect(Number(row.latitude)).toBeGreaterThanOrEqual(-6.75);
+        expect(Number(row.latitude)).toBeLessThanOrEqual(-6.05);
+        expect(Number(row.longitude)).toBeGreaterThanOrEqual(106.5);
+        expect(Number(row.longitude)).toBeLessThanOrEqual(107.15);
+      });
+    }
+
+    // 2. Bogor (Stasiun Bogor KRL) -> Blok M returns BOTH a KRL option and a P11 option
+    const blokMRes = await pool.query("SELECT id FROM stops WHERE external_id = 'tj:P00017' LIMIT 1");
+    const botaniRes = await pool.query("SELECT id FROM stops WHERE external_id = 'tj:B08181P' LIMIT 1");
+    const blokMStopId = Number(blokMRes.rows[0].id);
+    const botaniStopId = Number(botaniRes.rows[0].id);
+
+    const bogorToBlokM = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${blokMStopId}`);
+    expect(bogorToBlokM.status).toBe(200);
+    const hasKrlOption = bogorToBlokM.body.routes.some((r) =>
+      r.legs.some((l) => l.type === 'ride' && l.mode === 'krl')
+    );
+    const hasP11Option = bogorToBlokM.body.routes.some((r) =>
+      r.legs.some((l) => l.type === 'ride' && l.route_code === 'P11')
+    );
+    expect(hasKrlOption).toBe(true);
+    expect(hasP11Option).toBe(true);
+
+    // Direct Botani Square -> Blok M uses P11 with 0 transfers
+    const directP11 = await request(app).get(`/api/routes/plan?from=${botaniStopId}&to=${blokMStopId}`);
+    expect(directP11.status).toBe(200);
+    expect(directP11.body.routes[0].legs).toHaveLength(1);
+    expect(directP11.body.routes[0].legs[0].route_code).toBe('P11');
+
+    // 3. P11 fare matches TJ-REG (Rp3.500) at 08:00 WIB and TJ-PAGI (Rp2.000) at 06:00 WIB
+    const { computeFare } = await import('../src/services/fare.service.js');
+    const faresRes = await pool.query('SELECT * FROM fares WHERE is_active = TRUE');
+    // 08:00 WIB = 01:00 UTC
+    const fare08 = computeFare('transjakarta', 48.8, faresRes.rows, {
+      now: new Date('2026-12-03T01:00:00Z'),
+    });
+    expect(fare08).toEqual({ fareIdr: 3500, estimated: false, ruleCode: 'TJ-REG' });
+
+    // 06:00 WIB = 23:00 UTC previous day
+    const fare06 = computeFare('transjakarta', 48.8, faresRes.rows, {
+      now: new Date('2026-12-02T23:00:00Z'),
+    });
+    expect(fare06).toEqual({ fareIdr: 2000, estimated: false, ruleCode: 'TJ-PAGI' });
+  });
 });
