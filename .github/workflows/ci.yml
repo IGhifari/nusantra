@@ -45,12 +45,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Load database schema and seeds
+      - name: Load database schema, seeds, and migrations
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/schema.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/krl_bogor_seed.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/tj_gtfs_seed.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/transfers_krl_tj.sql
+          for f in db/migrations/*.sql; do
+            [ -f "$f" ] || continue
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
 
       - name: Lint workspaces
         run: npm run lint --workspaces --if-present
