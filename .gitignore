@@ -22,3 +22,7 @@ db/data/gtfs_*/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# AI coding tooling (not part of application)
+.agents/
+skills-lock.json

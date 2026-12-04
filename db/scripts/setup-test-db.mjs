@@ -64,28 +64,62 @@ if (checkRes.stdout.trim() !== '1') {
   console.log(`Test database "${testDb}" already exists.`);
 }
 
-// 2. Apply schema, seeds, and migrations in exact compose order
-const sqlFiles = [
-  path.join(rootDir, 'db', 'schema.sql'),
-  path.join(rootDir, 'db', 'seeds', 'krl_bogor_seed.sql'),
-  path.join(rootDir, 'db', 'seeds', 'tj_gtfs_seed.sql'),
-  path.join(rootDir, 'db', 'seeds', 'transfers_krl_tj.sql'),
-];
+// 2. Apply schema, seeds, and migrations via shared db/scripts/load-all.sh
+//    (falls back to streaming SQL files if container was started before /db mount)
+const hasLoadAll = spawnSync(
+  'docker',
+  ['compose', 'exec', '-T', 'db', 'test', '-f', '/db/scripts/load-all.sh'],
+  { cwd: rootDir }
+);
 
-const migrationsDir = path.join(rootDir, 'db', 'migrations');
-if (fs.existsSync(migrationsDir)) {
-  const migrations = fs
-    .readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort()
-    .map((f) => path.join(migrationsDir, f));
-  sqlFiles.push(...migrations);
-}
+if (hasLoadAll.status === 0) {
+  console.log(`Running /db/scripts/load-all.sh -> ${testDb}`);
+  const loadRes = spawnSync(
+    'docker',
+    [
+      'compose',
+      'exec',
+      '-T',
+      '-e',
+      `PGUSER=${pgUser}`,
+      '-e',
+      `PGDATABASE=${testDb}`,
+      'db',
+      'sh',
+      '/db/scripts/load-all.sh',
+    ],
+    { cwd: rootDir, stdio: 'inherit' }
+  );
+  if (loadRes.error) {
+    console.error(`Failed to run load-all.sh: ${loadRes.error.message}`);
+    process.exit(1);
+  }
+  if (loadRes.status !== 0) {
+    process.exit(loadRes.status ?? 1);
+  }
+} else {
+  const sqlFiles = [
+    path.join(rootDir, 'db', 'schema.sql'),
+    path.join(rootDir, 'db', 'seeds', 'krl_bogor_seed.sql'),
+    path.join(rootDir, 'db', 'seeds', 'tj_gtfs_seed.sql'),
+    path.join(rootDir, 'db', 'seeds', 'transfers_krl_tj.sql'),
+  ];
 
-for (const file of sqlFiles) {
-  const rel = path.relative(rootDir, file);
-  console.log(`Loading ${rel} -> ${testDb}`);
-  runPsql(testDb, { sql: fs.readFileSync(file, 'utf-8') });
+  const migrationsDir = path.join(rootDir, 'db', 'migrations');
+  if (fs.existsSync(migrationsDir)) {
+    const migrations = fs
+      .readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .map((f) => path.join(migrationsDir, f));
+    sqlFiles.push(...migrations);
+  }
+
+  for (const file of sqlFiles) {
+    const rel = path.relative(rootDir, file);
+    console.log(`Loading ${rel} -> ${testDb}`);
+    runPsql(testDb, { sql: fs.readFileSync(file, 'utf-8') });
+  }
 }
 
 console.log(`Test database "${testDb}" is ready.`);
