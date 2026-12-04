@@ -1,12 +1,13 @@
 import { Router } from 'express';
-import { planRoutes } from '../services/routing.js';
+import { VALID_MODES } from '@transit/shared';
+import { planRoutes, VALID_ROUTE_SORTS } from '../services/routing.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 export function createRoutesRouter(routePlanLimiter) {
   const router = Router();
   const middlewares = routePlanLimiter ? [routePlanLimiter] : [];
 
-  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>
+  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers]
   router.get('/plan', ...middlewares, async (req, res, next) => {
     try {
       const fromId = parsePositiveIntId(req.query.from);
@@ -15,7 +16,32 @@ export function createRoutesRouter(routePlanLimiter) {
         return res.status(400).json({ error: 'Query parameters "from" and "to" must be valid stop IDs' });
       }
 
-      const result = await planRoutes(fromId, toId);
+      let modes = null;
+      if (req.query.modes != null && String(req.query.modes).trim() !== '') {
+        const parsedModes = String(req.query.modes)
+          .split(',')
+          .map((m) => m.trim().toLowerCase())
+          .filter(Boolean);
+        if (parsedModes.length === 0 || parsedModes.some((m) => !VALID_MODES.has(m))) {
+          return res.status(400).json({
+            error: 'Query parameter "modes" must be a comma-separated list of valid modes (krl, transjakarta, mrt, lrt)',
+          });
+        }
+        modes = [...new Set(parsedModes)];
+      }
+
+      let sort = 'fastest';
+      if (req.query.sort != null && String(req.query.sort).trim() !== '') {
+        const rawSort = String(req.query.sort).trim().toLowerCase();
+        if (!VALID_ROUTE_SORTS.has(rawSort)) {
+          return res.status(400).json({
+            error: 'Query parameter "sort" must be one of: fastest, cheapest, fewest_transfers',
+          });
+        }
+        sort = rawSort;
+      }
+
+      const result = await planRoutes(fromId, toId, { modes, sort });
       if (result.error) {
         return res.status(result.status || 400).json({ error: result.error });
       }

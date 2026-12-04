@@ -2,6 +2,8 @@
 
 import StopAutocomplete from './StopAutocomplete';
 import { ErrorState } from './StateFeedback';
+import { ROUTE_SORT_OPTIONS } from '../hooks/useRoutePlan';
+import { formatRupiah } from '../lib/transitMeta';
 
 const PRESET_BADGE_CLASSES = {
   lime: 'bg-accent-lime text-on-accent-lime',
@@ -10,25 +12,49 @@ const PRESET_BADGE_CLASSES = {
   'lrt-jakarta': 'bg-transit-lrt-jakarta text-white',
 };
 
+const ROUTE_MODE_OPTIONS = [
+  { id: 'krl', label: 'KRL', activeClass: 'bg-transit-krl text-white border-transparent' },
+  { id: 'mrt', label: 'MRT', activeClass: 'bg-transit-mrt text-white border-transparent' },
+  { id: 'lrt', label: 'LRT', activeClass: 'bg-transit-lrt text-white border-transparent' },
+  { id: 'transjakarta', label: 'TJ', activeClass: 'bg-transit-tj text-white border-transparent' },
+];
+
 export default function RoutePlanner({
   allStops,
   fromId,
   toId,
+  selectedModes,
+  isFilteredByMode,
+  modeHint,
+  sortBy,
   planning,
   planError,
+  locatingOrigin,
+  originLocationHint,
+  originLocationError,
   showPresets,
   presets,
+  favorites = [],
+  history = [],
   onSelectFrom,
   onSelectTo,
+  onUseLocationAsOrigin,
   onSwap,
+  onToggleMode,
+  onResetModes,
+  onChangeSort,
   onSubmit,
   onRetry,
   onSelectPreset,
+  onSelectSavedRoute,
+  onRemoveFavorite,
+  onRemoveHistoryItem,
+  onClearHistory,
   children,
 }) {
   return (
     <div className="space-y-3.5">
-      <form onSubmit={onSubmit} className="space-y-2">
+      <form onSubmit={onSubmit} className="space-y-2.5">
         <div className="relative space-y-2">
           <StopAutocomplete
             label="Stasiun atau halte asal"
@@ -60,6 +86,105 @@ export default function RoutePlanner({
           </button>
         </div>
 
+        {/* "Lokasi saya" as Origin quick button */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={locatingOrigin}
+            onClick={onUseLocationAsOrigin}
+            aria-label="Gunakan lokasi saya saat ini sebagai titik asal"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-muted px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary hover:bg-card disabled:opacity-60 lg:min-h-[34px]"
+          >
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+            </svg>
+            <span>{locatingOrigin ? 'Mencari titik terdekat...' : 'Lokasi saya sebagai asal'}</span>
+          </button>
+
+          {isFilteredByMode && (
+            <button
+              type="button"
+              onClick={onResetModes}
+              className="min-h-[36px] text-[11px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              Semua moda
+            </button>
+          )}
+        </div>
+
+        {originLocationHint && (
+          <p role="status" aria-live="polite" className="text-[11px] font-medium text-muted-foreground">
+            {originLocationHint}
+          </p>
+        )}
+
+        {originLocationError && (
+          <p role="alert" className="rounded-control bg-status-danger-bg px-3 py-2 text-[11.5px] font-medium text-status-danger-fg">
+            {originLocationError}
+          </p>
+        )}
+
+        {/* Mode filters */}
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold text-label">Filter moda</div>
+          <div role="group" aria-label="Filter moda transportasi rute" className="grid grid-cols-4 gap-1.5">
+            {ROUTE_MODE_OPTIONS.map((opt) => {
+              const active = selectedModes.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onToggleMode(opt.id)}
+                  className={`min-h-[44px] rounded-control border px-2 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
+                    active
+                      ? opt.activeClass
+                      : 'border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {modeHint && (
+            <p role="status" className="text-[11px] font-medium text-muted-foreground">
+              {modeHint}
+            </p>
+          )}
+        </div>
+
+        {/* Sort selector */}
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold text-label">Urutkan hasil</div>
+          <div
+            role="radiogroup"
+            aria-label="Urutan alternatif rute"
+            className="grid grid-cols-3 rounded-pill bg-subtle p-1"
+          >
+            {ROUTE_SORT_OPTIONS.map((opt) => {
+              const active = sortBy === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onChangeSort(opt.id)}
+                  className={`min-h-[44px] rounded-pill px-2 text-[11.5px] font-semibold transition-colors lg:min-h-[34px] ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={planning}
@@ -80,33 +205,135 @@ export default function RoutePlanner({
 
       {children}
 
-      {showPresets && presets.length > 0 && (
-        <div className="space-y-2 pt-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-label">
-            Rute populer
-          </div>
-          {presets.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => onSelectPreset(p)}
-              className="flex min-h-[44px] w-full items-start justify-between gap-2 rounded-control bg-muted px-3.5 py-3 text-left transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
-                  {p.label}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{p.sub}</div>
+      {/* Saved Favorites, Recent History, and Popular Presets when no active result */}
+      {showPresets && (
+        <div className="space-y-4 pt-1">
+          {favorites.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-label">
+                Rute favorit ({favorites.length})
               </div>
-              <span
-                className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
-                  PRESET_BADGE_CLASSES[p.tone] || PRESET_BADGE_CLASSES.lime
-                }`}
-              >
-                {p.badge}
-              </span>
-            </button>
-          ))}
+              {favorites.map((fav) => (
+                <div
+                  key={fav.key}
+                  className="flex items-center gap-1.5 rounded-control bg-muted pr-1.5 transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectSavedRoute(fav)}
+                    className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                        {fav.fromName} &rarr; {fav.toName}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        Rute tersimpan
+                        {fav.modes && fav.modes.length < 4 ? ` · ${fav.modes.map((m) => m.toUpperCase()).join(', ')}` : ''}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-pill bg-accent-lime px-2 py-0.5 text-[11px] font-bold text-on-accent-lime">
+                      FAVORIT
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveFavorite(fav.key)}
+                    aria-label={`Hapus rute favorit ${fav.fromName} ke ${fav.toName}`}
+                    title="Hapus favorit"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive"
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {history.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-label">
+                  Riwayat pencarian
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearHistory}
+                  className="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Bersihkan
+                </button>
+              </div>
+              {history.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-center gap-1.5 rounded-control bg-muted pr-1.5 transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectSavedRoute(item)}
+                    className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                        {item.fromName} &rarr; {item.toName}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {item.estMinutes != null
+                          ? `~${item.estMinutes} mnt · ${formatRupiah(item.estFareIdr)}`
+                          : 'Pencarian terakhir'}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveHistoryItem(item.key)}
+                    aria-label={`Hapus riwayat ${item.fromName} ke ${item.toName}`}
+                    title="Hapus riwayat"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive"
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {presets.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-label">
+                Rute populer
+              </div>
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => onSelectPreset(p)}
+                  className="flex min-h-[44px] w-full items-start justify-between gap-2 rounded-control bg-muted px-3.5 py-3 text-left transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                      {p.label}
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{p.sub}</div>
+                  </div>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                      PRESET_BADGE_CLASSES[p.tone] || PRESET_BADGE_CLASSES.lime
+                    }`}
+                  >
+                    {p.badge}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

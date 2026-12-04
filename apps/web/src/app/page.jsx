@@ -14,7 +14,9 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { useLiveReports } from '../hooks/useLiveReports';
 import { useStops } from '../hooks/useStops';
-import { useRoutePlan } from '../hooks/useRoutePlan';
+import { ALL_ROUTE_MODES, parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
+import { useSavedRoutes } from '../hooks/useSavedRoutes';
+import { API_URL } from '../lib/transitMeta';
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
@@ -28,18 +30,65 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [selectedStop, setSelectedStop] = useState(null);
+  const [locatingOrigin, setLocatingOrigin] = useState(false);
+  const [originLocationHint, setOriginLocationHint] = useState('');
+  const [originLocationError, setOriginLocationError] = useState('');
   const searchInputRef = useRef(null);
+  const hasRestoredUrlRef = useRef(false);
 
-  const routePlan = useRoutePlan({
-    onPlanSuccess: useCallback(() => setSelectedStop(null), []),
-  });
+  const savedRoutes = useSavedRoutes();
+
+  const handlePlanSuccess = useCallback(
+    (data, meta) => {
+      setSelectedStop(null);
+      if (data?.origin && data?.destination) {
+        const first = data.routes?.[0];
+        savedRoutes.recordHistory({
+          fromId: data.origin.id,
+          fromName: data.origin.name,
+          fromMode: data.origin.mode,
+          toId: data.destination.id,
+          toName: data.destination.name,
+          toMode: data.destination.mode,
+          modes: meta?.modes,
+          sort: meta?.sortBy,
+          estMinutes: first?.total_est_minutes ?? null,
+          estFareIdr: first?.total_est_fare_idr ?? null,
+        });
+      }
+    },
+    [savedRoutes.recordHistory]
+  );
+
+  const routePlan = useRoutePlan({ onPlanSuccess: handlePlanSuccess });
 
   const handleInitialDefaults = useCallback(
     (srcId, dstId) => {
+      const urlParams = parseRouteUrlParams();
+      if (urlParams && !hasRestoredUrlRef.current) {
+        hasRestoredUrlRef.current = true;
+        setActiveTab('route');
+        routePlan.setFromId(urlParams.from);
+        routePlan.setToId(urlParams.to);
+        routePlan.setSelectedModes(urlParams.modes);
+        routePlan.setSortBy(urlParams.sortBy);
+        routePlan.executePlan(urlParams.from, urlParams.to, {
+          modes: urlParams.modes,
+          sortBy: urlParams.sortBy,
+          routeIdx: urlParams.routeIdx,
+        });
+        return;
+      }
       routePlan.setFromId(srcId);
       routePlan.setToId(dstId);
     },
-    [routePlan.setFromId, routePlan.setToId]
+    [
+      routePlan.setFromId,
+      routePlan.setToId,
+      routePlan.setSelectedModes,
+      routePlan.setSortBy,
+      routePlan.executePlan,
+    ]
   );
 
   const stopsState = useStops({ onInitialDefaults: handleInitialDefaults });
@@ -59,6 +108,46 @@ export default function HomePage() {
     onStopsLoaded: stopsState.setStops,
     onStatusChange: stopsState.setStatus,
   });
+
+  // "Lokasi saya" as Route Planner Origin
+  const handleUseLocationAsOrigin = useCallback(() => {
+    setOriginLocationError('');
+    setOriginLocationHint('');
+    setLocatingOrigin(true);
+
+    geo.requestLocation(
+      async ({ lat, lng }) => {
+        try {
+          const res = await fetch(`${API_URL}/api/stops/nearby?lat=${lat}&lng=${lng}&radius=5000`);
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'Gagal mencari stasiun atau halte terdekat.');
+          }
+          const list = data.stops || [];
+          if (list.length === 0) {
+            setOriginLocationError(
+              'Tidak ditemukan stasiun atau halte dalam radius 5 km dari lokasi Anda.'
+            );
+            return;
+          }
+          const modeSet = new Set(routePlan.selectedModes);
+          const best = list.find((s) => modeSet.has(s.mode)) || list[0];
+          routePlan.setFromId(String(best.id));
+          setOriginLocationHint(
+            `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
+          );
+        } catch (err) {
+          setOriginLocationError(err?.message || 'Gagal mendeteksi titik keberangkatan terdekat.');
+        } finally {
+          setLocatingOrigin(false);
+        }
+      },
+      (errMsg) => {
+        setOriginLocationError(errMsg);
+        setLocatingOrigin(false);
+      }
+    );
+  }, [geo.requestLocation, routePlan.selectedModes, routePlan.setFromId]);
 
   // Escape closes active stop selection on desktop too
   useEffect(() => {
@@ -95,6 +184,42 @@ export default function HomePage() {
     },
     [routePlan]
   );
+
+  const handleSelectSavedRoute = useCallback(
+    (saved) => {
+      const src = String(saved.fromId);
+      const dst = String(saved.toId);
+      const nextModes =
+        Array.isArray(saved.modes) && saved.modes.length > 0 ? saved.modes : [...ALL_ROUTE_MODES];
+      const nextSort = saved.sort || 'fastest';
+      setActiveTab('route');
+      routePlan.setFromId(src);
+      routePlan.setToId(dst);
+      routePlan.setSelectedModes(nextModes);
+      routePlan.setSortBy(nextSort);
+      routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort });
+    },
+    [routePlan]
+  );
+
+  const isCurrentFavorite = savedRoutes.isFavorite(
+    routePlan.planResult?.origin?.id || routePlan.fromId,
+    routePlan.planResult?.destination?.id || routePlan.toId
+  );
+
+  const handleToggleCurrentFavorite = useCallback(() => {
+    if (!routePlan.planResult?.origin || !routePlan.planResult?.destination) return;
+    savedRoutes.toggleFavorite({
+      fromId: routePlan.planResult.origin.id,
+      fromName: routePlan.planResult.origin.name,
+      fromMode: routePlan.planResult.origin.mode,
+      toId: routePlan.planResult.destination.id,
+      toName: routePlan.planResult.destination.name,
+      toMode: routePlan.planResult.destination.mode,
+      modes: routePlan.selectedModes,
+      sort: routePlan.sortBy,
+    });
+  }, [routePlan.planResult, routePlan.selectedModes, routePlan.sortBy, savedRoutes.toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
@@ -242,23 +367,51 @@ export default function HomePage() {
               allStops={stopsState.allStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}
+              selectedModes={routePlan.selectedModes}
+              isFilteredByMode={routePlan.isFilteredByMode}
+              modeHint={routePlan.modeHint}
+              sortBy={routePlan.sortBy}
               planning={routePlan.planning}
               planError={routePlan.planError}
+              locatingOrigin={locatingOrigin}
+              originLocationHint={originLocationHint}
+              originLocationError={originLocationError}
               showPresets={!routePlan.planResult && !routePlan.planning}
               presets={stopsState.presets}
-              onSelectFrom={routePlan.setFromId}
+              favorites={savedRoutes.favorites}
+              history={savedRoutes.history}
+              onSelectFrom={(id) => {
+                setOriginLocationHint('');
+                setOriginLocationError('');
+                routePlan.setFromId(id);
+              }}
               onSelectTo={routePlan.setToId}
+              onUseLocationAsOrigin={handleUseLocationAsOrigin}
               onSwap={routePlan.handleSwap}
+              onToggleMode={routePlan.handleToggleMode}
+              onResetModes={routePlan.handleResetModes}
+              onChangeSort={routePlan.handleChangeSort}
               onSubmit={handlePlanSubmit}
               onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
               onSelectPreset={handleSelectPreset}
+              onSelectSavedRoute={handleSelectSavedRoute}
+              onRemoveFavorite={savedRoutes.removeFavorite}
+              onRemoveHistoryItem={savedRoutes.removeHistoryItem}
+              onClearHistory={savedRoutes.clearHistory}
             >
               <RouteResults
                 planning={routePlan.planning}
                 planResult={routePlan.planResult}
                 selectedRouteIdx={routePlan.selectedRouteIdx}
+                sortBy={routePlan.sortBy}
+                isFilteredByMode={routePlan.isFilteredByMode}
+                isCurrentFavorite={isCurrentFavorite}
+                shareFeedback={routePlan.shareFeedback}
                 onSelectRoute={routePlan.setSelectedRouteIdx}
                 onResetPlan={routePlan.resetPlan}
+                onResetModes={routePlan.handleResetModes}
+                onToggleFavorite={handleToggleCurrentFavorite}
+                onShareRoute={routePlan.shareCurrentRoute}
               />
             </RoutePlanner>
           ) : (
@@ -307,6 +460,10 @@ export default function HomePage() {
         counts={stopsState.counts}
         wsLive={wsLive}
         firstPreset={stopsState.presets[0]}
+        isCurrentFavorite={isCurrentFavorite}
+        shareFeedback={routePlan.shareFeedback}
+        onToggleFavorite={handleToggleCurrentFavorite}
+        onShareRoute={routePlan.shareCurrentRoute}
         onTryFirstPreset={handleSelectPreset}
         onClearSelectedStop={() => setSelectedStop(null)}
       />

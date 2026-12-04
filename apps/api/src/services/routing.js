@@ -103,12 +103,15 @@ async function loadNetworkData() {
   return inFlightNetworkLoad;
 }
 
+export const VALID_ROUTE_SORTS = new Set(['fastest', 'cheapest', 'fewest_transfers']);
+
 /**
  * Dijkstra over (stopId, currentRouteId) states so boarding wait time
  * (avg_headway_minutes / 2) is charged once per route boarding.
  */
-function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set()) {
+function runDijkstra(fromStopId, toStopId, network, penaltyEdgeCounts = new Map(), options = {}) {
   const { routesById, adj } = network;
+  const { allowedModes = null, transferPenalty = 0, preferCheapModes = false } = options;
   const startKey = `${fromStopId}:none`;
 
   const dist = new Map([[startKey, 0]]);
@@ -135,6 +138,12 @@ function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set())
 
     const edges = adj.get(curr.stopId) || [];
     for (const edge of edges) {
+      let edgeRoute = null;
+      if (edge.kind === 'ride') {
+        edgeRoute = routesById.get(edge.routeId);
+        if (allowedModes && (!edgeRoute || !allowedModes.has(edgeRoute.mode))) continue;
+      }
+
       const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
       const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}`;
       if (visited.has(nextKey)) continue;
@@ -142,13 +151,23 @@ function runDijkstra(fromStopId, toStopId, network, penaltyEdgeKeys = new Set())
       let stepCost = edge.minutes;
       // Add average wait time (headway / 2) when boarding a new route
       if (edge.kind === 'ride' && curr.routeId !== edge.routeId) {
-        const route = routesById.get(edge.routeId);
-        stepCost += Number(route?.avg_headway_minutes || 10) / 2;
+        stepCost += Number(edgeRoute?.avg_headway_minutes || 10) / 2;
+        if (transferPenalty > 0 && curr.routeId !== null) {
+          stepCost += transferPenalty;
+        }
+        if (preferCheapModes && edgeRoute) {
+          // Bias graph exploration toward lower-fare commuter modes when searching cheapest candidates
+          if (edgeRoute.mode === 'krl' && edgeRoute.code === 'A') stepCost += 90;
+          else if (edgeRoute.mode === 'mrt' || edgeRoute.mode === 'lrt') stepCost += 25;
+        }
+      } else if (edge.kind === 'transfer' && transferPenalty > 0) {
+        stepCost += transferPenalty;
       }
 
       const edgeSig = `${curr.stopId}->${edge.toStopId}:${edge.routeId ?? 'walk'}`;
-      if (penaltyEdgeKeys.has(edgeSig)) {
-        stepCost *= 1.8;
+      const hitCount = penaltyEdgeCounts.get(edgeSig) || 0;
+      if (hitCount > 0) {
+        stepCost *= Math.pow(1.8, hitCount);
       }
 
       const nextCost = curr.cost + stepCost;
@@ -431,10 +450,33 @@ function summarizePath(pathEdges, network) {
   };
 }
 
+function compareRoutes(a, b, sort) {
+  if (sort === 'cheapest') {
+    return (
+      a.total_est_fare_idr - b.total_est_fare_idr ||
+      a.total_est_minutes - b.total_est_minutes ||
+      a.transfer_count - b.transfer_count
+    );
+  }
+  if (sort === 'fewest_transfers') {
+    return (
+      a.transfer_count - b.transfer_count ||
+      a.total_est_minutes - b.total_est_minutes ||
+      a.total_est_fare_idr - b.total_est_fare_idr
+    );
+  }
+  return (
+    a.total_est_minutes - b.total_est_minutes ||
+    a.total_est_fare_idr - b.total_est_fare_idr ||
+    a.transfer_count - b.transfer_count
+  );
+}
+
 /**
  * Plans up to 3 distinct routes between fromStopId and toStopId (FR-5..FR-8).
+ * Optional options: { modes?: string[] | null, sort?: 'fastest' | 'cheapest' | 'fewest_transfers' }
  */
-export async function planRoutes(fromStopId, toStopId) {
+export async function planRoutes(fromStopId, toStopId, options = {}) {
   const network = await loadNetworkData();
 
   if (!network.stopsById.has(fromStopId) || !network.stopsById.has(toStopId)) {
@@ -444,32 +486,58 @@ export async function planRoutes(fromStopId, toStopId) {
     return { error: 'Origin and destination must be different', status: 400 };
   }
 
+  const allowedModes =
+    Array.isArray(options?.modes) && options.modes.length > 0
+      ? new Set(options.modes)
+      : null;
+  const sort = VALID_ROUTE_SORTS.has(options?.sort) ? options.sort : 'fastest';
+
   const results = [];
   const seenSignatures = new Set();
-  const penaltyEdges = new Set();
+  const penaltyEdgeCounts = new Map();
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const pathEdges = runDijkstra(fromStopId, toStopId, network, penaltyEdges);
-    if (!pathEdges) break;
-
+  const tryPush = (pathEdges, penalize = true) => {
+    if (!pathEdges) return false;
     const sig = pathEdges.map((p) => p.edgeSig).join('|');
     if (!seenSignatures.has(sig)) {
       seenSignatures.add(sig);
       results.push(summarizePath(pathEdges, network));
     }
-
-    // Penalize middle edges of found route to discover distinct alternatives if any exist
-    for (const p of pathEdges) {
-      penaltyEdges.add(p.edgeSig);
+    if (penalize) {
+      for (const p of pathEdges) {
+        penaltyEdgeCounts.set(p.edgeSig, (penaltyEdgeCounts.get(p.edgeSig) || 0) + 1);
+      }
     }
+    return true;
+  };
+
+  // Extra specialized candidate passes for fewest_transfers / cheapest
+  if (sort === 'fewest_transfers') {
+    const directCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes,
+      transferPenalty: 25,
+    });
+    tryPush(directCandidate, false);
+  } else if (sort === 'cheapest') {
+    const cheapCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes,
+      preferCheapModes: true,
+    });
+    tryPush(cheapCandidate, false);
   }
 
-  results.sort((a, b) => a.total_est_minutes - b.total_est_minutes);
+  const maxAttempts = sort === 'fastest' ? 3 : 5;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const pathEdges = runDijkstra(fromStopId, toStopId, network, penaltyEdgeCounts, { allowedModes });
+    if (!tryPush(pathEdges, true)) break;
+  }
+
+  results.sort((a, b) => compareRoutes(a, b, sort));
 
   return {
     origin: network.stopsById.get(fromStopId),
     destination: network.stopsById.get(toStopId),
     assumptions: 'Waktu tempuh dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway rata-rata, dan aturan tarif statis.',
-    routes: results,
+    routes: results.slice(0, 3),
   };
 }
