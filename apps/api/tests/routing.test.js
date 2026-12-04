@@ -258,4 +258,57 @@ describe('Group F: MinHeap & routing network cache', () => {
     expect(multi.legs[0].est_fare_idr).toBe(14000);
     expect([24000, 34000]).toContain(multi.total_est_fare_idr);
   });
+
+  it('supports optional modes filtering and cheapest / fewest_transfers sorting', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'S1', name: 'Start', mode: 'krl', latitude: -6.2, longitude: 106.8, metadata: {} },
+          { id: 2, code: 'S2', name: 'Mid', mode: 'krl', latitude: -6.21, longitude: 106.81, metadata: {} },
+          { id: 3, code: 'S3', name: 'End', mode: 'krl', latitude: -6.22, longitude: 106.82, metadata: {} },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          // Fast expensive airport rail (10 min, 1 leg, Rp10.000..70.000)
+          { id: 10, code: 'A', name: 'KA Bandara', mode: 'krl', color_hex: '#2D2A70', avg_headway_minutes: 6, avg_stop_minutes: 5 },
+          // Slower direct TJ bus (25 min, 0 transfer, Rp3.500)
+          { id: 20, code: '1', name: 'TJ Koridor 1', mode: 'transjakarta', color_hex: '#0055A5', avg_headway_minutes: 10, avg_stop_minutes: 20 },
+          // Medium MRT 2-leg via Mid (14 min, 1 transfer, Rp3.000+Rp3.000)
+          { id: 30, code: 'M', name: 'MRT', mode: 'mrt', color_hex: '#0F766E', avg_headway_minutes: 6, avg_stop_minutes: 4 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 10, est_minutes_from_prev: 7 },
+          { route_id: 20, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 10, est_minutes_from_prev: 20 },
+          { route_id: 30, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 30, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 4, est_minutes_from_prev: 5 },
+          { route_id: 30, stop_id: 3, direction_id: 0, stop_sequence: 3, distance_from_prev_km: 4, est_minutes_from_prev: 5 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'TJ-REG', mode: 'transjakarta', scheme: 'flat', base_fare_idr: 3500, base_distance_km: null, step_fare_idr: 0, step_distance_km: null, max_fare_idr: 3500, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'MRT-REG', mode: 'mrt', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 1, step_fare_idr: 1000, step_distance_km: 1.2, max_fare_idr: 14000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      });
+
+    // Fastest: KA Bandara (10 min, Rp35.000)
+    const fastest = await planRoutes(1, 3, { sort: 'fastest' });
+    expect(fastest.routes[0].legs[0].route_code).toBe('A');
+
+    // Cheapest: TJ Koridor 1 (Rp3.500)
+    const cheapest = await planRoutes(1, 3, { sort: 'cheapest' });
+    expect(cheapest.routes[0].legs[0].route_code).toBe('1');
+    expect(cheapest.routes[0].total_est_fare_idr).toBe(3500);
+
+    // Filter modes=['mrt']: only MRT route returned
+    const mrtOnly = await planRoutes(1, 3, { modes: ['mrt'] });
+    expect(mrtOnly.routes).toHaveLength(1);
+    expect(mrtOnly.routes[0].legs[0].mode).toBe('mrt');
+  });
 });

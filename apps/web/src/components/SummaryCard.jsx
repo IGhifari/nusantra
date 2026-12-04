@@ -15,6 +15,10 @@ export default function SummaryCard({
   counts,
   wsLive,
   firstPreset,
+  isCurrentFavorite = false,
+  shareFeedback = '',
+  onToggleFavorite,
+  onShareRoute,
   onTryFirstPreset,
   onClearSelectedStop,
 }) {
@@ -113,6 +117,34 @@ export default function SummaryCard({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {shareFeedback && (
+                  <span role="status" className="text-[11px] font-semibold text-status-success-fg">
+                    {shareFeedback}
+                  </span>
+                )}
+                {onToggleFavorite && (
+                  <button
+                    type="button"
+                    onClick={onToggleFavorite}
+                    aria-pressed={isCurrentFavorite}
+                    className={`rounded-pill border px-3 py-1.5 text-[12px] font-semibold transition ${
+                      isCurrentFavorite
+                        ? 'border-primary bg-accent-lime text-on-accent-lime'
+                        : 'border-border bg-card text-foreground hover:border-primary'
+                    }`}
+                  >
+                    {isCurrentFavorite ? 'Tersimpan' : 'Favorit'}
+                  </button>
+                )}
+                {onShareRoute && (
+                  <button
+                    type="button"
+                    onClick={onShareRoute}
+                    className="rounded-pill border border-border bg-card px-3 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary"
+                  >
+                    Bagikan
+                  </button>
+                )}
                 {planResult.origin?.id && (
                   <Link
                     href={`/stops/${planResult.origin.id}`}

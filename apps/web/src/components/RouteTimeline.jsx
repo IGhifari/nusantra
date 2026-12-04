@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { buildModeChain, formatLegModeName, formatRupiah, MODE_COLORS } from '../lib/transitMeta';
 
-export default function RouteTimeline({ route, index, origin, destination, isSelected, onSelect }) {
+export default function RouteTimeline({
+  route,
+  index,
+  origin,
+  destination,
+  sortBy = 'fastest',
+  isSelected,
+  onSelect,
+}) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [expandedLegs, setExpandedLegs] = useState({});
 
@@ -16,9 +24,18 @@ export default function RouteTimeline({ route, index, origin, destination, isSel
       : `Alternatif ${index + 1}`;
   const modeChain = buildModeChain(route.legs);
 
+  const topLabel =
+    sortBy === 'cheapest'
+      ? 'TERMURAH'
+      : sortBy === 'fewest_transfers'
+        ? route.transfer_count === 0
+          ? 'LANGSUNG'
+          : 'MINIM TRANSIT'
+        : 'TERCEPAT';
+
   const badgeLabel =
     index === 0
-      ? 'TERCEPAT'
+      ? topLabel
       : route.transfer_count === 0
         ? 'LANGSUNG'
         : `${route.transfer_count} TRANSIT`;
