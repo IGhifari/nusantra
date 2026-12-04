@@ -2,14 +2,20 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import OfflineBanner from '../../components/OfflineBanner';
+import ThemeToggle from '../../components/ThemeToggle';
+import StatusBadge from '../../components/StatusBadge';
+import { EmptyState, ErrorState, SkeletonCardList } from '../../components/StateFeedback';
+import { API_URL } from '../../lib/transitMeta';
+import { getStatusMeta } from '../../lib/statusStyles';
 
 export default function AdminModerationPage() {
   const [adminKey, setAdminKey] = useState('');
   const [reports, setReports] = useState([]);
   const [logs, setLogs] = useState([]);
   const [status, setStatus] = useState('Masukkan ADMIN_KEY untuk memuat laporan.');
+  const [error, setError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function loadLogs(key) {
@@ -30,26 +36,32 @@ export default function AdminModerationPage() {
     if (e) e.preventDefault();
     const trimmedKey = adminKey.trim();
     if (!trimmedKey) {
-      setStatus('ADMIN_KEY wajib diisi.');
+      setError('ADMIN_KEY wajib diisi sebelum memuat laporan.');
+      setStatus('');
       return;
     }
     setLoading(true);
+    setError('');
     try {
       const res = await fetch(`${API_URL}/api/reports/admin`, {
         headers: { 'X-Admin-Key': trimmedKey },
       });
       const json = await res.json();
       if (!res.ok) {
-        setStatus(json.error || 'Gagal memuat laporan.');
+        setError(json.error || 'Gagal memuat laporan. Periksa ADMIN_KEY Anda.');
+        setStatus('');
         setReports([]);
         setLogs([]);
+        setHasLoaded(false);
       } else {
         setReports(json.reports || []);
         setStatus(`${json.count ?? 0} laporan dimuat.`);
+        setHasLoaded(true);
         await loadLogs(trimmedKey);
       }
     } catch {
-      setStatus('Gagal menghubungi backend.');
+      setError('Gagal menghubungi backend. Pastikan server API sedang berjalan.');
+      setStatus('');
     } finally {
       setLoading(false);
     }
@@ -58,52 +70,73 @@ export default function AdminModerationPage() {
   async function toggleHide(rep) {
     const nextHidden = !rep.is_hidden;
     const trimmedKey = adminKey.trim();
-    const res = await fetch(`${API_URL}/api/reports/${rep.id}/hide`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Admin-Key': trimmedKey,
-      },
-      body: JSON.stringify({ is_hidden: nextHidden, reason: 'Moderasi admin' }),
-    });
-    if (res.ok) {
-      setReports((prev) =>
-        prev.map((r) => (r.id === rep.id ? { ...r, is_hidden: nextHidden } : r))
-      );
-      await loadLogs(trimmedKey);
+    try {
+      const res = await fetch(`${API_URL}/api/reports/${rep.id}/hide`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': trimmedKey,
+        },
+        body: JSON.stringify({ is_hidden: nextHidden, reason: 'Moderasi admin' }),
+      });
+      if (res.ok) {
+        setReports((prev) =>
+          prev.map((r) => (r.id === rep.id ? { ...r, is_hidden: nextHidden } : r))
+        );
+        await loadLogs(trimmedKey);
+      }
+    } catch {
+      setError('Gagal memperbarui status visibilitas laporan.');
     }
   }
 
   async function deleteReport(id) {
     const trimmedKey = adminKey.trim();
-    const res = await fetch(`${API_URL}/api/reports/${id}`, {
-      method: 'DELETE',
-      headers: { 'X-Admin-Key': trimmedKey },
-    });
-    if (res.ok) {
-      setReports((prev) => prev.filter((r) => r.id !== id));
-      await loadLogs(trimmedKey);
+    try {
+      const res = await fetch(`${API_URL}/api/reports/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Admin-Key': trimmedKey },
+      });
+      if (res.ok) {
+        setReports((prev) => prev.filter((r) => r.id !== id));
+        await loadLogs(trimmedKey);
+      }
+    } catch {
+      setError('Gagal menghapus laporan.');
     }
   }
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 overflow-hidden rounded-card">
+        <OfflineBanner message="Mode offline — panel moderasi membutuhkan koneksi ke server API." />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-900 shadow-sm transition hover:border-zinc-900"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-control transition hover:border-primary lg:min-h-[36px]"
         >
           &larr; Kembali ke Peta &amp; Rute
         </Link>
-        <span className="rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-          Panel Admin (FR-17)
-        </span>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/tentang"
+            className="inline-flex min-h-[44px] items-center rounded-pill border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition hover:border-primary hover:text-foreground lg:min-h-[36px]"
+          >
+            Tentang &amp; Data
+          </Link>
+          <span className="rounded-pill bg-primary px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-on-primary">
+            Panel Admin
+          </span>
+          <ThemeToggle variant="icon" />
+        </div>
       </div>
 
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.08)]">
-        <h1 className="text-xl font-bold tracking-tight text-zinc-900">Moderasi Laporan Komunitas</h1>
+      <section className="rounded-card border border-border bg-card p-5 shadow-float">
+        <h1 className="text-xl font-bold tracking-tight text-foreground">Moderasi Laporan Komunitas</h1>
 
-        <form onSubmit={fetchReports} className="mt-4 flex gap-2">
+        <form onSubmit={fetchReports} className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
             type="password"
             aria-label="Admin Key"
@@ -111,71 +144,98 @@ export default function AdminModerationPage() {
             value={adminKey}
             onChange={(e) => setAdminKey(e.target.value)}
             placeholder="Masukkan ADMIN_KEY dari apps/api/.env"
-            className="min-h-[44px] flex-1 rounded-xl border border-transparent bg-[#f6f6f7] px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-zinc-900 focus:bg-white"
+            className="min-h-[44px] flex-1 rounded-control border border-transparent bg-muted px-3.5 text-sm text-foreground outline-none placeholder:text-label focus:border-primary focus:bg-card"
           />
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
+            className="min-h-[44px] rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {loading ? 'Memuat...' : 'Muat Laporan'}
           </button>
         </form>
 
-        <p role="status" aria-live="polite" className="mt-2 text-xs text-zinc-600">{status}</p>
+        {status && (
+          <p role="status" aria-live="polite" className="mt-2.5 text-xs text-muted-foreground">
+            {status}
+          </p>
+        )}
 
-        <ul className="mt-4 space-y-2.5">
-          {reports.map((rep) => (
-            <li
-              key={rep.id}
-              className={`rounded-xl border p-3.5 text-sm ${
-                rep.is_hidden
-                  ? 'border-zinc-900 bg-white'
-                  : 'border-transparent bg-[#f6f6f7]'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-zinc-900">
-                    #{rep.id} · {rep.stop_name} ({rep.stop_mode.toUpperCase()})
-                  </span>
-                  <span className="ml-2 text-xs text-zinc-500">
-                    {rep.category} / {rep.severity} · Upvote: {rep.upvote_count} · Flag: {rep.abuse_flag_count}
-                  </span>
-                  {rep.is_hidden && (
-                    <span className="ml-2 rounded-full bg-[#e9d5ff] px-2 py-0.5 text-[10px] font-bold text-purple-950">
-                      Disembunyikan{rep.hidden_reason ? ` (${rep.hidden_reason})` : ''}
-                    </span>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleHide(rep)}
-                    className="min-h-[44px] rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition-colors hover:border-zinc-900 lg:min-h-[36px]"
+        <div className="mt-4">
+          {error ? (
+            <ErrorState
+              title="Gagal memuat panel moderasi"
+              message={error}
+              onRetry={() => fetchReports()}
+            />
+          ) : loading ? (
+            <SkeletonCardList count={4} />
+          ) : hasLoaded && reports.length === 0 ? (
+            <EmptyState
+              title="Tidak ada laporan untuk dimoderasi"
+              description="Belum ada laporan komunitas yang tersimpan saat ini."
+              actionLabel="Muat ulang"
+              onAction={() => fetchReports()}
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {reports.map((rep) => {
+                const statusMeta = getStatusMeta({ severity: rep.severity });
+                return (
+                  <li
+                    key={rep.id}
+                    className={`rounded-control border p-3.5 text-sm ${
+                      rep.is_hidden
+                        ? 'border-primary bg-card'
+                        : 'border-transparent bg-muted'
+                    }`}
                   >
-                    {rep.is_hidden ? 'Tampilkan' : 'Sembunyikan'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteReport(rep.id)}
-                    className="min-h-[44px] rounded-full border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50 lg:min-h-[36px]"
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-              {rep.note && <p className="mt-1.5 text-zinc-700">{rep.note}</p>}
-            </li>
-          ))}
-        </ul>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">
+                          #{rep.id} · {rep.stop_name} ({rep.stop_mode.toUpperCase()})
+                        </span>
+                        {statusMeta && <StatusBadge meta={statusMeta} />}
+                        <span className="text-xs text-muted-foreground">
+                          Upvote: {rep.upvote_count} · Flag: {rep.abuse_flag_count}
+                        </span>
+                        {rep.is_hidden && (
+                          <span className="rounded-pill bg-accent-lavender px-2 py-0.5 text-[11px] font-bold text-on-accent-lavender">
+                            Disembunyikan{rep.hidden_reason ? ` (${rep.hidden_reason})` : ''}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleHide(rep)}
+                          className="min-h-[44px] rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary lg:min-h-[36px]"
+                        >
+                          {rep.is_hidden ? 'Tampilkan' : 'Sembunyikan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteReport(rep.id)}
+                          className="min-h-[44px] rounded-pill border border-destructive/40 bg-card px-3.5 text-xs font-semibold text-destructive transition-colors hover:bg-status-danger-bg lg:min-h-[36px]"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                    {rep.note && <p className="mt-1.5 text-foreground">{rep.note}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
         {logs.length > 0 && (
-          <section className="mt-8 border-t border-zinc-100 pt-6">
-            <h2 className="text-base font-bold tracking-tight text-zinc-900">Log Moderasi Terbaru</h2>
-            <div className="mt-3 overflow-x-auto rounded-xl border border-zinc-200">
+          <section className="mt-8 border-t border-border pt-6">
+            <h2 className="text-base font-bold tracking-tight text-foreground">Log Moderasi Terbaru</h2>
+            <div className="mt-3 overflow-x-auto rounded-control border border-border">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#f6f6f7] text-zinc-600">
+                <thead className="bg-muted text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">Waktu</th>
                     <th className="px-3 py-2.5 font-semibold">Report</th>
@@ -184,16 +244,16 @@ export default function AdminModerationPage() {
                     <th className="px-3 py-2.5 font-semibold">Alasan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 bg-white">
+                <tbody className="divide-y divide-border bg-card text-foreground">
                   {logs.map((entry) => (
                     <tr key={entry.id}>
-                      <td className="whitespace-nowrap px-3 py-2 text-zinc-500">
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                         {new Date(entry.created_at).toLocaleString('id-ID')}
                       </td>
-                      <td className="px-3 py-2 font-semibold text-zinc-900">#{entry.report_id}</td>
+                      <td className="px-3 py-2 font-semibold">#{entry.report_id}</td>
                       <td className="px-3 py-2">{entry.action}</td>
                       <td className="px-3 py-2">{entry.actor}</td>
-                      <td className="px-3 py-2 text-zinc-600">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {entry.reason || '-'}
                       </td>
                     </tr>

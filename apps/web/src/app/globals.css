@@ -2,27 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Transit Companion Design System Tokens (mirror of design-system/transit-companion/tokens.css) */
+/* Transit Companion Design System Tokens (synchronized with design-system/transit-companion/tokens.css) */
 :root {
+  color-scheme: light;
+
   --color-primary: #18181b;
   --color-on-primary: #ffffff;
   --color-background: #ececec;
   --color-foreground: #18181b;
   --color-card: #ffffff;
+  --color-card-foreground: #18181b;
   --color-muted: #f6f6f7;
+  --color-subtle: #f4f4f5;
   --color-muted-foreground: #52525b;
-  --color-label: #71717a;
+  --color-label: #63636e;
   --color-border: #e4e4e7;
+
   --color-accent-lime: #c8f53b;
+  --color-on-accent-lime: #18181b;
   --color-accent-lavender: #e9d5ff;
-  --color-transit-krl: #d62828;
-  --color-transit-tj: #0055a5;
+  --color-on-accent-lavender: #3b0764;
+  --color-status-success-bg: #ecfccb;
+  --color-status-success-fg: #365314;
+  --color-status-warning-bg: #fef3c7;
+  --color-status-warning-fg: #78350f;
+  --color-status-danger-bg: #fee2e2;
+  --color-status-danger-fg: #991b1b;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
   --color-ring: #18181b;
+
+  --color-transit-krl: #d62828;
+  --color-transit-krl-cikarang: #006bb3;
+  --color-transit-krl-rangkas: #15803d;
+  --color-transit-krl-tangerang: #854d0e;
+  --color-transit-krl-priok: #be185d;
+  --color-transit-basoetta: #2d2a70;
+  --color-transit-tj: #0055a5;
+  --color-transit-mrt: #0f766e;
+  --color-transit-lrt: #c2410c;
+  --color-transit-lrt-bekasi: #6d28d9;
+  --color-transit-lrt-jakarta: #b45309;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-pill: 9999px;
+
+  --shadow-float: 0 12px 36px -10px rgba(0, 0, 0, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.05);
+  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.14);
 }
 
-/* Minimalist monochrome floating-map styling */
+.dark {
+  color-scheme: dark;
+
+  --color-primary: #fafafa;
+  --color-on-primary: #18181b;
+  --color-background: #0f0f12;
+  --color-foreground: #fafafa;
+  --color-card: #18181b;
+  --color-card-foreground: #fafafa;
+  --color-muted: #27272a;
+  --color-subtle: #222226;
+  --color-muted-foreground: #b4b4bc;
+  --color-label: #a1a1aa;
+  --color-border: #32323a;
+
+  --color-accent-lime: #c8f53b;
+  --color-on-accent-lime: #18181b;
+  --color-accent-lavender: #3b1d5e;
+  --color-on-accent-lavender: #f3e8ff;
+  --color-status-success-bg: #1f330d;
+  --color-status-success-fg: #d9f99d;
+  --color-status-warning-bg: #422006;
+  --color-status-warning-fg: #fde68a;
+  --color-status-danger-bg: #451418;
+  --color-status-danger-fg: #fecaca;
+  --color-destructive: #ef4444;
+  --color-on-destructive: #ffffff;
+  --color-ring: #c8f53b;
+
+  --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.5);
+}
+
 html {
   scroll-behavior: smooth;
+  font-family: var(--font-sans);
 }
 
 body {
@@ -40,21 +113,25 @@ body {
 
 .leaflet-container {
   font-family: inherit;
-  background: #ececec;
+  background: var(--color-background);
 }
 
-/* Crisp light monochrome Positron-like basemap filter on keyless OSM tiles */
+/* Basemap styling strictly on .leaflet-tile-pane (never markers or route polylines) */
 .leaflet-tile-pane {
   filter: grayscale(1) brightness(1.08) contrast(0.87);
 }
 
+.dark .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.88) contrast(0.92);
+}
+
 .leaflet-popup-content-wrapper {
-  border-radius: 16px !important;
+  border-radius: var(--radius-card) !important;
   padding: 0 !important;
-  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.16), 0 2px 8px -2px rgba(0, 0, 0, 0.06) !important;
-  border: 1px solid rgba(228, 228, 231, 0.95);
-  background: #ffffff !important;
-  color: #18181b !important;
+  box-shadow: var(--shadow-float) !important;
+  border: 1px solid var(--color-border);
+  background: var(--color-card) !important;
+  color: var(--color-card-foreground) !important;
   overflow: hidden;
 }
 
@@ -64,44 +141,39 @@ body {
 }
 
 .leaflet-popup-tip {
-  background: #ffffff !important;
+  background: var(--color-card) !important;
   box-shadow: none !important;
 }
 
 .leaflet-popup-close-button {
   top: 8px !important;
   right: 8px !important;
-  width: 24px !important;
-  height: 24px !important;
+  width: 28px !important;
+  height: 28px !important;
   display: flex !important;
   align-items: center;
   justify-content: center;
-  border-radius: 9999px;
-  color: #71717a !important;
+  border-radius: var(--radius-pill);
+  color: var(--color-label) !important;
   font-size: 16px !important;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
 .leaflet-popup-close-button:hover {
-  background-color: #f4f4f5;
-  color: #18181b !important;
+  background-color: var(--color-muted);
+  color: var(--color-foreground) !important;
 }
 
 .leaflet-tooltip.tc-pin-label {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  color: #18181b;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-control);
+  color: var(--color-foreground);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: -0.01em;
-  text-shadow:
-    -1.5px -1.5px 0 #ffffff,
-    1.5px -1.5px 0 #ffffff,
-    -1.5px 1.5px 0 #ffffff,
-    1.5px 1.5px 0 #ffffff,
-    0 1px 4px rgba(255, 255, 255, 0.95);
-  padding: 0;
+  border-radius: 8px;
+  padding: 2px 7px;
 }
 
 .leaflet-tooltip.tc-pin-label::before {
@@ -110,17 +182,49 @@ body {
 
 /* Minimal unobtrusive attribution */
 .leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.78) !important;
-  backdrop-filter: blur(6px);
+  background: var(--color-card) !important;
+  opacity: 0.88;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
   border-radius: 8px 0 0 0;
   padding: 2px 7px !important;
   font-size: 10px !important;
-  color: #71717a !important;
+  color: var(--color-label) !important;
 }
 
 .leaflet-control-attribution a {
-  color: #52525b !important;
+  color: var(--color-muted-foreground) !important;
   text-decoration: none;
+}
+
+/* MarkerCluster custom design-system badges */
+.tc-cluster-icon {
+  background: transparent;
+  border: none;
+}
+
+.tc-cluster-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  font-size: 12px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 2.5px solid var(--color-card);
+  box-shadow: var(--shadow-control);
+}
+
+.tc-cluster-badge--reported {
+  background: var(--color-destructive);
+  color: var(--color-on-destructive);
+}
+
+/* Mode-distinct map stop markers */
+.tc-stop-marker {
+  background: transparent;
+  border: none;
 }
 
 /* Subtle pulsing ring for active reports and selected stop */
@@ -157,10 +261,10 @@ body {
 }
 
 .tc-dot-shadow {
-  filter: drop-shadow(0 1px 2px rgba(24, 24, 27, 0.25));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
 }
 
-/* Respect user reduced-motion preference (WCAG / ui-ux-pro-max) */
+/* Respect user reduced-motion preference (WCAG) */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -171,6 +275,8 @@ body {
     transform: translate(-50%, -50%) scale(1.1);
   }
   *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -185,10 +291,10 @@ body {
 }
 
 .tc-scroll::-webkit-scrollbar-thumb {
-  background: #e4e4e7;
+  background: var(--color-border);
   border-radius: 9999px;
 }
 
 .tc-scroll::-webkit-scrollbar-thumb:hover {
-  background: #d4d4d8;
+  background: var(--color-label);
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { getShortModeBadge, getStopColor } from '../lib/transitMeta';
 
 export default function StopAutocomplete({
   label,
@@ -69,6 +70,12 @@ export default function StopAutocomplete({
       setActiveIndex((prev) =>
         filtered.length === 0 ? -1 : (prev - 1 + filtered.length) % filtered.length
       );
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIndex(filtered.length > 0 ? 0 : -1);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIndex(filtered.length > 0 ? filtered.length - 1 : -1);
     } else if (e.key === 'Enter' && activeIndex >= 0 && filtered[activeIndex]) {
       e.preventDefault();
       selectStop(filtered[activeIndex]);
@@ -82,13 +89,13 @@ export default function StopAutocomplete({
 
   return (
     <div ref={wrapperRef} className="relative">
-      <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-transparent bg-[#f6f6f7] px-3 transition-colors focus-within:border-zinc-900 focus-within:bg-white">
+      <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-transparent bg-muted px-3 transition-colors focus-within:border-primary focus-within:bg-card">
         <span
           aria-hidden="true"
           className={
             markerVariant === 'ring'
-              ? 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-zinc-900 bg-white'
-              : 'h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-900'
+              ? 'h-2.5 w-2.5 shrink-0 rounded-pill border-2 border-primary bg-card'
+              : 'h-2.5 w-2.5 shrink-0 rounded-pill bg-primary'
           }
         />
         <input
@@ -116,11 +123,14 @@ export default function StopAutocomplete({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full bg-transparent text-[13.5px] font-medium text-zinc-900 outline-none placeholder:font-normal placeholder:text-zinc-500 focus-visible:outline-none"
+          className="w-full bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-label focus-visible:outline-none"
         />
         {selected && (
-          <span className="shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-zinc-800">
-            {selected.mode === 'transjakarta' ? 'TJ' : selected.mode.toUpperCase()}
+          <span
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white"
+            style={{ backgroundColor: getStopColor(selected) }}
+          >
+            {getShortModeBadge(selected.mode)}
           </span>
         )}
       </div>
@@ -130,14 +140,17 @@ export default function StopAutocomplete({
           id={listboxId}
           role="listbox"
           aria-label={`Pilihan ${label}`}
-          className="tc-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1 shadow-[0_14px_36px_-10px_rgba(0,0,0,0.16)]"
+          className="tc-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-60 overflow-y-auto rounded-card border border-border bg-card p-1 shadow-float"
         >
           {filtered.length === 0 ? (
-            <li className="px-3 py-2.5 text-xs text-zinc-600">Tidak ada stasiun/halte cocok.</li>
+            <li className="px-3 py-2.5 text-xs text-muted-foreground">
+              Tidak ada stasiun atau halte yang cocok.
+            </li>
           ) : (
             filtered.map((stop, idx) => {
               const isHighlighted = idx === activeIndex;
               const isSelected = selected && Number(selected.id) === Number(stop.id);
+              const badgeColor = getStopColor(stop);
               return (
                 <li
                   key={stop.id}
@@ -153,25 +166,16 @@ export default function StopAutocomplete({
                       e.preventDefault();
                       selectStop(stop);
                     }}
-                    className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[13px] transition-colors ${
-                      isHighlighted ? 'bg-zinc-200/80' : 'hover:bg-[#f6f6f7]'
+                    className={`flex min-h-[44px] w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                      isHighlighted ? 'bg-muted ring-1 ring-primary' : 'hover:bg-muted'
                     }`}
                   >
-                    <span className="truncate font-medium text-zinc-900">{stop.name}</span>
+                    <span className="truncate font-medium text-foreground">{stop.name}</span>
                     <span
-                      className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase ${
-                        stop.mode === 'krl'
-                          ? 'bg-zinc-900 text-white'
-                          : stop.mode === 'mrt'
-                            ? 'bg-[#0D9488] text-white'
-                            : stop.mode === 'lrt'
-                              ? 'bg-[#EA580C] text-white'
-                              : 'bg-[#e9d5ff] text-purple-950'
-                      }`}
+                      className="ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase text-white"
+                      style={{ backgroundColor: badgeColor }}
                     >
-                      {stop.mode === 'transjakarta'
-                        ? `TJ ${stop.code || ''}`
-                        : `${stop.mode.toUpperCase()} ${stop.code || ''}`}
+                      {getShortModeBadge(stop.mode)} {stop.code || ''}
                     </span>
                   </button>
                 </li>
