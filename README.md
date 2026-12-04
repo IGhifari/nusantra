@@ -1,8 +1,28 @@
-# Transit Companion (KRL & TransJakarta)
+# Transit Companion (KRL, TransJakarta, MRT & LRT)
 
 [![CI](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml)
 
-Web app ringan (PWA) untuk perencanaan rute gabungan KRL Bogor Line + TransJakarta beserta estimasi tarif, waktu tempuh, dan laporan komunitas (kepadatan dan gangguan).
+Web app ringan (PWA) untuk perencanaan rute gabungan transportasi umum Jabodetabek (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, dan **LRT Jabodebek / LRT Jakarta**) beserta estimasi tarif, waktu tempuh, dan laporan komunitas (kepadatan dan gangguan).
+
+## Cakupan Jaringan Saat Ini
+
+Total data aktif yang dimuat oleh skema, seed, dan migrasi `001`–`009`: **44 rute** dan **653 titik perhentian** (terhubung melalui **660 tautan transfer jalan kaki**).
+
+- **KRL Commuter Line & KA Bandara (`mode: krl`) — 8 rute, 85 stasiun:**
+  - KRL Bogor Line (`B`, Jakarta Kota – Bogor) + Cabang Nambo (`B`, Jakarta Kota – Nambo)
+  - KRL Cikarang Line (`C`, Cikarang – Kampung Bandan via Manggarai & via Pasar Senen)
+  - KRL Rangkasbitung Line (`R`, Tanah Abang – Rangkasbitung, termasuk Stasiun Jatake)
+  - KRL Tangerang Line (`T`, Duri – Tangerang)
+  - KRL Tanjung Priok / Pink Line (`TP`, Jakarta Kota – Tanjung Priok, termasuk Stasiun JIS satu arah barat)
+  - KA Bandara Soekarno-Hatta / Basoetta (`A`, Manggarai – Bandara Soekarno-Hatta, pola reguler 6 stasiun)
+- **TransJakarta (`mode: transjakarta`) — 32 rute, 528 halte:**
+  - **31 rute & 519 halte** dari seed GTFS (`db/seeds/tj_gtfs_seed.sql`, cakupan sebagian)
+  - **1 rute & 9 halte baru** TransJabodetabek `P11` (Bogor – Blok M) dari migrasi `003`
+- **MRT Jakarta (`mode: mrt`) — 1 rute, 13 stasiun:**
+  - Jalur Utara–Selatan Fase 1 (`M`, Lebak Bulus Grab – Bundaran HI Bank DKI)
+- **LRT (`mode: lrt`) — 3 rute, 27 stasiun:**
+  - LRT Jabodebek Cibubur Line (`CB`, Dukuh Atas – Harjamukti, 12 stasiun) & Bekasi Line (`BK`, Dukuh Atas – Jatimulya, 14 stasiun; berbagi 8 stasiun trunk Dukuh Atas – Cawang, total 18 stasiun unik)
+  - LRT Jakarta (`LJ`, Pegangsaan Dua – Manggarai, 9 stasiun aktif Fase 1A + 1B per 3 Desember 2026; Matraman & Proklamasi sementara melintas langsung)
 
 ## Prasyarat
 
@@ -36,7 +56,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Nilai default `DATABASE_URL` di `apps/api/.env.example` sudah cocok dengan konfigurasi `docker-compose.yml`.
+Nilai default `DATABASE_URL` di `apps/api/.env.example` cocok dengan konfigurasi default `docker-compose.yml`. Jika port host atau kredensial diubah lewat `.env` di root, sesuaikan `DATABASE_URL` di `apps/api/.env`.
 
 ### 3. Jalankan database (PostgreSQL + PostGIS)
 
@@ -44,7 +64,7 @@ Nilai default `DATABASE_URL` di `apps/api/.env.example` sudah cocok dengan konfi
 npm run db:up
 ```
 
-Container `transit-db` akan otomatis menjalankan `db/schema.sql` serta seluruh seed (KRL, TransJakarta GTFS, dan transfer) pada inisialisasi volume pertama kali.
+Saat volume masih kosong, container `transit-db` otomatis menjalankan `db/scripts/load-all.sh` (mounted di `/docker-entrypoint-initdb.d/01_load-all.sh`) untuk memuat `db/schema.sql`, seluruh seed dasar, dan seluruh `db/migrations/*.sql` secara berurutan.
 
 ### 4. Jalankan aplikasi (web + api)
 
@@ -79,30 +99,54 @@ Respons yang diharapkan:
 
 ```text
 transit-companion/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                          # Pipeline CI: load-all.sh, lint, test API, build Web
 ├── apps/
-│   ├── api/                        # @transit/api — Express 4 REST API + WebSocket (pg, ws)
-│   └── web/                        # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
+│   ├── api/                                # @transit/api — Express 4 REST API + WebSocket (pg, ws)
+│   └── web/                                # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                     # @transit/shared — Konstanta bersama (mode, kategori/severity, TTL)
+│   └── shared/                             # @transit/shared — Konstanta bersama (mode, kategori/severity, TTL)
 ├── db/
-│   ├── schema.sql                  # Skema PostgreSQL + PostGIS (8 tabel inti + view active_reports)
-│   ├── migrations/                 # Migrasi SQL idempotent berurutan (001_*.sql, dst.)
+│   ├── schema.sql                          # Skema PostgreSQL + PostGIS (8 tabel inti + view active_reports)
+│   ├── migrations/
+│   │   ├── 001_extend_tj_fares.sql         # Perpanjangan masa berlaku tarif TransJakarta
+│   │   ├── 002_moderation_log.sql          # Kolom & tabel audit moderasi laporan
+│   │   ├── 003_add_tj_p11_route.sql        # Rute TransJabodetabek P11 (Bogor - Blok M) + transfer
+│   │   ├── 004_add_krl_cikarang_line.sql   # KRL Cikarang Line (Blue Line) + transfer
+│   │   ├── 005_add_krl_rangkasbitung_line.sql # KRL Rangkasbitung Line (Green Line) + transfer
+│   │   ├── 006_add_krl_tangerang_line.sql  # KRL Tangerang Line (Brown Line) + transfer
+│   │   ├── 007_add_krl_bogor_nambo_branch.sql # KRL Bogor Cabang Nambo (Red Line)
+│   │   ├── 008_add_pink_line_and_basoetta.sql # KRL Tanjung Priok (Pink Line) & KA Bandara Basoetta
+│   │   └── 009_add_mrt_and_lrt.sql         # Ekspansi mode mrt/lrt, tarif, MRT Jakarta, LRT Jabodebek & Jakarta
 │   ├── scripts/
-│   │   ├── migrate.mjs             # Runner migrasi ke container transit-db
-│   │   ├── import_krl_excel.py     # Impor idempotent Excel KRL -> SQL seed
-│   │   └── import_gtfs_tj.py       # Impor idempotent GTFS TransJakarta -> SQL seed
+│   │   ├── load-all.sh                     # Skrip POSIX terpadu: schema -> seeds -> semua migrasi (Docker/CI/test)
+│   │   ├── migrate.mjs                     # Runner seluruh db/migrations/*.sql ke container transit-db
+│   │   ├── setup-test-db.mjs               # Menyiapkan database transit_companion_test memakai load-all.sh
+│   │   ├── import_krl_excel.py             # Impor idempotent Excel KRL -> SQL seed
+│   │   └── import_gtfs_tj.py               # Impor idempotent GTFS TransJakarta -> SQL seed
 │   └── seeds/
-│       ├── krl_bogor_seed.sql      # Seed 24 stasiun & rute KRL Bogor Line + aturan tarif (KRL & TJ)
-│       ├── tj_gtfs_seed.sql        # Seed penuh rute & halte TransJakarta dari GTFS
-│       ├── tj_starter_seed.sql     # Seed minimal TransJakarta (fallback jika GTFS tidak dipakai)
-│       └── transfers_krl_tj.sql    # Seed jalur jalan kaki transfer KRL <-> TJ & antar-koridor TJ
+│       ├── krl_bogor_seed.sql              # Seed 24 stasiun & rute KRL Bogor Line + aturan tarif awal
+│       ├── tj_gtfs_seed.sql                # Seed parsial 31 rute & 519 halte TransJakarta dari GTFS
+│       ├── tj_starter_seed.sql             # Seed minimal TransJakarta (fallback, tidak dipakai default init)
+│       └── transfers_krl_tj.sql            # Seed transfer jalan kaki KRL <-> TJ & antar-koridor TJ
 ├── data/
-│   └── stasiun_bogor_line.xlsx     # Sumber data stasiun KRL Bogor Line & aturan tarif
+│   ├── stasiun_bogor_line.xlsx             # Sumber data awal KRL Bogor Line & aturan tarif
+│   ├── p11_sources.md                      # Sumber & catatan TransJabodetabek P11
+│   ├── blue_line_sources.md                # Sumber & catatan KRL Cikarang Line
+│   ├── green_line_sources.md               # Sumber & catatan KRL Rangkasbitung Line
+│   ├── brown_line_sources.md               # Sumber & catatan KRL Tangerang Line
+│   ├── nambo_branch_sources.md             # Sumber & catatan KRL Bogor Cabang Nambo
+│   ├── pink_basoetta_sources.md            # Sumber & catatan KRL Pink Line & KA Bandara Basoetta
+│   └── mrt_lrt_sources.md                  # Sumber & catatan MRT Jakarta, LRT Jabodebek, & LRT Jakarta
+├── design-system/
+│   └── transit-companion/                  # MASTER.md, tokens.css, tokens.json (panduan & token desain)
 ├── docs/
-│   └── prd.md                      # Dokumen spesifikasi produk (v0.2)
-├── docker-compose.yml              # Service PostgreSQL + PostGIS 16-3.4
-├── .nvmrc                          # Versi Node.js yang disarankan (22)
-└── package.json                    # Konfigurasi npm workspaces & script root
+│   └── prd.md                              # Dokumen spesifikasi produk (v0.3)
+├── .gitattributes                          # Aturan line ending (LF wajib untuk *.sh)
+├── .nvmrc                                  # Versi Node.js yang disarankan (22)
+├── docker-compose.yml                      # Service PostgreSQL + PostGIS 16-3.4
+└── package.json                            # Konfigurasi npm workspaces & script root
 ```
 
 ## Daftar npm Scripts (dari root)
@@ -110,22 +154,24 @@ transit-companion/
 | Script | Fungsi |
 | --- | --- |
 | `npm run dev` | Menjalankan `@transit/web` (`:3000`) dan `@transit/api` (`:4000`) bersamaan |
-| `npm run dev:web` | Menjalankan Next.js dev server saja |
-| `npm run dev:api` | Menjalankan Express API dev server (`node --watch`) saja |
-| `npm run build` | Build seluruh workspace yang memiliki script `build` |
-| `npm run lint` | Menjalankan lint seluruh workspace yang memiliki script `lint` |
+| `npm run dev:web` | Menjalankan Next.js dev server saja (`@transit/web`) |
+| `npm run dev:api` | Menjalankan Express API dev server (`node --watch`, `@transit/api`) saja |
+| `npm run build` | Build seluruh workspace yang memiliki script `build` (`@transit/web`) |
+| `npm run lint` | Menjalankan lint seluruh workspace yang memiliki script `lint` (`--if-present`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
 | `npm run db:up` | Menyalakan container PostgreSQL + PostGIS di background (`docker compose up -d db`) |
 | `npm run db:down` | Menghentikan container database (`docker compose down`) |
 | `npm run db:logs` | Melihat log container database secara live |
-| `npm run db:reset` | Menghapus volume data lalu membuat ulang database beserta seluruh seed dan migrasi (`down -v` + `up -d`) |
+| `npm run db:reset` | Menghapus volume data lalu membuat ulang database dari nol via `load-all.sh` (`down -v` + `up -d`) |
 | `npm run db:migrate` | Menjalankan seluruh file `db/migrations/*.sql` secara berurutan ke container `transit-db` yang sedang berjalan |
-| `npm run db:test:setup` | Membuat database `transit_companion_test` di container `transit-db` lalu memuat schema, seed, dan migrasi untuk integration test |
+| `npm run db:test:setup` | Membuat database `transit_companion_test` di container `transit-db` lalu memuat schema, seed, dan migrasi via `load-all.sh` |
 | `npm run db:psql` | Membuka sesi `psql` interaktif langsung ke container `transit-db` |
 
 ## Variabel Environment
 
 ### Backend (`apps/api/.env`)
+
+Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API:
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
@@ -159,25 +205,61 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | URL dasar API backend (juga dipakai membangun URL WebSocket `/ws`) |
 
-### Docker Compose (opsional, override lewat shell atau `.env` di root)
+### Docker Compose & Skrip DB (opsional, override lewat shell atau `.env` di root)
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
-| `POSTGRES_USER` | `postgres` | Username database container `transit-db` |
+| `POSTGRES_USER` | `postgres` | Username database container `transit-db` (juga dibaca `migrate.mjs`, `setup-test-db.mjs`, `load-all.sh`) |
 | `POSTGRES_PASSWORD` | `postgres` | Password database container `transit-db` |
-| `POSTGRES_DB` | `transit_companion` | Nama database container `transit-db` |
+| `POSTGRES_DB` | `transit_companion` | Nama database utama container `transit-db` (juga dibaca `migrate.mjs`, `load-all.sh`) |
 | `POSTGRES_PORT` | `5432` | Port host yang dipetakan ke port `5432` container |
+| `POSTGRES_TEST_DB` | `transit_companion_test` | Nama database test yang dibuat oleh `npm run db:test:setup` (wajib mengandung `test`) |
+| `DB_DIR` | *(otomatis)* | Override direktori `db/` untuk `db/scripts/load-all.sh` (opsional; otomatis mendeteksi `/db` atau `./db`) |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | *(opsional)* | Variabel standar `psql` yang didukung `db/scripts/load-all.sh` saat dijalankan tanpa `DATABASE_URL` |
+
+## Data dan Sumber
+
+Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada masing-masing dokumen sumber:
+
+| Lini / Layanan | Ringkasan Sumber | Tanggal Verifikasi | Dokumen Sumber |
+| --- | --- | --- | --- |
+| **TransJakarta (seed dasar)** | GTFS TransJakarta via TUMI Data Hub (`gtfs-jakarta`); memuat sebagian jaringan (**31 rute**, **519 halte**) | April 2024 | `db/seeds/tj_gtfs_seed.sql` |
+| **TransJabodetabek P11 (Bogor – Blok M)** | GTFS resmi PT Transportasi Jakarta (`gtfs.transjakarta.co.id`, arsip `2026-11-20`) | 3 Desember 2026 | [data/p11_sources.md](data/p11_sources.md) |
+| **KRL Bogor Line (utama)** | Wikipedia (`KAI Commuter Bogor Line`) + koordinat OpenStreetMap Nominatim (`stasiun_bogor_line.xlsx`) | 2026 (seed awal) | `data/stasiun_bogor_line.xlsx` |
+| **KRL Bogor Cabang Nambo** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/nambo_branch_sources.md](data/nambo_branch_sources.md) |
+| **KRL Cikarang Line (Blue Line)** | KAI Commuter, Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/blue_line_sources.md](data/blue_line_sources.md) |
+| **KRL Rangkasbitung Line (Green Line)** | KAI Commuter (Gapeka 2026 & Stasiun Jatake), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/green_line_sources.md](data/green_line_sources.md) |
+| **KRL Tangerang Line (Brown Line)** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/brown_line_sources.md](data/brown_line_sources.md) |
+| **KRL Tanjung Priok (Pink) & KA Bandara Basoetta** | KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/pink_basoetta_sources.md](data/pink_basoetta_sources.md) |
+| **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (Fase 1A + 1B aktif), OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/mrt_lrt_sources.md](data/mrt_lrt_sources.md) |
+
+**Catatan & keterbatasan data:**
+- **Cakupan TransJakarta bersifat sebagian:** seed `db/seeds/tj_gtfs_seed.sql` hanya memuat **31 rute** dan **519 halte** (bukan seluruh koridor, pengumpan non-BRT, maupun Mikrotrans), ditambah 1 rute `P11` dan 9 halte baru pada migrasi `003` (total 32 rute & 528 halte).
+- **Verifikasi berkala:** tarif, daftar stasiun aktif, dan headway diverifikasi per tanggal yang tertulis di dokumen sumber masing-masing dan perlu dicek ulang secara berkala mengikuti perubahan Gapeka, pembukaan stasiun baru (mis. MRT Fase 2A, LRT Jakarta Matraman & Proklamasi), atau penyesuaian tarif operator.
+- **Disclaimer tarif & waktu tempuh:** seluruh tarif dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/koordinat (pada lintas tanpa tabel jarak resmi), headway rata-rata, dan durasi antar perhentian; bukan jadwal atau penagihan resmi operator.
+- **Atribusi:** data GTFS dasar dari TUMI Data Hub (digunakan untuk proyek portofolio non-komersial, bukan milik sendiri); peta dan koordinat memanfaatkan OpenStreetMap (`© OpenStreetMap contributors`) serta Wikidata (`P625`).
+
+## Menambah Lini atau Rute Baru
+
+1. **Verifikasi & catat sumber:** kumpulkan daftar stasiun/halte, urutan per arah, koordinat terverifikasi (OSM/Wikidata/GTFS resmi), serta tarif/headway, lalu dokumentasikan URL, tanggal akses, dan keputusan pada file baru `data/<nama_lini>_sources.md`.
+2. **Buat migrasi SQL idempoten:** tambahkan file baru di `db/migrations/` dengan nomor urut berikutnya (mis. `010_add_<nama>.sql`). Jangan mengubah file di `db/seeds/` atau migrasi lama. Gunakan `ON CONFLICT ... DO UPDATE` untuk `routes`/`stops`/`fares`/`transfers`, serta `DELETE` + `INSERT` per `route_id` untuk `route_stops` agar aman dijalankan ulang.
+3. **Jalankan & uji migrasi:**
+   - Karena `db/scripts/load-all.sh` (dipakai Docker init, CI, dan `db:test:setup`) serta `db/scripts/migrate.mjs` memuat `db/migrations/*.sql` secara otomatis, Anda tidak perlu menambah entri mount baru di `docker-compose.yml` atau `.github/workflows/ci.yml`.
+   - Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi tanpa error.
+4. **Perbarui kode & tes bila perlu:** tambahkan warna/koridor di UI jika diperlukan, tambahkan kasus uji di `apps/api/tests/integration.db.test.js`, lalu jalankan `npm run db:test:setup` dan `npm run test --workspace=@transit/api` (dengan `DATABASE_URL_TEST`).
 
 ## Troubleshooting
 
 - **Port `5432` sudah dipakai PostgreSQL lokal lain:**
-  Jalankan Docker dengan port berbeda, misalnya `POSTGRES_PORT=5433`, lalu ubah port pada `DATABASE_URL` di `apps/api/.env` menjadi `postgres://postgres:postgres@localhost:5433/transit_companion`.
-- **Seed tidak berjalan ulang setelah file SQL berubah:**
-  Skrip di `/docker-entrypoint-initdb.d/` hanya dijalankan saat volume PostgreSQL masih kosong. Jalankan `npm run db:reset` untuk menghapus volume dan memuat ulang schema + seed dari awal.
+  Setel `POSTGRES_PORT=5434` (atau port kosong lain) di `.env` root atau shell, lalu sesuaikan port pada `DATABASE_URL` di `apps/api/.env`.
+- **Perubahan SQL tidak termuat otomatis di container lama:**
+  Skrip di `/docker-entrypoint-initdb.d/` hanya berjalan saat volume PostgreSQL baru dibuat. Jalankan `npm run db:migrate` untuk menerapkan migrasi baru ke volume yang sudah ada, atau `npm run db:reset` untuk membangun ulang dari nol.
+- **Skrip `.sh` gagal di Docker karena CRLF di Windows:**
+  Pastikan `db/scripts/load-all.sh` berformat line ending `LF` (sudah dijaga lewat `.gitattributes`).
 - **Koneksi WebSocket gagal / ditolak (`403`):**
   Pastikan `CORS_ORIGIN` di `apps/api/.env` sama persis dengan origin browser (termasuk protokol & port, tanpa trailing slash). Di mode `production`, koneksi WebSocket tanpa header `Origin` selalu ditolak.
 - **Server API gagal start di production karena `ADMIN_KEY` atau `CORS_ORIGIN`:**
-  Saat `NODE_ENV=production`, server menolak start jika `CORS_ORIGIN` kosong, atau `ADMIN_KEY` kosong / kurang dari 24 karakter / masih bernilai `change-me-admin-secret`. Generate key baru dengan perintah `node -e` di atas.
+  Saat `NODE_ENV=production`, server menolak start jika `CORS_ORIGIN` kosong, atau `ADMIN_KEY` kosong / kurang dari 24 karakter / masih bernilai `change-me-admin-secret`.
 
 ## Deploy (Production)
 
@@ -188,12 +270,6 @@ Variabel yang **wajib** disetel di lingkungan production:
   - `DATABASE_URL` (PostgreSQL + PostGIS production)
   - `CORS_ORIGIN` (domain frontend HTTPS, mis. `https://transit.example.com`)
   - `ADMIN_KEY` (acak minimal 24 karakter, jangan gunakan nilai contoh)
-  - `TRUST_PROXY` — **penting:** jika API berada di belakang reverse proxy / load balancer (Nginx, Cloudflare, Railway, Render, Fly.io), atur `TRUST_PROXY=1` (atau jumlah hop proxy yang dipercaya) agar Express membaca IP klien asli dari `X-Forwarded-For` untuk rate limiting dan batas koneksi WebSocket per IP. Tanpa ini, semua pengguna akan terlihat berasal dari 1 IP proxy yang sama.
+  - `TRUST_PROXY` — **penting:** jika API berada di belakang reverse proxy / load balancer (Nginx, Cloudflare, Railway, Render, Fly.io), atur `TRUST_PROXY=1` (atau jumlah hop proxy yang dipercaya) agar Express membaca IP klien asli dari `X-Forwarded-For` untuk rate limiting dan batas koneksi WebSocket per IP.
 - **Web (`@transit/web`):**
   - `NEXT_PUBLIC_API_URL` (URL publik HTTPS API, mis. `https://api.transit.example.com`)
-
-## Sumber Data & Atribusi
-
-- **TransJakarta GTFS:** TUMI Data Hub (`gtfs-jakarta`, diperbarui April 2024). Digunakan untuk proyek portofolio non-komersial; bukan data milik sendiri.
-- **Daftar Stasiun KRL Bogor Line:** Wikipedia (`KAI Commuter Bogor Line`), koordinat diambil dari OpenStreetMap Nominatim (`© OpenStreetMap contributors`).
-- **Tarif:** Referensi publik media/operator per 2026 (bersifat estimasi; verifikasi ulang sebelum rilis publik).

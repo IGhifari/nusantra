@@ -1,41 +1,49 @@
-# PRD: Transit Companion (KRL & TransJakarta)
+# PRD: Transit Companion (KRL, TransJakarta, MRT & LRT)
 
-Versi 0.2 (draft) · 30 November 2026 · Proyek portofolio, dikerjakan solo
+Versi 0.3 · 3 Desember 2026 · Proyek portofolio, dikerjakan solo
+
+## Riwayat Perubahan
+
+| Versi | Tanggal | Ringkasan Perubahan |
+| --- | --- | --- |
+| 0.2 (draft) | 30 November 2026 | Spesifikasi awal MVP untuk KRL Bogor Line (24 stasiun) + TransJakarta GTFS, perencana rute gabungan, laporan komunitas, WebSocket, moderasi admin, dan PWA. |
+| 0.3 | 3 Desember 2026 | Perluasan cakupan dari KRL Bogor Line + TransJakarta menjadi seluruh 6 lini KRL Jabodetabek + KA Bandara Basoetta, TransJakarta (31 rute GTFS + TransJabodetabek P11), MRT Jakarta Fase 1, LRT Jabodebek (Cibubur & Bekasi), dan LRT Jakarta (Fase 1A + 1B aktif). Pembaruan Non-Tujuan, tabel sumber data aktual (`data/*_sources.md`), penambahan tabel Status Implementasi FR-1..FR-19 berbasis bukti kode, Keterbatasan yang Diketahui, dan Backlog. |
 
 ## 1. Ringkasan
 
-Transit Companion adalah web app ringan (PWA) untuk pengguna transportasi umum Jabodetabek. Aplikasi ini membantu pengguna merencanakan rute gabungan KRL + TransJakarta beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
+Transit Companion adalah web app ringan (PWA) untuk pengguna transportasi umum Jabodetabek. Aplikasi ini membantu pengguna merencanakan rute gabungan antarmoda (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**) beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
 
-Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data statis.
+Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data jaringan statis di database sendiri.
 
 ## 2. Latar Belakang dan Masalah
 
 - Informasi kepadatan gerbong atau halte dan gangguan jalur biasanya tersebar di media sosial dan grup chat, tidak terstruktur, dan cepat basi.
-- Perencanaan rute gabungan antarmoda (misalnya KRL lanjut bus) memerlukan membuka beberapa aplikasi.
+- Perencanaan rute gabungan antarmoda (misalnya KRL lanjut MRT, LRT, atau TransJakarta) memerlukan membuka beberapa aplikasi.
 - Data real-time resmi tidak tersedia sebagai API publik yang stabil, sehingga solusi harus bekerja tanpa itu.
 
 ## 3. Tujuan dan Non-Tujuan
 
 ### Tujuan
 
-1. Pengguna bisa mendapat saran rute KRL + TransJakarta dari titik A ke B dalam waktu kurang dari 3 detik.
+1. Pengguna bisa mendapat saran rute gabungan lintas moda (KRL, TransJakarta, MRT, LRT) dari titik A ke B dalam waktu kurang dari 3 detik.
 2. Pengguna bisa melapor kondisi stasiun/halte dalam kurang dari 15 detik (maksimal 3 ketukan).
-3. Laporan yang tampil relevan dan tidak menyesatkan lewat sistem upvote dan masa kedaluwarsa.
-4. Proyek selesai dan bisa didemokan (MVP live) dalam 6 minggu.
+3. Laporan yang tampil relevan dan tidak menyesatkan lewat sistem upvote, flag penyalahgunaan, dan masa kedaluwarsa otomatis.
+4. Proyek selesai dan bisa didemokan secara end-to-end dengan dokumentasi dan pengujian otomatis.
 
-### Non-Tujuan (di luar scope MVP)
+### Non-Tujuan (di luar scope saat ini)
 
-- Data posisi kendaraan live atau jadwal real-time resmi.
-- Pembelian tiket atau pembayaran.
-- Dukungan moda lain (MRT, LRT, angkot, ojek online).
+- Data posisi kendaraan live atau jadwal real-time resmi operator.
+- Pembelian tiket atau pembayaran terintegrasi.
+- Angkot / Mikrotrans non-koridor dan ojek online.
 - Aplikasi native iOS/Android (cukup PWA).
-- Cakupan seluruh lintas KRL. MVP hanya Bogor Line (Jakarta Kota ke Bogor, tanpa cabang Nambo). Lintas lain ditambah setelah MVP berjalan tanpa bug.
+
+*(Catatan historis v0.2: Pada draft awal MVP, MRT, LRT, dan lintas KRL di luar Bogor Line sempat diletakkan di luar scope agar MVP selesai cepat. Setelah MVP berjalan stabil, cakupan diperluas bertahap lewat migrasi `003`–`009` hingga mencakup seluruh lini KRL, KA Bandara, P11, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta.)*
 
 ## 4. Target Pengguna
 
-**Persona utama: komuter harian.** Mahasiswa atau pekerja yang naik KRL dan/atau TransJakarta hampir tiap hari, membuka aplikasi lewat HP, ingin tahu kondisi sebelum berangkat atau saat di perjalanan.
+**Persona utama: komuter harian.** Mahasiswa atau pekerja yang naik KRL, MRT, LRT, dan/atau TransJakarta hampir tiap hari, membuka aplikasi lewat HP, ingin tahu kondisi sebelum berangkat atau saat di perjalanan.
 
-**Persona sekunder: pengguna sesekali.** Orang yang jarang naik transportasi umum dan butuh panduan rute serta tarif.
+**Persona sekunder: pengguna sesekali.** Orang yang jarang naik transportasi umum dan butuh panduan rute, titik transit, serta estimasi tarif.
 
 ## 5. User Stories
 
@@ -50,85 +58,118 @@ Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operat
 | US-7 | Admin | menyembunyikan laporan spam atau tidak pantas | menjaga kualitas data |
 | US-8 | Pengguna | membuka aplikasi dengan cepat dari layar utama HP | nyaman dipakai saat bergerak |
 
-## 6. Kebutuhan Fungsional
+## 6. Kebutuhan Fungsional & Status Implementasi
 
 ### 6.1 Peta dan Pencarian Stasiun/Halte (Must)
 
-- FR-1: Menampilkan peta dengan marker stasiun KRL (lintas MVP) dan halte TransJakarta.
-- FR-2: Pencarian stasiun/halte berdasarkan nama.
-- FR-3: Tombol "terdekat dari saya" memakai geolocation browser (dengan izin pengguna).
+- **FR-1:** Menampilkan peta dengan marker dan koridor stasiun KRL, MRT, LRT, dan halte TransJakarta.
+- **FR-2:** Pencarian stasiun/halte berdasarkan nama (dan filter moda).
+- **FR-3:** Tombol "terdekat dari saya" memakai geolocation browser (dengan izin pengguna).
 
 ### 6.2 Perencana Rute Gabungan (Must)
 
-- FR-4: Pengguna memilih asal dan tujuan (stasiun/halte).
-- FR-5: Sistem mencari rute berdasarkan graf jaringan: node = stasiun/halte, edge = perjalanan antar perhentian berurutan, ditambah edge transit antarmoda yang dipetakan manual.
-- FR-6: Menampilkan hingga 3 alternatif rute, diurutkan menurut waktu tempuh, lengkap dengan langkah per langkah (naik di mana, turun di mana, pindah ke mana).
-- FR-7: Estimasi waktu tempuh dihitung dari jumlah perhentian dikalikan rata-rata waktu per perhentian, ditambah waktu transit dan estimasi tunggu berbasis headway rata-rata. Label hasil sebagai "estimasi".
-- FR-8: Estimasi tarif: KRL berdasarkan jarak atau pasangan stasiun asal-tujuan, TransJakarta tarif flat. Tabel tarif diinput manual dan mudah diperbarui.
+- **FR-4:** Pengguna memilih asal dan tujuan (stasiun/halte).
+- **FR-5:** Sistem mencari rute berdasarkan graf jaringan: node = stasiun/halte, edge = perjalanan antar perhentian berurutan, ditambah edge transit antarmoda (jarak PostGIS & skybridge integrasi resmi).
+- **FR-6:** Menampilkan hingga 3 alternatif rute, diurutkan menurut waktu tempuh, lengkap dengan langkah per langkah (naik di mana, turun di mana, pindah ke mana).
+- **FR-7:** Estimasi waktu tempuh dihitung dari durasi antar perhentian (atau rata-rata per perhentian), ditambah waktu jalan kaki transit dan estimasi tunggu berbasis headway rata-rata. Label hasil sebagai "estimasi".
+- **FR-8:** Estimasi tarif per operator: KRL progresif berbasis jarak (`KRL-REG`, terintegrasi antar lini KRL; KA Bandara tarif parsial terpisah), TransJakarta tarif flat (`TJ-REG` / `TJ-PAGI`), MRT Jakarta matriks antar-stasiun Pergub DKI 34/2019 (`MRT-REG`), LRT Jabodebek progresif dengan batas peak/off-peak (`LRT-JB-PEAK` / `LRT-JB-OFFPEAK`, terintegrasi di Cawang), dan LRT Jakarta tarif flat (`LRT-JKT`).
 
 ### 6.3 Laporan Komunitas (Must)
 
-- FR-9: Formulir laporan cepat: pilih stasiun/halte, jenis laporan (kepadatan: lengang / ramai / penuh sesak; gangguan: keterlambatan / jalur terganggu / lainnya), catatan opsional maksimal 140 karakter.
-- FR-10: Setiap laporan menyimpan timestamp dan ditampilkan sebagai "x menit lalu".
-- FR-11: Laporan otomatis kedaluwarsa (disembunyikan dari tampilan utama) setelah jendela waktu tertentu, default 60 menit untuk kepadatan dan 3 jam untuk gangguan.
-- FR-12: Upvote pada laporan (satu suara per pengguna per laporan). Laporan diurutkan berdasarkan kombinasi kebaruan dan jumlah upvote.
-- FR-13: Ringkasan status per stasiun/halte, misalnya "Ramai · 3 laporan dalam 30 menit terakhir".
-- FR-14: Pembatasan laju (rate limit): maksimal 5 laporan per pengguna atau perangkat per jam.
+- **FR-9:** Formulir laporan cepat: pilih stasiun/halte, jenis laporan (kepadatan: lengang / ramai / penuh sesak; gangguan: keterlambatan / jalur terganggu / lainnya), catatan opsional maksimal 140 karakter.
+- **FR-10:** Setiap laporan menyimpan timestamp dan ditampilkan sebagai "x menit lalu".
+- **FR-11:** Laporan otomatis kedaluwarsa (disembunyikan dari tampilan utama) setelah jendela waktu tertentu, default 60 menit untuk kepadatan dan 3 jam untuk gangguan.
+- **FR-12:** Upvote pada laporan (satu suara per pengguna per laporan). Laporan diurutkan berdasarkan kombinasi kebaruan dan jumlah upvote.
+- **FR-13:** Ringkasan status per stasiun/halte, misalnya "Ramai · 3 laporan (30 mnt)".
+- **FR-14:** Pembatasan laju (rate limit): maksimal 5 laporan per perangkat per jam (ditambah pembatasan per IP).
 
 ### 6.4 Pembaruan Langsung (Should)
 
-- FR-15: Laporan baru muncul di halaman stasiun/halte yang sedang dibuka tanpa refresh, memakai WebSocket (fallback polling jika gagal).
+- **FR-15:** Laporan baru muncul di halaman stasiun/halte yang sedang dibuka tanpa refresh, memakai WebSocket (fallback polling jika gagal).
 
 ### 6.5 Akun dan Moderasi (Should)
 
-- FR-16: Pelaporan dan upvote bisa dilakukan sebagai tamu (identitas perangkat anonim) agar hambatan rendah. Login ditunda sampai setelah MVP.
-- FR-17: Panel admin sederhana untuk menyembunyikan atau menghapus laporan, dan tombol "laporkan penyalahgunaan" pada setiap laporan.
+- **FR-16:** Pelaporan dan upvote bisa dilakukan sebagai tamu (identitas perangkat anonim) agar hambatan rendah. Login ditunda sampai setelah MVP.
+- **FR-17:** Panel admin sederhana untuk menyembunyikan atau menghapus laporan, tombol "laporkan penyalahgunaan" pada setiap laporan, auto-hide saat mencapai ambang flag, dan log moderasi.
 
 ### 6.6 PWA (Should)
 
-- FR-18: Dapat dipasang ke layar utama HP, memiliki manifest, ikon, dan cache untuk aset statis serta data jaringan statis.
-- FR-19: Tampilan responsif mobile-first dengan dukungan dark mode.
+- **FR-18:** Dapat dipasang ke layar utama HP, memiliki manifest, ikon, dan cache untuk aset statis serta data jaringan statis.
+- **FR-19:** Tampilan responsif mobile-first dengan dukungan dark mode.
 
-### 6.7 Nice to Have (setelah MVP)
+### 6.7 Status Implementasi (FR-1 s.d. FR-19)
 
-- Rute favorit tersimpan.
-- Notifikasi push untuk gangguan di lintas favorit.
-- Penambahan lintas KRL dan koridor TransJakarta lainnya.
-- Impor otomatis berkala dari sumber data terbuka.
+Hasil pemeriksaan kode per **3 Desember 2026**:
+
+| ID | Ringkasan | Status | Bukti File & Catatan |
+| --- | --- | --- | --- |
+| FR-1 | Peta marker & koridor seluruh moda | **Selesai** | `apps/web/src/components/TransitMap.jsx`, `apps/api/src/routes/stops.js`, `apps/api/src/services/stop.service.js` |
+| FR-2 | Pencarian stasiun/halte & filter moda | **Selesai** | `apps/api/src/services/stop.service.js` (`LOWER(s.name) LIKE`, filter `mode`), `apps/web/src/app/page.jsx`, `apps/web/src/components/StopAutocomplete.jsx` |
+| FR-3 | Tombol "terdekat dari saya" (PostGIS + geolocation) | **Selesai** *(perlu uji manual izin GPS di perangkat nyata)* | `apps/api/src/routes/stops.js` (`/nearby`), `apps/api/src/services/stop.service.js` (`ST_DWithin`/`ST_Distance`), `apps/web/src/app/page.jsx` (`handleNearby`) |
+| FR-4 | Pemilihan asal & tujuan | **Selesai** | `apps/web/src/components/StopAutocomplete.jsx`, `apps/web/src/app/page.jsx` |
+| FR-5 | Routing berbasis graf & transfer antarmoda | **Selesai** | `apps/api/src/services/routing.js` (`fetchNetworkDataFromDb`, `runDijkstra`), `db/seeds/transfers_krl_tj.sql`, `db/migrations/003`–`009` |
+| FR-6 | Hingga 3 alternatif rute langkah per langkah | **Selesai** | `apps/api/src/services/routing.js` (`planRoutes`), `apps/web/src/components/RouteTimeline.jsx` |
+| FR-7 | Estimasi waktu tempuh + label "estimasi" | **Selesai** | `apps/api/src/services/routing.js` (`avg_headway_minutes / 2`, `est_minutes_from_prev`, `label: 'estimasi'`), `apps/web/src/components/RouteTimeline.jsx` |
+| FR-8 | Estimasi tarif per moda/operator | **Selesai** | `apps/api/src/services/fare.service.js`, `apps/api/src/services/routing.js`, tabel `fares` (`db/seeds/krl_bogor_seed.sql`, `db/migrations/001`, `009`), `apps/api/tests/fare.test.js` |
+| FR-9 | Formulir laporan cepat (<= 140 karakter) | **Selesai** | `apps/api/src/routes/reports.js`, `apps/api/src/services/report.service.js`, `packages/shared/src/index.js`, `apps/web/src/app/stops/[id]/page.jsx` |
+| FR-10 | Timestamp & format "x menit lalu" | **Selesai** | `db/schema.sql` (`reports.created_at`), `apps/web/src/app/stops/[id]/page.jsx` (`formatTimeAgo`) |
+| FR-11 | Kedaluwarsa otomatis (60 mnt / 3 jam) & cleanup | **Selesai** | `packages/shared/src/index.js` (`EXPIRY_MINUTES`), `db/schema.sql` (view `active_reports`), `apps/api/src/jobs/cleanup.job.js` |
+| FR-12 | Upvote 1x/device + pengurutan gabungan | **Selesai** | `db/schema.sql` (`report_votes`), `apps/api/src/routes/reports.js` (`POST /:id/upvote`), `apps/api/src/services/stop.service.js` |
+| FR-13 | Ringkasan status 30 menit terakhir per stasiun/halte | **Selesai** | `apps/api/src/services/stop.service.js` (`summary`, `live_status`), `apps/web/src/app/stops/[id]/page.jsx`, `apps/web/src/components/TransitMap.jsx` |
+| FR-14 | Rate limit 5 laporan/device/jam (+ batas IP) | **Selesai** | `apps/api/src/services/report.service.js` (cek DB 1 jam), `apps/api/src/middleware/rateLimiters.js`, `apps/api/tests/rateLimit.test.js` |
+| FR-15 | Pembaruan langsung WebSocket + fallback polling | **Selesai** | `apps/api/src/ws/index.js`, `apps/web/src/app/stops/[id]/page.jsx` (WS + polling 15 detik), `apps/web/src/app/page.jsx`, `apps/api/tests/wsHardening.test.js` |
+| FR-16 | Pelaporan & upvote tamu (identitas perangkat anonim) | **Selesai** | `db/schema.sql` (`devices`), `apps/api/src/services/report.service.js`, `apps/api/src/utils/deviceCreationLimiter.js`, `apps/web/src/app/stops/[id]/page.jsx` (`localStorage` UUID) |
+| FR-17 | Panel admin moderasi, tombol flag, auto-hide & log | **Selesai** | `apps/api/src/routes/reports.js`, `apps/api/src/middleware/requireAdmin.js`, `db/migrations/002_moderation_log.sql`, `apps/web/src/app/admin/page.jsx`, `apps/web/src/app/stops/[id]/page.jsx` |
+| FR-18 | PWA manifest, ikon, & cache offline | **Sebagian** *(perlu uji manual instalasi di HP HTTPS)* | `apps/web/public/manifest.json`, `apps/web/public/icon.svg`, `apps/web/public/sw.js`, `apps/web/src/components/PwaRegister.jsx`, `apps/web/src/components/OfflineBanner.jsx`. Catatan: `manifest.json` masih memuat nama/deskripsi lama `(KRL & TransJakarta)`. |
+| FR-19 | Responsif mobile-first & dukungan dark mode | **Sebagian** | Responsif mobile-first dan target ketuk >= 44 px sudah diimplementasikan (`apps/web/src/app/page.jsx`, `stops/[id]/page.jsx`). Namun **dark mode belum menyeluruh**: `apps/web/tailwind.config.js` memakai `darkMode: 'media'`, tetapi kelas `dark:` hanya terdapat di `apps/web/src/components/OfflineBanner.jsx`; halaman utama, peta, detail stasiun, dan panel admin masih memakai tema terang tetap tanpa toggle dark mode. |
 
 ## 7. Data
 
-| Data | Sumber | Cara pengelolaan |
+| Data | Sumber | Pengelolaan & File Sumber |
 | --- | --- | --- |
-| Halte, rute, urutan perhentian TransJakarta | Dataset GTFS Transjakarta (TUMI Data Hub, terakhir diperbarui April 2024) | Impor sekali ke database lewat skrip, validasi manual |
-| Stasiun dan urutan KRL | Tidak ditemukan dataset publik resmi; daftar stasiun Bogor Line diambil dari Wikipedia (KAI Commuter Bogor Line) | Input manual untuk Bogor Line: 24 stasiun aktif (file stasiun\_bogor\_line.xlsx); koordinat masih harus diisi dari OpenStreetMap atau Google Maps |
-| Titik transit KRL ke halte | Tidak tersedia di dataset | Dipetakan manual |
-| Tarif KRL dan TransJakarta | Situs resmi operator | Tabel/JSON manual, cek ulang sebelum rilis |
-| Headway rata-rata | Perkiraan dari jadwal publik | Konstanta per lintas, dapat diubah |
-| Laporan kepadatan dan gangguan | Pengguna | Disimpan di database sendiri |
+| Halte, rute, urutan TransJakarta (seed dasar) | Dataset GTFS TransJakarta (TUMI Data Hub, diperbarui April 2024): **31 rute** & **519 halte** (cakupan sebagian) | Impor via `db/scripts/import_gtfs_tj.py` ke `db/seeds/tj_gtfs_seed.sql` |
+| Rute TransJabodetabek `P11` (Bogor – Blok M) | GTFS resmi PT Transportasi Jakarta (`gtfs.transjakarta.co.id`, arsip 20 Nov 2026) | Migrasi `db/migrations/003_add_tj_p11_route.sql`; catatan di `data/p11_sources.md` |
+| KRL Bogor Line (24 stasiun utama) | Wikipedia (`KAI Commuter Bogor Line`) + koordinat OSM Nominatim | Impor dari `data/stasiun_bogor_line.xlsx` via `db/scripts/import_krl_excel.py` ke `db/seeds/krl_bogor_seed.sql` |
+| KRL Cikarang, Rangkasbitung, Tangerang, Cabang Nambo, Pink Line & KA Bandara Basoetta | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, koordinat OSM Nominatim & Wikidata `P625` (diverifikasi 3 Desember 2026) | Migrasi idempoten `004`–`008`; catatan lengkap di `data/blue_line_sources.md`, `data/green_line_sources.md`, `data/brown_line_sources.md`, `data/nambo_branch_sources.md`, `data/pink_basoetta_sources.md` |
+| MRT Jakarta Fase 1, LRT Jabodebek (Cibubur & Bekasi), & LRT Jakarta (Fase 1A + 1B aktif) | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta, OSM Nominatim & Wikidata `P625` (diverifikasi 3 Desember 2026) | Migrasi idempoten `db/migrations/009_add_mrt_and_lrt.sql`; catatan di `data/mrt_lrt_sources.md` |
+| Titik transit antarmoda | Perhitungan jarak PostGIS (`ST_DWithin <= 450 m`) + jalur integrasi resmi (JPM Dukuh Atas, Kawasan Integrasi Manggarai) | `db/seeds/transfers_krl_tj.sql` + masing-masing migrasi `003`–`009` |
+| Tarif & headway rata-rata | Publikasi resmi operator & Pergub DKI Jakarta No. 34/2019 | Tabel `fares` di database + matriks resmi MRT & tarif parsial KA Bandara di kode (`fare.service.js`, `routing.js`) |
+| Laporan kepadatan, gangguan, & moderasi | Pengguna & admin | Disimpan di tabel `devices`, `reports`, `report_votes`, `moderation_log` |
 
-Catatan lisensi: dataset GTFS Transjakarta tidak mencantumkan lisensi yang jelas. Untuk proyek portofolio non-komersial, cantumkan atribusi sumber di README dan halaman "Tentang", dan jangan klaim data sebagai milik sendiri. Verifikasi ulang ketersediaan dan lisensi data sebelum rilis publik.
+**Catatan lisensi & atribusi:**
+- Dataset GTFS TransJakarta TUMI tidak mencantumkan lisensi eksplisit; dipakai terbatas untuk proyek portofolio non-komersial dengan atribusi sumber di README dan tanpa mengklaim kepemilikan data.
+- Data geografis dan tile peta memakai OpenStreetMap (`© OpenStreetMap contributors`, ODbL) serta koordinat pembanding Wikidata (`CC0`).
+- Verifikasi ulang ketersediaan, lisensi, dan akurasi tarif/jadwal sebelum rilis publik skala luas.
 
 ## 8. Kebutuhan Non-Fungsional
 
-- **Performa:** hasil rute tampil kurang dari 3 detik; halaman awal kurang dari 2 detik pada koneksi 4G.
-- **Ketahanan:** aplikasi tetap berfungsi tanpa API pihak ketiga karena semua data jaringan ada di database sendiri.
-- **Keamanan dan privasi:** lokasi pengguna hanya dipakai di sisi klien untuk mencari terdekat dan tidak disimpan; identitas tamu berupa ID acak; validasi dan sanitasi semua input laporan; rate limit di API.
-- **Aksesibilitas:** kontras warna memadai, ukuran target ketuk minimal 44 px, label jelas untuk pembaca layar.
-- **Kompatibilitas:** browser modern di Android dan iOS (Chrome, Safari), serta desktop.
-- **Pemeliharaan:** skrip impor data dapat dijalankan ulang; tarif dan headway terpisah dari kode.
+- **Performa:** hasil rute tampil kurang dari 3 detik; halaman awal ringan dengan data jaringan lokal di database sendiri.
+- **Ketahanan:** aplikasi tetap berfungsi tanpa API transit pihak ketiga karena seluruh graf jaringan berada di PostgreSQL + PostGIS sendiri.
+- **Keamanan dan privasi:** lokasi pengguna hanya dipakai di sisi klien untuk mencari terdekat dan tidak disimpan; identitas tamu berupa UUID acak; validasi input laporan; rate limit berbasis device & IP; autentikasi admin berbasis header `X-Admin-Key` dengan validasi ketat di production.
+- **Aksesibilitas:** kontras warna memadai, ukuran target ketuk minimal 44 px, label ARIA jelas untuk pembaca layar.
+- **Kompatibilitas:** browser modern di Android, iOS, dan desktop.
+- **Pemeliharaan:** skrip pemuatan DB terpadu (`db/scripts/load-all.sh`), migrasi SQL idempoten, dan pengujian otomatis unit + integrasi DB (Vitest + Supertest).
 
-## 9. Arsitektur dan Tech Stack (usulan)
+## 9. Arsitektur dan Tech Stack
 
-- **Frontend:** Next.js (PWA), Tailwind CSS, library peta (Leaflet dengan tile OpenStreetMap, mengikuti kebijakan penggunaan tile).
-- **Backend:** Express.js, REST API, WebSocket untuk pembaruan laporan.
-- **Database:** PostgreSQL dengan ekstensi PostGIS untuk query stasiun/halte terdekat (FR-3).
-- **Routing:** algoritma graf sendiri (Dijkstra atau A\*) di backend atas graf yang dibangun dari tabel perhentian dan transit.
-- **Hosting:** disesuaikan dengan kebutuhan demo (frontend di platform statis/serverless, backend dan database di layanan gratis atau murah).
+- **Frontend:** Next.js 15 (App Router, PWA), Tailwind CSS, Leaflet dengan tile OpenStreetMap.
+- **Backend:** Express 4 REST API, WebSocket (`ws`) untuk pembaruan laporan langsung, Vitest + Supertest.
+- **Shared Package:** `packages/shared` (`@transit/shared`) untuk konstanta mode, kategori, severity, dan TTL kedaluwarsa.
+- **Database:** PostgreSQL 16 + PostGIS 3.4 (container `transit-db`), diinisialisasi oleh `db/scripts/load-all.sh`.
+- **Routing:** algoritma Dijkstra atas graf `(stopId, routeId)` di backend (`apps/api/src/services/routing.js`) dengan biaya tunggu berbasis headway rata-rata dan penalti edge untuk menghasilkan hingga 3 rute alternatif.
 
-Tabel inti yang diperlukan: stops, routes, route\_stops, transfers, fares, reports, report\_votes, users/devices.
+Tabel inti: `stops`, `routes`, `route_stops`, `transfers`, `fares`, `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports`.
 
-## 10. Metrik Keberhasilan
+## 10. Keterbatasan yang Diketahui
+
+1. **Cakupan TransJakarta bersifat sebagian:** seed GTFS (`db/seeds/tj_gtfs_seed.sql`) hanya berisi **31 rute** dan **519 halte** (ditambah `P11` dan 9 halte baru di migrasi `003` -> total 32 rute & 528 halte). Banyak koridor pengumpan, rute non-BRT, dan Mikrotrans belum tercakup.
+2. **Estimasi waktu berbasis headway & rata-rata:** durasi tunggu dihitung `avg_headway_minutes / 2` dan durasi perjalanan memakai rata-rata antar perhentian/segmen statis, tidak mencerminkan kemacetan jalan raya atau perubahan jadwal dinamis.
+3. **Jarak estimasi PostGIS & verifikasi tarif berkala:** beberapa lintas (KRL non-Bogor utama, LRT Jabodebek) memakai jarak antar stasiun yang dihitung lewat PostGIS dari koordinat stasiun sehingga ditandai `fare_estimated: true`. Seluruh aturan tarif & daftar stasiun aktif perlu dicek ulang secara berkala (tarif integrasi JakLingko maks Rp10.000 belum dimodelkan; tarif dihitung terpisah per operator).
+4. **Rate limiter in-memory:** `express-rate-limit` (`apps/api/src/middleware/rateLimiters.js`) dan `deviceCreationLimiter.js` memakai penyimpanan memori proses tunggal; jika backend di-scale ke lebih dari satu instance, batas per IP tidak dibagi antar instance tanpa store terpusat (mis. Redis).
+5. **Segmen/stasiun belum aktif per 3 Desember 2026:** MRT Jakarta Fase 2A (Bundaran HI – Kota), 2 stasiun LRT Jakarta Fase 1B yang sementara dilewati langsung (Matraman & Proklamasi), serta pola terbatas KA Bandara Bogor–SHIA (3 perjalanan/hari) sengaja belum dimasukkan ke graf aktif.
+6. **Dark mode belum penuh (FR-19):** baru diterapkan pada `OfflineBanner.jsx`, belum pada halaman utama, peta, detail stasiun, maupun panel admin.
+
+## 11. Metrik Keberhasilan
 
 Karena ini proyek portofolio, metrik dibagi menjadi dua jenis.
 
@@ -140,44 +181,43 @@ Karena ini proyek portofolio, metrik dibagi menjadi dua jenis.
 
 **Metrik proyek:**
 
-- MVP live dengan URL publik dan README yang jelas.
+- MVP live dengan URL publik dan README yang akurat.
 - Setidaknya 5-10 orang teman mencoba dan memberi masukan.
 - Studi kasus singkat di portofolio (masalah, keputusan desain, hasil).
 
-## 11. Risiko dan Mitigasi
+## 12. Risiko dan Mitigasi
 
 | Risiko | Dampak | Mitigasi |
 | --- | --- | --- |
-| Data KRL tidak tersedia secara otomatis | Rute KRL tidak lengkap | Input manual 1 lintas dulu, perluas bertahap |
-| Lisensi data GTFS tidak jelas | Masalah penggunaan | Atribusi, hanya non-komersial, cek ulang sebelum rilis |
-| Data GTFS usang atau memiliki error | Rute tidak akurat | Validasi dengan validator GTFS, cek manual halte populer |
-| Laporan spam atau palsu | Kepercayaan turun | Rate limit, upvote, kedaluwarsa otomatis, moderasi admin |
-| Sedikit pengguna sehingga sedikit laporan | Fitur terlihat kosong | Seed data demo yang diberi label jelas, undang kelompok kecil (komunitas kampus) |
-| Scope membesar | Proyek tidak selesai | Patuhi daftar Non-Tujuan; fitur Nice to Have hanya setelah MVP live |
-| Estimasi waktu tidak akurat | Pengguna salah paham | Label "estimasi", tampilkan asumsi, jangan klaim real-time |
+| Data jadwal/stasiun berubah (Gapeka, pembukaan stasiun baru) | Rute atau stasiun usang | Setiap perubahan lewat migrasi SQL idempoten + dokumentasi tanggal verifikasi di `data/*_sources.md` |
+| Lisensi data GTFS tidak jelas | Masalah penggunaan | Atribusi, hanya non-komersial, cek ulang sebelum rilis publik |
+| Data GTFS usang atau parsial | Rute bus tidak lengkap | Catat eksplisit di keterbatasan, tambahkan rute prioritas lewat migrasi baru |
+| Laporan spam atau palsu | Kepercayaan turun | Rate limit (device & IP), upvote, kedaluwarsa otomatis, auto-hide flag, moderasi admin + audit log |
+| Sedikit pengguna sehingga sedikit laporan | Fitur terlihat kosong | Undang kelompok kecil (komunitas kampus/komuter) untuk uji coba |
+| Estimasi waktu/tarif tidak akurat | Pengguna salah paham | Label "estimasi" & "perkiraan", tampilkan asumsi, jangan klaim real-time |
 
-## 12. Rencana Pengerjaan (estimasi 6 minggu, 10-15 jam/minggu)
+## 13. Keputusan Historis & Pertanyaan Terbuka
 
-| Minggu | Fokus | Hasil |
-| --- | --- | --- |
-| 1 | Setup proyek, desain skema database, impor GTFS TransJakarta, input data KRL 1 lintas | Database terisi, peta menampilkan marker |
-| 2 | API stasiun/halte, pencarian, "terdekat dari saya", halaman detail | FR-1 sampai FR-3 selesai |
-| 3 | Graf jaringan dan algoritma rute, data transit dan tarif | FR-4 sampai FR-8 selesai |
-| 4 | Laporan komunitas: formulir, upvote, kedaluwarsa, ringkasan status, rate limit | FR-9 sampai FR-14 selesai |
-| 5 | WebSocket, akun tamu, panel admin sederhana, PWA | FR-15 sampai FR-19 selesai |
-| 6 | Polesan UI, pengujian dengan teman, perbaikan bug, deploy, README dan studi kasus | MVP live dan siap dipamerkan |
+1. **Lintas KRL & ekspansi moda (terjawab):** MVP dimulai dari Bogor Line (v0.2), kemudian diperluas bertahap ke seluruh 6 lini KRL + KA Bandara, TransJabodetabek P11, MRT Jakarta Fase 1, LRT Jabodebek, dan LRT Jakarta (v0.3).
+2. **Identitas pengguna (terjawab untuk fase saat ini):** tamu saja tanpa login menggunakan UUID perangkat anonim di `localStorage` + tabel `devices`.
+3. **Masa kedaluwarsa laporan (masih terbuka untuk validasi pengguna):** default 60 menit (kepadatan) dan 180 menit (gangguan); perlu dievaluasi setelah dipakai komuter nyata.
+4. **Lisensi data TransJakarta (masih terbuka sebelum rilis luas):** perlu konfirmasi ulang lisensi/izin penggunaan jika aplikasi melampaui proyek portofolio non-komersial.
 
-## 13. Pertanyaan Terbuka
+## 14. Backlog (Setelah v0.3)
 
-1. Lintas KRL untuk MVP: sudah diputuskan Bogor Line. Lintas lain menyusul setelah MVP berjalan tanpa bug.
-2. Data KRL: daftar stasiun Bogor Line sudah ada. Yang masih terbuka: koordinat stasiun, tarif KRL, dan titik transit ke halte TransJakarta.
-3. Identitas pengguna: untuk MVP tamu saja, tanpa login (dapat diubah jika perlu).
-4. Berapa lama masa kedaluwarsa laporan yang paling masuk akal setelah diuji ke pengguna nyata?
-5. Apakah perlu izin atau konfirmasi lisensi dari Transjakarta sebelum aplikasi dipublikasikan luas?
+Item berikut **bukan** bagian dari implementasi saat ini, dicatat sebagai backlog terencana:
 
-## 14. Lampiran: Definisi Selesai (Definition of Done) MVP
+- Penerapan penuh **dark mode** di seluruh halaman & peta (menyelesaikan FR-19) serta pembaruan teks `apps/web/public/manifest.json`.
+- Perluasan cakupan koridor & rute pengumpan TransJakarta dari arsip GTFS terbaru.
+- Aktivasi stasiun/segmen mendatang saat resmi melayani penumpang: LRT Jakarta **Matraman** & **Proklamasi**, serta **MRT Jakarta Fase 2A** (Thamrin – Monas – Kota).
+- Opsional: dukungan perhitungan tarif integrasi JakLingko (cap Rp10.000 untuk kombinasi TJ + MRT + LRT Jakarta).
+- Store terpusat (mis. Redis) untuk rate limiter jika backend dijalankan multi-instance.
+- Rute favorit tersimpan & notifikasi push untuk gangguan di lintas favorit.
+- Impor otomatis berkala dari sumber data terbuka.
+
+## 15. Lampiran: Definisi Selesai (Definition of Done)
 
 - Semua fitur Must (6.1, 6.2, 6.3) berfungsi di HP dan desktop.
-- Aplikasi dapat diakses lewat URL publik dan dapat dipasang sebagai PWA.
-- README memuat deskripsi, tangkapan layar, cara menjalankan, sumber data dan atribusi, serta keterbatasan yang diketahui.
+- Seluruh suite tes otomatis (unit + integrasi PostgreSQL/PostGIS) dan build frontend lulus di CI.
+- README & PRD mencerminkan cakupan data, sumber, atribusi, dan keterbatasan yang sebenarnya.
 - Tidak ada kunci rahasia di repositori; input pengguna divalidasi.

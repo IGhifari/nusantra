@@ -10,19 +10,8 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - transit_db_data:/var/lib/postgresql/data
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./db/seeds/krl_bogor_seed.sql:/docker-entrypoint-initdb.d/02_krl_bogor_seed.sql:ro
-      - ./db/seeds/tj_gtfs_seed.sql:/docker-entrypoint-initdb.d/03_tj_gtfs_seed.sql:ro
-      - ./db/seeds/transfers_krl_tj.sql:/docker-entrypoint-initdb.d/04_transfers_krl_tj.sql:ro
-      - ./db/migrations/001_extend_tj_fares.sql:/docker-entrypoint-initdb.d/05_001_extend_tj_fares.sql:ro
-      - ./db/migrations/002_moderation_log.sql:/docker-entrypoint-initdb.d/06_002_moderation_log.sql:ro
-      - ./db/migrations/003_add_tj_p11_route.sql:/docker-entrypoint-initdb.d/07_003_add_tj_p11_route.sql:ro
-      - ./db/migrations/004_add_krl_cikarang_line.sql:/docker-entrypoint-initdb.d/08_004_add_krl_cikarang_line.sql:ro
-      - ./db/migrations/005_add_krl_rangkasbitung_line.sql:/docker-entrypoint-initdb.d/09_005_add_krl_rangkasbitung_line.sql:ro
-      - ./db/migrations/006_add_krl_tangerang_line.sql:/docker-entrypoint-initdb.d/10_006_add_krl_tangerang_line.sql:ro
-      - ./db/migrations/007_add_krl_bogor_nambo_branch.sql:/docker-entrypoint-initdb.d/11_007_add_krl_bogor_nambo_branch.sql:ro
-      - ./db/migrations/008_add_pink_line_and_basoetta.sql:/docker-entrypoint-initdb.d/12_008_add_pink_line_and_basoetta.sql:ro
-      - ./db/migrations/009_add_mrt_and_lrt.sql:/docker-entrypoint-initdb.d/13_009_add_mrt_and_lrt.sql:ro
+      - ./db:/db:ro
+      - ./db/scripts/load-all.sh:/docker-entrypoint-initdb.d/01_load-all.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-transit_companion}"]
       interval: 5s

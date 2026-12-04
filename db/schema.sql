@@ -1,4 +1,4 @@
--- Transit Companion (KRL & TransJakarta) - MVP Database Schema
+-- Transit Companion (KRL, TransJakarta, MRT, LRT) - Database Schema
 -- Target: PostgreSQL 15+ with PostGIS
 -- Covers PRD v0.2 core tables: stops, routes, route_stops, transfers, fares,
 -- devices, reports, report_votes.
@@ -7,14 +7,14 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ---------------------------------------------------------------------------
--- 1. stops (KRL stations & TransJakarta shelters/bus stops)
+-- 1. stops (KRL, MRT, LRT stations & TransJakarta shelters/bus stops)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS stops (
     id              BIGSERIAL PRIMARY KEY,
-    external_id     TEXT NOT NULL UNIQUE,           -- e.g. 'krl:B01', 'tj:<gtfs_stop_id>'
+    external_id     TEXT NOT NULL UNIQUE,           -- e.g. 'krl:B01', 'tj:<gtfs_stop_id>', 'mrt:M01', 'lrt:JB01'
     code            TEXT,                           -- e.g. 'B01'
     name            TEXT NOT NULL,
-    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
     latitude        DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude       DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     geom            GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
@@ -31,14 +31,14 @@ CREATE INDEX IF NOT EXISTS idx_stops_mode ON stops (mode) WHERE is_active;
 CREATE INDEX IF NOT EXISTS idx_stops_name_lower ON stops (LOWER(name));
 
 -- ---------------------------------------------------------------------------
--- 2. routes (KRL lines & TransJakarta corridors)
+-- 2. routes (KRL, MRT, LRT lines & TransJakarta corridors)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS routes (
     id                  BIGSERIAL PRIMARY KEY,
-    external_id         TEXT NOT NULL UNIQUE,       -- e.g. 'krl:bogor-line', 'tj:<gtfs_route_id>'
-    code                TEXT,                       -- e.g. 'B', '1', '9A'
+    external_id         TEXT NOT NULL UNIQUE,       -- e.g. 'krl:bogor-line', 'tj:<gtfs_route_id>', 'mrt:north-south'
+    code                TEXT,                       -- e.g. 'B', '1', 'M', 'CB'
     name                TEXT NOT NULL,
-    mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
     color_hex           TEXT,                       -- e.g. '#D62828'
     avg_headway_minutes NUMERIC(5,2) NOT NULL DEFAULT 10.0 CHECK (avg_headway_minutes > 0),
     avg_stop_minutes    NUMERIC(5,2) NOT NULL DEFAULT 3.0 CHECK (avg_stop_minutes > 0),
@@ -92,8 +92,8 @@ CREATE INDEX IF NOT EXISTS idx_transfers_to ON transfers (to_stop_id);
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fares (
     id                BIGSERIAL PRIMARY KEY,
-    code              TEXT NOT NULL UNIQUE,         -- e.g. 'KRL-REG', 'TJ-REG', 'TJ-PAGI', 'TJ-MIKRO'
-    mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta')),
+    code              TEXT NOT NULL UNIQUE,         -- e.g. 'KRL-REG', 'TJ-REG', 'MRT-REG', 'LRT-JKT'
+    mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
     service_name      TEXT NOT NULL,
     scheme            TEXT NOT NULL CHECK (scheme IN ('distance', 'flat')),
     base_fare_idr     INTEGER NOT NULL CHECK (base_fare_idr >= 0),
