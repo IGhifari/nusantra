@@ -1,37 +1,82 @@
-export const STATUS_META = {
+export const REPORT_CATEGORY_LABELS = Object.freeze({
+  crowding: 'Kepadatan',
+  disruption: 'Gangguan',
+});
+
+export const SEVERITY_OPTIONS = Object.freeze({
+  crowding: [
+    { value: 'lengang', label: 'Lengang' },
+    { value: 'ramai', label: 'Ramai' },
+    { value: 'penuh_sesak', label: 'Penuh Sesak' },
+  ],
+  disruption: [
+    { value: 'keterlambatan', label: 'Keterlambatan' },
+    { value: 'jalur_terganggu', label: 'Jalur Terganggu' },
+    { value: 'lainnya', label: 'Lainnya' },
+  ],
+});
+
+export const SEVERITY_ORDER = Object.freeze([
+  'jalur_terganggu',
+  'penuh_sesak',
+  'keterlambatan',
+  'lainnya',
+  'ramai',
+  'lengang',
+]);
+
+export const STATUS_META = Object.freeze({
   lengang: {
     label: 'LENGANG',
-    hex: '#a3e635',
-    badgeClass: 'bg-[#c8f53b] text-zinc-900',
+    titleCase: 'Lengang',
+    hex: '#65a30d',
+    icon: 'check',
+    badgeClass: 'bg-accent-lime text-on-accent-lime',
   },
   ramai: {
     label: 'RAMAI',
-    hex: '#a855f7',
-    badgeClass: 'bg-[#e9d5ff] text-purple-950',
+    titleCase: 'Ramai',
+    hex: '#9333ea',
+    icon: 'users',
+    badgeClass: 'bg-accent-lavender text-on-accent-lavender',
   },
   penuh_sesak: {
     label: 'PENUH SESAK',
-    hex: '#ef4444',
-    badgeClass: 'bg-red-100 text-red-900',
+    titleCase: 'Penuh Sesak',
+    hex: '#dc2626',
+    icon: 'alert',
+    badgeClass: 'bg-status-danger-bg text-status-danger-fg',
   },
   keterlambatan: {
     label: 'TERLAMBAT',
-    hex: '#ef4444',
-    badgeClass: 'bg-red-100 text-red-900',
+    titleCase: 'Keterlambatan',
+    hex: '#dc2626',
+    icon: 'clock',
+    badgeClass: 'bg-status-danger-bg text-status-danger-fg',
   },
   jalur_terganggu: {
     label: 'TERGANGGU',
-    hex: '#ef4444',
-    badgeClass: 'bg-red-100 text-red-900',
+    titleCase: 'Jalur Terganggu',
+    hex: '#dc2626',
+    icon: 'alert',
+    badgeClass: 'bg-status-danger-bg text-status-danger-fg',
   },
   lainnya: {
     label: 'GANGGUAN',
-    hex: '#ef4444',
-    badgeClass: 'bg-red-100 text-red-900',
+    titleCase: 'Lainnya',
+    hex: '#dc2626',
+    icon: 'alert',
+    badgeClass: 'bg-status-danger-bg text-status-danger-fg',
   },
-};
+});
 
 export function getStatusMeta(liveStatus) {
   if (!liveStatus?.severity) return null;
   return STATUS_META[liveStatus.severity] || STATUS_META.lainnya;
+}
+
+export function getSeverityLabel(key) {
+  if (!key) return '';
+  if (REPORT_CATEGORY_LABELS[key]) return REPORT_CATEGORY_LABELS[key];
+  return STATUS_META[key]?.titleCase || key;
 }

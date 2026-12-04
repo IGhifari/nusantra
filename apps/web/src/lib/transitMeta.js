@@ -1,0 +1,264 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+export const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
+
+export const MODE_FILTERS = Object.freeze([
+  { id: 'all', label: 'Semua' },
+  { id: 'krl', label: 'KRL' },
+  { id: 'mrt', label: 'MRT' },
+  { id: 'lrt', label: 'LRT' },
+  { id: 'transjakarta', label: 'TransJakarta' },
+]);
+
+export const MODE_COLORS = Object.freeze({
+  krl: '#D62828',
+  krl_bogor: '#D62828',
+  krl_cikarang: '#006BB3',
+  krl_rangkasbitung: '#15803D',
+  krl_tangerang: '#854D0E',
+  krl_tanjung_priok: '#BE185D',
+  krl_basoetta: '#2D2A70',
+  mrt: '#0F766E',
+  lrt_cibubur: '#C2410C',
+  lrt_bekasi: '#6D28D9',
+  lrt_jakarta: '#B45309',
+  transjakarta: '#0055A5',
+});
+
+export const RAIL_CORRIDORS = Object.freeze([
+  {
+    id: 'krl-bogor',
+    mode: 'krl',
+    color: MODE_COLORS.krl_bogor,
+    weight: 3,
+    opacity: 0.72,
+    dynamicPrefix: /^B\d+$/i,
+  },
+  {
+    id: 'krl-nambo',
+    mode: 'krl',
+    color: MODE_COLORS.krl_bogor,
+    weight: 3,
+    opacity: 0.72,
+    codes: ['B22', 'B23N', 'B24N', 'B26N'],
+  },
+  {
+    id: 'krl-cikarang-main',
+    mode: 'krl',
+    color: MODE_COLORS.krl_cikarang,
+    weight: 3,
+    opacity: 0.72,
+    codes: [
+      'C26', 'C25', 'C24', 'C23', 'C22', 'C21', 'C20', 'C19', 'C18', 'C17',
+      'C16', 'C15', 'C14', 'B09', 'C12', 'C11', 'C10', 'C09', 'C08', 'C07',
+    ],
+  },
+  {
+    id: 'krl-cikarang-loop',
+    mode: 'krl',
+    color: MODE_COLORS.krl_cikarang,
+    weight: 3,
+    opacity: 0.72,
+    codes: ['C15', 'C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07'],
+  },
+  {
+    id: 'krl-rangkasbitung',
+    mode: 'krl',
+    color: MODE_COLORS.krl_rangkasbitung,
+    weight: 3,
+    opacity: 0.72,
+    codes: [
+      'C10', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09', 'R10',
+      'R11', 'R12', 'R14', 'R15', 'R16', 'R18', 'R19', 'R20', 'R21', 'R22',
+    ],
+  },
+  {
+    id: 'krl-tangerang',
+    mode: 'krl',
+    color: MODE_COLORS.krl_tangerang,
+    weight: 3,
+    opacity: 0.72,
+    codes: ['C09', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11'],
+  },
+  {
+    id: 'krl-tanjung-priok',
+    mode: 'krl',
+    color: MODE_COLORS.krl_tanjung_priok,
+    weight: 3,
+    opacity: 0.78,
+    codes: ['B01', 'C07', 'TP03', 'TP04', 'TP05'],
+  },
+  {
+    id: 'krl-basoetta',
+    mode: 'krl',
+    color: MODE_COLORS.krl_basoetta,
+    weight: 2.8,
+    opacity: 0.8,
+    dashArray: '6 5',
+    codes: ['B09', 'C11', 'C09', 'T06', 'T09', 'A05'],
+  },
+  {
+    id: 'mrt-jakarta',
+    mode: 'mrt',
+    color: MODE_COLORS.mrt,
+    weight: 3.5,
+    opacity: 0.84,
+    codes: ['M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12', 'M13'],
+  },
+  {
+    id: 'lrt-cibubur',
+    mode: 'lrt',
+    color: MODE_COLORS.lrt_cibubur,
+    weight: 3,
+    opacity: 0.8,
+    codes: ['JB01', 'JB02', 'JB03', 'JB04', 'JB05', 'JB06', 'JB07', 'JB08', 'CB09', 'CB10', 'CB11', 'CB12'],
+  },
+  {
+    id: 'lrt-bekasi',
+    mode: 'lrt',
+    color: MODE_COLORS.lrt_bekasi,
+    weight: 3,
+    opacity: 0.8,
+    codes: ['JB08', 'BK09', 'BK10', 'BK11', 'BK12', 'BK13', 'BK14'],
+  },
+  {
+    id: 'lrt-jakarta',
+    mode: 'lrt',
+    color: MODE_COLORS.lrt_jakarta,
+    weight: 3,
+    opacity: 0.82,
+    codes: ['LJ01', 'LJ02', 'LJ03', 'LJ04', 'LJ05', 'LJ06', 'LJ07', 'LJ08', 'LJ11'],
+  },
+]);
+
+export function formatRupiah(amount) {
+  return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
+}
+
+export function formatTimeAgo(iso) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return 'Baru saja';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} menit lalu`;
+  const diffHour = Math.floor(diffMin / 60);
+  return `${diffHour} jam lalu`;
+}
+
+export function getShortModeBadge(mode) {
+  if (mode === 'krl') return 'KRL';
+  if (mode === 'mrt') return 'MRT';
+  if (mode === 'lrt') return 'LRT';
+  return 'TJ';
+}
+
+export function getStopColor(stop) {
+  if (!stop) return MODE_COLORS.transjakarta;
+  const code = String(stop.code || '');
+  if (stop.mode === 'mrt') return MODE_COLORS.mrt;
+  if (stop.mode === 'lrt') {
+    if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
+      return MODE_COLORS.lrt_jakarta;
+    }
+    if (stop.metadata?.line === 'bekasi' || /^BK\d+/i.test(code)) {
+      return MODE_COLORS.lrt_bekasi;
+    }
+    return MODE_COLORS.lrt_cibubur;
+  }
+  if (stop.mode === 'krl') {
+    if (stop.metadata?.line === 'basoetta' || /^A\d+/i.test(code)) return MODE_COLORS.krl_basoetta;
+    if (stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(code)) return MODE_COLORS.krl_tanjung_priok;
+    if (stop.metadata?.line === 'tangerang' || /^T\d+/i.test(code)) return MODE_COLORS.krl_tangerang;
+    if (stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(code)) return MODE_COLORS.krl_rangkasbitung;
+    if (stop.metadata?.line === 'cikarang' || /^C\d+/i.test(code)) return MODE_COLORS.krl_cikarang;
+    return MODE_COLORS.krl_bogor;
+  }
+  return MODE_COLORS.transjakarta;
+}
+
+export function getStopLineLabel(stop) {
+  if (!stop) return '';
+  const code = String(stop.code || '');
+  if (stop.mode === 'mrt') {
+    return 'MRT Jakarta (Utara–Selatan)';
+  }
+  if (stop.mode === 'lrt') {
+    if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
+      return 'LRT Jakarta';
+    }
+    if (stop.metadata?.line === 'bekasi' || /^BK\d+/i.test(code)) {
+      return 'LRT Jabodebek (Bekasi Line)';
+    }
+    if (stop.metadata?.line === 'cibubur' || /^CB\d+/i.test(code)) {
+      return 'LRT Jabodebek (Cibubur Line)';
+    }
+    return 'LRT Jabodebek (Cibubur & Bekasi)';
+  }
+  if (stop.mode === 'krl') {
+    if (stop.metadata?.line === 'basoetta' || /^A\d+/i.test(code)) {
+      return 'KA Bandara Soekarno-Hatta';
+    }
+    if (stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(code)) {
+      return 'KRL Tanjung Priok Line';
+    }
+    if (code === 'B01') return 'KRL Bogor & Tanjung Priok';
+    if (code === 'C07') return 'KRL Cikarang & Tanjung Priok';
+    if (stop.metadata?.line === 'tangerang' || /^T\d+/i.test(code)) {
+      return 'KRL Tangerang Line';
+    }
+    if (code === 'C09') return 'KRL Cikarang, Tangerang & KA Bandara';
+    if (stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(code)) {
+      return 'KRL Rangkasbitung Line';
+    }
+    if (code === 'C10') return 'KRL Cikarang & Rangkasbitung';
+    if (stop.metadata?.line === 'cikarang' || /^C\d+/i.test(code)) {
+      return 'KRL Cikarang Line';
+    }
+    if (code === 'B09') return 'KRL Bogor, Cikarang & KA Bandara';
+    if (stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(code)) {
+      return 'KRL Bogor Line (Cabang Nambo)';
+    }
+    return 'KRL Bogor Line';
+  }
+  return 'TransJakarta';
+}
+
+export function getStopPopupModeLabel(stop) {
+  if (!stop) return 'TRANSJAKARTA';
+  const code = String(stop.code || '');
+  if (stop.mode === 'mrt') return 'MRT JAKARTA';
+  if (stop.mode === 'lrt') {
+    if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) return 'LRT JAKARTA';
+    if (stop.metadata?.line === 'bekasi' || /^BK\d+/i.test(code)) return 'LRT JABODEBEK (BEKASI)';
+    if (stop.metadata?.line === 'cibubur' || /^CB\d+/i.test(code)) return 'LRT JABODEBEK (CIBUBUR)';
+    return 'LRT JABODEBEK';
+  }
+  if (stop.mode === 'krl') {
+    if (stop.metadata?.line === 'basoetta' || /^A\d+/i.test(code)) return 'KA BANDARA';
+    if (stop.metadata?.line === 'tanjung_priok' || /^TP\d+/i.test(code)) return 'KRL TANJUNG PRIOK';
+    if (stop.metadata?.line === 'tangerang' || /^T\d+/i.test(code)) return 'KRL TANGERANG';
+    if (stop.metadata?.line === 'rangkasbitung' || /^R\d+/i.test(code)) return 'KRL RANGKASBITUNG';
+    if (stop.metadata?.line === 'cikarang' || /^C\d+/i.test(code)) return 'KRL CIKARANG';
+    if (stop.metadata?.branch === 'nambo' || /^B\d+N$/i.test(code)) return 'KRL BOGOR (NAMBO)';
+    return 'KRL BOGOR';
+  }
+  return 'TRANSJAKARTA';
+}
+
+export function formatLegModeName(leg) {
+  if (leg.mode === 'krl') {
+    return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
+  }
+  if (leg.mode === 'mrt') return 'MRT Jakarta';
+  if (leg.mode === 'lrt') {
+    if (leg.route_code === 'CB') return 'LRT Cibubur';
+    if (leg.route_code === 'BK') return 'LRT Bekasi';
+    if (leg.route_code === 'LJ') return 'LRT Jakarta';
+    return `LRT ${leg.route_code || ''}`.trim();
+  }
+  return `TJ ${leg.route_code}`;
+}
+
+export function buildModeChain(legs) {
+  const rides = (legs || []).filter((l) => l.type === 'ride');
+  if (rides.length === 0) return 'Jalan kaki';
+  return rides.map(formatLegModeName).join(' → ');
+}
