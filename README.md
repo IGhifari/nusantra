@@ -1,8 +1,10 @@
-# Transit Companion (KRL, TransJakarta, MRT & LRT)
+# Nusantra — Panduan Transportasi Umum Indonesia
 
-[![CI](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/IGhifari/transit-companion/actions/workflows/ci.yml)
+[![CI](https://github.com/IGhifari/nusantra/actions/workflows/ci.yml/badge.svg)](https://github.com/IGhifari/nusantra/actions/workflows/ci.yml)
 
-Web app ringan (PWA) untuk perencanaan rute gabungan transportasi umum Jabodetabek (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, dan **LRT Jabodebek / LRT Jakarta**) beserta estimasi tarif, waktu tempuh, dan laporan komunitas (kepadatan dan gangguan).
+Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.
+
+> **Cakupan saat ini:** Jabodetabek, angkutan darat (**KRL Commuter Line**, **KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**). Moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (*akan datang*).
 
 ## Cakupan Jaringan Saat Ini
 
@@ -35,8 +37,8 @@ Total data aktif yang dimuat oleh skema, seed, dan migrasi `001`–`009`: **44 r
 ### 1. Clone & install dependensi
 
 ```powershell
-git clone https://github.com/IGhifari/transit-companion.git
-cd transit-companion
+git clone https://github.com/IGhifari/nusantra.git
+cd nusantra
 npm install
 ```
 
@@ -98,7 +100,7 @@ Respons yang diharapkan:
 ## Struktur Proyek
 
 ```text
-transit-companion/
+nusantra/
 ├── .github/
 │   ├── dependabot.yml                      # Pembaruan mingguan terkelompok (npm & github-actions)
 │   └── workflows/

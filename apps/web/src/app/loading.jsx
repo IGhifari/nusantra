@@ -2,7 +2,7 @@ export default function Loading() {
   return (
     <main
       aria-busy="true"
-      aria-label="Sedang memuat Transit Companion"
+      aria-label="Sedang memuat Nusantra"
       className="mx-auto max-w-3xl px-4 py-6"
     >
       <div className="space-y-4">

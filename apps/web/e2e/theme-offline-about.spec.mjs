@@ -106,11 +106,21 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     await context.setOffline(false);
   });
 
-  test('halaman /tentang memuat cakupan layanan, sumber data otomatis dari API, dan disclaimer', async ({
+  test('halaman /tentang memuat identitas Nusantra, cakupan layanan, sumber data otomatis dari API, dan disclaimer', async ({
     page,
   }) => {
     await page.goto('/tentang');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle('Nusantra — Panduan Transportasi Umum Indonesia');
+    const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
+    expect(ogTitle).toBe('Nusantra — Panduan Transportasi Umum Indonesia');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Nusantra' })).toBeVisible();
+    await expect(
+      page.getByText(
+        'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.'
+      )
+    ).toBeVisible();
+    await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();
     await expect(page.getByText('44 rute')).toBeVisible();
     await expect(page.getByText('653 titik')).toBeVisible();
     await expect(page.getByText(/KRL Commuter Line/i).first()).toBeVisible();

@@ -21,11 +21,11 @@ export default function NavRail({
       <button
         type="button"
         onClick={onSelectRouteTab}
-        title="Transit Companion"
-        aria-label="Transit Companion — Beranda"
-        className="flex h-10 w-10 items-center justify-center rounded-pill border-2 border-primary bg-card text-[11px] font-extrabold tracking-tight text-foreground transition hover:bg-primary hover:text-on-primary"
+        title="Nusantra"
+        aria-label="Nusantra — Beranda"
+        className="flex h-10 w-10 items-center justify-center rounded-pill border-2 border-primary bg-card text-[14px] font-extrabold tracking-tight text-foreground transition hover:bg-primary hover:text-on-primary"
       >
-        TC
+        N
       </button>
 
       {/* Center nav icons */}

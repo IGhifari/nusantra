@@ -16,7 +16,7 @@ wsHub.attach(server);
 const cleanupJob = startCleanupJob();
 
 server.listen(env.port, () => {
-  console.log(`Transit Companion API running on http://localhost:${env.port}`);
+  console.log(`Nusantra API running on http://localhost:${env.port}`);
 });
 
 let shuttingDown = false;

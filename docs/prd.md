@@ -1,6 +1,6 @@
-# PRD: Transit Companion (KRL, TransJakarta, MRT & LRT)
+# PRD: Nusantra — Panduan Transportasi Umum Indonesia
 
-Versi 0.3 · 3 Desember 2026 · Proyek portofolio, dikerjakan solo
+Versi 0.3.1 · 5 Desember 2026 · Proyek portofolio, dikerjakan solo
 
 ## Riwayat Perubahan
 
@@ -8,10 +8,13 @@ Versi 0.3 · 3 Desember 2026 · Proyek portofolio, dikerjakan solo
 | --- | --- | --- |
 | 0.2 (draft) | 30 November 2026 | Spesifikasi awal MVP untuk KRL Bogor Line (24 stasiun) + TransJakarta GTFS, perencana rute gabungan, laporan komunitas, WebSocket, moderasi admin, dan PWA. |
 | 0.3 | 3 Desember 2026 | Perluasan cakupan dari KRL Bogor Line + TransJakarta menjadi seluruh 6 lini KRL Jabodetabek + KA Bandara Basoetta, TransJakarta (31 rute GTFS + TransJabodetabek P11), MRT Jakarta Fase 1, LRT Jabodebek (Cibubur & Bekasi), dan LRT Jakarta (Fase 1A + 1B aktif). Pembaruan Non-Tujuan, tabel sumber data aktual (`data/*_sources.md`), penambahan tabel Status Implementasi FR-1..FR-19 berbasis bukti kode, Keterbatasan yang Diketahui, dan Backlog. |
+| 0.3.1 | 5 Desember 2026 | Rebrand identitas publik dari "Transit Companion" menjadi **Nusantra** (visi panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek; pembaruan SEO, manifest PWA, ikon, UI, `/tentang`, dan README). |
 
 ## 1. Ringkasan
 
-Transit Companion adalah web app ringan (PWA) untuk pengguna transportasi umum Jabodetabek. Aplikasi ini membantu pengguna merencanakan rute gabungan antarmoda (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**) beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
+**Nusantra** adalah web app ringan (PWA) dengan visi: *"Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek."*
+
+**Cakupan saat ini:** Jabodetabek, angkutan darat (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**). Moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (*akan datang*). Aplikasi membantu pengguna merencanakan rute gabungan antarmoda beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
 
 Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data jaringan statis di database sendiri.
 
