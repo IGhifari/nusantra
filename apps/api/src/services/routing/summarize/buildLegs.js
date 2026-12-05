@@ -1,0 +1,96 @@
+function toTransferStop(stop) {
+  return {
+    id: stop.id,
+    name: stop.name,
+    latitude: stop.latitude,
+    longitude: stop.longitude,
+  };
+}
+
+function toRideStop(stop) {
+  return {
+    id: stop.id,
+    code: stop.code,
+    name: stop.name,
+    latitude: stop.latitude,
+    longitude: stop.longitude,
+  };
+}
+
+function appendTransferStep(legs, edge, fromStop, toStop) {
+  const lastLeg = legs[legs.length - 1];
+  if (lastLeg && lastLeg.type === 'transfer') {
+    lastLeg.to_stop = toTransferStop(toStop);
+    lastLeg.walk_distance_m = (lastLeg.walk_distance_m || 0) + (edge.walkDistanceM || 0);
+    lastLeg.est_minutes = Math.round(lastLeg.est_minutes + edge.minutes);
+    lastLeg.stops.push(toTransferStop(toStop));
+    return;
+  }
+
+  legs.push({
+    type: 'transfer',
+    mode: 'walk',
+    from_stop: toTransferStop(fromStop),
+    to_stop: toTransferStop(toStop),
+    walk_distance_m: edge.walkDistanceM,
+    est_minutes: Math.round(edge.minutes),
+    notes: edge.notes || null,
+    stops: [toTransferStop(fromStop), toTransferStop(toStop)],
+  });
+}
+
+function appendRideStep(legs, step, fromStop, toStop, routesById) {
+  const { edge, waitMin, serviceEval } = step;
+  const lastLeg = legs[legs.length - 1];
+  if (lastLeg && lastLeg.type === 'ride' && lastLeg.route_id === edge.routeId) {
+    lastLeg.to_stop = toRideStop(toStop);
+    lastLeg.stop_count += 1;
+    lastLeg.distance_km = Number((lastLeg.distance_km + edge.distanceKm).toFixed(2));
+    lastLeg.est_ride_minutes = Number((lastLeg.est_ride_minutes + edge.minutes).toFixed(1));
+    lastLeg.stops.push(toRideStop(toStop));
+    return;
+  }
+
+  const route = routesById.get(edge.routeId);
+  const effectiveWait =
+    typeof waitMin === 'number' && waitMin > 0
+      ? waitMin
+      : Number((Number(route.avg_headway_minutes || 10) / 2).toFixed(1));
+
+  legs.push({
+    type: 'ride',
+    mode: route.mode,
+    route_id: Number(route.id),
+    route_code: route.code,
+    route_name: route.name,
+    color_hex: route.color_hex,
+    from_stop: toRideStop(fromStop),
+    to_stop: toRideStop(toStop),
+    stop_count: 1,
+    distance_km: Number(edge.distanceKm.toFixed(2)),
+    est_wait_minutes: effectiveWait,
+    est_ride_minutes: Number(edge.minutes.toFixed(1)),
+    hours_assumed: Boolean(serviceEval?.isAssumed),
+    service_warning: serviceEval?.lastServiceWarning || null,
+    stops: [toRideStop(fromStop), toRideStop(toStop)],
+  });
+}
+
+/**
+ * Collapses raw Dijkstra path edges into merged ride and walk-transfer legs.
+ */
+export function buildRouteLegs(pathEdges, stopsById, routesById) {
+  const legs = [];
+  for (const step of pathEdges) {
+    const { edge, fromStopId } = step;
+    const fromStop = stopsById.get(fromStopId);
+    const toStop = stopsById.get(edge.toStopId);
+
+    if (edge.kind === 'transfer') {
+      appendTransferStep(legs, edge, fromStop, toStop);
+    } else {
+      appendRideStep(legs, step, fromStop, toStop, routesById);
+    }
+  }
+  return legs;
+}
