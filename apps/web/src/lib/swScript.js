@@ -1,17 +1,32 @@
-const CACHE_VERSION = 'v3';
-const STATIC_CACHE = `tc-static-${CACHE_VERSION}`;
-const STOPS_CACHE = `tc-stops-${CACHE_VERSION}`;
+/**
+ * Generates the Service Worker script with a build-bound cache version.
+ *
+ * Security & freshness invariants:
+ * - NEVER serve cached responses for /api/reports*, live_status, /api/stops/:id,
+ *   /api/stops/nearby, /api/routes*, /api/health, non-OK responses, or non-GET requests.
+ * - Never precache /admin or /stops/:id.
+ * - Do NOT call self.skipWaiting() automatically on install; wait for explicit
+ *   SKIP_WAITING message from the client so active forms are never disrupted.
+ */
+export function buildServiceWorkerScript(buildId) {
+  const safeVersion = String(buildId || 'dev')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '') || 'dev';
+
+  return `const CACHE_VERSION = ${JSON.stringify(safeVersion)};
+const STATIC_CACHE = \`tc-static-\${CACHE_VERSION}\`;
+const STOPS_CACHE = \`tc-stops-\${CACHE_VERSION}\`;
 const ACTIVE_CACHES = [STATIC_CACHE, STOPS_CACHE];
 
 const MAX_STATIC_ENTRIES = 60;
 const MAX_STOPS_ENTRIES = 20;
 
-const APP_SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg'];
+const APP_SHELL_ASSETS = ['/', '/icon.svg'];
 
 function isHashedImmutableAsset(url) {
-  // Next.js production bundles include content hashes (e.g. page-3a9f1c2b8d.js);
-  // unhashed dev chunks (/chunks/app/page.js) must stay network-first so edits reflect immediately.
-  return /[-.][0-9a-f]{8,}\.(?:js|css)$/i.test(url.pathname);
+  // Only content-hashed Next.js build assets under /_next/static/ are safe for cache-first.
+  if (!url.pathname.startsWith('/_next/static/')) return false;
+  return /[-.][0-9a-f]{8,}\\.(?:js|css)$/i.test(url.pathname);
 }
 
 async function trimCache(cacheName, maxEntries) {
@@ -24,9 +39,10 @@ async function trimCache(cacheName, maxEntries) {
 
 function isStaticAsset(url) {
   if (url.origin !== self.location.origin) return false;
+  if (url.pathname === '/sw.js') return false;
   if (url.pathname.startsWith('/_next/static/')) return true;
   if (url.pathname === '/manifest.json' || url.pathname === '/icon.svg') return true;
-  return /\.(?:css|js|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
+  return /\\.(?:css|js|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
 }
 
 function isAppShellNavigation(request, url) {
@@ -48,7 +64,7 @@ function isNeverCacheApi(url) {
     url.pathname.startsWith('/api/reports') ||
     url.pathname.startsWith('/api/routes') ||
     url.pathname.startsWith('/api/health') ||
-    /^\/api\/stops\/\d+/.test(url.pathname) ||
+    /^\\/api\\/stops\\/\\d+/.test(url.pathname) ||
     url.pathname === '/api/stops/nearby'
   );
 }
@@ -74,22 +90,38 @@ async function sanitizeStopsResponseForCache(response) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(APP_SHELL_ASSETS))
+    caches.open(STATIC_CACHE).then((cache) =>
+      Promise.all(
+        APP_SHELL_ASSETS.map(async (assetUrl) => {
+          const res = await fetch(new Request(assetUrl, { cache: 'reload' }));
+          if (res.ok && res.type !== 'opaque') {
+            await cache.put(assetUrl, res);
+          }
+        })
+      )
+    )
   );
-  self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => !ACTIVE_CACHES.includes(key))
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => !ACTIVE_CACHES.includes(key))
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -98,18 +130,22 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Never intercept the service worker script itself
+  if (url.origin === self.location.origin && url.pathname === '/sw.js') {
+    return;
+  }
+
   // Never cache or serve cached responses for reports, live stop detail, or dynamic routing
   if (isNeverCacheApi(url)) {
     return;
   }
 
-  // 1. Static assets: cache-first only for hashed immutable assets & icons; network-first for unhashed dev chunks
+  // 1. Static assets: cache-first only for hashed /_next/static assets & icons; network-first for manifest & unhashed chunks
   if (isStaticAsset(url)) {
     const useCacheFirst =
       isHashedImmutableAsset(url) ||
-      url.pathname === '/manifest.json' ||
       url.pathname === '/icon.svg' ||
-      /\.(?:svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
+      /\\.(?:svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname);
 
     if (useCacheFirst) {
       event.respondWith(
@@ -138,12 +174,15 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request))
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || Response.error();
+        })
     );
     return;
   }
 
-  // 2. App shell (/): network-first with cache fallback
+  // 2. App shell (/): network-first with cache fallback only when offline
   if (isAppShellNavigation(request, url)) {
     event.respondWith(
       fetch(request)
@@ -155,7 +194,10 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request).then((m) => m || caches.match('/')))
+        .catch(async () => {
+          const cached = (await caches.match(request)) || (await caches.match('/'));
+          return cached || Response.error();
+        })
     );
     return;
   }
@@ -192,3 +234,5 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+`;
+}
