@@ -50,6 +50,47 @@ CREATE TABLE IF NOT EXISTS routes (
 CREATE INDEX IF NOT EXISTS idx_routes_mode ON routes (mode) WHERE is_active;
 
 -- ---------------------------------------------------------------------------
+-- 2b. route_service_windows (operating hours & period headways in WIB / UTC+7)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_service_windows (
+    id                BIGSERIAL PRIMARY KEY,
+    route_id          BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    day_type          TEXT NOT NULL CHECK (day_type IN ('all', 'weekday', 'weekend')),
+    start_minute      SMALLINT NOT NULL CHECK (start_minute BETWEEN 0 AND 1439),
+    end_minute        SMALLINT NOT NULL CHECK (end_minute BETWEEN 1 AND 2880 AND end_minute > start_minute),
+    headway_minutes   NUMERIC(5,2) NOT NULL CHECK (headway_minutes > 0),
+    is_assumed        BOOLEAN NOT NULL DEFAULT FALSE,
+    source_name       TEXT NOT NULL,
+    source_url        TEXT,
+    verified_at       DATE NOT NULL,
+    notes             TEXT,
+    UNIQUE (route_id, day_type, start_minute, end_minute)
+);
+
+CREATE INDEX IF NOT EXISTS idx_route_service_windows_route
+    ON route_service_windows (route_id, day_type, start_minute);
+
+-- ---------------------------------------------------------------------------
+-- 2c. data_sources (source attribution & verification metadata for /tentang)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS data_sources (
+    id              BIGSERIAL PRIMARY KEY,
+    code            TEXT NOT NULL UNIQUE,
+    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'all')),
+    service_label   TEXT NOT NULL,
+    source_name     TEXT NOT NULL,
+    source_url      TEXT,
+    license         TEXT,
+    verified_at     DATE NOT NULL,
+    coverage_notes  TEXT,
+    doc_path        TEXT,
+    status          TEXT NOT NULL DEFAULT 'partial' CHECK (status IN ('verified', 'partial', 'assumed')),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_data_sources_mode ON data_sources (mode, code);
+
+-- ---------------------------------------------------------------------------
 -- 3. route_stops (ordered stop sequence per route & direction)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS route_stops (

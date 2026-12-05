@@ -56,6 +56,8 @@ jobs:
         run: npm run test --workspace=@transit/api
 
       - name: Build web app
+        env:
+          NODE_ENV: production
         run: npm run build --workspace=@transit/web
 
   e2e:
@@ -100,6 +102,8 @@ jobs:
         run: sh db/scripts/load-all.sh
 
       - name: Build web app for E2E
+        env:
+          NODE_ENV: production
         run: npm run build --workspace=@transit/web
 
       - name: Install Playwright Chromium
@@ -116,4 +120,5 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+          if-no-files-found: warn
           retention-days: 7

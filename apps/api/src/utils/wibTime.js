@@ -1,0 +1,353 @@
+export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const LAST_SERVICE_WARNING_THRESHOLD_MIN = 45;
+
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const ISO_DATETIME_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,3})?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * Convert any JS Date to explicit WIB (UTC+7) calendar & clock components,
+ * completely independent of the host/server local timezone.
+ */
+export function getWibParts(date = new Date()) {
+  const shifted = new Date(date.getTime() + WIB_OFFSET_MS);
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth() + 1;
+  const day = shifted.getUTCDate();
+  const dayOfWeek = shifted.getUTCDay(); // 0=Sun..6=Sat
+  const hour = shifted.getUTCHours();
+  const minute = shifted.getUTCMinutes();
+  const minuteOfDay = hour * 60 + minute;
+  const dayType = dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'weekday';
+  const hhmm = `${pad2(hour)}:${pad2(minute)}`;
+  const isoDate = `${year}-${pad2(month)}-${pad2(day)}`;
+  const isoWib = `${isoDate}T${hhmm}:00+07:00`;
+
+  return {
+    year,
+    month,
+    day,
+    dayOfWeek,
+    hour,
+    minute,
+    minuteOfDay,
+    dayType,
+    hhmm,
+    isoDate,
+    isoWib,
+  };
+}
+
+/**
+ * Format minute-of-day (0..2880) as HH:MM WIB.
+ * Preserves "24:00" when formatEndBoundary=true and minute === 1440.
+ */
+export function formatMinuteOfDayWib(minute, { formatEndBoundary = false } = {}) {
+  const rounded = Math.round(Number(minute));
+  if (formatEndBoundary && rounded === 1440) return '24:00';
+  const normalized = ((rounded % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${pad2(h)}:${pad2(m)}`;
+}
+
+/**
+ * Parse optional `depart_at` parameter:
+ * - empty / undefined / "now" -> referenceNow (WIB)
+ * - "HH:MM" -> today's WIB calendar date at HH:MM WIB
+ * - ISO 8601 datetime (with Z / ±HH:MM, or without offset treated as WIB)
+ */
+export function parseDepartAt(raw, referenceNow = new Date()) {
+  if (raw === undefined || raw === null) {
+    return { date: referenceNow, explicit: false, ...getWibParts(referenceNow) };
+  }
+
+  const trimmed = String(raw).trim();
+  if (!trimmed || trimmed.toLowerCase() === 'now') {
+    return { date: referenceNow, explicit: false, ...getWibParts(referenceNow) };
+  }
+
+  const hhmmMatch = HHMM_RE.exec(trimmed);
+  if (hhmmMatch) {
+    const hour = Number(hhmmMatch[1]);
+    const minute = Number(hhmmMatch[2]);
+    const refWib = getWibParts(referenceNow);
+    const utcMs = Date.UTC(refWib.year, refWib.month - 1, refWib.day, hour, minute, 0, 0) - WIB_OFFSET_MS;
+    const date = new Date(utcMs);
+    return { date, explicit: true, ...getWibParts(date) };
+  }
+
+  const isoMatch = ISO_DATETIME_RE.exec(trimmed);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    const second = isoMatch[6] ? Number(isoMatch[6]) : 0;
+    const tz = isoMatch[7];
+
+    // Verify calendar date didn't overflow (e.g. 2026-02-30)
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      checkDate.getUTCFullYear() !== year ||
+      checkDate.getUTCMonth() + 1 !== month ||
+      checkDate.getUTCDate() !== day
+    ) {
+      return {
+        error: 'Parameter "depart_at" memiliki tanggal tidak valid.',
+      };
+    }
+
+    const normalizedIso = tz
+      ? trimmed
+      : `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${isoMatch[4]}:${isoMatch[5]}:${pad2(second)}+07:00`;
+    const date = new Date(normalizedIso);
+    if (Number.isNaN(date.getTime())) {
+      return {
+        error: 'Parameter "depart_at" tidak valid.',
+      };
+    }
+    return { date, explicit: true, ...getWibParts(date) };
+  }
+
+  return {
+    error:
+      'Parameter "depart_at" tidak valid. Gunakan format HH:MM (WIB) atau ISO 8601 (mis. 2026-12-05T07:30:00+07:00).',
+  };
+}
+
+function getEffectiveDayTypeForOffset(baseDayOfWeek, dayOffset) {
+  const dow = ((baseDayOfWeek + dayOffset) % 7 + 7) % 7;
+  return dow === 0 || dow === 6 ? 'weekend' : 'weekday';
+}
+
+function windowMatchesDayType(win, dayType) {
+  return win.day_type === 'all' || win.day_type === dayType;
+}
+
+/**
+ * Determine whether a route operates continuously across a 24h cycle for a given dayType.
+ */
+function computeContinuousEndMinute(windowsForDay, matchedEndMinute) {
+  let end = matchedEndMinute;
+  // Walk up to 4 contiguous handoffs (e.g. peak -> off-peak -> AMARI)
+  for (let i = 0; i < 4; i++) {
+    const next = windowsForDay.find(
+      (w) => Number(w.start_minute) <= end && Number(w.end_minute) > end
+    );
+    if (!next) break;
+    end = Number(next.end_minute);
+    if (end - matchedEndMinute >= 1440) break;
+  }
+  return end;
+}
+
+function isFullDay24h(windowsForDay) {
+  // Check coverage of [0, 1440) using intervals modulo 1440
+  const intervals = [];
+  for (const w of windowsForDay) {
+    const s = Number(w.start_minute);
+    const e = Number(w.end_minute);
+    if (e <= 1440) {
+      intervals.push([s, e]);
+    } else {
+      intervals.push([s, 1440]);
+      intervals.push([0, Math.min(1440, e - 1440)]);
+    }
+  }
+  if (intervals.length === 0) return false;
+  intervals.sort((a, b) => a[0] - b[0]);
+  let covered = 0;
+  for (const [s, e] of intervals) {
+    if (s > covered) return false;
+    covered = Math.max(covered, e);
+    if (covered >= 1440) return true;
+  }
+  return covered >= 1440;
+}
+
+/**
+ * Evaluate a route's operating status & headway at a given WIB clock minute.
+ *
+ * Rules (approved design):
+ * - Windows with `is_assumed = TRUE` NEVER block routing; they attach a "jam perkiraan" warning.
+ * - Only verified official schedules (no assumed windows) may mark a route as not operating.
+ */
+export function evaluateRouteService(
+  windows = [],
+  { dayOfWeek, minuteOfDay },
+  fallbackHeadwayMinutes = 10,
+  { toleranceMinutes = 0 } = {}
+) {
+  const safeFallbackHw = Number(fallbackHeadwayMinutes) > 0 ? Number(fallbackHeadwayMinutes) : 10;
+
+  if (!Array.isArray(windows) || windows.length === 0) {
+    return {
+      operating: true,
+      headwayMinutes: safeFallbackHw,
+      isAssumed: true,
+      lastServiceWarning: null,
+      assumedWarning: 'Jam operasional berupa jam perkiraan — cek aplikasi operator',
+      nextServiceMinute: null,
+    };
+  }
+
+  const dayOffset = Math.floor(minuteOfDay / 1440);
+  const clockMin = ((minuteOfDay % 1440) + 1440) % 1440;
+  const dayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset);
+  const prevDayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset - 1);
+
+  const hasAnyAssumed = windows.some((w) => Boolean(w.is_assumed));
+  const todayWindows = windows.filter((w) => windowMatchesDayType(w, dayType));
+  const prevDayOvernight = windows.filter(
+    (w) => windowMatchesDayType(w, prevDayType) && Number(w.end_minute) > 1440
+  );
+
+  // Collect all active matches for clockMin
+  const matches = [];
+  for (const w of todayWindows) {
+    const start = Number(w.start_minute);
+    const end = Number(w.end_minute);
+    if (clockMin >= start && clockMin < end) {
+      matches.push({ win: w, effectiveEnd: end, span: end - start });
+    }
+  }
+  for (const w of prevDayOvernight) {
+    const start = Number(w.start_minute);
+    const end = Number(w.end_minute);
+    const shiftedClock = clockMin + 1440;
+    if (shiftedClock >= start && shiftedClock < end) {
+      matches.push({ win: w, effectiveEnd: end - 1440, span: end - start });
+    }
+  }
+
+  if (matches.length > 0) {
+    // Prefer specific day_type over 'all', then narrower window (e.g. peak), then shorter headway
+    matches.sort((a, b) => {
+      const aSpec = a.win.day_type === 'all' ? 1 : 0;
+      const bSpec = b.win.day_type === 'all' ? 1 : 0;
+      if (aSpec !== bSpec) return aSpec - bSpec;
+      if (a.span !== b.span) return a.span - b.span;
+      return Number(a.win.headway_minutes) - Number(b.win.headway_minutes);
+    });
+
+    const chosen = matches[0];
+    const hw = Number(chosen.win.headway_minutes) || safeFallbackHw;
+    const isAssumed = Boolean(chosen.win.is_assumed);
+
+    let lastServiceWarning = null;
+    if (!isFullDay24h(todayWindows)) {
+      const continuousEnd = computeContinuousEndMinute(todayWindows, chosen.effectiveEnd);
+      const remainingMin = continuousEnd - clockMin;
+      if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
+        const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
+        lastServiceWarning = `Layanan terakhir sekitar ${endLabel} WIB (perkiraan, cek aplikasi operator)`;
+      }
+    }
+
+    return {
+      operating: true,
+      headwayMinutes: hw,
+      isAssumed,
+      lastServiceWarning,
+      assumedWarning: isAssumed
+        ? 'Jam operasional berupa jam perkiraan — cek aplikasi operator'
+        : null,
+      nextServiceMinute: null,
+    };
+  }
+
+  // No window matches clockMin:
+  // If route schedule is assumed (is_assumed=TRUE), DO NOT block routing (Requirement 2a)
+  if (hasAnyAssumed) {
+    return {
+      operating: true,
+      headwayMinutes: safeFallbackHw,
+      isAssumed: true,
+      lastServiceWarning: null,
+      assumedWarning: 'Jam operasional berupa jam perkiraan — cek aplikasi operator',
+      nextServiceMinute: null,
+    };
+  }
+
+  // Optional KRL tolerance: allow boarding within <= toleranceMinutes outside an official window
+  // (e.g. per-line KRL hours differ by station), marking the leg as "jam perkiraan" instead of blocking.
+  const safeTolerance = Number(toleranceMinutes) > 0 ? Number(toleranceMinutes) : 0;
+  if (safeTolerance > 0) {
+    const nextDayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset + 1);
+    const nextDayWindows = windows.filter((w) => windowMatchesDayType(w, nextDayType));
+    const prevDayWindows = windows.filter((w) => windowMatchesDayType(w, prevDayType));
+
+    let nearestToleranceWin = null;
+    let nearestGap = Infinity;
+
+    const considerWindow = (w, start, end) => {
+      let gap = Infinity;
+      if (clockMin < start) gap = start - clockMin;
+      else if (clockMin >= end) gap = clockMin - end;
+      if (gap <= safeTolerance && gap < nearestGap) {
+        nearestGap = gap;
+        nearestToleranceWin = w;
+      }
+    };
+
+    for (const w of todayWindows) {
+      considerWindow(w, Number(w.start_minute), Number(w.end_minute));
+    }
+    for (const w of prevDayWindows) {
+      // Previous day's window ending near midnight (e.g. 23:55 -> end - 1440 = -5; at 00:10 gap = 15)
+      considerWindow(w, Number(w.start_minute) - 1440, Number(w.end_minute) - 1440);
+    }
+    for (const w of nextDayWindows) {
+      // Next day's window starting just after midnight (e.g. 00:10 -> start + 1440 = 1450)
+      considerWindow(w, Number(w.start_minute) + 1440, Number(w.end_minute) + 1440);
+    }
+
+    if (nearestToleranceWin) {
+      return {
+        operating: true,
+        headwayMinutes: Number(nearestToleranceWin.headway_minutes) || safeFallbackHw,
+        isAssumed: true,
+        lastServiceWarning: null,
+        assumedWarning: 'Jam operasional berupa jam perkiraan — cek aplikasi operator',
+        nextServiceMinute: null,
+      };
+    }
+  }
+
+  // Official verified schedule and currently outside operating hours -> compute next start_minute
+  let nextStart = null;
+  const upcomingToday = todayWindows
+    .map((w) => Number(w.start_minute))
+    .filter((s) => s > clockMin)
+    .sort((a, b) => a - b);
+
+  if (upcomingToday.length > 0) {
+    nextStart = upcomingToday[0];
+  } else {
+    // Check next 7 days (handles weekday-only or weekend-only routes cleanly)
+    for (let d = 1; d <= 7; d++) {
+      const futureType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset + d);
+      const futureStarts = windows
+        .filter((w) => windowMatchesDayType(w, futureType))
+        .map((w) => Number(w.start_minute))
+        .sort((a, b) => a - b);
+      if (futureStarts.length > 0) {
+        nextStart = futureStarts[0] + d * 1440;
+        break;
+      }
+    }
+  }
+
+  return {
+    operating: false,
+    headwayMinutes: safeFallbackHw,
+    isAssumed: false,
+    lastServiceWarning: null,
+    assumedWarning: null,
+    nextServiceMinute: nextStart,
+  };
+}

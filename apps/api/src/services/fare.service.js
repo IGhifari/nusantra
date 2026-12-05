@@ -1,14 +1,13 @@
+import { getWibParts } from '../utils/wibTime.js';
+
 export function getCurrentWibHour(now = new Date()) {
-  const utcHours = now.getUTCHours();
-  return (utcHours + 7) % 24;
+  return getWibParts(now).hour;
 }
 
 export function isLrtJabodebekPeakWib(now = new Date()) {
-  const wibDate = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  const wibDay = wibDate.getUTCDay(); // 0=Sun, 1..5=Mon..Fri, 6=Sat
-  if (wibDay === 0 || wibDay === 6) return false;
-  const wibHour = wibDate.getUTCHours();
-  return (wibHour >= 6 && wibHour < 9) || (wibHour >= 16 && wibHour < 20);
+  const { dayType, hour } = getWibParts(now);
+  if (dayType === 'weekend') return false;
+  return (hour >= 6 && hour < 9) || (hour >= 16 && hour < 20);
 }
 
 // Official Pergub DKI Jakarta No. 34/2019 station-to-station matrix for MRT Jakarta Fase 1 (in thousands IDR)
@@ -134,8 +133,9 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
 export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
   const now = options.now instanceof Date ? options.now : new Date();
   const warn = options.warn ?? console.warn;
-  const today = now.toISOString().slice(0, 10);
-  const wibHour = getCurrentWibHour(now);
+  const wib = getWibParts(now);
+  const today = wib.isoDate;
+  const wibHour = wib.hour;
 
   const activeForMode = (fareRules || []).filter((f) => f && f.is_active && f.mode === mode);
   if (activeForMode.length === 0) {

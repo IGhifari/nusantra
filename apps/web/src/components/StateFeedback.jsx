@@ -2,7 +2,7 @@
 
 export function SkeletonCardList({ count = 4 }) {
   return (
-    <div aria-busy="true" aria-label="Sedang memuat data" className="space-y-2.5">
+    <div role="status" aria-busy="true" aria-label="Sedang memuat data" className="space-y-2.5">
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
@@ -21,7 +21,7 @@ export function SkeletonCardList({ count = 4 }) {
 
 export function SkeletonStopDetail() {
   return (
-    <div aria-busy="true" aria-label="Sedang memuat detail stasiun" className="space-y-4">
+    <div role="status" aria-busy="true" aria-label="Sedang memuat detail stasiun" className="space-y-4">
       {[1, 2, 3].map((n) => (
         <div
           key={n}

@@ -8,6 +8,7 @@ dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 const DEFAULT_INSECURE_ADMIN_KEY = 'change-me-admin-secret';
 const MIN_ADMIN_KEY_LENGTH = 24;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
+const NON_NEGATIVE_INT_RE = /^\d+$/;
 
 export const DEFAULT_RATE_LIMITS = Object.freeze({
   globalPerMin: 300,
@@ -32,6 +33,10 @@ export const DEFAULT_MODERATION = Object.freeze({
   reportCancelWindowSec: 30,
 });
 
+export const DEFAULT_SERVICE_HOURS = Object.freeze({
+  krlToleranceMin: 30,
+});
+
 export function parseTrustProxy(raw) {
   if (raw === undefined || raw === null) return false;
   const trimmed = String(raw).trim();
@@ -49,6 +54,23 @@ export function parsePositiveIntEnv(raw, defaultValue, varName, { warn, shouldWa
   if (POSITIVE_INT_RE.test(trimmed)) {
     const parsed = Number(trimmed);
     if (Number.isSafeInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  if (shouldWarn && typeof warn === 'function') {
+    warn(`[config/env] Warning: Invalid ${varName} value "${trimmed}". Falling back to default (${defaultValue}).`);
+  }
+  return defaultValue;
+}
+
+export function parseNonNegativeIntEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return defaultValue;
+  }
+  const trimmed = String(raw).trim();
+  if (NON_NEGATIVE_INT_RE.test(trimmed)) {
+    const parsed = Number(trimmed);
+    if (Number.isSafeInteger(parsed) && parsed >= 0) {
       return parsed;
     }
   }
@@ -190,6 +212,15 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
+  const serviceHours = Object.freeze({
+    krlToleranceMin: parseNonNegativeIntEnv(
+      source.KRL_SERVICE_TOLERANCE_MIN,
+      DEFAULT_SERVICE_HOURS.krlToleranceMin,
+      'KRL_SERVICE_TOLERANCE_MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
+
   return Object.freeze({
     nodeEnv,
     port,
@@ -200,6 +231,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     rateLimits,
     cleanup,
     moderation,
+    serviceHours,
   });
 }
 

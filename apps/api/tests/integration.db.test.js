@@ -1,7 +1,16 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+// Deterministic weekday daytime WIB timestamp so existing daytime route assertions never depend on wall-clock time
+const DAYTIME_DEPART = '2026-12-07T08:00:00%2B07:00';
 
 describe('Part 5: testDbGuard safety check', () => {
   it('rejects non-test database names and accepts names containing "test"', () => {
@@ -285,7 +294,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
 
   it('plans a KRL-only route and an intermodal KRL+TransJakarta route using seeded data', async () => {
     // 1. KRL-only: Bogor -> Manggarai
-    const krlRes = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${manggaraiStopId}`);
+    const krlRes = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${manggaraiStopId}&depart_at=${DAYTIME_DEPART}`);
     expect(krlRes.status).toBe(200);
     expect(krlRes.body.routes.length).toBeGreaterThanOrEqual(1);
     const krlRoute = krlRes.body.routes[0];
@@ -294,7 +303,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(krlRoute.fare_estimated).toBe(false);
 
     // 2. Intermodal: Bogor -> Bundaran HI (with MRT & LRT in scope, fastest uses KRL+MRT and TJ alternative remains available)
-    const multiRes = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${bundaranHiStopId}`);
+    const multiRes = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${bundaranHiStopId}&depart_at=${DAYTIME_DEPART}`);
     expect(multiRes.status).toBe(200);
     expect(multiRes.body.routes.length).toBeGreaterThanOrEqual(1);
     const multiRoute = multiRes.body.routes[0];
@@ -356,7 +365,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     const blokMStopId = Number(blokMRes.rows[0].id);
     const botaniStopId = Number(botaniRes.rows[0].id);
 
-    const bogorToBlokM = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${blokMStopId}`);
+    const bogorToBlokM = await request(app).get(`/api/routes/plan?from=${bogorStopId}&to=${blokMStopId}&depart_at=${DAYTIME_DEPART}`);
     expect(bogorToBlokM.status).toBe(200);
     const hasKrlOption = bogorToBlokM.body.routes.some((r) =>
       r.legs.some((l) => l.type === 'ride' && l.mode === 'krl')
@@ -368,7 +377,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(hasP11Option).toBe(true);
 
     // Direct Botani Square -> Blok M uses P11 with 0 transfers
-    const directP11 = await request(app).get(`/api/routes/plan?from=${botaniStopId}&to=${blokMStopId}`);
+    const directP11 = await request(app).get(`/api/routes/plan?from=${botaniStopId}&to=${blokMStopId}&depart_at=${DAYTIME_DEPART}`);
     expect(directP11.status).toBe(200);
     expect(directP11.body.routes[0].legs).toHaveLength(1);
     expect(directP11.body.routes[0].legs[0].route_code).toBe('P11');
@@ -466,7 +475,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 2. Bekasi -> Manggarai: direct 1-leg KRL C (#0084D6), Rp3.000, fare_estimated=true
-    const bksMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('C21')}&to=${stopMap.get('B09')}`);
+    const bksMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('C21')}&to=${stopMap.get('B09')}&depart_at=${DAYTIME_DEPART}`);
     expect(bksMgr.status).toBe(200);
     const bksMgrBest = bksMgr.body.routes[0];
     expect(bksMgrBest.legs).toHaveLength(1);
@@ -477,7 +486,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(bksMgrBest.fare_estimated).toBe(true);
 
     // 3. Cikarang -> Tanah Abang: direct 1-leg KRL C via Manggarai, Rp5.000, fare_estimated=true
-    const ckrThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('C26')}&to=${stopMap.get('C10')}`);
+    const ckrThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('C26')}&to=${stopMap.get('C10')}&depart_at=${DAYTIME_DEPART}`);
     expect(ckrThb.status).toBe(200);
     const ckrThbBest = ckrThb.body.routes[0];
     expect(ckrThbBest.legs).toHaveLength(1);
@@ -487,7 +496,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(ckrThbBest.fare_estimated).toBe(true);
 
     // 4. Bogor -> Bekasi: 2-leg KRL (Bogor B -> Manggarai -> Cikarang C), transfer_count=1, integrated fare Rp7.000 (no double Rp3.000)
-    const bgrBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('C21')}`);
+    const bgrBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('C21')}&depart_at=${DAYTIME_DEPART}`);
     expect(bgrBks.status).toBe(200);
     const bgrBksBest = bgrBks.body.routes[0];
     expect(bgrBksBest.legs).toHaveLength(2);
@@ -507,7 +516,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       { from: 'B26', to: 'B11', min: 47, fare: 5000, km: 40.5 },
     ];
     for (const b of baselines) {
-      const res = await request(app).get(`/api/routes/plan?from=${stopMap.get(b.from)}&to=${stopMap.get(b.to)}`);
+      const res = await request(app).get(`/api/routes/plan?from=${stopMap.get(b.from)}&to=${stopMap.get(b.to)}&depart_at=${DAYTIME_DEPART}`);
       expect(res.status).toBe(200);
       const best = res.body.routes[0];
       expect(best.legs).toHaveLength(1);
@@ -583,7 +592,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 2. Serpong -> Tanah Abang: direct 1-leg KRL R (#15803D), Rp3.000, fare_estimated=true
-    const srpThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('C10')}`);
+    const srpThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('C10')}&depart_at=${DAYTIME_DEPART}`);
     expect(srpThb.status).toBe(200);
     const srpThbBest = srpThb.body.routes[0];
     expect(srpThbBest.legs).toHaveLength(1);
@@ -594,7 +603,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(srpThbBest.fare_estimated).toBe(true);
 
     // 3. Rangkasbitung -> Tanah Abang: direct 1-leg KRL R, Rp8.000, fare_estimated=true
-    const rkThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R22')}&to=${stopMap.get('C10')}`);
+    const rkThb = await request(app).get(`/api/routes/plan?from=${stopMap.get('R22')}&to=${stopMap.get('C10')}&depart_at=${DAYTIME_DEPART}`);
     expect(rkThb.status).toBe(200);
     const rkThbBest = rkThb.body.routes[0];
     expect(rkThbBest.legs).toHaveLength(1);
@@ -604,7 +613,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(rkThbBest.fare_estimated).toBe(true);
 
     // 4. Serpong -> Manggarai: 2-leg KRL (R -> Tanah Abang -> C -> Manggarai), transfer_count=1, integrated Rp4.000
-    const srpMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B09')}`);
+    const srpMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B09')}&depart_at=${DAYTIME_DEPART}`);
     expect(srpMgr.status).toBe(200);
     const srpMgrBest = srpMgr.body.routes[0];
     expect(srpMgrBest.legs).toHaveLength(2);
@@ -617,7 +626,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(srpMgrBest.fare_estimated).toBe(true);
 
     // 5. Serpong -> Bogor: 3-leg KRL (R -> C -> B), transfer_count=2, integrated Rp8.000
-    const srpBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B26')}`);
+    const srpBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('R08')}&to=${stopMap.get('B26')}&depart_at=${DAYTIME_DEPART}`);
     expect(srpBgr.status).toBe(200);
     const srpBgrBest = srpBgr.body.routes[0];
     expect(srpBgrBest.legs.map((l) => l.route_code)).toEqual(['R', 'C', 'B']);
@@ -684,7 +693,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 2. Tangerang -> Duri: direct 1-leg KRL T (#964B00), Rp3.000, fare_estimated=true
-    const tngDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('C09')}`);
+    const tngDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('C09')}&depart_at=${DAYTIME_DEPART}`);
     expect(tngDu.status).toBe(200);
     const tngDuBest = tngDu.body.routes[0];
     expect(tngDuBest.legs).toHaveLength(1);
@@ -695,7 +704,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(tngDuBest.fare_estimated).toBe(true);
 
     // 3. Tangerang -> Manggarai: 2-leg KRL (T -> Duri -> C -> Manggarai), transfer_count=1, integrated Rp4.000
-    const tngMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('B09')}`);
+    const tngMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('B09')}&depart_at=${DAYTIME_DEPART}`);
     expect(tngMgr.status).toBe(200);
     const tngMgrBest = tngMgr.body.routes[0];
     expect(tngMgrBest.legs).toHaveLength(2);
@@ -708,7 +717,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(tngMgrBest.fare_estimated).toBe(true);
 
     // 4. Tangerang -> Serpong: 3-leg KRL (T -> C -> R via Duri & Tanah Abang), transfer_count=2, integrated Rp6.000
-    const tngSrp = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('R08')}`);
+    const tngSrp = await request(app).get(`/api/routes/plan?from=${stopMap.get('T11')}&to=${stopMap.get('R08')}&depart_at=${DAYTIME_DEPART}`);
     expect(tngSrp.status).toBe(200);
     const tngSrpBest = tngSrp.body.routes[0];
     expect(tngSrpBest.legs.map((l) => l.route_code)).toEqual(['T', 'C', 'R']);
@@ -779,7 +788,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 2. Nambo -> Jakarta Kota: direct 1-leg KRL B (#D62828), Rp6.000, fare_estimated=true
-    const nmoJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B01')}`);
+    const nmoJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B01')}&depart_at=${DAYTIME_DEPART}`);
     expect(nmoJak.status).toBe(200);
     const nmoJakBest = nmoJak.body.routes[0];
     expect(nmoJakBest.legs).toHaveLength(1);
@@ -790,7 +799,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(nmoJakBest.fare_estimated).toBe(true);
 
     // 3. Cibinong -> Manggarai: direct 1-leg KRL B, Rp4.000, fare_estimated=true
-    const cbnMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B24N')}&to=${stopMap.get('B09')}`);
+    const cbnMgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B24N')}&to=${stopMap.get('B09')}&depart_at=${DAYTIME_DEPART}`);
     expect(cbnMgr.status).toBe(200);
     const cbnMgrBest = cbnMgr.body.routes[0];
     expect(cbnMgrBest.legs).toHaveLength(1);
@@ -800,7 +809,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(cbnMgrBest.fare_estimated).toBe(true);
 
     // 4. Nambo -> Bogor: 2-leg KRL via Citayam, transfer_count=1, integrated Rp4.000
-    const nmoBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B26')}`);
+    const nmoBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('B26')}&depart_at=${DAYTIME_DEPART}`);
     expect(nmoBgr.status).toBe(200);
     const nmoBgrBest = nmoBgr.body.routes[0];
     expect(nmoBgrBest.legs).toHaveLength(2);
@@ -811,7 +820,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(nmoBgrBest.fare_estimated).toBe(true);
 
     // 5. Nambo -> Bekasi: 2-leg KRL (B Nambo -> Manggarai -> C Bekasi), transfer_count=1, integrated Rp7.000
-    const nmoBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('C21')}`);
+    const nmoBks = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26N')}&to=${stopMap.get('C21')}&depart_at=${DAYTIME_DEPART}`);
     expect(nmoBks.status).toBe(200);
     const nmoBksBest = nmoBks.body.routes[0];
     expect(nmoBksBest.legs.map((l) => l.route_code)).toEqual(['B', 'C']);
@@ -871,7 +880,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 2. Jakarta Kota -> Tanjung Priok: direct 1-leg Pink Line TP, Rp3.000
-    const jakTpk = await request(app).get(`/api/routes/plan?from=${stopMap.get('B01')}&to=${stopMap.get('TP05')}`);
+    const jakTpk = await request(app).get(`/api/routes/plan?from=${stopMap.get('B01')}&to=${stopMap.get('TP05')}&depart_at=${DAYTIME_DEPART}`);
     expect(jakTpk.status).toBe(200);
     const jakTpkBest = jakTpk.body.routes[0];
     expect(jakTpkBest.legs).toHaveLength(1);
@@ -881,14 +890,14 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(jakTpkBest.fare_estimated).toBe(true);
 
     // 3. JIS (TP04) -> Jakarta Kota: direct 1-leg westbound Pink Line TP, Rp3.000
-    const jisJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('TP04')}&to=${stopMap.get('B01')}`);
+    const jisJak = await request(app).get(`/api/routes/plan?from=${stopMap.get('TP04')}&to=${stopMap.get('B01')}&depart_at=${DAYTIME_DEPART}`);
     expect(jisJak.status).toBe(200);
     expect(jisJak.body.routes[0].legs).toHaveLength(1);
     expect(jisJak.body.routes[0].legs[0].route_code).toBe('TP');
     expect(jisJak.body.routes[0].total_est_fare_idr).toBe(3000);
 
     // 4. Manggarai -> Bandara SHIA: direct 1-leg KA Bandara (A), 63 min, Rp70.000, fare_estimated=true
-    const mgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('A05')}`);
+    const mgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('A05')}&depart_at=${DAYTIME_DEPART}`);
     expect(mgrAir.status).toBe(200);
     const mgrAirBest = mgrAir.body.routes[0];
     expect(mgrAirBest.legs).toHaveLength(1);
@@ -899,13 +908,13 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(mgrAirBest.fare_estimated).toBe(true);
 
     // 5. Batu Ceper -> Bandara SHIA: partial airport fare Rp35.000
-    const bprAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('T09')}&to=${stopMap.get('A05')}`);
+    const bprAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('T09')}&to=${stopMap.get('A05')}&depart_at=${DAYTIME_DEPART}`);
     expect(bprAir.status).toBe(200);
     expect(bprAir.body.routes[0].legs).toHaveLength(1);
     expect(bprAir.body.routes[0].total_est_fare_idr).toBe(35000);
 
     // 6. Bogor -> Bandara SHIA: KRL B (Rp5.000) + KA Bandara A (Rp70.000) = Rp75.000 (separate non-integrated fare)
-    const bgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('A05')}`);
+    const bgrAir = await request(app).get(`/api/routes/plan?from=${stopMap.get('B26')}&to=${stopMap.get('A05')}&depart_at=${DAYTIME_DEPART}`);
     expect(bgrAir.status).toBe(200);
     const bgrAirBest = bgrAir.body.routes[0];
     expect(bgrAirBest.legs.map((l) => l.route_code)).toEqual(['B', 'A']);
@@ -913,7 +922,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(bgrAirBest.total_est_fare_idr).toBe(75000);
 
     // 7. Non-regression: Manggarai -> Duri still prefers Cikarang Line C (Rp3.000), not KA Bandara
-    const mgrDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('C09')}`);
+    const mgrDu = await request(app).get(`/api/routes/plan?from=${stopMap.get('B09')}&to=${stopMap.get('C09')}&depart_at=${DAYTIME_DEPART}`);
     expect(mgrDu.status).toBe(200);
     expect(mgrDu.body.routes[0].legs[0].route_code).toBe('C');
     expect(mgrDu.body.routes[0].total_est_fare_idr).toBe(3000);
@@ -980,7 +989,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
     // 3. MRT Lebak Bulus -> Bundaran HI: direct 1-leg MRT (#0D9488), exact Pergub fare Rp14.000, fare_estimated=false
-    const mrtRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('M01')}&to=${stopMap.get('M13')}`);
+    const mrtRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('M01')}&to=${stopMap.get('M13')}&depart_at=${DAYTIME_DEPART}`);
     expect(mrtRes.status).toBe(200);
     const mrtBest = mrtRes.body.routes[0];
     expect(mrtBest.legs).toHaveLength(1);
@@ -990,7 +999,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(mrtBest.fare_estimated).toBe(false);
 
     // 4. LRT Jakarta Pegangsaan Dua -> Manggarai: direct 1-leg LJ, flat Rp5.000
-    const ljRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('LJ11')}`);
+    const ljRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('LJ11')}&depart_at=${DAYTIME_DEPART}`);
     expect(ljRes.status).toBe(200);
     const ljBest = ljRes.body.routes[0];
     expect(ljBest.legs).toHaveLength(1);
@@ -999,7 +1008,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(ljBest.total_est_fare_idr).toBe(5000);
 
     // 5. LRT Jabodebek Harjamukti -> Jatimulya: 2-leg CB + BK via Cawang, integrated fare (Rp10.000 off-peak / Rp20.000 peak)
-    const jbRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('CB12')}&to=${stopMap.get('BK14')}`);
+    const jbRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('CB12')}&to=${stopMap.get('BK14')}&depart_at=${DAYTIME_DEPART}`);
     expect(jbRes.status).toBe(200);
     const jbBest = jbRes.body.routes[0];
     expect(jbBest.legs.map((l) => l.route_code)).toEqual(['CB', 'BK']);
@@ -1008,7 +1017,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(jbBest.fare_estimated).toBe(true);
 
     // 6. Intermodal LRT Jakarta Pegangsaan Dua -> KRL Bogor: uses LJ + Manggarai transfer + KRL B
-    const ljToBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('B26')}`);
+    const ljToBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('B26')}&depart_at=${DAYTIME_DEPART}`);
     expect(ljToBgr.status).toBe(200);
     const ljToBgrModes = ljToBgr.body.routes[0].legs.filter((l) => l.type === 'ride').map((l) => l.route_code);
     expect(ljToBgrModes).toContain('LJ');
@@ -1176,5 +1185,202 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     const pairs = logs.rows.map((r) => `${r.action}:${r.actor}`);
     expect(pairs).toContain('auto_flag:system');
     expect(pairs).toContain('clear_review:admin');
+  });
+
+  it('enforces WIB service hours (peak, midnight AMARI, pre-service, weekend, last-service warning, non-blocking assumed hours)', async () => {
+    const codeStops = await pool.query(
+      "SELECT code, id FROM stops WHERE code IN ('B26', 'B09', 'M01', 'M13', 'LJ01', 'LJ11', 'CB12', 'BK14', 'C21', 'C26') AND is_active = TRUE"
+    );
+    const byCode = new Map(codeStops.rows.map((r) => [r.code, Number(r.id)]));
+    const tjStops = await pool.query(
+      "SELECT external_id, id FROM stops WHERE external_id IN ('tj:P00017', 'tj:G00016', 'tj:B08181P') AND is_active = TRUE"
+    );
+    const byExt = new Map(tjStops.rows.map((r) => [r.external_id, Number(r.id)]));
+
+    // 1. Invalid depart_at -> 400
+    const badDepart = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('M01')}&to=${byCode.get('M13')}&depart_at=99:99`
+    );
+    expect(badDepart.status).toBe(400);
+
+    // 2. MRT weekday peak (Mon 07:30 WIB) vs Saturday (Sat 08:00 WIB): wait 2.5 mnt vs 5 mnt
+    const mrtPeak = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('M01')}&to=${byCode.get('M13')}&modes=mrt&depart_at=2026-12-07T07:30:00%2B07:00`
+    );
+    expect(mrtPeak.status).toBe(200);
+    expect(mrtPeak.body.day_type).toBe('weekday');
+    expect(mrtPeak.body.routes[0].legs[0].est_wait_minutes).toBe(2.5);
+
+    const mrtWeekend = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('M01')}&to=${byCode.get('M13')}&modes=mrt&depart_at=2026-12-05T08:00:00%2B07:00`
+    );
+    expect(mrtWeekend.status).toBe(200);
+    expect(mrtWeekend.body.day_type).toBe('weekend');
+    expect(mrtWeekend.body.routes[0].legs[0].est_wait_minutes).toBe(5);
+
+    // 3. LRT Jabodebek peak weekday (<=20k) vs weekend off-peak (<=10k)
+    const lrtPeak = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('CB12')}&to=${byCode.get('BK14')}&modes=lrt&depart_at=2026-12-07T07:30:00%2B07:00`
+    );
+    expect(lrtPeak.status).toBe(200);
+    expect(lrtPeak.body.routes[0].total_est_fare_idr).toBe(20000);
+
+    const lrtWeekend = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('CB12')}&to=${byCode.get('BK14')}&modes=lrt&depart_at=2026-12-05T08:00:00%2B07:00`
+    );
+    expect(lrtWeekend.status).toBe(200);
+    expect(lrtWeekend.body.routes[0].total_est_fare_idr).toBe(10000);
+
+    // 4. Midnight (01:30 WIB): MRT closed with next_service_at 05:00; Bogor -> Bundaran HI closed with next_service_at;
+    //    TransJakarta Koridor 1 (Blok M -> Kota) STILL operates via AMARI (headway 30m -> wait 15m)
+    const mrtMidnight = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('M01')}&to=${byCode.get('M13')}&modes=mrt&depart_at=2026-12-07T01:30:00%2B07:00`
+    );
+    expect(mrtMidnight.status).toBe(200);
+    expect(mrtMidnight.body.routes).toEqual([]);
+    expect(mrtMidnight.body.next_service_at).toBe('05:00');
+    expect(mrtMidnight.body.service_notice).toContain('05:00 WIB');
+
+    // Pre-service KRL Bogor (window 04:00, KRL tolerance 30m):
+    // 03:20 (> 30m before 04:00) -> blocked with next_service_at 04:00;
+    // 03:45 (within 30m tolerance) -> allowed with "jam perkiraan" warning
+    const bogorPreService = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('B26')}&to=${byCode.get('B09')}&depart_at=2026-12-07T03:20:00%2B07:00`
+    );
+    expect(bogorPreService.status).toBe(200);
+    expect(bogorPreService.body.routes).toEqual([]);
+    expect(bogorPreService.body.next_service_at).toBe('04:00');
+
+    const bogorInTolerance = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('B26')}&to=${byCode.get('B09')}&depart_at=2026-12-07T03:45:00%2B07:00`
+    );
+    expect(bogorInTolerance.status).toBe(200);
+    expect(bogorInTolerance.body.routes.length).toBeGreaterThanOrEqual(1);
+    expect(bogorInTolerance.body.routes[0].has_assumed_hours).toBe(true);
+    expect(bogorInTolerance.body.routes[0].warnings.join(' ').toLowerCase()).toContain('jam perkiraan');
+
+    const tjAmari = await request(app).get(
+      `/api/routes/plan?from=${byExt.get('tj:P00017')}&to=${byExt.get('tj:G00016')}&modes=transjakarta&depart_at=2026-12-07T01:30:00%2B07:00`
+    );
+    expect(tjAmari.status).toBe(200);
+    expect(tjAmari.body.routes.length).toBeGreaterThanOrEqual(1);
+    expect(tjAmari.body.routes[0].legs[0].est_wait_minutes).toBeGreaterThanOrEqual(10);
+
+    // 5. Last-service warning (<= 45 min before closing): LRT Jakarta at 21:35 WIB & TJ P11 at 21:35 WIB
+    const ljLate = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('LJ01')}&to=${byCode.get('LJ11')}&modes=lrt&depart_at=2026-12-07T21:35:00%2B07:00`
+    );
+    expect(ljLate.status).toBe(200);
+    expect(ljLate.body.routes.length).toBeGreaterThanOrEqual(1);
+    expect(ljLate.body.routes[0].warnings.join(' ')).toContain('22:00 WIB');
+    expect(ljLate.body.routes[0].warnings.join(' ')).toContain('perkiraan, cek aplikasi operator');
+
+    const p11Late = await request(app).get(
+      `/api/routes/plan?from=${byExt.get('tj:B08181P')}&to=${byExt.get('tj:P00017')}&modes=transjakarta&depart_at=2026-12-07T21:35:00%2B07:00`
+    );
+    expect(p11Late.status).toBe(200);
+    expect(p11Late.body.routes.length).toBeGreaterThanOrEqual(1);
+    expect(p11Late.body.routes[0].warnings.join(' ')).toContain('22:00 WIB');
+
+    // 6. Assumed-hours route (KRL Cikarang is_assumed=true): NEVER blocked even at 01:30 WIB, warns "jam perkiraan"
+    const ckrAssumed = await request(app).get(
+      `/api/routes/plan?from=${byCode.get('C26')}&to=${byCode.get('C21')}&modes=krl&depart_at=2026-12-07T01:30:00%2B07:00`
+    );
+    expect(ckrAssumed.status).toBe(200);
+    expect(ckrAssumed.body.routes.length).toBeGreaterThanOrEqual(1);
+    expect(ckrAssumed.body.routes[0].has_assumed_hours).toBe(true);
+    expect(ckrAssumed.body.routes[0].warnings.join(' ').toLowerCase()).toContain('jam perkiraan');
+  });
+
+  it('serves /api/meta/sources with live DB counts and keeps data_sources synced with data/*_sources.md (anti-drift)', async () => {
+    const res = await request(app).get('/api/meta/sources');
+    expect(res.status).toBe(200);
+    expect(res.body.sources.length).toBeGreaterThanOrEqual(10);
+    expect(res.body.coverage.total_routes).toBeGreaterThanOrEqual(44);
+    expect(res.body.coverage.total_stops).toBeGreaterThanOrEqual(653);
+    expect(res.body.coverage.total_transfers).toBeGreaterThan(0);
+    expect(res.body.service_hours.routes_with_windows).toBeGreaterThanOrEqual(44);
+    expect(res.body.last_verified_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    // All 4 transit modes must be represented in data_sources
+    const modesInMeta = new Set(res.body.sources.map((s) => s.mode));
+    for (const m of ['krl', 'transjakarta', 'mrt', 'lrt']) {
+      expect(modesInMeta.has(m)).toBe(true);
+    }
+
+    // Anti-drift 1: every data/*_sources.md file on disk must be referenced in data_sources.doc_path
+    const dataDir = path.join(REPO_ROOT, 'data');
+    const sourceDocsOnDisk = fs
+      .readdirSync(dataDir)
+      .filter((f) => f.endsWith('_sources.md'))
+      .map((f) => `data/${f}`);
+    const docPathsInDb = new Set(res.body.sources.map((s) => s.doc_path).filter(Boolean));
+    for (const docRel of sourceDocsOnDisk) {
+      expect(docPathsInDb.has(docRel)).toBe(true);
+    }
+
+    // Anti-drift 2: every doc_path stored in DB must exist on disk
+    for (const docRel of docPathsInDb) {
+      const fullPath = path.join(REPO_ROOT, docRel);
+      expect(fs.existsSync(fullPath)).toBe(true);
+    }
+
+    // Rule check: service-hours-all contains assumed KRL windows -> status must NOT be 'verified'
+    const svcRow = res.body.sources.find((s) => s.code === 'service-hours-all');
+    expect(svcRow).toBeTruthy();
+    expect(svcRow.status).not.toBe('verified');
+  });
+
+  it('validates 10 representative real-DB origin-destination routing pairs for non-zero paid fares, transfers, and determinism', async () => {
+    const stopsRes = await pool.query(
+      "SELECT id, code, external_id FROM stops WHERE is_active = TRUE"
+    );
+    const byCode = new Map();
+    const byExt = new Map();
+    for (const r of stopsRes.rows) {
+      if (r.code) byCode.set(r.code, Number(r.id));
+      byExt.set(r.external_id, Number(r.id));
+    }
+
+    const pairs = [
+      { label: 'KRL Bogor -> Manggarai', from: byCode.get('B26'), to: byCode.get('B09'), minFare: 4000, maxFare: 6000, maxTransfers: 1 },
+      { label: 'MRT Lebak Bulus -> Bundaran HI', from: byCode.get('M01'), to: byCode.get('M13'), minFare: 14000, maxFare: 14000, maxTransfers: 0 },
+      { label: 'LRT Jakarta Pegangsaan Dua -> Manggarai', from: byCode.get('LJ01'), to: byCode.get('LJ11'), minFare: 5000, maxFare: 5000, maxTransfers: 0 },
+      { label: 'Cross-line KRL Bogor -> Bekasi', from: byCode.get('B26'), to: byCode.get('C21'), minFare: 6000, maxFare: 9000, maxTransfers: 2 },
+      { label: 'Cross-line KRL Serpong -> Tangerang', from: byCode.get('R08'), to: byCode.get('T11'), minFare: 3000, maxFare: 7000, maxTransfers: 3 },
+      { label: 'Multimodal Bogor -> Bundaran HI', from: byCode.get('B26'), to: byCode.get('M13'), minFare: 7000, maxFare: 15000, maxTransfers: 3 },
+      { label: 'TransJabodetabek P11 Botani Square -> Blok M', from: byExt.get('tj:B08181P'), to: byExt.get('tj:P00017'), minFare: 2000, maxFare: 3500, maxTransfers: 1 },
+      { label: 'LRT Jabodebek Harjamukti -> Jatimulya', from: byCode.get('CB12'), to: byCode.get('BK14'), minFare: 10000, maxFare: 20000, maxTransfers: 2 },
+      { label: 'Multimodal LRT Jakarta -> KRL Bogor', from: byCode.get('LJ01'), to: byCode.get('B26'), minFare: 9000, maxFare: 12000, maxTransfers: 3 },
+      { label: 'KRL Bogor -> KA Bandara SHIA', from: byCode.get('B26'), to: byCode.get('A05'), minFare: 70000, maxFare: 80000, maxTransfers: 2 },
+    ];
+
+    for (const p of pairs) {
+      expect(p.from, `Missing origin for ${p.label}`).toBeTruthy();
+      expect(p.to, `Missing destination for ${p.label}`).toBeTruthy();
+
+      const res1 = await request(app).get(
+        `/api/routes/plan?from=${p.from}&to=${p.to}&depart_at=${DAYTIME_DEPART}`
+      );
+      expect(res1.status, `${p.label} status`).toBe(200);
+      expect(res1.body.routes.length, `${p.label} routes`).toBeGreaterThanOrEqual(1);
+
+      const best = res1.body.routes[0];
+      expect(best.total_est_fare_idr, `${p.label} non-zero paid fare`).toBeGreaterThan(0);
+      expect(best.total_est_fare_idr, `${p.label} min fare`).toBeGreaterThanOrEqual(p.minFare);
+      expect(best.total_est_fare_idr, `${p.label} max fare`).toBeLessThanOrEqual(p.maxFare);
+      expect(best.transfer_count, `${p.label} transfers`).toBeLessThanOrEqual(p.maxTransfers);
+
+      // Determinism check: identical call produces identical best route summary
+      const res2 = await request(app).get(
+        `/api/routes/plan?from=${p.from}&to=${p.to}&depart_at=${DAYTIME_DEPART}`
+      );
+      expect(res2.status).toBe(200);
+      expect(res2.body.routes[0].total_est_fare_idr).toBe(best.total_est_fare_idr);
+      expect(res2.body.routes[0].total_est_minutes).toBe(best.total_est_minutes);
+      expect(res2.body.routes[0].legs.map((l) => l.route_code)).toEqual(
+        best.legs.map((l) => l.route_code)
+      );
+    }
   });
 });

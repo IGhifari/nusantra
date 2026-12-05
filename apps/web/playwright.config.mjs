@@ -17,6 +17,7 @@ const useProdBuild = process.env.E2E_USE_PROD_BUILD === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  outputDir: 'test-results',
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -89,6 +90,7 @@ export default defineConfig({
       timeout: 90_000,
       env: {
         ...process.env,
+        NODE_ENV: useProdBuild ? 'production' : 'development',
         NEXT_PUBLIC_API_URL: API_BASE_URL,
       },
     },

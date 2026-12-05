@@ -58,7 +58,7 @@ export async function listStops({ q, mode, hasReports, limit }) {
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
     WHERE ${where.join(' AND ')}
-    ORDER BY (sl.stop_id IS NOT NULL) DESC, s.mode, s.name
+    ORDER BY (sl.stop_id IS NOT NULL) DESC, s.mode, s.name, s.id
     LIMIT $${params.length}
   `;
   const { rows } = await pool.query(sql, params);

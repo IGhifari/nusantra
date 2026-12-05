@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import healthRouter from './routes/health.js';
+import metaRouter from './routes/meta.js';
 import stopsRouter from './routes/stops.js';
 import { createRoutesRouter } from './routes/routes.js';
 import { createReportsRouter } from './routes/reports.js';
@@ -22,6 +23,7 @@ export function createApp({ broadcastStopReport, broadcastReportRemoved, rateLim
   app.use('/api', limiters.globalLimiter);
 
   app.use('/api/health', healthRouter);
+  app.use('/api/meta', metaRouter);
   app.use('/api/stops', stopsRouter);
   app.use('/api/routes', createRoutesRouter(limiters.routePlanLimiter));
   app.use('/api/reports', createReportsRouter({ broadcastStopReport, broadcastReportRemoved }, limiters));

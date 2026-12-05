@@ -106,16 +106,19 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     await context.setOffline(false);
   });
 
-  test('halaman /tentang memuat cakupan layanan, sumber data, dan disclaimer', async ({
+  test('halaman /tentang memuat cakupan layanan, sumber data otomatis dari API, dan disclaimer', async ({
     page,
   }) => {
     await page.goto('/tentang');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText('44 rute')).toBeVisible();
+    await expect(page.getByText('653 titik')).toBeVisible();
     await expect(page.getByText(/KRL Commuter Line/i).first()).toBeVisible();
     await expect(page.getByText(/TransJakarta/i).first()).toBeVisible();
     await expect(page.getByText(/MRT Jakarta/i).first()).toBeVisible();
     await expect(page.getByText(/LRT Jabodebek/i).first()).toBeVisible();
-    await expect(page.getByText(/GTFS/i).first()).toBeVisible();
+    await expect(page.getByText(/CC BY 4\.0/i).first()).toBeVisible();
+    await expect(page.getByText('data/service_hours_sources.md')).toBeVisible();
   });
 
   test('halaman tidak dikenal menampilkan halaman 404 berbahasa Indonesia yang ramah', async ({
