@@ -121,7 +121,9 @@ transit-companion/
 │   │   ├── 008_add_pink_line_and_basoetta.sql # KRL Tanjung Priok (Pink Line) & KA Bandara Basoetta
 │   │   ├── 009_add_mrt_and_lrt.sql         # Ekspansi mode mrt/lrt, tarif, MRT Jakarta, LRT Jabodebek & Jakarta
 │   │   ├── 010_community_resolve_and_cancel.sql # Konfirmasi "Sudah normal", batal 30 dtk, & aksi reopen admin
-│   │   └── 011_note_review_flag.sql        # Penanda tinjauan otomatis catatan (needs_review) & aksi auto_flag/clear_review
+│   │   ├── 011_note_review_flag.sql        # Penanda tinjauan otomatis catatan (needs_review) & aksi auto_flag/clear_review
+│   │   ├── 012_route_service_hours.sql     # Jam operasional & headway per periode WIB (route_service_windows)
+│   │   └── 013_data_sources.sql            # Metadata sumber data & atribusi otomatis (data_sources)
 │   ├── scripts/
 │   │   ├── load-all.sh                     # Skrip POSIX terpadu: schema -> seeds -> semua migrasi (Docker/CI/test)
 │   │   ├── migrate.mjs                     # Runner seluruh db/migrations/*.sql ke container transit-db
@@ -141,7 +143,8 @@ transit-companion/
 │   ├── brown_line_sources.md               # Sumber & catatan KRL Tangerang Line
 │   ├── nambo_branch_sources.md             # Sumber & catatan KRL Bogor Cabang Nambo
 │   ├── pink_basoetta_sources.md            # Sumber & catatan KRL Pink Line & KA Bandara Basoetta
-│   └── mrt_lrt_sources.md                  # Sumber & catatan MRT Jakarta, LRT Jabodebek, & LRT Jakarta
+│   ├── mrt_lrt_sources.md                  # Sumber & catatan MRT Jakarta, LRT Jabodebek, & LRT Jakarta
+│   └── service_hours_sources.md            # Sumber jam operasional & headway per lini (WIB)
 ├── design-system/
 │   └── transit-companion/                  # MASTER.md, tokens.css, tokens.json (panduan & token desain)
 ├── docs/
@@ -200,6 +203,7 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API
 | `RESOLVE_THRESHOLD` | `2` | Jumlah konfirmasi `"Sudah normal"` dari device unik (non-pelapor) agar laporan ditandai selesai |
 | `RESOLVE_IP_DEDUP_MIN` | `10` | Jendela deduplikasi IP in-memory (menit) untuk konfirmasi `"Sudah normal"` non-pelapor pada laporan yang sama. **Keterbatasan:** pengguna sah di balik jaringan CGNAT/WiFi publik yang berbagi IP sama bisa tertolak dalam jendela ini, dan state dedup hilang saat server restart |
 | `REPORT_CANCEL_WINDOW_SEC` | `30` | Jendela waktu (detik) bagi pembuat laporan untuk membatalkan laporannya sendiri (`DELETE /api/reports/:id/own`) |
+| `KRL_SERVICE_TOLERANCE_MIN` | `30` | Toleransi jam operasional khusus moda KRL (menit) sebelum/sesudah window lini; di dalam toleransi rute tetap lolos dengan peringatan `"jam perkiraan"`, baru diblokir jika lewat `> 30` menit (moda lain tidak memakai toleransi) |
 | `PROFANITY_WORDS` | *(opsional)* | Daftar kata tambahan (dipisah koma) untuk penandaan otomatis `needs_review` pada catatan laporan bebas di luar daftar bawaan |
 | `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test & E2E (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
 
@@ -242,12 +246,15 @@ Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tangga
 | **KRL Tangerang Line (Brown Line)** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/brown_line_sources.md](data/brown_line_sources.md) |
 | **KRL Tanjung Priok (Pink) & KA Bandara Basoetta** | KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/pink_basoetta_sources.md](data/pink_basoetta_sources.md) |
 | **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (Fase 1A + 1B aktif), OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/mrt_lrt_sources.md](data/mrt_lrt_sources.md) |
+| **Jam Operasional & Headway per Periode (WIB)** | GTFS Resmi PT Transportasi Jakarta (20 Nov 2026, CC BY 4.0, per rute), PT MRT Jakarta, PT KAI / KAI Commuter (Gapeka 2026), PT LRT Jakarta | 5 Desember 2026 | [data/service_hours_sources.md](data/service_hours_sources.md) |
 
 **Catatan & keterbatasan data:**
 - **Cakupan TransJakarta bersifat sebagian:** seed `db/seeds/tj_gtfs_seed.sql` hanya memuat **31 rute** dan **519 halte** (bukan seluruh koridor, pengumpan non-BRT, maupun Mikrotrans), ditambah 1 rute `P11` dan 9 halte baru pada migrasi `003` (total 32 rute & 528 halte).
-- **Verifikasi berkala:** tarif, daftar stasiun aktif, dan headway diverifikasi per tanggal yang tertulis di dokumen sumber masing-masing dan perlu dicek ulang secara berkala mengikuti perubahan Gapeka, pembukaan stasiun baru (mis. MRT Fase 2A, LRT Jakarta Matraman & Proklamasi), atau penyesuaian tarif operator.
-- **Disclaimer tarif & waktu tempuh:** seluruh tarif dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/koordinat (pada lintas tanpa tabel jarak resmi), headway rata-rata, dan durasi antar perhentian; bukan jadwal atau penagihan resmi operator.
-- **Atribusi:** data GTFS dasar dari TUMI Data Hub (digunakan untuk proyek portofolio non-komersial, bukan milik sendiri); peta dan koordinat memanfaatkan OpenStreetMap (`© OpenStreetMap contributors`) serta Wikidata (`P625`).
+- **Jam operasional (`route_service_windows`) vs jam tarif (`fares.active_hours`):** tabel `route_service_windows` adalah satu-satunya sumber kebenaran jam operasional layanan untuk routing (`GET /api/routes/plan?depart_at=HH:MM|ISO`, WIB/UTC+7); baris dengan `is_assumed = TRUE` tidak memblokir rute tetapi menampilkan peringatan `"jam perkiraan"`. Sementara itu `fares.active_hours` di `fare.service.js` hanya mengatur periode berlakunya aturan tarif (mis. tarif pagi TransJakarta `05:00–07:00` atau tarif peak LRT Jabodebek).
+- **Metadata otomatis (`/api/meta/sources` & `/tentang`):** halaman `/tentang` memuat jumlah rute/halte/transfer dan daftar atribusi sumber data langsung dari `GET /api/meta/sources` (tabel `data_sources`), dijaga konsistensinya terhadap `data/*_sources.md` oleh integration test CI.
+- **Verifikasi berkala:** tarif, daftar stasiun aktif, jam operasional, dan headway diverifikasi per tanggal yang tertulis di dokumen sumber masing-masing dan perlu dicek ulang secara berkala mengikuti perubahan Gapeka, pembukaan stasiun baru (mis. MRT Fase 2A, LRT Jakarta Matraman & Proklamasi), atau penyesuaian tarif operator.
+- **Disclaimer tarif & waktu tempuh:** seluruh tarif, jam operasional, dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/koordinat (pada lintas tanpa tabel jarak resmi), headway per periode, dan durasi antar perhentian; bukan jadwal atau penagihan resmi operator. Hari libur nasional mengikuti pola akhir pekan.
+- **Atribusi:** data GTFS TransJakarta bersumber dari **PT Transportasi Jakarta** dengan lisensi **Creative Commons Attribution 4.0 International (CC BY 4.0)** (`https://gtfs.transjakarta.co.id/files/file_gtfs.zip`) dan arsip dasar TUMI Data Hub (proyek portofolio non-komersial); peta dan koordinat memanfaatkan OpenStreetMap (`© OpenStreetMap contributors`, ODbL) serta Wikidata (`P625`, CC0).
 
 ## Menambah Lini atau Rute Baru
 

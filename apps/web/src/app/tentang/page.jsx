@@ -1,98 +1,135 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import OfflineBanner from '../../components/OfflineBanner';
 import ThemeToggle from '../../components/ThemeToggle';
+import { ErrorState, SkeletonCardList } from '../../components/StateFeedback';
+import { API_URL } from '../../lib/transitMeta';
 
-const LINE_COVERAGE = [
+const MODE_DESCRIPTIONS = [
   {
-    mode: 'KRL Commuter Line & KA Bandara',
+    key: 'krl',
+    label: 'KRL Commuter Line & KA Bandara',
     badgeClass: 'bg-transit-krl text-white',
-    summary: '8 rute · 85 stasiun',
     details:
-      'KRL Bogor Line (Jakarta Kota – Bogor) + Cabang Nambo, KRL Cikarang Line (via Manggarai & Pasar Senen), KRL Rangkasbitung Line (termasuk Stasiun Jatake), KRL Tangerang Line, KRL Tanjung Priok / Pink Line (termasuk Stasiun JIS satu arah barat), dan KA Bandara Soekarno-Hatta (pola reguler 6 stasiun).',
+      'KRL Bogor Line (Jakarta Kota – Bogor) + Cabang Nambo, KRL Cikarang Line (via Manggarai & Pasar Senen; Stasiun Karet tutup sementara), KRL Rangkasbitung Line (termasuk Stasiun Jatake), KRL Tangerang Line, KRL Tanjung Priok / Pink Line (JIS satu arah barat), dan KA Bandara Soekarno-Hatta (pola reguler 6 stasiun).',
   },
   {
-    mode: 'TransJakarta',
+    key: 'transjakarta',
+    label: 'TransJakarta',
     badgeClass: 'bg-transit-tj text-white',
-    summary: '32 rute · 528 halte',
     details:
-      '31 rute & 519 halte dari seed GTFS (cakupan sebagian, belum mencakup seluruh pengumpan non-BRT atau Mikrotrans) ditambah rute TransJabodetabek P11 (Bogor – Blok M) dengan 9 halte baru.',
+      'Koridor utama BRT 1–14 (termasuk AMARI 24 jam), rute lintas koridor dari seed GTFS (cakupan sebagian, belum mencakup seluruh Non-BRT atau Mikrotrans), ditambah rute TransJabodetabek P11 (Bogor – Blok M).',
   },
   {
-    mode: 'MRT Jakarta',
+    key: 'mrt',
+    label: 'MRT Jakarta',
     badgeClass: 'bg-transit-mrt text-white',
-    summary: '1 rute · 13 stasiun',
     details:
       'Jalur Utara–Selatan Fase 1 (Lebak Bulus Grab – Bundaran HI Bank DKI). Fase 2A belum dimasukkan karena belum beroperasi penuh.',
   },
   {
-    mode: 'LRT Jabodebek & LRT Jakarta',
+    key: 'lrt',
+    label: 'LRT Jabodebek & LRT Jakarta',
     badgeClass: 'bg-transit-lrt text-white',
-    summary: '3 rute · 27 stasiun',
     details:
-      'LRT Jabodebek Cibubur Line (Dukuh Atas – Harjamukti) & Bekasi Line (Dukuh Atas – Jatimulya; berbagi 8 stasiun trunk Dukuh Atas – Cawang, 18 stasiun unik) serta LRT Jakarta Fase 1A + 1B aktif (Pegangsaan Dua – Manggarai, 9 stasiun aktif; Matraman & Proklamasi sementara melintas langsung).',
+      'LRT Jabodebek Cibubur Line & Bekasi Line (berbagi 8 stasiun trunk Dukuh Atas – Cawang) serta LRT Jakarta Fase 1A + 1B aktif (Pegangsaan Dua – Manggarai; Matraman & Proklamasi sementara melintas langsung).',
   },
 ];
 
-const DATA_SOURCES = [
-  {
-    service: 'TransJakarta (seed dasar)',
-    source: 'GTFS TransJakarta via TUMI Data Hub (gtfs-jakarta), cakupan sebagian 31 rute & 519 halte',
-    verified: 'April 2024',
-    doc: 'db/seeds/tj_gtfs_seed.sql',
+const STATUS_BADGES = {
+  verified: {
+    label: 'Terverifikasi',
+    cls: 'bg-status-success-bg text-status-success-fg',
+    icon: 'check',
   },
-  {
-    service: 'TransJabodetabek P11 (Bogor – Blok M)',
-    source: 'GTFS resmi PT Transportasi Jakarta (gtfs.transjakarta.co.id, arsip 20 Nov 2026)',
-    verified: '3 Desember 2026',
-    doc: 'data/p11_sources.md',
+  partial: {
+    label: 'Sebagian / Estimasi',
+    cls: 'bg-status-warning-bg text-status-warning-fg',
+    icon: 'info',
   },
-  {
-    service: 'KRL Bogor Line (utama)',
-    source: 'Wikipedia (KAI Commuter Bogor Line) & koordinat OpenStreetMap Nominatim',
-    verified: 'Lihat dokumen sumber',
-    doc: 'data/stasiun_bogor_line.xlsx',
+  assumed: {
+    label: 'Asumsi',
+    cls: 'bg-accent-lavender text-on-accent-lavender',
+    icon: 'alert',
   },
-  {
-    service: 'KRL Bogor Cabang Nambo',
-    source: 'KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/nambo_branch_sources.md',
-  },
-  {
-    service: 'KRL Cikarang Line (Blue Line)',
-    source: 'KAI Commuter, Wikipedia ID/EN, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/blue_line_sources.md',
-  },
-  {
-    service: 'KRL Rangkasbitung Line (Green Line)',
-    source: 'KAI Commuter (Gapeka 2026 & Stasiun Jatake), Wikipedia ID/EN, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/green_line_sources.md',
-  },
-  {
-    service: 'KRL Tangerang Line (Brown Line)',
-    source: 'KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/brown_line_sources.md',
-  },
-  {
-    service: 'KRL Tanjung Priok (Pink) & KA Bandara',
-    source: 'KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/pink_basoetta_sources.md',
-  },
-  {
-    service: 'MRT Jakarta, LRT Jabodebek, & LRT Jakarta',
-    source: 'PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta, OSM Nominatim & Wikidata P625',
-    verified: '3 Desember 2026',
-    doc: 'data/mrt_lrt_sources.md',
-  },
-];
+};
+
+function formatDateId(isoDate) {
+  if (!isoDate) return '-';
+  const parsed = new Date(`${isoDate}T00:00:00+07:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
+function StatusMiniIcon({ icon }) {
+  if (icon === 'check') {
+    return (
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    );
+  }
+  if (icon === 'alert') {
+    return (
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="16" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12.01" y2="8" />
+    </svg>
+  );
+}
 
 export default function TentangPage() {
+  const [meta, setMeta] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    fetch(`${API_URL}/api/meta/sources`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
+        return json;
+      })
+      .then((json) => {
+        if (active) setMeta(json);
+      })
+      .catch(() => {
+        if (active) {
+          setError('Metadata sumber data langsung belum dapat dimuat dari server API.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadNonce]);
+
+  const coverage = meta?.coverage;
+  const sources = meta?.sources || [];
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="mb-3 overflow-hidden rounded-card">
@@ -112,101 +149,169 @@ export default function TentangPage() {
       <div className="space-y-5">
         {/* Ringkasan Aplikasi */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
-          <div className="inline-flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded-pill bg-accent-lime px-3 py-0.5 text-[11px] font-bold tracking-wide text-on-accent-lime">
               TENTANG APLIKASI
             </span>
+            {meta?.last_verified_at && (
+              <span className="text-[11px] font-medium text-label">
+                Verifikasi data terakhir: {formatDateId(meta.last_verified_at)}
+              </span>
+            )}
           </div>
           <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
             Transit Companion Jabodetabek
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Transit Companion adalah web app ringan (PWA) untuk merencanakan rute gabungan antarmoda transportasi umum Jabodetabek beserta estimasi tarif, estimasi waktu tempuh, dan laporan kondisi stasiun/halte dari sesama penumpang. Aplikasi ini berjalan di atas data jaringan statis lokal dan tidak bergantung pada API posisi kendaraan real-time resmi operator.
+            Transit Companion adalah web app ringan (PWA) untuk merencanakan rute gabungan antarmoda transportasi umum Jabodetabek beserta estimasi tarif, jam operasional, estimasi waktu tempuh, dan laporan kondisi stasiun/halte dari sesama penumpang. Aplikasi ini berjalan di atas data jaringan statis lokal dan tidak bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
             <div className="rounded-control bg-muted p-3">
               <dt className="text-[11px] font-medium text-label">Total Rute</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">44 rute</dd>
+              <dd className="mt-0.5 text-lg font-bold text-foreground">
+                {coverage ? `${coverage.total_routes} rute` : '—'}
+              </dd>
             </div>
             <div className="rounded-control bg-muted p-3">
               <dt className="text-[11px] font-medium text-label">Stasiun &amp; Halte</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">653 titik</dd>
+              <dd className="mt-0.5 text-lg font-bold text-foreground">
+                {coverage ? `${coverage.total_stops} titik` : '—'}
+              </dd>
             </div>
             <div className="rounded-control bg-muted p-3">
               <dt className="text-[11px] font-medium text-label">Tautan Transit</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">660 tautan</dd>
+              <dd className="mt-0.5 text-lg font-bold text-foreground">
+                {coverage ? `${coverage.total_transfers} tautan` : '—'}
+              </dd>
             </div>
           </dl>
         </section>
 
-        {/* Cakupan Lini */}
+        {/* Cakupan Lini (angka otomatis dari DB via /api/meta/sources) */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>
           <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-            {LINE_COVERAGE.map((item) => (
-              <article key={item.mode} className="rounded-control bg-muted p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`rounded-pill px-2.5 py-0.5 text-[11px] font-bold ${item.badgeClass}`}>
-                    {item.mode}
-                  </span>
-                  <span className="text-xs font-semibold text-foreground">{item.summary}</span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.details}</p>
-              </article>
-            ))}
+            {MODE_DESCRIPTIONS.map((item) => {
+              const stats = coverage?.by_mode?.[item.key];
+              const summaryText = stats
+                ? `${stats.routes} rute · ${stats.stops} ${item.key === 'transjakarta' ? 'halte' : 'stasiun'}`
+                : 'Memuat cakupan...';
+              return (
+                <article key={item.key} className="rounded-control bg-muted p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`rounded-pill px-2.5 py-0.5 text-[11px] font-bold ${item.badgeClass}`}>
+                      {item.label}
+                    </span>
+                    <span className="text-xs font-semibold text-foreground">{summaryText}</span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.details}</p>
+                </article>
+              );
+            })}
           </div>
         </section>
 
-        {/* Atribusi & Sumber Data */}
+        {/* Atribusi & Sumber Data Otomatis dari DB */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Sumber &amp; Atribusi Data</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            Peta dan koordinat memanfaatkan <strong>OpenStreetMap</strong> (&copy; OpenStreetMap contributors, ODbL) serta <strong>Wikidata</strong> (P625, CC0). Data GTFS dasar TransJakarta bersumber dari <strong>TUMI Data Hub</strong> untuk penggunaan non-komersial tanpa klaim kepemilikan.
+            Daftar di bawah dimuat langsung dari tabel metadata <code className="rounded bg-muted px-1 py-0.5 text-foreground">data_sources</code>. Peta dan koordinat memanfaatkan <strong>OpenStreetMap</strong> (&copy; OpenStreetMap contributors, ODbL) serta <strong>Wikidata</strong> (P625, CC0). Data GTFS TransJakarta bersumber dari <strong>PT Transportasi Jakarta</strong> (lisensi <strong>CC BY 4.0</strong>) dan TUMI Data Hub untuk proyek portofolio non-komersial.
           </p>
 
-          <div className="mt-4 overflow-x-auto rounded-control border border-border">
-            <table className="w-full min-w-[540px] text-left text-xs">
-              <thead className="bg-muted text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2.5 font-semibold">Lini / Layanan</th>
-                  <th className="px-3 py-2.5 font-semibold">Sumber</th>
-                  <th className="px-3 py-2.5 font-semibold">Verifikasi</th>
-                  <th className="px-3 py-2.5 font-semibold">Dokumen</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card text-foreground">
-                {DATA_SOURCES.map((row) => (
-                  <tr key={row.service}>
-                    <td className="px-3 py-2.5 font-semibold">{row.service}</td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{row.source}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{row.verified}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-label">
-                      {row.doc}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-4">
+            {loading ? (
+              <SkeletonCardList count={3} />
+            ) : error ? (
+              <ErrorState
+                title="Metadata sumber belum termuat"
+                message={error}
+                onRetry={() => setReloadNonce((n) => n + 1)}
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-control border border-border">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead className="bg-muted text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold">Lini / Layanan</th>
+                      <th className="px-3 py-2.5 font-semibold">Sumber &amp; Lisensi</th>
+                      <th className="px-3 py-2.5 font-semibold">Status</th>
+                      <th className="px-3 py-2.5 font-semibold">Verifikasi</th>
+                      <th className="px-3 py-2.5 font-semibold">Dokumen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border bg-card text-foreground">
+                    {sources.map((row) => {
+                      const badge = STATUS_BADGES[row.status] || STATUS_BADGES.partial;
+                      return (
+                        <tr key={row.code}>
+                          <td className="px-3 py-2.5 align-top">
+                            <div className="font-semibold text-foreground">{row.service_label}</div>
+                            {row.coverage_notes && (
+                              <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                {row.coverage_notes}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 align-top text-muted-foreground">
+                            <div>
+                              {row.source_url ? (
+                                <a
+                                  href={row.source_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-medium text-foreground underline decoration-label underline-offset-2 hover:decoration-primary"
+                                >
+                                  {row.source_name}
+                                </a>
+                              ) : (
+                                row.source_name
+                              )}
+                            </div>
+                            {row.license && (
+                              <div className="mt-0.5 text-[11px] text-label">{row.license}</div>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 align-top">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                            >
+                              <StatusMiniIcon icon={badge.icon} />
+                              <span>{badge.label}</span>
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 align-top text-muted-foreground">
+                            {formatDateId(row.verified_at)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 align-top font-mono text-[11px] text-label">
+                            {row.doc_path || '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Disclaimer Tarif & Estimasi Waktu */}
+        {/* Disclaimer Tarif, Jam Operasional & Estimasi Waktu */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">
-            Disclaimer Tarif &amp; Estimasi Waktu
+            Disclaimer Tarif, Jam Operasional &amp; Estimasi Waktu
           </h2>
           <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
             <li>
-              Seluruh tarif dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator.
+              Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
             </li>
             <li>
-              Estimasi waktu tempuh dihitung dari durasi antar perhentian statis, estimasi jalan kaki transit, dan waktu tunggu rata-rata berbasis headway (<code className="rounded bg-muted px-1 py-0.5 text-foreground">headway / 2</code>), sehingga tidak mencerminkan kemacetan jalan raya atau gangguan operasional mendadak.
+              Jam operasional memakai pola hari kerja (Senin–Jumat) dan akhir pekan (Sabtu–Minggu) dalam waktu <strong>WIB (UTC+7)</strong>; hari libur nasional mengikuti pola akhir pekan. Lini dengan tanda <strong>jam perkiraan</strong> tetap ditampilkan agar tidak memblokir rute secara keliru.
+            </li>
+            <li>
+              Estimasi waktu tempuh dihitung dari durasi antar perhentian statis, estimasi jalan kaki transit, dan waktu tunggu rata-rata berbasis headway periode (<code className="rounded bg-muted px-1 py-0.5 text-foreground">headway / 2</code>), sehingga tidak mencerminkan kemacetan jalan raya atau gangguan operasional mendadak.
             </li>
             <li>
               Pada beberapa lintas (mis. KRL non-Bogor utama dan LRT Jabodebek), jarak antar stasiun dihitung dari koordinat PostGIS sehingga diberi tanda <strong>perkiraan</strong>. Tarif integrasi JakLingko (maks Rp10.000) belum dimodelkan; tarif dihitung terpisah per operator.
-            </li>
-            <li>
-              Daftar stasiun aktif, headway, dan tarif perlu diverifikasi ulang secara berkala mengikuti pembaruan Gapeka atau kebijakan operator.
             </li>
           </ul>
         </section>
@@ -221,10 +326,10 @@ export default function TentangPage() {
               <strong>Kedaluwarsa otomatis:</strong> laporan kepadatan (Lengang / Ramai / Penuh Sesak) tampil aktif selama <strong>60 menit</strong>, sedangkan laporan gangguan (Keterlambatan / Jalur Terganggu / Lainnya) tampil aktif selama <strong>3 jam</strong>.
             </li>
             <li>
-              <strong>Upvote &amp; peringkat:</strong> setiap perangkat dapat memberi 1 upvote per laporan. Daftar laporan diurutkan berdasarkan kombinasi kebaruan dan jumlah upvote.
+              <strong>Upvote &amp; konfirmasi normal:</strong> setiap perangkat dapat memberi 1 upvote atau konfirmasi &ldquo;Sudah normal&rdquo; per laporan. Pembuat laporan dapat membatalkan laporannya dalam 30 detik.
             </li>
             <li>
-              <strong>Moderasi &amp; anti-spam:</strong> pengiriman laporan dibatasi maksimal <strong>5 laporan per perangkat per jam</strong> (ditambah pembatasan per IP). Laporan yang ditandai (flag) mencapai ambang <strong>3 perangkat unik</strong> akan disembunyikan otomatis dan dicatat di log moderasi admin.
+              <strong>Moderasi &amp; anti-spam:</strong> pengiriman laporan dibatasi maksimal <strong>5 laporan per perangkat per jam</strong> (ditambah pembatasan per IP). Laporan yang ditandai mencapai ambang <strong>3 perangkat unik</strong> disembunyikan otomatis dan dicatat di log moderasi admin.
             </li>
           </ul>
         </section>

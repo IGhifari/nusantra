@@ -14,6 +14,7 @@ export default function RouteResults({
   onSelectRoute,
   onResetPlan,
   onResetModes,
+  onApplySuggestedTime,
   onToggleFavorite,
   onShareRoute,
   onReportStop,
@@ -29,9 +30,16 @@ export default function RouteResults({
       {/* Quick actions: Favorite & Share Link */}
       {planResult.routes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-label">
-            {planResult.routes.length} alternatif ditemukan
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-label">
+              {planResult.routes.length} alternatif ditemukan
+            </span>
+            {planResult.depart_time_wib && (
+              <span className="rounded-pill bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                {planResult.depart_time_wib} WIB
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -102,17 +110,33 @@ export default function RouteResults({
       {planResult.routes.length === 0 ? (
         <EmptyState
           title={
-            isFilteredByMode
-              ? 'Rute tidak ditemukan untuk moda terpilih'
-              : 'Rute tidak ditemukan'
+            planResult.service_notice
+              ? 'Belum ada layanan beroperasi'
+              : isFilteredByMode
+                ? 'Rute tidak ditemukan untuk moda terpilih'
+                : 'Rute tidak ditemukan'
           }
           description={
-            isFilteredByMode
-              ? 'Kombinasi moda yang dipilih belum menghubungkan dua titik ini. Aktifkan semua moda untuk melihat jalur alternatif.'
-              : 'Belum ada jalur langsung atau transit yang menghubungkan dua titik ini. Coba pilih stasiun atau halte terdekat di koridor utama.'
+            planResult.service_notice
+              ? planResult.service_notice
+              : isFilteredByMode
+                ? 'Kombinasi moda yang dipilih belum menghubungkan dua titik ini. Aktifkan semua moda untuk melihat jalur alternatif.'
+                : 'Belum ada jalur langsung atau transit yang menghubungkan dua titik ini. Coba pilih stasiun atau halte terdekat di koridor utama.'
           }
-          actionLabel={isFilteredByMode ? 'Aktifkan semua moda' : 'Reset pilihan'}
-          onAction={isFilteredByMode ? onResetModes : onResetPlan}
+          actionLabel={
+            planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
+              ? `Coba jam ${planResult.next_service_at} WIB`
+              : isFilteredByMode
+                ? 'Aktifkan semua moda'
+                : 'Reset pilihan'
+          }
+          onAction={
+            planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
+              ? () => onApplySuggestedTime(planResult.next_service_at)
+              : isFilteredByMode
+                ? onResetModes
+                : onResetPlan
+          }
         />
       ) : (
         planResult.routes.map((route, idx) => (

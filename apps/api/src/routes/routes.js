@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { VALID_MODES } from '@transit/shared';
 import { planRoutes, VALID_ROUTE_SORTS } from '../services/routing.js';
 import { parsePositiveIntId } from '../utils/validators.js';
+import { parseDepartAt } from '../utils/wibTime.js';
 
 export function createRoutesRouter(routePlanLimiter) {
   const router = Router();
   const middlewares = routePlanLimiter ? [routePlanLimiter] : [];
 
-  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers]
+  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers][&depart_at=HH:MM|ISO]
   router.get('/plan', ...middlewares, async (req, res, next) => {
     try {
       const fromId = parsePositiveIntId(req.query.from);
@@ -41,7 +42,12 @@ export function createRoutesRouter(routePlanLimiter) {
         sort = rawSort;
       }
 
-      const result = await planRoutes(fromId, toId, { modes, sort });
+      const departAt = parseDepartAt(req.query.depart_at);
+      if (departAt.error) {
+        return res.status(400).json({ error: departAt.error });
+      }
+
+      const result = await planRoutes(fromId, toId, { modes, sort, departAt });
       if (result.error) {
         return res.status(result.status || 400).json({ error: result.error });
       }

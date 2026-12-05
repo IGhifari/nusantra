@@ -93,6 +93,8 @@ export default function HomePage() {
     setToId,
     setSelectedModes,
     setSortBy,
+    setDepartMode,
+    setDepartTime,
     executePlan,
     selectedModes,
     sortBy,
@@ -109,17 +111,22 @@ export default function HomePage() {
         setToId(urlParams.to);
         setSelectedModes(urlParams.modes);
         setSortBy(urlParams.sortBy);
+        if (urlParams.departAt) {
+          setDepartMode('custom');
+          setDepartTime(urlParams.departAt);
+        }
         executePlan(urlParams.from, urlParams.to, {
           modes: urlParams.modes,
           sortBy: urlParams.sortBy,
           routeIdx: urlParams.routeIdx,
+          departAt: urlParams.departAt,
         });
         return;
       }
       setFromId(srcId);
       setToId(dstId);
     },
-    [setFromId, setToId, setSelectedModes, setSortBy, executePlan]
+    [setFromId, setToId, setSelectedModes, setSortBy, setDepartMode, setDepartTime, executePlan]
   );
 
   const stopsState = useStops({ onInitialDefaults: handleInitialDefaults });
@@ -534,6 +541,8 @@ export default function HomePage() {
               isFilteredByMode={routePlan.isFilteredByMode}
               modeHint={routePlan.modeHint}
               sortBy={routePlan.sortBy}
+              departMode={routePlan.departMode}
+              departTime={routePlan.departTime}
               planning={routePlan.planning}
               planError={routePlan.planError}
               locatingOrigin={locatingOrigin}
@@ -554,6 +563,8 @@ export default function HomePage() {
               onToggleMode={routePlan.handleToggleMode}
               onResetModes={routePlan.handleResetModes}
               onChangeSort={routePlan.handleChangeSort}
+              onChangeDepartMode={routePlan.handleChangeDepartMode}
+              onChangeDepartTime={routePlan.handleChangeDepartTime}
               onSubmit={handlePlanSubmit}
               onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
               onSelectPreset={handleSelectPreset}
@@ -573,6 +584,7 @@ export default function HomePage() {
                 onSelectRoute={routePlan.setSelectedRouteIdx}
                 onResetPlan={routePlan.resetPlan}
                 onResetModes={routePlan.handleResetModes}
+                onApplySuggestedTime={routePlan.handleApplySuggestedTime}
                 onToggleFavorite={handleToggleCurrentFavorite}
                 onShareRoute={routePlan.shareCurrentRoute}
                 onReportStop={handleOpenReportSheet}

@@ -27,6 +27,8 @@ export default function RoutePlanner({
   isFilteredByMode,
   modeHint,
   sortBy,
+  departMode = 'now',
+  departTime = '08:00',
   planning,
   planError,
   locatingOrigin,
@@ -43,6 +45,8 @@ export default function RoutePlanner({
   onToggleMode,
   onResetModes,
   onChangeSort,
+  onChangeDepartMode,
+  onChangeDepartTime,
   onSubmit,
   onRetry,
   onSelectPreset,
@@ -183,6 +187,57 @@ export default function RoutePlanner({
               );
             })}
           </div>
+        </div>
+
+        {/* Departure time selector (Berangkat sekarang / Pilih jam WIB) */}
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold text-label">Waktu keberangkatan (WIB)</div>
+          <div
+            role="radiogroup"
+            aria-label="Waktu keberangkatan"
+            className="grid grid-cols-2 rounded-pill bg-subtle p-1"
+          >
+            {[
+              { id: 'now', label: 'Berangkat sekarang' },
+              { id: 'custom', label: 'Pilih jam' },
+            ].map((opt) => {
+              const active = departMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onChangeDepartMode?.(opt.id)}
+                  className={`min-h-[44px] rounded-pill px-2.5 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {departMode === 'custom' && (
+            <div className="flex items-center gap-2 rounded-control border border-border bg-muted px-3 py-1.5">
+              <label
+                htmlFor="route-depart-time"
+                className="shrink-0 text-[11.5px] font-semibold text-muted-foreground"
+              >
+                Jam (WIB)
+              </label>
+              <input
+                id="route-depart-time"
+                type="time"
+                aria-label="Jam keberangkatan (WIB)"
+                value={departTime}
+                onChange={(e) => onChangeDepartTime?.(e.target.value)}
+                className="min-h-[44px] flex-1 bg-transparent text-sm font-semibold text-foreground outline-none lg:min-h-[36px]"
+              />
+            </div>
+          )}
         </div>
 
         <button

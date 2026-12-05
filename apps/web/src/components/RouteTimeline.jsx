@@ -117,6 +117,36 @@ export default function RouteTimeline({
         </div>
       </div>
 
+      {/* Peringatan jam operasional / layanan terakhir / jam perkiraan */}
+      {Array.isArray(route.warnings) && route.warnings.length > 0 && (
+        <div
+          role="status"
+          className="mt-3 space-y-1.5 rounded-control border border-border bg-status-warning-bg px-3 py-2 text-[11.5px] font-medium text-status-warning-fg"
+        >
+          {route.warnings.map((warnMsg, wIdx) => (
+            <div key={wIdx} className="flex items-start gap-1.5">
+              <svg
+                aria-hidden="true"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mt-0.5 shrink-0"
+              >
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span>{warnMsg}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* 4-column metadata grid */}
       <div className="mt-3.5 grid grid-cols-4 gap-2 border-b border-border pb-3.5">
         <div>
@@ -300,7 +330,17 @@ export default function RouteTimeline({
                               : 'Gratis (transit BRT)'
                           : formatRupiah(leg.est_fare_idr)}
                       </span>
+                      {leg.hours_assumed && (
+                        <span className="rounded-pill bg-status-warning-bg px-1.5 py-0.5 text-[10.5px] font-bold text-status-warning-fg">
+                          Jam perkiraan
+                        </span>
+                      )}
                     </div>
+                    {leg.service_warning && (
+                      <p className="mt-1 text-[11px] font-medium text-status-warning-fg">
+                        {leg.service_warning}
+                      </p>
+                    )}
 
                     {intermediate.length > 0 && (
                       <div className="mt-1">

@@ -42,6 +42,11 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await expect(bhiOption).toBeVisible();
     await bhiOption.locator('button').click();
 
+    // Pilih jam siang deterministik (08:00 WIB) agar tes stabil pada jam berapa pun (termasuk CI UTC malam)
+    const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+    await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+
     // Submit pencarian rute
     await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
 
@@ -86,12 +91,13 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     expect(bogor).toBeTruthy();
     expect(bundaranHi).toBeTruthy();
 
-    // 1. Deep-link valid memulihkan asal, tujuan, moda, urutan, dan hasil rute otomatis
+    // 1. Deep-link valid memulihkan asal, tujuan, moda, urutan, jam (at=), dan hasil rute otomatis
     await page.goto(
-      `/?from=${bogor.id}&to=${bundaranHi.id}&modes=krl,mrt,transjakarta&sort=cheapest`
+      `/?from=${bogor.id}&to=${bundaranHi.id}&modes=krl,mrt,transjakarta&sort=cheapest&at=08:00`
     );
 
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.getByText('08:00 WIB')).toBeVisible();
     await expect(
       page
         .getByRole('radiogroup', { name: 'Urutan alternatif rute' })
@@ -103,8 +109,8 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
         .getByRole('button', { name: 'LRT', exact: true })
     ).toHaveAttribute('aria-pressed', 'false');
 
-    // 2. Query acak/tidak valid tidak membuat aplikasi crash atau layar kosong
-    await page.goto('/?from=abc&to=-99999&modes=pesawat,ufo&sort=tidak_valid&route=-5');
+    // 2. Query acak/tidak valid (termasuk at=99:99) tidak membuat aplikasi crash atau layar kosong
+    await page.goto('/?from=abc&to=-99999&modes=pesawat,ufo&sort=tidak_valid&route=-5&at=99:99');
     await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cari Rute Gabungan' })).toBeVisible();
   });
@@ -117,7 +123,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const { bogor, bundaranHi } = await findStopsByHelper(request);
 
-    await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}`);
+    await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
 
     // Simpan ke favorit
@@ -139,18 +145,49 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
     expect(copiedUrl).toContain(`from=${bogor.id}`);
     expect(copiedUrl).toContain(`to=${bundaranHi.id}`);
+    expect(copiedUrl).toContain('at=08%3A00');
 
     // Muat ulang ke halaman awal (tanpa query) -> favorit & riwayat tetap ada
     await page.goto('/');
     await expect(page.getByText(/Rute favorit \(1\)/i)).toBeVisible();
     await expect(page.getByText(/Riwayat pencarian/i)).toBeVisible();
 
-    // Klik rute favorit untuk memutar ulang pencarian
+    // Klik rute favorit untuk memutar ulang pencarian (pakai jam 08:00 agar stabil di segala jam)
+    await page.getByRole('radiogroup', { name: 'Waktu keberangkatan' }).getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
     await page
       .getByRole('button', { name: new RegExp(`${bogor.name}.*${bundaranHi.name}`, 'i') })
       .first()
       .click();
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+  });
+
+  test('pilih jam keberangkatan: peringatan layanan terakhir, pesan tengah malam, dan tombol jam pertama berikutnya', async ({
+    page,
+    request,
+  }) => {
+    const { stops } = await findStopsByHelper(request);
+    const mrtOrigin = stops.find((s) => s.code === 'M01');
+    const mrtDest = stops.find((s) => s.code === 'M13');
+    expect(mrtOrigin).toBeTruthy();
+    expect(mrtDest).toBeTruthy();
+
+    // 1. Deep-link mendekati tutup MRT (23:30 WIB) -> tampil peringatan layanan terakhir
+    await page.goto(`/?from=${mrtOrigin.id}&to=${mrtDest.id}&modes=mrt&at=23:30`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.getByText(/Layanan terakhir sekitar 24:00 WIB/i)).toBeVisible();
+    await expect(page.getByText(/perkiraan, cek aplikasi operator/i)).toBeVisible();
+
+    // 2. Ubah jam ke 02:00 WIB -> layanan tutup, tampil pesan ramah + tombol jam pertama 05:00 WIB
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('02:00');
+    await expect(page.getByText('Belum ada layanan beroperasi')).toBeVisible();
+    const nextBtn = page.getByRole('button', { name: /Coba jam 05:00 WIB/i });
+    await expect(nextBtn).toBeVisible();
+
+    // 3. Klik tombol jam pertama -> otomatis mencari ulang di 05:00 WIB dan menampilkan rute
+    await nextBtn.click();
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page).toHaveURL(/at=05(%3A|:)00/);
   });
 
   test('simulasi kegagalan API / jaringan 500 pada pencarian rute menampilkan pesan ramah dan tombol coba lagi', async ({
@@ -173,10 +210,12 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       await route.continue();
     });
 
-    // Tunggu preset/default stop selesai termuat sebelum submit
+    // Tunggu preset/default stop selesai termuat dan pilih jam siang 08:00 WIB sebelum submit
     await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).not.toHaveValue(
       ''
     );
+    await page.getByRole('radiogroup', { name: 'Waktu keberangkatan' }).getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
     await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
 
     await expect(page.getByText('Pencarian rute gagal')).toBeVisible();

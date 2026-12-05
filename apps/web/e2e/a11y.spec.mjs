@@ -75,8 +75,8 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
       await expectNoSeriousA11yViolations(page, `/ (${theme})`);
 
-      // 2. Hasil rute aktif
-      await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}`);
+      // 2. Hasil rute aktif (eksplisit 08:00 WIB agar deterministik di segala jam)
+      await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
       await setTheme(page, theme);
       await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
       await expectNoSeriousA11yViolations(page, `hasil rute (${theme})`);

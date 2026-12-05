@@ -35,7 +35,8 @@ function mockMinimalNetworkDb() {
       rows: [
         { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: null, valid_from: '2020-01-01', valid_to: null, is_active: true },
       ],
-    });
+    })
+    .mockResolvedValueOnce({ rows: [] });
 }
 
 describe('Group F: MinHeap & routing network cache', () => {
@@ -70,24 +71,24 @@ describe('Group F: MinHeap & routing network cache', () => {
     mockMinimalNetworkDb();
     const r1 = await planRoutes(1, 2);
     expect(r1.routes).toHaveLength(1);
-    expect(pool.query).toHaveBeenCalledTimes(5);
+    expect(pool.query).toHaveBeenCalledTimes(6);
 
     // Second call within TTL uses cache (no new DB queries)
     const r2 = await planRoutes(1, 2);
     expect(r2.routes).toHaveLength(1);
-    expect(pool.query).toHaveBeenCalledTimes(5);
+    expect(pool.query).toHaveBeenCalledTimes(6);
 
     // Manual invalidation triggers reload
     invalidateNetworkCache();
     mockMinimalNetworkDb();
     await planRoutes(1, 2);
-    expect(pool.query).toHaveBeenCalledTimes(10);
+    expect(pool.query).toHaveBeenCalledTimes(12);
 
     // Advance beyond 5 min TTL -> reloads automatically
     vi.advanceTimersByTime(5 * 60 * 1000 + 1000);
     mockMinimalNetworkDb();
     await planRoutes(1, 2);
-    expect(pool.query).toHaveBeenCalledTimes(15);
+    expect(pool.query).toHaveBeenCalledTimes(18);
   });
 
   it('integrates KRL distance fare across two KRL lines without double base fare, increments transfer_count, and flags fare_estimated for PostGIS distances', async () => {
@@ -123,7 +124,8 @@ describe('Group F: MinHeap & routing network cache', () => {
         rows: [
           { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
         ],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
 
     // Long transfer: 44.4 km + 17.0 km = 61.4 km -> Rp7.000 (not Rp5.000 + Rp3.000 = Rp8.000)
     const longRes = await planRoutes(1, 3);
@@ -182,7 +184,8 @@ describe('Group F: MinHeap & routing network cache', () => {
         rows: [
           { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
         ],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
 
     // Bogor -> SHIA: KRL B Rp5.000 + KA Bandara A Rp70.000 = Rp75.000 (not merged into KRL-REG)
     const bogorToAir = await planRoutes(1, 4);
@@ -241,7 +244,8 @@ describe('Group F: MinHeap & routing network cache', () => {
           { code: 'LRT-JB-PEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 20000, valid_from: '2020-01-01', valid_to: null, is_active: true },
           { code: 'LRT-JB-OFFPEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 10000, valid_from: '2020-01-01', valid_to: null, is_active: true },
         ],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
 
     // Harjamukti -> Jatimulya via Cawang: single integrated LRT Jabodebek fare (capped at 10000 off-peak or 20000 peak, never double-charged)
     const cibToBks = await planRoutes(5, 6);
@@ -295,7 +299,8 @@ describe('Group F: MinHeap & routing network cache', () => {
           { code: 'TJ-REG', mode: 'transjakarta', scheme: 'flat', base_fare_idr: 3500, base_distance_km: null, step_fare_idr: 0, step_distance_km: null, max_fare_idr: 3500, valid_from: '2020-01-01', valid_to: null, is_active: true },
           { code: 'MRT-REG', mode: 'mrt', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 1, step_fare_idr: 1000, step_distance_km: 1.2, max_fare_idr: 14000, valid_from: '2020-01-01', valid_to: null, is_active: true },
         ],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
 
     // Fastest: KA Bandara (10 min, Rp35.000)
     const fastest = await planRoutes(1, 3, { sort: 'fastest' });
