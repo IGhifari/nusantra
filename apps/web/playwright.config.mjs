@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      testMatch: /(routes|community|theme-offline-about)\.spec\.mjs/,
+      testMatch: /(routes|community|theme-offline-about|sw-update)\.spec\.mjs/,
       use: {
         browserName: 'chromium',
         viewport: { width: 390, height: 844 },

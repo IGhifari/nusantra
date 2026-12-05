@@ -11,7 +11,7 @@ const compat = new FlatCompat({
 
 const config = [
   {
-    ignores: ['.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'public/sw.js'],
+    ignores: ['.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
   },
   ...compat.extends('next/core-web-vitals'),
   {

@@ -218,6 +218,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | URL dasar API backend (juga dipakai membangun URL WebSocket `/ws`) |
+| `NEXT_PUBLIC_BUILD_ID` | *(otomatis `<git-sha>-<timestamp>`)* | Override opsional untuk ID build Next.js dan versi cache Service Worker (`tc-static-*` / `tc-stops-*`) |
 
 ### Docker Compose & Skrip DB (opsional, override lewat shell atau `.env` di root)
 
@@ -264,6 +265,12 @@ Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tangga
    - Karena `db/scripts/load-all.sh` (dipakai Docker init, CI, dan `db:test:setup`) serta `db/scripts/migrate.mjs` memuat `db/migrations/*.sql` secara otomatis, Anda tidak perlu menambah entri mount baru di `docker-compose.yml` atau `.github/workflows/ci.yml`.
    - Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi tanpa error.
 4. **Perbarui kode & tes bila perlu:** tambahkan warna/koridor di UI jika diperlukan, tambahkan kasus uji di `apps/api/tests/integration.db.test.js`, lalu jalankan `npm run db:test:setup` dan `npm run test --workspace=@transit/api` (dengan `DATABASE_URL_TEST`).
+
+## Service Worker & Pembaruan Cache PWA
+
+- **Versi cache terikat build:** `apps/web/next.config.mjs` menghitung satu ID build lewat `generateBuildId` (memakai `NEXT_PUBLIC_BUILD_ID` jika disetel dari luar, atau otomatis `<git-sha>-<timestamp>` / `build-<timestamp>`) dan meneruskannya ke `env.NEXT_PUBLIC_BUILD_ID`. Route handler `apps/web/src/app/sw.js/route.js` menyematkan ID tersebut sebagai `CACHE_VERSION` (`tc-static-<buildId>` & `tc-stops-<buildId>`), serta melayani `/sw.js` dan `/manifest.json` dengan `Cache-Control: no-cache, no-store, must-revalidate` (plus `Service-Worker-Allowed: /` untuk `/sw.js`).
+- **Alur pembaruan ramah pengguna:** worker baru **tidak** memanggil `skipWaiting()` secara paksa saat `install`. Ketika worker baru selesai terpasang di atas controller yang sudah aktif, `PwaRegister` menampilkan toast **"Versi baru tersedia"** dengan tombol **"Muat ulang"** (tidak memaksa reload saat pengguna sedang mengisi formulir laporan). Saat tombol diklik, klien mengirim pesan `SKIP_WAITING`, worker baru menghapus semua cache versi lama pada event `activate`, lalu halaman memuat ulang tepat satu kali pada `controllerchange`. Pemeriksaan pembaruan (`registration.update()`) juga dijalankan otomatis saat tab kembali terlihat (`visibilitychange`) dan setiap 1 jam.
+- **Membersihkan Service Worker saat pengembangan lokal:** jika perlu mengosongkan cache/worker lokal secara cepat, buka DevTools browser -> tab **Application** -> **Service Workers** -> klik **Unregister**, lalu **Storage** -> **Clear site data** (atau aktifkan opsi **Bypass for network** selama sesi pengembangan).
 
 ## Menjalankan Tes E2E & Aksesibilitas (Playwright + Axe)
 

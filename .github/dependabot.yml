@@ -1,5 +1,7 @@
 version: 2
+
 updates:
+  # Pembaruan dependensi npm monorepo (root + workspaces)
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -7,7 +9,12 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "Asia/Jakarta"
-    open-pull-requests-limit: 5
+    # Batasi jumlah PR terbuka agar antrean review tetap terkendali
+    open-pull-requests-limit: 3
+    # Tunggu 14 hari sejak rilis paket baru sebelum membuka PR (mitigasi regresi / supply-chain)
+    cooldown:
+      default-days: 14
+    # Gabungkan seluruh pembaruan minor & patch ke satu PR mingguan
     groups:
       npm-minor-and-patch:
         patterns:
@@ -15,9 +22,28 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Abaikan lompatan semver-major untuk framework & tooling inti yang membutuhkan migrasi terencana
+    ignore:
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-config-next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "express"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
 
+  # Pembaruan GitHub Actions workflow (.github/workflows/*)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -25,7 +51,12 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "Asia/Jakarta"
+    # Batasi maksimal 3 PR terbuka untuk ekosistem GitHub Actions
     open-pull-requests-limit: 3
+    # Tunggu 14 hari sejak rilis action baru sebelum membuka PR
+    cooldown:
+      default-days: 14
+    # Kelompokkan seluruh pembaruan action (termasuk major) dalam satu PR terpadu
     groups:
       actions:
         patterns:
