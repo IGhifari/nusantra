@@ -1383,4 +1383,87 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       );
     }
   });
+
+  it('applies JakLingko integrated fare on real DB for TJ BRT + MRT and TJ BRT + LRT Jakarta, and excludes LRT Jabodebek & P11', async () => {
+    const stopsRes = await pool.query(
+      'SELECT id, code, name, mode, external_id FROM stops WHERE is_active = TRUE'
+    );
+    const byCode = new Map();
+    const byExt = new Map();
+    for (const s of stopsRes.rows) {
+      if (s.code) byCode.set(s.code, Number(s.id));
+      byExt.set(s.external_id, Number(s.id));
+    }
+    const findTj = (kw) =>
+      Number(
+        stopsRes.rows.find(
+          (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw.toLowerCase())
+        )?.id
+      );
+
+    const tjBalaiKota = findTj('balai kota');
+    const tjBlokM = byExt.get('tj:P00017') || findTj('blok m');
+    const tjBotani = byExt.get('tj:B08181P') || findTj('botani');
+    const mrtLebakBulus = byCode.get('M01');
+    const lrtPegangsaan = byCode.get('LJ01');
+    const lrtJatimulya = byCode.get('BK14');
+
+    expect(tjBalaiKota).toBeTruthy();
+    expect(tjBlokM).toBeTruthy();
+    expect(tjBotani).toBeTruthy();
+    expect(mrtLebakBulus).toBeTruthy();
+    expect(lrtPegangsaan).toBeTruthy();
+    expect(lrtJatimulya).toBeTruthy();
+
+    // 1. TJ BRT + MRT -> JakLingko applied with significant savings
+    const tjMrtRes = await request(app).get(
+      `/api/routes/plan?from=${tjBalaiKota}&to=${mrtLebakBulus}&modes=transjakarta,mrt&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(tjMrtRes.status).toBe(200);
+    const tjMrtBest = tjMrtRes.body.routes[0];
+    expect(tjMrtBest.jaklingko.applied).toBe(true);
+    expect(tjMrtBest.jaklingko.modes).toEqual(expect.arrayContaining(['transjakarta_brt', 'mrt']));
+    expect(tjMrtBest.total_est_fare_idr).toBeLessThan(tjMrtBest.normal_est_fare_idr);
+    expect(tjMrtBest.jaklingko.savings_idr).toBe(
+      tjMrtBest.normal_est_fare_idr - tjMrtBest.total_est_fare_idr
+    );
+    expect(tjMrtBest.jaklingko.fare_idr).toBeLessThanOrEqual(10000);
+    expect(tjMrtBest.jaklingko.max_duration_minutes).toBe(180);
+
+    // 2. TJ BRT + LRT Jakarta (LJ) -> JakLingko applied
+    const tjLjRes = await request(app).get(
+      `/api/routes/plan?from=${tjBlokM}&to=${lrtPegangsaan}&modes=transjakarta,lrt&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(tjLjRes.status).toBe(200);
+    const tjLjBest = tjLjRes.body.routes[0];
+    expect(tjLjBest.jaklingko.applied).toBe(true);
+    expect(tjLjBest.jaklingko.modes).toEqual(
+      expect.arrayContaining(['transjakarta_brt', 'lrt_jakarta'])
+    );
+    expect(tjLjBest.total_est_fare_idr).toBeLessThan(tjLjBest.normal_est_fare_idr);
+
+    // 3. MRT + LRT Jabodebek (BK) -> NOT eligible
+    const mrtJbRes = await request(app).get(
+      `/api/routes/plan?from=${mrtLebakBulus}&to=${lrtJatimulya}&modes=mrt,lrt&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(mrtJbRes.status).toBe(200);
+    const mrtJbBest = mrtJbRes.body.routes[0];
+    expect(mrtJbBest.jaklingko.applied).toBe(false);
+    expect(mrtJbBest.jaklingko.savings_idr).toBe(0);
+    expect(mrtJbBest.total_est_fare_idr).toBe(mrtJbBest.normal_est_fare_idr);
+
+    // 4. TransJabodetabek P11 + MRT (Botani Square -> Lebak Bulus Grab via Blok M, no BRT leg) -> NOT eligible
+    const p11MrtRes = await request(app).get(
+      `/api/routes/plan?from=${tjBotani}&to=${mrtLebakBulus}&modes=transjakarta,mrt&sort=fewest_transfers&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(p11MrtRes.status).toBe(200);
+    const p11DirectMrt = p11MrtRes.body.routes.find((r) => {
+      const codes = r.legs.filter((l) => l.type === 'ride').map((l) => l.route_code);
+      return codes.includes('P11') && codes.includes('M') && codes.length === 2;
+    });
+    expect(p11DirectMrt).toBeTruthy();
+    expect(p11DirectMrt.jaklingko.applied).toBe(false);
+    expect(p11DirectMrt.jaklingko.savings_idr).toBe(0);
+    expect(p11DirectMrt.total_est_fare_idr).toBe(p11DirectMrt.normal_est_fare_idr);
+  });
 });

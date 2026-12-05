@@ -317,7 +317,7 @@ export default function TentangPage() {
               Estimasi waktu tempuh dihitung dari durasi antar perhentian statis, estimasi jalan kaki transit, dan waktu tunggu rata-rata berbasis headway periode (<code className="rounded bg-muted px-1 py-0.5 text-foreground">headway / 2</code>), sehingga tidak mencerminkan kemacetan jalan raya atau gangguan operasional mendadak.
             </li>
             <li>
-              Pada beberapa lintas (mis. KRL non-Bogor utama dan LRT Jabodebek), jarak antar stasiun dihitung dari koordinat PostGIS sehingga diberi tanda <strong>perkiraan</strong>. Tarif integrasi JakLingko (maks Rp10.000) belum dimodelkan; tarif dihitung terpisah per operator.
+              Pada beberapa lintas (mis. KRL non-Bogor utama dan LRT Jabodebek), jarak antar stasiun dihitung dari koordinat PostGIS sehingga diberi tanda <strong>perkiraan</strong>. Tarif integrasi JakLingko (Rp2.500 + Rp250/km, maks. Rp10.000, batas 180 menit) dimodelkan untuk kombinasi minimal 2 moda TransJakarta BRT, MRT Jakarta, dan LRT Jakarta (tidak termasuk KRL, KA Bandara, LRT Jabodebek, maupun rute TransJakarta non-BRT/TransJabodetabek).
             </li>
           </ul>
         </section>

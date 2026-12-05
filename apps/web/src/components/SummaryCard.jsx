@@ -122,6 +122,14 @@ export default function SummaryCard({
                 <span className="shrink-0 rounded-pill bg-primary px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-on-primary">
                   ~{activeRoute.total_est_minutes} MNT
                 </span>
+                {activeRoute.jaklingko?.applied && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-pill bg-status-success-bg px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-status-success-fg">
+                    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>Tarif Integrasi JakLingko</span>
+                  </span>
+                )}
                 {activeRoute.fare_estimated && (
                   <span className="shrink-0 rounded-pill bg-accent-lavender px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-on-accent-lavender">
                     TARIF PERKIRAAN
@@ -196,8 +204,13 @@ export default function SummaryCard({
               </div>
               <div>
                 <div className="text-[11px] font-medium text-label">Estimasi Tarif</div>
-                <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                  {formatRupiah(activeRoute.total_est_fare_idr)}
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-foreground">
+                  <span>{formatRupiah(activeRoute.total_est_fare_idr)}</span>
+                  {activeRoute.jaklingko?.applied && activeRoute.jaklingko.savings_idr > 0 && (
+                    <span className="rounded-pill bg-status-success-bg px-1.5 py-0.5 text-[10.5px] font-bold text-status-success-fg">
+                      Hemat {formatRupiah(activeRoute.jaklingko.savings_idr)}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

@@ -103,6 +103,23 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
       await expectNoSeriousA11yViolations(page, `hasil rute (${theme})`);
 
+      // 2b. Hasil rute dengan badge Tarif Integrasi JakLingko (TJ BRT + MRT)
+      const { stops } = await findStopsByHelper(request);
+      const tjBalaiKota = stops.find(
+        (s) => s.mode === 'transjakarta' && /balai kota/i.test(s.name)
+      );
+      const mrtLebakBulus = stops.find((s) => s.code === 'M01');
+      if (tjBalaiKota && mrtLebakBulus) {
+        await page.goto(
+          `/?from=${tjBalaiKota.id}&to=${mrtLebakBulus.id}&modes=transjakarta,mrt&at=08:00`
+        );
+        await setTheme(page, theme);
+        await expect(
+          page.locator('main').getByText('Tarif Integrasi JakLingko').first()
+        ).toBeVisible();
+        await expectNoSeriousA11yViolations(page, `hasil rute JakLingko (${theme})`);
+      }
+
       // 3. Detail stasiun/halte (/stops/:id)
       await page.goto(`/stops/${manggarai.id}`);
       await setTheme(page, theme);

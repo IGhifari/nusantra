@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { computeFare, computeFareIdr } from '../src/services/fare.service.js';
+import {
+  calculateJakLingkoIntegration,
+  computeFare,
+  computeFareIdr,
+  getJakLingkoEligibleMode,
+  isTransJakartaBrtRoute,
+} from '../src/services/fare.service.js';
 
 const SEED_FARES_PRE_MIGRATION = [
   {
@@ -218,5 +224,181 @@ describe('Part 1: Fare calculation & expired fare fallback', () => {
       computeFare('lrt', 10.7, mrtLrtRules, { now: weekdayPeak, routeCode: 'LJ', warn })
     ).toEqual({ fareIdr: 5000, estimated: false, ruleCode: 'LRT-JKT' });
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('Part 2: JakLingko integrated fare calculation', () => {
+  const mkRide = (mode, routeCode, distanceKm, fareIdr, { wait = 5, ride = 15, stops } = {}) => ({
+    type: 'ride',
+    mode,
+    route_code: routeCode,
+    distance_km: distanceKm,
+    est_fare_idr: fareIdr,
+    est_wait_minutes: wait,
+    est_ride_minutes: ride,
+    ...(stops ? { stops } : {}),
+  });
+  const mkWalk = (minutes = 5) => ({
+    type: 'transfer',
+    mode: 'walk',
+    est_minutes: minutes,
+  });
+
+  it('classifies eligible JakLingko modes accurately (MRT, LRT Jakarta LJ, TJ BRT only)', () => {
+    expect(isTransJakartaBrtRoute('1')).toBe(true);
+    expect(isTransJakartaBrtRoute('6B')).toBe(true);
+    expect(isTransJakartaBrtRoute('13E')).toBe(true);
+    expect(isTransJakartaBrtRoute('L13E')).toBe(true);
+    expect(isTransJakartaBrtRoute('14')).toBe(true);
+    expect(isTransJakartaBrtRoute('P11')).toBe(false);
+    expect(isTransJakartaBrtRoute('JAK01')).toBe(false);
+    expect(isTransJakartaBrtRoute('B11')).toBe(false);
+
+    expect(getJakLingkoEligibleMode(mkRide('mrt', 'M', 5, 5000))).toBe('mrt');
+    expect(getJakLingkoEligibleMode(mkRide('lrt', 'LJ', 6, 5000))).toBe('lrt_jakarta');
+    expect(getJakLingkoEligibleMode(mkRide('lrt', 'CB', 6, 7000))).toBeNull();
+    expect(getJakLingkoEligibleMode(mkRide('lrt', 'BK', 6, 7000))).toBeNull();
+    expect(getJakLingkoEligibleMode(mkRide('transjakarta', '1', 5, 3500))).toBe('transjakarta_brt');
+    expect(getJakLingkoEligibleMode(mkRide('transjakarta', 'P11', 35, 3500))).toBeNull();
+    expect(getJakLingkoEligibleMode(mkRide('krl', 'B', 15, 3000))).toBeNull();
+    expect(getJakLingkoEligibleMode(mkRide('krl', 'A', 20, 70000))).toBeNull();
+  });
+
+  it('applies JakLingko integration for TJ BRT + MRT and enforces the Rp10.000 ceiling on long trips', () => {
+    // Medium trip: 4 km TJ BRT (3500) + 10 km MRT (10000) = 13500 normal; 2500 + round(14 * 250) = 6000
+    const med = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 4, 3500, { wait: 4, ride: 12 }),
+      mkWalk(5),
+      mkRide('mrt', 'M', 10, 10000, { wait: 4, ride: 20 }),
+    ]);
+    expect(med).toEqual({
+      applied: true,
+      fare_idr: 6000,
+      normal_eligible_fare_idr: 13500,
+      savings_idr: 7500,
+      modes: ['transjakarta_brt', 'mrt'],
+      distance_km: 14,
+      duration_minutes: 45,
+      max_duration_minutes: 180,
+    });
+
+    // Long trip: 20 km TJ BRT + 14.1 km MRT = 34.1 km -> 2500 + 8525 = 11025 -> capped at Rp10.000
+    const longTrip = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '8', 20, 3500, { wait: 5, ride: 45 }),
+      mkWalk(6),
+      mkRide('mrt', 'M', 14.1, 14000, { wait: 4, ride: 28 }),
+    ]);
+    expect(longTrip.applied).toBe(true);
+    expect(longTrip.fare_idr).toBe(10000);
+    expect(longTrip.normal_eligible_fare_idr).toBe(17500);
+    expect(longTrip.savings_idr).toBe(7500);
+  });
+
+  it('applies JakLingko integration for TJ BRT + LRT Jakarta (LJ)', () => {
+    // 5 km TJ BRT (3500) + 10 km LRT Jakarta (5000) = 8500 normal; 2500 + 3750 = 6250
+    const res = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '4D', 5, 3500, { wait: 5, ride: 15 }),
+      mkWalk(4),
+      mkRide('lrt', 'LJ', 10, 5000, { wait: 5, ride: 20 }),
+    ]);
+    expect(res.applied).toBe(true);
+    expect(res.fare_idr).toBe(6250);
+    expect(res.savings_idr).toBe(2250);
+    expect(res.modes).toEqual(['transjakarta_brt', 'lrt_jakarta']);
+  });
+
+  it('does NOT apply JakLingko for MRT + LRT Jabodebek (CB/BK), P11 + MRT, or single eligible mode', () => {
+    const mrtLrtJb = calculateJakLingkoIntegration([
+      mkRide('mrt', 'M', 13.3, 14000),
+      mkWalk(7),
+      mkRide('lrt', 'BK', 25.2, 20000),
+    ]);
+    expect(mrtLrtJb.applied).toBe(false);
+    expect(mrtLrtJb.savings_idr).toBe(0);
+
+    const p11Mrt = calculateJakLingkoIntegration([
+      mkRide('transjakarta', 'P11', 44.7, 3500),
+      mkWalk(5),
+      mkRide('mrt', 'M', 6.7, 8000),
+    ]);
+    expect(p11Mrt.applied).toBe(false);
+    expect(p11Mrt.savings_idr).toBe(0);
+
+    const tjOnly = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 5, 3500),
+      mkWalk(3),
+      mkRide('transjakarta', '6A', 6, 0),
+    ]);
+    expect(tjOnly.applied).toBe(false);
+
+    const mrtOnly = calculateJakLingkoIntegration([mkRide('mrt', 'M', 14.1, 14000)]);
+    expect(mrtOnly.applied).toBe(false);
+  });
+
+  it('handles mixed routes (KRL + TJ BRT + MRT) by integrating only eligible segments', () => {
+    // KRL (5000, non-eligible) + walk (4m) + TJ BRT 4 km (3500) + walk (4m) + MRT 8 km (9000)
+    // Eligible normal = 12500; JakLingko = 2500 + 12*250 = 5500; savings = 7000 -> total effective = 5000 + 5500 = 10500
+    const res = calculateJakLingkoIntegration([
+      mkRide('krl', 'B', 44.4, 5000, { wait: 5, ride: 60 }),
+      mkWalk(4),
+      mkRide('transjakarta', '6A', 4, 3500, { wait: 4, ride: 12 }),
+      mkWalk(4),
+      mkRide('mrt', 'M', 8, 9000, { wait: 4, ride: 16 }),
+    ]);
+    expect(res.applied).toBe(true);
+    expect(res.fare_idr).toBe(5500);
+    expect(res.normal_eligible_fare_idr).toBe(12500);
+    expect(res.savings_idr).toBe(7000);
+    // Walk before TJ BRT is NOT counted in eligible duration: (4+12) + 4 + (4+16) = 40 min
+    expect(res.duration_minutes).toBe(40);
+    expect(res.modes).toEqual(['transjakarta_brt', 'mrt']);
+  });
+
+  it('rejects integration when eligible duration exceeds 180 minutes or when JakLingko is not cheaper than normal fare', () => {
+    const tooLong = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 90 }),
+      mkWalk(10),
+      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 66 }), // total = 181 min > 180
+    ]);
+    expect(tooLong.applied).toBe(false);
+    expect(tooLong.savings_idr).toBe(0);
+
+    const exact180 = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 90 }),
+      mkWalk(10),
+      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 65 }), // total = 180 min
+    ]);
+    expect(exact180.applied).toBe(true);
+
+    // Morning TJ Rp2.000 + short MRT Rp3.000 = Rp5.000 normal; 12 km -> 2500 + 3000 = Rp5.500 (more expensive -> do NOT apply)
+    const notCheaper = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 10, 2000),
+      mkWalk(3),
+      mkRide('mrt', 'M', 2, 3000),
+    ]);
+    expect(notCheaper.applied).toBe(false);
+    expect(notCheaper.savings_idr).toBe(0);
+  });
+
+  it('falls back to stop coordinate haversine distance when leg.distance_km is missing', () => {
+    const res = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 0, 3500, {
+        stops: [
+          { latitude: -6.1754, longitude: 106.8272 },
+          { latitude: -6.1931, longitude: 106.8236 },
+        ],
+      }),
+      mkWalk(3),
+      mkRide('mrt', 'M', 0, 14000, {
+        stops: [
+          { latitude: -6.1931, longitude: 106.8236 },
+          { latitude: -6.2892, longitude: 106.7749 },
+        ],
+      }),
+    ]);
+    expect(res.applied).toBe(true);
+    expect(res.distance_km).toBeGreaterThan(10);
+    expect(res.fare_idr).toBeLessThan(10000);
+    expect(res.savings_idr).toBeGreaterThan(0);
   });
 });
