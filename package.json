@@ -27,7 +27,7 @@
     "db:psql": "docker compose exec db psql -U postgres -d transit_companion"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.4",
+    "@eslint/js": "9.39.5",
     "concurrently": "^10.0.7",
     "eslint": "9.39.4",
     "globals": "17.14.0"
