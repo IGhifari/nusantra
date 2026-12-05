@@ -15,6 +15,33 @@ async function setTheme(page, mode) {
   }, mode);
 }
 
+function extractContrastData(node) {
+  const checks = [...(node.any || []), ...(node.all || []), ...(node.none || [])];
+  const contrastCheck = checks.find((c) => c.data && c.data.contrastRatio != null);
+  if (!contrastCheck) return undefined;
+  const { fgColor, bgColor, contrastRatio, expectedContrastRatio, fontSize, fontWeight } =
+    contrastCheck.data;
+  return { fgColor, bgColor, contrastRatio, expectedContrastRatio, fontSize, fontWeight };
+}
+
+function formatA11yViolations(violations) {
+  return violations
+    .map((v, idx) => {
+      const nodesText = v.nodes
+        .map((n) => {
+          const contrast = extractContrastData(n);
+          const contrastLine = contrast
+            ? `\n      kontras: ${contrast.contrastRatio}:1 (min ${contrast.expectedContrastRatio}) fg=${contrast.fgColor} bg=${contrast.bgColor} font=${contrast.fontSize}/${contrast.fontWeight}`
+            : '';
+          const summary = (n.failureSummary || '').replace(/\s+/g, ' ').trim();
+          return `    - target: ${JSON.stringify(n.target)}\n      html: ${n.html}\n      ringkasan: ${summary}${contrastLine}`;
+        })
+        .join('\n');
+      return `${idx + 1}. [${v.impact}] ${v.id} — ${v.help}\n${nodesText}`;
+    })
+    .join('\n\n');
+}
+
 async function expectNoSeriousA11yViolations(page, label) {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
@@ -28,20 +55,7 @@ async function expectNoSeriousA11yViolations(page, label) {
 
   expect(
     serious,
-    `Pelanggaran aksesibilitas serious/critical pada ${label}:\n${JSON.stringify(
-      serious.map((v) => ({
-        id: v.id,
-        impact: v.impact,
-        help: v.help,
-        nodes: v.nodes.map((n) => ({
-          target: n.target,
-          html: n.html,
-          failureSummary: n.failureSummary,
-        })),
-      })),
-      null,
-      2
-    )}`
+    `Pelanggaran aksesibilitas serious/critical pada ${label} (${serious.length} aturan):\n${formatA11yViolations(serious)}`
   ).toEqual([]);
 }
 
@@ -69,10 +83,18 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       });
       expect(seedRes.ok()).toBe(true);
 
+      // Pastikan preferensi tema terpasang sejak awal sebelum render tiap halaman
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
       // 1. Beranda (/)
       await page.goto('/');
       await setTheme(page, theme);
       await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
+      await expect(
+        page.getByRole('combobox', { name: 'Stasiun atau halte asal' })
+      ).not.toHaveValue('');
       await expectNoSeriousA11yViolations(page, `/ (${theme})`);
 
       // 2. Hasil rute aktif (eksplisit 08:00 WIB agar deterministik di segala jam)
@@ -85,12 +107,19 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       await page.goto(`/stops/${manggarai.id}`);
       await setTheme(page, theme);
       await expect(page.getByRole('heading', { name: manggarai.name })).toBeVisible();
+      await expect(page.getByText('Audit aksesibilitas laporan aktif')).toBeVisible();
       await expectNoSeriousA11yViolations(page, `/stops/${manggarai.id} (${theme})`);
 
-      // 4. Tentang & Data (/tentang)
+      // 4. Tentang & Data (/tentang) — tunggu tabel sumber data dari /api/meta/sources selesai dimuat
       await page.goto('/tentang');
       await setTheme(page, theme);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByText('data/service_hours_sources.md')).toBeVisible();
+      await expect(
+        page
+          .getByRole('group', { name: 'Pilih tema tampilan' })
+          .getByRole('button', { name: theme === 'dark' ? 'Gelap' : 'Terang' })
+      ).toHaveAttribute('aria-pressed', 'true');
       await expectNoSeriousA11yViolations(page, `/tentang (${theme})`);
 
       // 5. Panel Admin (/admin) dalam keadaan sudah memuat laporan

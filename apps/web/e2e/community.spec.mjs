@@ -218,6 +218,9 @@ test.describe('Laporan Komunitas Real-Time, Moderasi Admin, dan Penanganan Error
       if (stopFetchCount === 1) {
         await route.fulfill({
           status: 500,
+          headers: {
+            'access-control-allow-origin': '*',
+          },
           contentType: 'application/json',
           body: JSON.stringify({ error: 'Database sementara sibuk' }),
         });

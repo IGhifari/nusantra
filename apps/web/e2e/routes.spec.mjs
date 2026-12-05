@@ -193,15 +193,17 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
   test('simulasi kegagalan API / jaringan 500 pada pencarian rute menampilkan pesan ramah dan tombol coba lagi', async ({
     page,
   }) => {
-    await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Cari Rute Gabungan' })).toBeVisible();
-
     let failCount = 0;
+    const planRequestUrls = [];
     await page.route('**/api/routes/plan**', async (route) => {
       failCount += 1;
+      planRequestUrls.push(route.request().url());
       if (failCount === 1) {
         await route.fulfill({
           status: 500,
+          headers: {
+            'access-control-allow-origin': '*',
+          },
           contentType: 'application/json',
           body: JSON.stringify({ error: 'Internal Server Error' }),
         });
@@ -210,19 +212,35 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       await route.continue();
     });
 
-    // Tunggu preset/default stop selesai termuat dan pilih jam siang 08:00 WIB sebelum submit
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Cari Rute Gabungan' })).toBeVisible();
+
+    // Tunggu preset/default stop asal & tujuan selesai termuat dan pilih jam siang 08:00 WIB sebelum submit
     await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).not.toHaveValue(
       ''
     );
-    await page.getByRole('radiogroup', { name: 'Waktu keberangkatan' }).getByRole('radio', { name: 'Pilih jam' }).click();
-    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+    await expect(page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' })).not.toHaveValue(
+      ''
+    );
+    const customTimeRadio = page
+      .getByRole('radiogroup', { name: 'Waktu keberangkatan' })
+      .getByRole('radio', { name: 'Pilih jam' });
+    await customTimeRadio.click();
+    await expect(customTimeRadio).toHaveAttribute('aria-checked', 'true');
+    const timeInput = page.getByLabel('Jam keberangkatan (WIB)');
+    await timeInput.fill('08:00');
+    await expect(timeInput).toHaveValue('08:00');
     await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
 
     await expect(page.getByText('Pencarian rute gagal')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Coba cari lagi' })).toBeVisible();
+    expect(failCount).toBe(1);
+    expect(planRequestUrls[0]).toMatch(/depart_at=08(%3A|:)00/);
 
     // Klik coba lagi -> sekarang dilanjutkan ke server normal dan berhasil
     await page.getByRole('button', { name: 'Coba cari lagi' }).click();
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    expect(failCount).toBeGreaterThanOrEqual(2);
+    expect(planRequestUrls[1]).toMatch(/depart_at=08(%3A|:)00/);
   });
 });

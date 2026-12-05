@@ -155,6 +155,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
   const [shareFeedback, setShareFeedback] = useState('');
 
   const shareTimerRef = useRef(null);
+  const planSeqRef = useRef(0);
 
   const activeDepartAt =
     departMode === 'custom' && isValidTimeHHMM(departTime) ? departTime.trim() : null;
@@ -183,6 +184,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
         return;
       }
 
+      const seq = ++planSeqRef.current;
       setPlanning(true);
       try {
         const params = new URLSearchParams({
@@ -200,7 +202,8 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
         }
 
         const res = await fetch(`${API_URL}/api/routes/plan?${params.toString()}`);
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (seq !== planSeqRef.current) return;
         if (!res.ok) {
           setPlanError(toFriendlyRouteError(res.status, data.error));
         } else {
@@ -225,11 +228,14 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
           });
         }
       } catch {
+        if (seq !== planSeqRef.current) return;
         setPlanError(
           'Tidak dapat terhubung ke layanan rute. Periksa koneksi internet Anda lalu coba lagi.'
         );
       } finally {
-        setPlanning(false);
+        if (seq === planSeqRef.current) {
+          setPlanning(false);
+        }
       }
     },
     [onPlanSuccess, selectedModes, sortBy, activeDepartAt]

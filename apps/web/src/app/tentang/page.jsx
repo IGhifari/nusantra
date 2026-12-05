@@ -139,7 +139,7 @@ export default function TentangPage() {
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground shadow-control transition hover:border-primary lg:min-h-[38px]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground shadow-control transition-[border-color] hover:border-primary lg:min-h-[38px]"
         >
           &larr; Kembali ke Peta &amp; Rute
         </Link>

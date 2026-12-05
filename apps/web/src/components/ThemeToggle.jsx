@@ -58,7 +58,7 @@ export default function ThemeToggle({ variant = 'icon' }) {
             type="button"
             aria-pressed={mode === item.id}
             onClick={() => setThemeMode(item.id)}
-            className={`min-h-[36px] rounded-pill px-2.5 text-[11px] font-semibold transition-colors ${
+            className={`min-h-[36px] rounded-pill px-2.5 text-[11px] font-semibold ${
               mode === item.id
                 ? 'bg-primary text-on-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
