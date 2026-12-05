@@ -1,6 +1,6 @@
 import { pool } from '../config/db.js';
 import { DEFAULT_SERVICE_HOURS, env } from '../config/env.js';
-import { computeFare } from './fare.service.js';
+import { calculateJakLingkoIntegration, computeFare } from './fare.service.js';
 import { MinHeap } from '../utils/minHeap.js';
 import {
   evaluateRouteService,
@@ -645,6 +645,12 @@ function summarizePath(pathEdges, network, departInfo) {
     pushWarning('Sebagian layanan memakai jam perkiraan — cek aplikasi operator sebelum berangkat.');
   }
 
+  const normalFareIdr = totalFareIdr;
+  const jaklingko = calculateJakLingkoIntegration(legs);
+  const effectiveFareIdr = jaklingko.applied
+    ? Math.max(0, normalFareIdr - jaklingko.savings_idr)
+    : normalFareIdr;
+
   const roundedMinutes = Math.round(totalMinutes);
   const estArrivalWib = departInfo
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
@@ -653,7 +659,9 @@ function summarizePath(pathEdges, network, departInfo) {
   return {
     label: 'estimasi',
     total_est_minutes: roundedMinutes,
-    total_est_fare_idr: totalFareIdr,
+    total_est_fare_idr: effectiveFareIdr,
+    normal_est_fare_idr: normalFareIdr,
+    jaklingko,
     fare_estimated: fareEstimated,
     has_assumed_hours: hasAssumedHours,
     warnings,

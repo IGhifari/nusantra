@@ -59,6 +59,7 @@ export default function RouteTimeline({
   }
 
   if (!isSelected) {
+    const jkApplied = Boolean(route.jaklingko?.applied);
     return (
       <button
         type="button"
@@ -74,6 +75,21 @@ export default function RouteTimeline({
             <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
               ~{route.total_est_minutes} mnt · {formatRupiah(route.total_est_fare_idr)} · {modeChain}
             </div>
+            {jkApplied && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[10.5px] font-bold text-status-success-fg">
+                  <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>Tarif Integrasi JakLingko</span>
+                </span>
+                {route.jaklingko.savings_idr > 0 && (
+                  <span className="text-[11px] font-semibold text-status-success-fg">
+                    Hemat {formatRupiah(route.jaklingko.savings_idr)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <span
             className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${badgeClass}`}
@@ -84,6 +100,9 @@ export default function RouteTimeline({
       </button>
     );
   }
+
+  const jk = route.jaklingko;
+  const jkApplied = Boolean(jk?.applied);
 
   return (
     <article
@@ -116,6 +135,38 @@ export default function RouteTimeline({
           />
         </div>
       </div>
+
+      {/* Tarif Integrasi JakLingko */}
+      {jkApplied && (
+        <div className="mt-3 rounded-control border border-border bg-status-success-bg px-3 py-2 text-[11.5px] text-status-success-fg">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <svg
+                aria-hidden="true"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Tarif Integrasi JakLingko</span>
+            </span>
+            {jk.savings_idr > 0 && (
+              <span className="rounded-pill bg-card px-2 py-0.5 text-[11px] font-bold text-foreground">
+                Hemat {formatRupiah(jk.savings_idr)}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-[11px] leading-snug">
+            Berlaku dengan aplikasi JakLingko atau KUE teraktivasi di reader JakLingko (batas maks. {jk.max_duration_minutes || 180} menit).
+          </p>
+        </div>
+      )}
 
       {/* Peringatan jam operasional / layanan terakhir / jam perkiraan */}
       {Array.isArray(route.warnings) && route.warnings.length > 0 && (
@@ -159,6 +210,14 @@ export default function RouteTimeline({
           <div className="text-[11px] font-medium text-label">Tarif</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[12px] font-semibold text-foreground">
             <span>{formatRupiah(route.total_est_fare_idr)}</span>
+            {jkApplied && route.normal_est_fare_idr > route.total_est_fare_idr && (
+              <span
+                className="text-[11px] font-normal text-label line-through"
+                aria-label={`Tarif normal ${formatRupiah(route.normal_est_fare_idr)}`}
+              >
+                {formatRupiah(route.normal_est_fare_idr)}
+              </span>
+            )}
             {route.fare_estimated && (
               <span className="whitespace-nowrap rounded bg-accent-lavender px-1.5 py-0.5 text-[11px] font-bold text-on-accent-lavender">
                 perkiraan

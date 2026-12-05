@@ -167,7 +167,7 @@ Tabel inti: `stops`, `routes`, `route_stops`, `transfers`, `fares`, `devices`, `
 
 1. **Cakupan TransJakarta bersifat sebagian:** seed GTFS (`db/seeds/tj_gtfs_seed.sql`) hanya berisi **31 rute** dan **519 halte** (ditambah `P11` dan 9 halte baru di migrasi `003` -> total 32 rute & 528 halte). Banyak koridor pengumpan, rute non-BRT, dan Mikrotrans belum tercakup.
 2. **Estimasi waktu berbasis headway & rata-rata:** durasi tunggu dihitung `avg_headway_minutes / 2` dan durasi perjalanan memakai rata-rata antar perhentian/segmen statis, tidak mencerminkan kemacetan jalan raya atau perubahan jadwal dinamis.
-3. **Jarak estimasi PostGIS & verifikasi tarif berkala:** beberapa lintas (KRL non-Bogor utama, LRT Jabodebek) memakai jarak antar stasiun yang dihitung lewat PostGIS dari koordinat stasiun sehingga ditandai `fare_estimated: true`. Seluruh aturan tarif & daftar stasiun aktif perlu dicek ulang secara berkala (tarif integrasi JakLingko maks Rp10.000 belum dimodelkan; tarif dihitung terpisah per operator).
+3. **Jarak estimasi PostGIS & verifikasi tarif berkala:** beberapa lintas (KRL non-Bogor utama, LRT Jabodebek) memakai jarak antar stasiun yang dihitung lewat PostGIS dari koordinat stasiun sehingga ditandai `fare_estimated: true`. Seluruh aturan tarif & daftar stasiun aktif perlu dicek ulang secara berkala (tarif integrasi JakLingko maks Rp10.000 untuk kombinasi minimal 2 moda TransJakarta BRT + MRT Jakarta + LRT Jakarta dalam batas 180 menit kini sudah dimodelkan di `fare.service.js` & `routing.js`; moda non-eligible seperti KRL, KA Bandara, LRT Jabodebek, dan TransJabodetabek P11 tetap dihitung terpisah).
 4. **Rate limiter in-memory:** `express-rate-limit` (`apps/api/src/middleware/rateLimiters.js`) dan `deviceCreationLimiter.js` memakai penyimpanan memori proses tunggal; jika backend di-scale ke lebih dari satu instance, batas per IP tidak dibagi antar instance tanpa store terpusat (mis. Redis).
 5. **Segmen/stasiun belum aktif per 3 Desember 2026:** MRT Jakarta Fase 2A (Bundaran HI – Kota), 2 stasiun LRT Jakarta Fase 1B yang sementara dilewati langsung (Matraman & Proklamasi), serta pola terbatas KA Bandara Bogor–SHIA (3 perjalanan/hari) sengaja belum dimasukkan ke graf aktif.
 6. **Dark mode belum penuh (FR-19):** baru diterapkan pada `OfflineBanner.jsx`, belum pada halaman utama, peta, detail stasiun, maupun panel admin.
@@ -213,7 +213,7 @@ Item berikut **bukan** bagian dari implementasi saat ini, dicatat sebagai backlo
 - Penerapan penuh **dark mode** di seluruh halaman & peta (menyelesaikan FR-19) serta pembaruan teks `apps/web/public/manifest.json`.
 - Perluasan cakupan koridor & rute pengumpan TransJakarta dari arsip GTFS terbaru.
 - Aktivasi stasiun/segmen mendatang saat resmi melayani penumpang: LRT Jakarta **Matraman** & **Proklamasi**, serta **MRT Jakarta Fase 2A** (Thamrin – Monas – Kota).
-- Opsional: dukungan perhitungan tarif integrasi JakLingko (cap Rp10.000 untuk kombinasi TJ + MRT + LRT Jakarta).
+- ~~Opsional: dukungan perhitungan tarif integrasi JakLingko (cap Rp10.000 untuk kombinasi TJ + MRT + LRT Jakarta).~~ **(Selesai diimplementasikan pada `fare.service.js`, `routing.js`, `RouteTimeline.jsx`, dan `SummaryCard.jsx`.)**
 - Store terpusat (mis. Redis) untuk rate limiter jika backend dijalankan multi-instance.
 - Rute favorit tersimpan & notifikasi push untuk gangguan di lintas favorit.
 - Impor otomatis berkala dari sumber data terbuka.

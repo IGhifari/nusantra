@@ -316,4 +316,76 @@ describe('Group F: MinHeap & routing network cache', () => {
     expect(mrtOnly.routes).toHaveLength(1);
     expect(mrtOnly.routes[0].legs[0].mode).toBe('mrt');
   });
+
+  it('uses effective JakLingko integrated fare when sorting by cheapest and separates KRL on mixed routes', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, code: 'S1', name: 'Start Hub', mode: 'transjakarta', latitude: -6.18, longitude: 106.82, metadata: {} },
+          { id: 2, code: 'M06', name: 'Blok M BCA', mode: 'mrt', latitude: -6.244, longitude: 106.798, metadata: {} },
+          { id: 3, code: 'M01', name: 'Lebak Bulus Grab', mode: 'mrt', latitude: -6.289, longitude: 106.775, metadata: {} },
+          { id: 4, code: 'S4', name: 'Bogor Origin', mode: 'krl', latitude: -6.59, longitude: 106.79, metadata: {} },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          // Alternative A: Direct LRT Jabodebek BK (fast, non-eligible, Rp10.000 off-peak / Rp20.000 peak)
+          { id: 10, code: 'BK', name: 'LRT Bekasi', mode: 'lrt', color_hex: '#6D28D9', avg_headway_minutes: 6, avg_stop_minutes: 5 },
+          // Alternative B: TJ BRT 1 (Rp3.500, 4 km) + MRT M06->M01 (Rp8.000, 6 km) -> normal Rp11.500, JakLingko Rp5.000!
+          { id: 20, code: '1', name: 'TJ Koridor 1', mode: 'transjakarta', color_hex: '#0055A5', avg_headway_minutes: 8, avg_stop_minutes: 10 },
+          { id: 30, code: 'M', name: 'MRT Jakarta', mode: 'mrt', color_hex: '#0F766E', avg_headway_minutes: 6, avg_stop_minutes: 10 },
+          // Feeder KRL leg for mixed route test: 4 -> 1 (Rp3.000)
+          { id: 40, code: 'B', name: 'KRL Bogor Line', mode: 'krl', color_hex: '#D62828', avg_headway_minutes: 10, avg_stop_minutes: 15 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 10, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 15, est_minutes_from_prev: 10 },
+          { route_id: 20, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 20, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 4, est_minutes_from_prev: 12 },
+          { route_id: 30, stop_id: 2, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 30, stop_id: 3, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 6, est_minutes_from_prev: 12 },
+          { route_id: 40, stop_id: 4, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+          { route_id: 40, stop_id: 1, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 10, est_minutes_from_prev: 15 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { code: 'KRL-REG', mode: 'krl', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 25, step_fare_idr: 1000, step_distance_km: 10, max_fare_idr: 8000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'TJ-REG', mode: 'transjakarta', scheme: 'flat', base_fare_idr: 3500, base_distance_km: null, step_fare_idr: 0, step_distance_km: null, max_fare_idr: 3500, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'MRT-REG', mode: 'mrt', scheme: 'distance', base_fare_idr: 3000, base_distance_km: 1, step_fare_idr: 1000, step_distance_km: 1.2, max_fare_idr: 14000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'LRT-JB-PEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 20000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+          { code: 'LRT-JB-OFFPEAK', mode: 'lrt', scheme: 'distance', base_fare_idr: 5000, base_distance_km: 1, step_fare_idr: 700, step_distance_km: 1, max_fare_idr: 10000, valid_from: '2020-01-01', valid_to: null, is_active: true },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] });
+
+    // Without JakLingko, TJ+MRT would cost Rp11.500 (> LRT off-peak Rp10.000).
+    // With JakLingko, TJ+MRT effective fare = 2500 + 10*250 = Rp5.000 -> wins sort=cheapest!
+    const cheapestRes = await planRoutes(1, 3, {
+      sort: 'cheapest',
+      departAt: '2026-12-07T12:00:00+07:00',
+    });
+    const best = cheapestRes.routes[0];
+    expect(best.jaklingko.applied).toBe(true);
+    expect(best.normal_est_fare_idr).toBe(11500);
+    expect(best.total_est_fare_idr).toBe(5000);
+    expect(best.jaklingko.savings_idr).toBe(6500);
+    expect(best.legs.map((l) => l.route_code)).toEqual(['1', 'M']);
+
+    // Mixed KRL (Rp3.000) + TJ BRT + MRT (JakLingko Rp5.000) = Rp8.000 effective vs Rp14.500 normal
+    const mixedRes = await planRoutes(4, 3, {
+      modes: ['krl', 'transjakarta', 'mrt'],
+      departAt: '2026-12-07T12:00:00+07:00',
+    });
+    const mixed = mixedRes.routes[0];
+    expect(mixed.legs.map((l) => l.route_code)).toEqual(['B', '1', 'M']);
+    expect(mixed.normal_est_fare_idr).toBe(14500);
+    expect(mixed.total_est_fare_idr).toBe(8000);
+    expect(mixed.jaklingko.applied).toBe(true);
+    expect(mixed.jaklingko.fare_idr).toBe(5000);
+    expect(mixed.jaklingko.savings_idr).toBe(6500);
+  });
 });

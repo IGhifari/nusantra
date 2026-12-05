@@ -190,6 +190,33 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await expect(page).toHaveURL(/at=05(%3A|:)00/);
   });
 
+  test('rute gabungan TransJakarta BRT + MRT menampilkan badge Tarif Integrasi JakLingko, penghematan, dan catatan 180 menit', async ({
+    page,
+    request,
+  }) => {
+    const { stops } = await findStopsByHelper(request);
+    const tjBalaiKota = stops.find(
+      (s) => s.mode === 'transjakarta' && /balai kota/i.test(s.name)
+    );
+    const mrtLebakBulus = stops.find((s) => s.code === 'M01');
+    expect(tjBalaiKota).toBeTruthy();
+    expect(mrtLebakBulus).toBeTruthy();
+
+    await page.goto(
+      `/?from=${tjBalaiKota.id}&to=${mrtLebakBulus.id}&modes=transjakarta,mrt&at=08:00`
+    );
+
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(
+      page.locator('main').getByText('Tarif Integrasi JakLingko').first()
+    ).toBeVisible();
+    await expect(page.locator('main').getByText(/Hemat Rp\s*[\d.]+/i).first()).toBeVisible();
+    await expect(
+      page.locator('main').getByText(/aplikasi JakLingko atau KUE teraktivasi/i)
+    ).toBeVisible();
+    await expect(page.locator('main').getByText(/180 menit/i)).toBeVisible();
+  });
+
   test('simulasi kegagalan API / jaringan 500 pada pencarian rute menampilkan pesan ramah dan tombol coba lagi', async ({
     page,
   }) => {
