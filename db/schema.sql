@@ -137,9 +137,11 @@ CREATE TABLE IF NOT EXISTS reports (
     upvote_count      INTEGER NOT NULL DEFAULT 0 CHECK (upvote_count >= 0),
     abuse_flag_count  INTEGER NOT NULL DEFAULT 0 CHECK (abuse_flag_count >= 0),
     resolve_count     INTEGER NOT NULL DEFAULT 0 CHECK (resolve_count >= 0),
-    is_hidden         BOOLEAN NOT NULL DEFAULT FALSE,
-    hidden_reason     TEXT,
-    resolved_at       TIMESTAMPTZ,
+    is_hidden           BOOLEAN NOT NULL DEFAULT FALSE,
+    hidden_reason       TEXT,
+    needs_review        BOOLEAN NOT NULL DEFAULT FALSE,
+    needs_review_reason TEXT,
+    resolved_at         TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     expires_at        TIMESTAMPTZ NOT NULL,
     CHECK (
@@ -158,9 +160,11 @@ CREATE INDEX IF NOT EXISTS idx_reports_stop_active
 CREATE INDEX IF NOT EXISTS idx_reports_device_recent
     ON reports (device_id, created_at DESC);
 
--- Ensure columns added in migration 010 exist when re-applying schema.sql onto an older database
+-- Ensure columns added in migrations 010-011 exist when re-applying schema.sql onto an older database
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolve_count INTEGER NOT NULL DEFAULT 0 CHECK (resolve_count >= 0);
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS needs_review BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS needs_review_reason TEXT;
 
 -- ---------------------------------------------------------------------------
 -- 8. report_votes (1 upvote & 1 abuse flag per device per report - FR-12, FR-17)

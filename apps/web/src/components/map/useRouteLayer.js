@@ -79,6 +79,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
         L.marker([leg.from_stop.latitude, leg.from_stop.longitude], {
           icon: createHubIcon(),
           interactive: false,
+          keyboard: false,
         }).addTo(layer);
       }
 
@@ -90,7 +91,11 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
 
     if (firstLeg?.from_stop) {
       const { latitude, longitude, name } = firstLeg.from_stop;
-      L.marker([latitude, longitude], { icon: createHubIcon() })
+      L.marker([latitude, longitude], {
+        icon: createHubIcon(),
+        interactive: false,
+        keyboard: false,
+      })
         .bindTooltip(name, {
           permanent: true,
           direction: 'right',
@@ -102,7 +107,11 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
 
     if (lastLeg?.to_stop) {
       const { latitude, longitude, name } = lastLeg.to_stop;
-      L.marker([latitude, longitude], { icon: createPinIcon() })
+      L.marker([latitude, longitude], {
+        icon: createPinIcon(),
+        interactive: false,
+        keyboard: false,
+      })
         .bindTooltip(name, {
           permanent: true,
           direction: 'right',

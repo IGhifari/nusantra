@@ -12,15 +12,16 @@ export default function StopAutocomplete({
   markerVariant = 'solid', // 'solid' | 'ring'
 }) {
   const selected = stops.find((s) => String(s.id) === String(valueId)) || null;
-  const [text, setText] = useState(selected ? selected.name : '');
+  const selectedName = selected ? selected.name : '';
+  const [text, setText] = useState(selectedName);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const wrapperRef = useRef(null);
   const listboxId = useId();
 
   useEffect(() => {
-    setText(selected ? selected.name : '');
-  }, [selected?.id, selected?.name]);
+    setText(selectedName);
+  }, [selectedName]);
 
   useEffect(() => {
     function handleOutside(e) {

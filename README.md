@@ -100,8 +100,9 @@ Respons yang diharapkan:
 ```text
 transit-companion/
 ├── .github/
+│   ├── dependabot.yml                      # Pembaruan mingguan terkelompok (npm & github-actions)
 │   └── workflows/
-│       └── ci.yml                          # Pipeline CI: load-all.sh, lint, test API, build Web
+│       └── ci.yml                          # Pipeline CI: job validate (lint/test/build) & job e2e (Playwright + Axe)
 ├── apps/
 │   ├── api/                                # @transit/api — Express 4 REST API + WebSocket (pg, ws)
 │   └── web/                                # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
@@ -118,7 +119,9 @@ transit-companion/
 │   │   ├── 006_add_krl_tangerang_line.sql  # KRL Tangerang Line (Brown Line) + transfer
 │   │   ├── 007_add_krl_bogor_nambo_branch.sql # KRL Bogor Cabang Nambo (Red Line)
 │   │   ├── 008_add_pink_line_and_basoetta.sql # KRL Tanjung Priok (Pink Line) & KA Bandara Basoetta
-│   │   └── 009_add_mrt_and_lrt.sql         # Ekspansi mode mrt/lrt, tarif, MRT Jakarta, LRT Jabodebek & Jakarta
+│   │   ├── 009_add_mrt_and_lrt.sql         # Ekspansi mode mrt/lrt, tarif, MRT Jakarta, LRT Jabodebek & Jakarta
+│   │   ├── 010_community_resolve_and_cancel.sql # Konfirmasi "Sudah normal", batal 30 dtk, & aksi reopen admin
+│   │   └── 011_note_review_flag.sql        # Penanda tinjauan otomatis catatan (needs_review) & aksi auto_flag/clear_review
 │   ├── scripts/
 │   │   ├── load-all.sh                     # Skrip POSIX terpadu: schema -> seeds -> semua migrasi (Docker/CI/test)
 │   │   ├── migrate.mjs                     # Runner seluruh db/migrations/*.sql ke container transit-db
@@ -157,8 +160,9 @@ transit-companion/
 | `npm run dev:web` | Menjalankan Next.js dev server saja (`@transit/web`) |
 | `npm run dev:api` | Menjalankan Express API dev server (`node --watch`, `@transit/api`) saja |
 | `npm run build` | Build seluruh workspace yang memiliki script `build` (`@transit/web`) |
-| `npm run lint` | Menjalankan lint seluruh workspace yang memiliki script `lint` (`--if-present`) |
+| `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
+| `npm run test:e2e` | Menjalankan suite E2E Playwright + uji aksesibilitas Axe (WCAG 2A/2AA) terhadap `transit_companion_test` |
 | `npm run db:up` | Menyalakan container PostgreSQL + PostGIS di background (`docker compose up -d db`) |
 | `npm run db:down` | Menghentikan container database (`docker compose down`) |
 | `npm run db:logs` | Melihat log container database secara live |
@@ -196,7 +200,8 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API
 | `RESOLVE_THRESHOLD` | `2` | Jumlah konfirmasi `"Sudah normal"` dari device unik (non-pelapor) agar laporan ditandai selesai |
 | `RESOLVE_IP_DEDUP_MIN` | `10` | Jendela deduplikasi IP in-memory (menit) untuk konfirmasi `"Sudah normal"` non-pelapor pada laporan yang sama. **Keterbatasan:** pengguna sah di balik jaringan CGNAT/WiFi publik yang berbagi IP sama bisa tertolak dalam jendela ini, dan state dedup hilang saat server restart |
 | `REPORT_CANCEL_WINDOW_SEC` | `30` | Jendela waktu (detik) bagi pembuat laporan untuk membatalkan laporannya sendiri (`DELETE /api/reports/:id/own`) |
-| `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
+| `PROFANITY_WORDS` | *(opsional)* | Daftar kata tambahan (dipisah koma) untuk penandaan otomatis `needs_review` pada catatan laporan bebas di luar daftar bawaan |
+| `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test & E2E (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
 
 Membuat `ADMIN_KEY` yang kuat (64 karakter hex):
 
@@ -252,6 +257,28 @@ Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tangga
    - Karena `db/scripts/load-all.sh` (dipakai Docker init, CI, dan `db:test:setup`) serta `db/scripts/migrate.mjs` memuat `db/migrations/*.sql` secara otomatis, Anda tidak perlu menambah entri mount baru di `docker-compose.yml` atau `.github/workflows/ci.yml`.
    - Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi tanpa error.
 4. **Perbarui kode & tes bila perlu:** tambahkan warna/koridor di UI jika diperlukan, tambahkan kasus uji di `apps/api/tests/integration.db.test.js`, lalu jalankan `npm run db:test:setup` dan `npm run test --workspace=@transit/api` (dengan `DATABASE_URL_TEST`).
+
+## Menjalankan Tes E2E & Aksesibilitas (Playwright + Axe)
+
+Suite E2E (`apps/web/e2e/`) menggunakan database terpisah **`transit_companion_test`** dan port terisolasi (`4100` API, `3100` Web) agar tidak mengganggu server dev (`:3000` / `:4000`) maupun data dev `transit_companion`.
+
+1. **Siapkan database test** (pastikan container `transit-db` sudah berjalan lewat `npm run db:up`):
+   ```powershell
+   npm run db:test:setup
+   ```
+2. **Pasang browser Chromium Playwright** (sekali saja):
+   ```powershell
+   npx --workspace=@transit/web playwright install chromium
+   ```
+3. **Jalankan suite E2E & Axe (desktop + mobile):**
+   ```powershell
+   npm run test:e2e
+   ```
+   *(Opsional: atur `$env:DATABASE_URL_TEST` jika port/kredensial DB test berbeda dari `apps/api/.env`.)*
+4. **Buka laporan HTML atau trace saat ada kegagalan:**
+   ```powershell
+   npx --workspace=@transit/web playwright show-report
+   ```
 
 ## Troubleshooting
 

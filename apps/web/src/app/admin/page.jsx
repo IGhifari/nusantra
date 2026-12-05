@@ -115,6 +115,33 @@ export default function AdminModerationPage() {
     }
   }
 
+  async function clearNeedsReview(rep) {
+    const trimmedKey = adminKey.trim();
+    try {
+      const res = await fetch(`${API_URL}/api/reports/${rep.id}/review`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': trimmedKey,
+        },
+        body: JSON.stringify({ reason: 'Ditinjau oleh admin' }),
+      });
+      if (res.ok) {
+        setReports((prev) =>
+          prev.map((r) =>
+            r.id === rep.id ? { ...r, needs_review: false, needs_review_reason: null } : r
+          )
+        );
+        await loadLogs(trimmedKey);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || 'Gagal menghapus tanda tinjauan.');
+      }
+    } catch {
+      setError('Gagal menghapus tanda tinjauan.');
+    }
+  }
+
   async function deleteReport(id) {
     const trimmedKey = adminKey.trim();
     try {
@@ -224,6 +251,18 @@ export default function AdminModerationPage() {
                         <span className="text-xs text-muted-foreground">
                           Upvote: {rep.upvote_count} · Flag: {rep.abuse_flag_count} · Normal: {rep.resolve_count ?? 0}
                         </span>
+                        {rep.needs_review && (
+                          <span className="inline-flex items-center gap-1 rounded-pill bg-status-warning-bg px-2.5 py-0.5 text-[11px] font-bold text-status-warning-fg">
+                            <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                              <line x1="12" y1="9" x2="12" y2="13" />
+                              <line x1="12" y1="17" x2="12.01" y2="17" />
+                            </svg>
+                            <span>
+                              Perlu ditinjau{rep.needs_review_reason ? ` (${rep.needs_review_reason})` : ''}
+                            </span>
+                          </span>
+                        )}
                         {rep.resolved_at && (
                           <span className="rounded-pill bg-status-success-bg px-2 py-0.5 text-[11px] font-bold text-status-success-fg">
                             Dikonfirmasi normal
@@ -236,6 +275,15 @@ export default function AdminModerationPage() {
                         )}
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        {rep.needs_review && (
+                          <button
+                            type="button"
+                            onClick={() => clearNeedsReview(rep)}
+                            className="min-h-[44px] rounded-pill border border-primary bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted lg:min-h-[36px]"
+                          >
+                            Tandai sudah ditinjau
+                          </button>
+                        )}
                         {rep.resolved_at && (
                           <button
                             type="button"

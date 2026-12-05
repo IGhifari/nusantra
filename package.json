@@ -16,6 +16,7 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace=@transit/web",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f db",
@@ -26,6 +27,9 @@
     "db:psql": "docker compose exec db psql -U postgres -d transit_companion"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@eslint/js": "9.39.4",
+    "concurrently": "^9.1.2",
+    "eslint": "9.39.4",
+    "globals": "17.14.0"
   }
 }

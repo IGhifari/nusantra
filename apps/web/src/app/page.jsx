@@ -50,6 +50,7 @@ export default function HomePage() {
   const lastAlertAtRef = useRef(0);
 
   const savedRoutes = useSavedRoutes();
+  const { recordHistory, toggleFavorite } = savedRoutes;
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -69,7 +70,7 @@ export default function HomePage() {
       setSelectedStop(null);
       if (data?.origin && data?.destination) {
         const first = data.routes?.[0];
-        savedRoutes.recordHistory({
+        recordHistory({
           fromId: data.origin.id,
           fromName: data.origin.name,
           fromMode: data.origin.mode,
@@ -83,10 +84,20 @@ export default function HomePage() {
         });
       }
     },
-    [savedRoutes.recordHistory]
+    [recordHistory]
   );
 
   const routePlan = useRoutePlan({ onPlanSuccess: handlePlanSuccess });
+  const {
+    setFromId,
+    setToId,
+    setSelectedModes,
+    setSortBy,
+    executePlan,
+    selectedModes,
+    sortBy,
+    planResult,
+  } = routePlan;
 
   const handleInitialDefaults = useCallback(
     (srcId, dstId) => {
@@ -94,30 +105,31 @@ export default function HomePage() {
       if (urlParams && !hasRestoredUrlRef.current) {
         hasRestoredUrlRef.current = true;
         setActiveTab('route');
-        routePlan.setFromId(urlParams.from);
-        routePlan.setToId(urlParams.to);
-        routePlan.setSelectedModes(urlParams.modes);
-        routePlan.setSortBy(urlParams.sortBy);
-        routePlan.executePlan(urlParams.from, urlParams.to, {
+        setFromId(urlParams.from);
+        setToId(urlParams.to);
+        setSelectedModes(urlParams.modes);
+        setSortBy(urlParams.sortBy);
+        executePlan(urlParams.from, urlParams.to, {
           modes: urlParams.modes,
           sortBy: urlParams.sortBy,
           routeIdx: urlParams.routeIdx,
         });
         return;
       }
-      routePlan.setFromId(srcId);
-      routePlan.setToId(dstId);
+      setFromId(srcId);
+      setToId(dstId);
     },
-    [
-      routePlan.setFromId,
-      routePlan.setToId,
-      routePlan.setSelectedModes,
-      routePlan.setSortBy,
-      routePlan.executePlan,
-    ]
+    [setFromId, setToId, setSelectedModes, setSortBy, executePlan]
   );
 
   const stopsState = useStops({ onInitialDefaults: handleInitialDefaults });
+  const {
+    applyLiveReport,
+    removeLiveReport,
+    setOnlyReported,
+    setStops,
+    setStatus,
+  } = stopsState;
 
   // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
   const watchedStopIds = useMemo(() => {
@@ -151,7 +163,7 @@ export default function HomePage() {
   // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
   const handleIncomingWsReport = useCallback(
     (rep) => {
-      stopsState.applyLiveReport(rep);
+      applyLiveReport(rep);
       const stopId = Number(rep.stop_id);
       const isUrgent = rep.category === 'disruption' || rep.severity === 'penuh_sesak';
       if (!isUrgent || isOwnReportId(rep.id)) return;
@@ -176,15 +188,15 @@ export default function HomePage() {
         });
       }
     },
-    [stopsState.applyLiveReport]
+    [applyLiveReport]
   );
 
   const handleIncomingWsRemoved = useCallback(
     (stopId) => {
-      stopsState.removeLiveReport(stopId);
+      removeLiveReport(stopId);
       setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
     },
-    [stopsState.removeLiveReport]
+    [removeLiveReport]
   );
 
   const { wsLive, lastLiveEvent } = useLiveReports({
@@ -193,15 +205,16 @@ export default function HomePage() {
   });
 
   const geo = useGeolocation();
+  const { requestLocation } = geo;
   const nearby = useNearbyStops({
-    requestLocation: geo.requestLocation,
+    requestLocation,
     onBeforeLocate: useCallback(() => {
       setActiveTab('explore');
-      stopsState.setOnlyReported(false);
+      setOnlyReported(false);
       setSelectedStop(null);
-    }, [stopsState.setOnlyReported]),
-    onStopsLoaded: stopsState.setStops,
-    onStatusChange: stopsState.setStatus,
+    }, [setOnlyReported]),
+    onStopsLoaded: setStops,
+    onStatusChange: setStatus,
   });
 
   const handleOpenReportSheet = useCallback(
@@ -231,19 +244,19 @@ export default function HomePage() {
           return;
         }
         removeOwnReport(reportId);
-        stopsState.removeLiveReport(Number(stopId));
+        removeLiveReport(Number(stopId));
         showToast({ tone: 'neutral', message: 'Laporan kamu dibatalkan.' }, 4000);
       } catch {
         showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);
       }
     },
-    [showToast, stopsState.removeLiveReport]
+    [showToast, removeLiveReport]
   );
 
   const handleSheetReportSubmitted = useCallback(
     (newReport, targetStop) => {
       if (!newReport) return;
-      stopsState.applyLiveReport(newReport);
+      applyLiveReport(newReport);
       const undoExpiresAt = new Date(newReport.created_at).getTime() + CANCEL_WINDOW_MS;
       showToast(
         {
@@ -255,7 +268,7 @@ export default function HomePage() {
         CANCEL_WINDOW_MS + 500
       );
     },
-    [stopsState.applyLiveReport, showToast, handleCancelOwnReport]
+    [applyLiveReport, showToast, handleCancelOwnReport]
   );
 
   // "Lokasi saya" as Route Planner Origin
@@ -264,7 +277,7 @@ export default function HomePage() {
     setOriginLocationHint('');
     setLocatingOrigin(true);
 
-    geo.requestLocation(
+    requestLocation(
       async ({ lat, lng }) => {
         try {
           const res = await fetch(`${API_URL}/api/stops/nearby?lat=${lat}&lng=${lng}&radius=5000`);
@@ -279,9 +292,9 @@ export default function HomePage() {
             );
             return;
           }
-          const modeSet = new Set(routePlan.selectedModes);
+          const modeSet = new Set(selectedModes);
           const best = list.find((s) => modeSet.has(s.mode)) || list[0];
-          routePlan.setFromId(String(best.id));
+          setFromId(String(best.id));
           setOriginLocationHint(
             `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
           );
@@ -296,7 +309,7 @@ export default function HomePage() {
         setLocatingOrigin(false);
       }
     );
-  }, [geo.requestLocation, routePlan.selectedModes, routePlan.setFromId]);
+  }, [requestLocation, selectedModes, setFromId]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -309,9 +322,9 @@ export default function HomePage() {
 
   const handleOpenSearch = useCallback(() => {
     setActiveTab('explore');
-    stopsState.setOnlyReported(false);
+    setOnlyReported(false);
     setTimeout(() => searchInputRef.current?.focus(), 60);
-  }, [stopsState.setOnlyReported]);
+  }, [setOnlyReported]);
 
   const handlePlanSubmit = useCallback(
     (e) => {
@@ -356,18 +369,18 @@ export default function HomePage() {
   );
 
   const handleToggleCurrentFavorite = useCallback(() => {
-    if (!routePlan.planResult?.origin || !routePlan.planResult?.destination) return;
-    savedRoutes.toggleFavorite({
-      fromId: routePlan.planResult.origin.id,
-      fromName: routePlan.planResult.origin.name,
-      fromMode: routePlan.planResult.origin.mode,
-      toId: routePlan.planResult.destination.id,
-      toName: routePlan.planResult.destination.name,
-      toMode: routePlan.planResult.destination.mode,
-      modes: routePlan.selectedModes,
-      sort: routePlan.sortBy,
+    if (!planResult?.origin || !planResult?.destination) return;
+    toggleFavorite({
+      fromId: planResult.origin.id,
+      fromName: planResult.origin.name,
+      fromMode: planResult.origin.mode,
+      toId: planResult.destination.id,
+      toName: planResult.destination.name,
+      toMode: planResult.destination.mode,
+      modes: selectedModes,
+      sort: sortBy,
     });
-  }, [routePlan.planResult, routePlan.selectedModes, routePlan.sortBy, savedRoutes.toggleFavorite]);
+  }, [planResult, selectedModes, sortBy, toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
