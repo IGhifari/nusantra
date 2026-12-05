@@ -30,6 +30,12 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
     const manifestRes = await request.get('/manifest.json');
     expect(manifestRes.status()).toBe(200);
     expect(manifestRes.headers()['cache-control']).toMatch(/no-cache/i);
+    const manifest = await manifestRes.json();
+    expect(manifest.name).toBe('Nusantra — Panduan Transportasi Umum Indonesia');
+    expect(manifest.short_name).toBe('Nusantra');
+    expect(manifest.description).toBe(
+      'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.'
+    );
   });
 
   test('pembaruan SW menampilkan toast Versi baru tersedia, tombol Muat ulang me-reload sekali, dan cache lama terhapus saat activate', async ({

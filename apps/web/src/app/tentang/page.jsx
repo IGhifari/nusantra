@@ -160,11 +160,17 @@ export default function TentangPage() {
             )}
           </div>
           <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
-            Transit Companion Jabodetabek
+            Nusantra
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Transit Companion adalah web app ringan (PWA) untuk merencanakan rute gabungan antarmoda transportasi umum Jabodetabek beserta estimasi tarif, jam operasional, estimasi waktu tempuh, dan laporan kondisi stasiun/halte dari sesama penumpang. Aplikasi ini berjalan di atas data jaringan statis lokal dan tidak bergantung pada API posisi kendaraan real-time resmi operator.
+          <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
+            Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.
           </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
+          </p>
+          <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> Jabodetabek, angkutan darat (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta). Moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+          </div>
           <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
             <div className="rounded-control bg-muted p-3">
               <dt className="text-[11px] font-medium text-label">Total Rute</dt>
@@ -352,7 +358,7 @@ export default function TentangPage() {
       </div>
 
       <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-label">
-        <span>Transit Companion · Proyek portofolio non-komersial</span>
+        <span>Nusantra · Proyek portofolio non-komersial</span>
         <div className="flex items-center gap-3">
           <Link href="/" className="font-semibold text-foreground hover:underline">
             Beranda

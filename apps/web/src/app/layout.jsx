@@ -1,11 +1,21 @@
 import './globals.css';
 import PwaRegister from '../components/PwaRegister';
 
+const SITE_TITLE = 'Nusantra — Panduan Transportasi Umum Indonesia';
+const SITE_DESCRIPTION =
+  'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.';
+
 export const metadata = {
-  title: 'Transit Companion — KRL, MRT, LRT & TransJakarta',
-  description:
-    'Rute gabungan KRL Commuter Line, MRT Jakarta, LRT Jabodebek, LRT Jakarta, dan TransJakarta serta laporan kondisi komunitas.',
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   manifest: '/manifest.json',
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    siteName: 'Nusantra',
+    locale: 'id_ID',
+    type: 'website',
+  },
 };
 
 export const viewport = {

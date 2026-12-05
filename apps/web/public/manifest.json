@@ -1,7 +1,7 @@
 {
-  "name": "Transit Companion (KRL & TransJakarta)",
-  "short_name": "Transit Companion",
-  "description": "Perencana rute gabungan KRL & TransJakarta beserta laporan komunitas kepadatan dan gangguan.",
+  "name": "Nusantra — Panduan Transportasi Umum Indonesia",
+  "short_name": "Nusantra",
+  "description": "Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",

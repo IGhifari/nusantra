@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 export default function GlobalError({ error, reset }) {
   useEffect(() => {
     if (error && process.env.NODE_ENV !== 'production') {
-      console.error('[TransitCompanion ErrorBoundary]', error);
+      console.error('[Nusantra ErrorBoundary]', error);
     }
   }, [error]);
 
