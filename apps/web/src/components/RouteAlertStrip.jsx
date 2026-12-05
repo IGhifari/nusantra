@@ -1,0 +1,48 @@
+'use client';
+
+import Link from 'next/link';
+import { getStatusMeta } from '../lib/statusStyles';
+import { StatusIcon } from './StatusBadge';
+
+export default function RouteAlertStrip({ alert, onDismiss }) {
+  if (!alert) return null;
+  const meta = getStatusMeta({ severity: alert.severity });
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-status-danger-bg px-4 py-2 text-xs text-status-danger-fg"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <StatusIcon icon={meta?.icon || 'alert'} size={14} />
+        <p className="truncate font-semibold">
+          {alert.count > 1
+            ? `${alert.count} gangguan baru di rute Anda (${alert.stopName})`
+            : `${meta?.label || 'GANGGUAN'} di ${alert.stopName}`}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {alert.stopId && (
+          <Link
+            href={`/stops/${alert.stopId}`}
+            className="rounded-pill border border-current/40 px-2.5 py-0.5 text-[11px] font-bold hover:opacity-80"
+          >
+            Lihat halte
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Tutup peringatan rute"
+          className="flex h-7 w-7 items-center justify-center rounded-pill hover:bg-black/10"
+        >
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}

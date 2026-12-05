@@ -164,9 +164,12 @@ export function buildPopupHtml(stop, statusMeta) {
       ${statusHtml}
       ${distHtml}
       ${transitHtml}
-      <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--color-border);">
-        <a href="/stops/${stop.id}" style="display:inline-flex;align-items:center;gap:4px;color:var(--color-foreground);font-size:12px;font-weight:600;text-decoration:none;">
-          Detail &amp; Lapor Kondisi &rarr;
+      <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--color-border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <button type="button" data-report-stop-id="${stop.id}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:9999px;border:none;background:var(--color-primary);color:var(--color-on-primary);font-size:11.5px;font-weight:700;cursor:pointer;">
+          + Laporkan kondisi
+        </button>
+        <a href="/stops/${stop.id}" style="display:inline-flex;align-items:center;gap:4px;color:var(--color-foreground);font-size:11.5px;font-weight:600;text-decoration:none;">
+          Detail &rarr;
         </a>
       </div>
     </div>

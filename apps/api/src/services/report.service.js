@@ -3,6 +3,7 @@ import { EXPIRY_MINUTES } from '@transit/shared';
 import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { defaultDeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
+import { defaultResolveIpDeduper } from '../utils/resolveIpDeduper.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,7 +74,7 @@ export async function createReport({ stopId, category, severity, note, rawDevice
   const insertRes = await pool.query(
     `INSERT INTO reports (stop_id, device_id, category, severity, note, expires_at)
      VALUES ($1, $2::uuid, $3, $4, $5, NOW() + make_interval(mins => $6::int))
-     RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, created_at, expires_at`,
+     RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, created_at, expires_at`,
     [stopId, device.id, category, severity, note || null, ttlMinutes]
   );
 
@@ -93,7 +94,7 @@ export async function upvoteReport(reportId, rawDeviceId, clientIp) {
     await client.query('BEGIN');
 
     const reportRes = await client.query(
-      `SELECT id, is_hidden, (expires_at <= NOW()) AS is_expired
+      `SELECT id, is_hidden, resolved_at, (expires_at <= NOW()) AS is_expired
        FROM reports
        WHERE id = $1
        FOR UPDATE`,
@@ -103,7 +104,7 @@ export async function upvoteReport(reportId, rawDeviceId, clientIp) {
       await client.query('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
-    if (reportRes.rows[0].is_hidden || reportRes.rows[0].is_expired) {
+    if (reportRes.rows[0].is_hidden || reportRes.rows[0].is_expired || reportRes.rows[0].resolved_at) {
       await client.query('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
     }
@@ -167,7 +168,7 @@ export async function flagReport(
     await client.query('BEGIN');
 
     const reportRes = await client.query(
-      `SELECT id, stop_id, is_hidden, admin_reviewed, (expires_at <= NOW()) AS is_expired
+      `SELECT id, stop_id, is_hidden, admin_reviewed, resolved_at, (expires_at <= NOW()) AS is_expired
        FROM reports
        WHERE id = $1
        FOR UPDATE`,
@@ -178,7 +179,7 @@ export async function flagReport(
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     const reportRow = reportRes.rows[0];
-    if (reportRow.is_hidden || reportRow.is_expired) {
+    if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
       await client.query('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
     }
@@ -254,11 +255,269 @@ export async function flagReport(
   }
 }
 
+export async function resolveReport(
+  reportId,
+  rawDeviceId,
+  clientIp,
+  {
+    resolveThreshold = env.moderation?.resolveThreshold ??
+      DEFAULT_MODERATION.resolveThreshold ??
+      2,
+    ipDedupMin = env.moderation?.resolveIpDedupMin ??
+      DEFAULT_MODERATION.resolveIpDedupMin ??
+      10,
+    ipDeduper = defaultResolveIpDeduper,
+  } = {}
+) {
+  const deviceRes = await ensureDevice(rawDeviceId, clientIp);
+  if (deviceRes.error) return deviceRes;
+  const { device } = deviceRes;
+  if (device.is_blocked) {
+    return { status: 403, error: 'Perangkat ini diblokir' };
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const reportRes = await client.query(
+      `SELECT id, stop_id, device_id, is_hidden, resolved_at, (expires_at <= NOW()) AS is_expired
+       FROM reports
+       WHERE id = $1
+       FOR UPDATE`,
+      [reportId]
+    );
+    if (reportRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+    const reportRow = reportRes.rows[0];
+    if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
+      await client.query('ROLLBACK');
+      return { status: 410, error: 'Laporan sudah tidak aktif atau sudah ditandai normal' };
+    }
+
+    const isOwner = String(reportRow.device_id) === String(device.id);
+
+    if (!isOwner && ipDeduper && ipDeduper.isDuplicate(reportId, clientIp)) {
+      await client.query('ROLLBACK');
+      return {
+        status: 429,
+        error: 'Konfirmasi normal dari jaringan ini baru saja tercatat untuk laporan ini. Coba lagi nanti.',
+      };
+    }
+
+    const voteRes = await client.query(
+      `INSERT INTO report_votes (report_id, device_id, vote_type)
+       VALUES ($1, $2::uuid, 'resolve')
+       ON CONFLICT DO NOTHING
+       RETURNING report_id`,
+      [reportId, device.id]
+    );
+    if (voteRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 409, error: 'Kamu sudah mengonfirmasi bahwa kondisi sudah normal' };
+    }
+
+    const countRes = await client.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM report_votes
+       WHERE report_id = $1 AND vote_type = 'resolve'`,
+      [reportId]
+    );
+    const uniqueResolveCount = countRes.rows[0]?.cnt ?? 1;
+    const shouldResolve = isOwner || uniqueResolveCount >= resolveThreshold;
+
+    let updRes;
+    if (shouldResolve) {
+      const resolveReason = isOwner ? 'resolved_by_reporter' : 'community_resolved';
+      updRes = await client.query(
+        `UPDATE reports
+         SET resolve_count = $2,
+             resolved_at = NOW()
+         WHERE id = $1
+         RETURNING id, stop_id, resolve_count, resolved_at`,
+        [reportId, uniqueResolveCount]
+      );
+      await client.query(
+        `INSERT INTO moderation_log (report_id, action, actor, reason)
+         VALUES ($1, 'resolve', 'system', $2)`,
+        [reportId, resolveReason]
+      );
+    } else {
+      updRes = await client.query(
+        `UPDATE reports
+         SET resolve_count = $2
+         WHERE id = $1
+         RETURNING id, stop_id, resolve_count, resolved_at`,
+        [reportId, uniqueResolveCount]
+      );
+    }
+
+    await client.query('COMMIT');
+
+    if (!isOwner && ipDeduper) {
+      ipDeduper.record(reportId, clientIp, { customWindowMs: ipDedupMin * 60 * 1000 });
+    }
+
+    if (updRes.rowCount === 0) {
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+
+    return {
+      device_id: device.id,
+      report: updRes.rows[0],
+      resolved: shouldResolve,
+      threshold: resolveThreshold,
+      stop_id: reportRow.stop_id,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23503') {
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function cancelOwnReport(
+  reportId,
+  rawDeviceId,
+  clientIp,
+  {
+    cancelWindowSec = env.moderation?.reportCancelWindowSec ??
+      DEFAULT_MODERATION.reportCancelWindowSec ??
+      30,
+  } = {}
+) {
+  const deviceRes = await ensureDevice(rawDeviceId, clientIp);
+  if (deviceRes.error) return deviceRes;
+  const { device } = deviceRes;
+  if (device.is_blocked) {
+    return { status: 403, error: 'Perangkat ini diblokir' };
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const reportRes = await client.query(
+      `SELECT id, stop_id, device_id, is_hidden, resolved_at,
+              (expires_at <= NOW()) AS is_expired,
+              (EXTRACT(EPOCH FROM (NOW() - created_at)) <= $2) AS within_window
+       FROM reports
+       WHERE id = $1
+       FOR UPDATE`,
+      [reportId, cancelWindowSec]
+    );
+    if (reportRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+
+    const reportRow = reportRes.rows[0];
+    if (String(reportRow.device_id) !== String(device.id)) {
+      await client.query('ROLLBACK');
+      return { status: 403, error: 'Hanya pembuat laporan yang dapat membatalkan laporan ini' };
+    }
+    if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
+      await client.query('ROLLBACK');
+      return { status: 410, error: 'Laporan sudah tidak aktif' };
+    }
+    if (!reportRow.within_window) {
+      await client.query('ROLLBACK');
+      return {
+        status: 410,
+        error: `Batas waktu ${cancelWindowSec} detik untuk membatalkan laporan sudah lewat. Gunakan tombol "Sudah normal" bila kondisi sudah pulih.`,
+      };
+    }
+
+    await client.query(
+      `UPDATE reports
+       SET is_hidden = TRUE,
+           hidden_reason = 'cancelled_by_reporter'
+       WHERE id = $1
+       RETURNING id, stop_id, is_hidden, hidden_reason`,
+      [reportId]
+    );
+    await client.query(
+      `INSERT INTO moderation_log (report_id, action, actor, reason)
+       VALUES ($1, 'cancel_own', 'reporter', 'cancelled_within_window')`,
+      [reportId]
+    );
+
+    await client.query('COMMIT');
+    return {
+      device_id: device.id,
+      cancelled: true,
+      id: reportId,
+      stop_id: reportRow.stop_id,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function reopenReport(reportId, { reason = 'Reopened by admin' } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const checkRes = await client.query(
+      `SELECT id, stop_id, is_hidden, resolved_at, (expires_at > NOW()) AS not_expired
+       FROM reports
+       WHERE id = $1
+       FOR UPDATE`,
+      [reportId]
+    );
+    if (checkRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { status: 404, error: 'Laporan tidak ditemukan' };
+    }
+    const existing = checkRes.rows[0];
+    if (!existing.resolved_at) {
+      await client.query('ROLLBACK');
+      return { status: 400, error: 'Laporan belum berstatus selesai (resolved)' };
+    }
+
+    const upd = await client.query(
+      `UPDATE reports
+       SET resolved_at = NULL
+       WHERE id = $1
+       RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count,
+                 is_hidden, resolved_at, created_at, expires_at`,
+      [reportId]
+    );
+    await client.query(
+      `INSERT INTO moderation_log (report_id, action, actor, reason)
+       VALUES ($1, 'reopen', 'admin', $2)`,
+      [reportId, reason || 'Reopened by admin']
+    );
+
+    await client.query('COMMIT');
+    const report = upd.rows[0];
+    return {
+      report,
+      is_active: !report.is_hidden && Boolean(existing.not_expired),
+    };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function listAdminReports() {
   const { rows } = await pool.query(
     `SELECT r.id, r.stop_id, s.name AS stop_name, s.mode AS stop_mode,
-            r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count,
-            r.is_hidden, r.hidden_reason, r.admin_reviewed, r.created_at, r.expires_at
+            r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count, r.resolve_count,
+            r.is_hidden, r.hidden_reason, r.admin_reviewed, r.resolved_at, r.created_at, r.expires_at
      FROM reports r
      JOIN stops s ON s.id = r.stop_id
      ORDER BY r.abuse_flag_count DESC, r.created_at DESC

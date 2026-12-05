@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
 import NavRail from '../components/NavRail';
 import RoutePlanner from '../components/RoutePlanner';
@@ -10,13 +10,21 @@ import RouteResults from '../components/RouteResults';
 import ExplorePanel from '../components/ExplorePanel';
 import SummaryCard from '../components/SummaryCard';
 import ThemeToggle from '../components/ThemeToggle';
+import ReportSheet from '../components/ReportSheet';
+import ToastStack from '../components/ToastStack';
+import RouteAlertStrip from '../components/RouteAlertStrip';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { useLiveReports } from '../hooks/useLiveReports';
 import { useStops } from '../hooks/useStops';
 import { ALL_ROUTE_MODES, parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
+import { getOrCreateDeviceId } from '../lib/deviceId';
+import { isOwnReportId, removeOwnReport } from '../lib/communityStorage';
 import { API_URL } from '../lib/transitMeta';
+
+const CANCEL_WINDOW_MS = 30_000;
+const ALERT_THROTTLE_MS = 5_000;
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
@@ -30,13 +38,31 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [selectedStop, setSelectedStop] = useState(null);
+  const [reportSheetStop, setReportSheetStop] = useState(null);
+  const [homeToast, setHomeToast] = useState(null);
+  const [routeAlert, setRouteAlert] = useState(null);
   const [locatingOrigin, setLocatingOrigin] = useState(false);
   const [originLocationHint, setOriginLocationHint] = useState('');
   const [originLocationError, setOriginLocationError] = useState('');
   const searchInputRef = useRef(null);
   const hasRestoredUrlRef = useRef(false);
+  const toastTimerRef = useRef(null);
+  const lastAlertAtRef = useRef(0);
 
   const savedRoutes = useSavedRoutes();
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setHomeToast(null);
+  }, []);
+
+  const showToast = useCallback((nextToast, autoHideMs = 5000) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setHomeToast({ id: Date.now(), ...nextToast });
+    if (autoHideMs > 0) {
+      toastTimerRef.current = setTimeout(() => setHomeToast(null), autoHideMs);
+    }
+  }, []);
 
   const handlePlanSuccess = useCallback(
     (data, meta) => {
@@ -92,9 +118,78 @@ export default function HomePage() {
   );
 
   const stopsState = useStops({ onInitialDefaults: handleInitialDefaults });
+
+  // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
+  const watchedStopIds = useMemo(() => {
+    const ids = new Set();
+    if (routePlan.activeRoute?.legs) {
+      for (const leg of routePlan.activeRoute.legs) {
+        for (const st of leg.stops || []) {
+          ids.add(Number(st.id));
+        }
+      }
+    }
+    for (const fav of savedRoutes.favorites) {
+      if (fav.fromId) ids.add(Number(fav.fromId));
+      if (fav.toId) ids.add(Number(fav.toId));
+    }
+    return ids;
+  }, [routePlan.activeRoute, savedRoutes.favorites]);
+
+  const stopNameById = useMemo(
+    () => new Map(stopsState.allStops.map((s) => [Number(s.id), s.name])),
+    [stopsState.allStops]
+  );
+
+  const watchedStopIdsRef = useRef(watchedStopIds);
+  const stopNameByIdRef = useRef(stopNameById);
+  useEffect(() => {
+    watchedStopIdsRef.current = watchedStopIds;
+    stopNameByIdRef.current = stopNameById;
+  }, [watchedStopIds, stopNameById]);
+
+  // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
+  const handleIncomingWsReport = useCallback(
+    (rep) => {
+      stopsState.applyLiveReport(rep);
+      const stopId = Number(rep.stop_id);
+      const isUrgent = rep.category === 'disruption' || rep.severity === 'penuh_sesak';
+      if (!isUrgent || isOwnReportId(rep.id)) return;
+      if (!watchedStopIdsRef.current.has(stopId)) return;
+
+      const now = Date.now();
+      const stopName = stopNameByIdRef.current.get(stopId) || `Perhentian #${stopId}`;
+      if (now - lastAlertAtRef.current < ALERT_THROTTLE_MS) {
+        setRouteAlert((prev) => ({
+          stopId,
+          stopName,
+          severity: rep.severity,
+          count: (prev?.count || 1) + 1,
+        }));
+      } else {
+        lastAlertAtRef.current = now;
+        setRouteAlert({
+          stopId,
+          stopName,
+          severity: rep.severity,
+          count: 1,
+        });
+      }
+    },
+    [stopsState.applyLiveReport]
+  );
+
+  const handleIncomingWsRemoved = useCallback(
+    (stopId) => {
+      stopsState.removeLiveReport(stopId);
+      setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
+    },
+    [stopsState.removeLiveReport]
+  );
+
   const { wsLive, lastLiveEvent } = useLiveReports({
-    onNewReport: stopsState.applyLiveReport,
-    onReportRemoved: stopsState.removeLiveReport,
+    onNewReport: handleIncomingWsReport,
+    onReportRemoved: handleIncomingWsRemoved,
   });
 
   const geo = useGeolocation();
@@ -108,6 +203,60 @@ export default function HomePage() {
     onStopsLoaded: stopsState.setStops,
     onStatusChange: stopsState.setStatus,
   });
+
+  const handleOpenReportSheet = useCallback(
+    (stopLike) => {
+      if (!stopLike) return;
+      const full =
+        stopsState.allStops.find((s) => Number(s.id) === Number(stopLike.id)) || stopLike;
+      setReportSheetStop(full);
+    },
+    [stopsState.allStops]
+  );
+
+  const handleCancelOwnReport = useCallback(
+    async (reportId, stopId) => {
+      setHomeToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
+      try {
+        const res = await fetch(`${API_URL}/api/reports/${Number(reportId)}/own`, {
+          method: 'DELETE',
+          headers: { 'X-Device-Id': getOrCreateDeviceId() },
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          showToast(
+            { tone: 'error', message: json.error || 'Gagal membatalkan laporan.' },
+            5000
+          );
+          return;
+        }
+        removeOwnReport(reportId);
+        stopsState.removeLiveReport(Number(stopId));
+        showToast({ tone: 'neutral', message: 'Laporan kamu dibatalkan.' }, 4000);
+      } catch {
+        showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);
+      }
+    },
+    [showToast, stopsState.removeLiveReport]
+  );
+
+  const handleSheetReportSubmitted = useCallback(
+    (newReport, targetStop) => {
+      if (!newReport) return;
+      stopsState.applyLiveReport(newReport);
+      const undoExpiresAt = new Date(newReport.created_at).getTime() + CANCEL_WINDOW_MS;
+      showToast(
+        {
+          tone: 'success',
+          message: `Laporan untuk ${targetStop?.name || 'halte'} terkirim.`,
+          undoExpiresAt,
+          onUndo: () => handleCancelOwnReport(newReport.id, newReport.stop_id),
+        },
+        CANCEL_WINDOW_MS + 500
+      );
+    },
+    [stopsState.applyLiveReport, showToast, handleCancelOwnReport]
+  );
 
   // "Lokasi saya" as Route Planner Origin
   const handleUseLocationAsOrigin = useCallback(() => {
@@ -149,15 +298,14 @@ export default function HomePage() {
     );
   }, [geo.requestLocation, routePlan.selectedModes, routePlan.setFromId]);
 
-  // Escape closes active stop selection on desktop too
   useEffect(() => {
     if (!selectedStop) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setSelectedStop(null);
+      if (e.key === 'Escape' && !reportSheetStop) setSelectedStop(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedStop]);
+  }, [selectedStop, reportSheetStop]);
 
   const handleOpenSearch = useCallback(() => {
     setActiveTab('explore');
@@ -240,6 +388,7 @@ export default function HomePage() {
           userLocation={geo.userLocation}
           lastLiveEvent={lastLiveEvent}
           onSelectStop={setSelectedStop}
+          onReportStop={handleOpenReportSheet}
           onNearby={nearby.findNearby}
           onOpenSearch={handleOpenSearch}
         />
@@ -268,6 +417,7 @@ export default function HomePage() {
       {/* Floating main drawer card (left on desktop, bottom panel on mobile) */}
       <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden bg-card lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border lg:border-border lg:shadow-float">
         <OfflineBanner isStaleData={stopsState.isStaleCache} />
+        <RouteAlertStrip alert={routeAlert} onDismiss={() => setRouteAlert(null)} />
 
         {/* Drawer Header */}
         <header className="flex items-center justify-between px-5 pb-3 pt-4">
@@ -412,6 +562,7 @@ export default function HomePage() {
                 onResetModes={routePlan.handleResetModes}
                 onToggleFavorite={handleToggleCurrentFavorite}
                 onShareRoute={routePlan.shareCurrentRoute}
+                onReportStop={handleOpenReportSheet}
               />
             </RoutePlanner>
           ) : (
@@ -464,9 +615,20 @@ export default function HomePage() {
         shareFeedback={routePlan.shareFeedback}
         onToggleFavorite={handleToggleCurrentFavorite}
         onShareRoute={routePlan.shareCurrentRoute}
+        onReportStop={handleOpenReportSheet}
         onTryFirstPreset={handleSelectPreset}
         onClearSelectedStop={() => setSelectedStop(null)}
       />
+
+      {/* Quick 3-tap Report Bottom Sheet opened from map popups, route legs, or summary card */}
+      <ReportSheet
+        isOpen={Boolean(reportSheetStop)}
+        stop={reportSheetStop}
+        onClose={() => setReportSheetStop(null)}
+        onSubmitted={handleSheetReportSubmitted}
+      />
+
+      <ToastStack toast={homeToast} onDismiss={dismissToast} />
     </div>
   );
 }

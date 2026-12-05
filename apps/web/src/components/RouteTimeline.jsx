@@ -12,6 +12,7 @@ export default function RouteTimeline({
   sortBy = 'fastest',
   isSelected,
   onSelect,
+  onReportStop,
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [expandedLegs, setExpandedLegs] = useState({});
@@ -252,13 +253,35 @@ export default function RouteTimeline({
                       Jalan kaki ~{leg.est_minutes} mnt
                       {leg.walk_distance_m ? ` · ${leg.walk_distance_m} m` : ''}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      {leg.from_stop.name} &rarr; {leg.to_stop.name}
+                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+                      <span>
+                        {leg.from_stop.name} &rarr; {leg.to_stop.name}
+                      </span>
+                      {onReportStop && (
+                        <button
+                          type="button"
+                          onClick={() => onReportStop(leg.to_stop)}
+                          className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary"
+                        >
+                          Lapor kondisi
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
                   <div className="text-[12px]">
-                    <div className="font-semibold text-foreground">{leg.from_stop.name}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-foreground">{leg.from_stop.name}</span>
+                      {onReportStop && (
+                        <button
+                          type="button"
+                          onClick={() => onReportStop({ ...leg.from_stop, mode: leg.from_stop.mode || leg.mode })}
+                          className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary"
+                        >
+                          Lapor kondisi
+                        </button>
+                      )}
+                    </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
                       <span
                         className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white"
@@ -301,8 +324,19 @@ export default function RouteTimeline({
                       </div>
                     )}
 
-                    <div className="mt-1 font-semibold text-foreground">
-                      Turun di {leg.to_stop.name}
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-foreground">
+                        Turun di {leg.to_stop.name}
+                      </span>
+                      {onReportStop && (
+                        <button
+                          type="button"
+                          onClick={() => onReportStop({ ...leg.to_stop, mode: leg.to_stop.mode || leg.mode })}
+                          className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary"
+                        >
+                          Lapor kondisi
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

@@ -134,13 +134,34 @@ export function formatRupiah(amount) {
   return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
 }
 
-export function formatTimeAgo(iso) {
-  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+export function formatTimeAgo(iso, nowMs = Date.now()) {
+  if (!iso) return '';
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return 'Baru saja';
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} menit lalu`;
+  if (diffMin < 60) return `${diffMin} mnt lalu`;
   const diffHour = Math.floor(diffMin / 60);
   return `${diffHour} jam lalu`;
+}
+
+export function formatExpiryRemaining(expiresIso, nowMs = Date.now()) {
+  if (!expiresIso) return '';
+  const diffMs = new Date(expiresIso).getTime() - nowMs;
+  if (diffMs <= 0) return 'Segera kedaluwarsa';
+  const diffMin = Math.ceil(diffMs / 60_000);
+  if (diffMin < 60) return `Aktif ${diffMin} mnt lagi`;
+  const hours = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  return mins > 0 ? `Aktif ${hours} jam ${mins} mnt lagi` : `Aktif ${hours} jam lagi`;
+}
+
+export function isReportAging(report, nowMs = Date.now()) {
+  if (!report?.created_at) return false;
+  const ageMin = (nowMs - new Date(report.created_at).getTime()) / 60_000;
+  if (report.category === 'disruption') {
+    return ageMin >= 90;
+  }
+  return ageMin >= 35;
 }
 
 export function getShortModeBadge(mode) {

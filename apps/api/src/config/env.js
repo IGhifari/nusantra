@@ -13,6 +13,7 @@ export const DEFAULT_RATE_LIMITS = Object.freeze({
   globalPerMin: 300,
   reportsPerIpHour: 30,
   votesPerIpHour: 120,
+  resolvePerIpHour: 20,
   planPerMin: 60,
   adminFailedPer15Min: 20,
   newDevicesPerIpHour: 60,
@@ -26,6 +27,9 @@ export const DEFAULT_CLEANUP = Object.freeze({
 
 export const DEFAULT_MODERATION = Object.freeze({
   autoHideFlagThreshold: 3,
+  resolveThreshold: 2,
+  resolveIpDedupMin: 10,
+  reportCancelWindowSec: 30,
 });
 
 export function parseTrustProxy(raw) {
@@ -112,6 +116,12 @@ export function buildEnv(source = process.env, { warn } = {}) {
       'RATE_LIMIT_VOTES_PER_IP_HOUR',
       { warn: warnFn, shouldWarn }
     ),
+    resolvePerIpHour: parsePositiveIntEnv(
+      source.RATE_LIMIT_RESOLVE_PER_IP_HOUR,
+      DEFAULT_RATE_LIMITS.resolvePerIpHour,
+      'RATE_LIMIT_RESOLVE_PER_IP_HOUR',
+      { warn: warnFn, shouldWarn }
+    ),
     planPerMin: parsePositiveIntEnv(
       source.RATE_LIMIT_PLAN_PER_MIN,
       DEFAULT_RATE_LIMITS.planPerMin,
@@ -158,6 +168,24 @@ export function buildEnv(source = process.env, { warn } = {}) {
       source.AUTO_HIDE_FLAG_THRESHOLD,
       DEFAULT_MODERATION.autoHideFlagThreshold,
       'AUTO_HIDE_FLAG_THRESHOLD',
+      { warn: warnFn, shouldWarn }
+    ),
+    resolveThreshold: parsePositiveIntEnv(
+      source.RESOLVE_THRESHOLD,
+      DEFAULT_MODERATION.resolveThreshold,
+      'RESOLVE_THRESHOLD',
+      { warn: warnFn, shouldWarn }
+    ),
+    resolveIpDedupMin: parsePositiveIntEnv(
+      source.RESOLVE_IP_DEDUP_MIN,
+      DEFAULT_MODERATION.resolveIpDedupMin,
+      'RESOLVE_IP_DEDUP_MIN',
+      { warn: warnFn, shouldWarn }
+    ),
+    reportCancelWindowSec: parsePositiveIntEnv(
+      source.REPORT_CANCEL_WINDOW_SEC,
+      DEFAULT_MODERATION.reportCancelWindowSec,
+      'REPORT_CANCEL_WINDOW_SEC',
       { warn: warnFn, shouldWarn }
     ),
   });

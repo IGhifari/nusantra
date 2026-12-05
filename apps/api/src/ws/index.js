@@ -100,12 +100,14 @@ export function createWebSocketHub(options = {}) {
     });
   }
 
-  function broadcastReportRemoved(stopId, reportId) {
-    sendToStopAndGlobal(stopId, {
+  function broadcastReportRemoved(stopId, reportId, reason) {
+    const payload = {
       type: 'report_removed',
       report_id: Number(reportId),
       stop_id: Number(stopId),
-    });
+    };
+    if (reason) payload.reason = reason;
+    sendToStopAndGlobal(stopId, payload);
   }
 
   function attach(server) {
