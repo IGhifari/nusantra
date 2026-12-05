@@ -22,6 +22,7 @@
     "db:reset": "docker compose down -v && docker compose up -d db",
     "db:migrate": "node db/scripts/migrate.mjs",
     "db:test:setup": "node db/scripts/setup-test-db.mjs",
+    "seed:demo-reports": "node db/scripts/seed-demo-reports.mjs",
     "db:psql": "docker compose exec db psql -U postgres -d transit_companion"
   },
   "devDependencies": {

@@ -136,8 +136,10 @@ CREATE TABLE IF NOT EXISTS reports (
     note              VARCHAR(140),
     upvote_count      INTEGER NOT NULL DEFAULT 0 CHECK (upvote_count >= 0),
     abuse_flag_count  INTEGER NOT NULL DEFAULT 0 CHECK (abuse_flag_count >= 0),
+    resolve_count     INTEGER NOT NULL DEFAULT 0 CHECK (resolve_count >= 0),
     is_hidden         BOOLEAN NOT NULL DEFAULT FALSE,
     hidden_reason     TEXT,
+    resolved_at       TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     expires_at        TIMESTAMPTZ NOT NULL,
     CHECK (
@@ -156,13 +158,17 @@ CREATE INDEX IF NOT EXISTS idx_reports_stop_active
 CREATE INDEX IF NOT EXISTS idx_reports_device_recent
     ON reports (device_id, created_at DESC);
 
+-- Ensure columns added in migration 010 exist when re-applying schema.sql onto an older database
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolve_count INTEGER NOT NULL DEFAULT 0 CHECK (resolve_count >= 0);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+
 -- ---------------------------------------------------------------------------
 -- 8. report_votes (1 upvote & 1 abuse flag per device per report - FR-12, FR-17)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS report_votes (
     report_id   BIGINT NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
     device_id   UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-    vote_type   TEXT NOT NULL DEFAULT 'upvote' CHECK (vote_type IN ('upvote', 'abuse_flag')),
+    vote_type   TEXT NOT NULL DEFAULT 'upvote' CHECK (vote_type IN ('upvote', 'abuse_flag', 'resolve')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (report_id, device_id, vote_type)
 );
@@ -170,7 +176,7 @@ CREATE TABLE IF NOT EXISTS report_votes (
 CREATE INDEX IF NOT EXISTS idx_report_votes_report ON report_votes (report_id, vote_type);
 
 -- ---------------------------------------------------------------------------
--- View: active_reports (hides expired and moderated reports)
+-- View: active_reports (hides expired, resolved, and moderated reports)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW active_reports AS
 SELECT
@@ -183,7 +189,10 @@ SELECT
     r.upvote_count,
     r.abuse_flag_count,
     r.created_at,
-    r.expires_at
+    r.expires_at,
+    r.resolve_count,
+    r.resolved_at
 FROM reports r
 WHERE r.is_hidden = FALSE
-  AND r.expires_at > NOW();
+  AND r.expires_at > NOW()
+  AND r.resolved_at IS NULL;

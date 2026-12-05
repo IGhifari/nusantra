@@ -165,6 +165,7 @@ transit-companion/
 | `npm run db:reset` | Menghapus volume data lalu membuat ulang database dari nol via `load-all.sh` (`down -v` + `up -d`) |
 | `npm run db:migrate` | Menjalankan seluruh file `db/migrations/*.sql` secara berurutan ke container `transit-db` yang sedang berjalan |
 | `npm run db:test:setup` | Membuat database `transit_companion_test` di container `transit-db` lalu memuat schema, seed, dan migrasi via `load-all.sh` |
+| `npm run seed:demo-reports` | Menyisipkan laporan contoh `[Demo]` di beberapa halte/moda untuk pengembangan lokal (otomatis menolak jalan jika `NODE_ENV=production`; aman dijalankan ulang) |
 | `npm run db:psql` | Membuka sesi `psql` interaktif langsung ke container `transit-db` |
 
 ## Variabel Environment
@@ -183,7 +184,8 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API
 | `TRUST_PROXY` | `false` | Set `1`, `true`, atau subnet (`loopback`) jika API berjalan di belakang reverse proxy agar IP rate limit akurat |
 | `RATE_LIMIT_GLOBAL_PER_MIN` | `300` | Batas permintaan global per IP per menit |
 | `RATE_LIMIT_REPORTS_PER_IP_HOUR` | `30` | Batas pembuatan laporan baru (`POST /api/reports`) per IP per jam (tambahan di atas batas 5/jam per device) |
-| `RATE_LIMIT_VOTES_PER_IP_HOUR` | `120` | Batas upvote & flag (`POST /api/reports/:id/upvote\|flag`) per IP per jam |
+| `RATE_LIMIT_VOTES_PER_IP_HOUR` | `120` | Batas upvote, flag, resolve, & batalkan laporan per IP per jam |
+| `RATE_LIMIT_RESOLVE_PER_IP_HOUR` | `20` | Batas konfirmasi `"Sudah normal"` (`POST /api/reports/:id/resolve`) per IP per jam |
 | `RATE_LIMIT_PLAN_PER_MIN` | `60` | Batas pencarian rute (`GET /api/routes/plan`) per IP per menit |
 | `RATE_LIMIT_ADMIN_FAILED_PER_15MIN` | `20` | Batas percobaan admin gagal (`401`) per IP per 15 menit (permintaan sukses tidak dihitung) |
 | `RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR` | `60` | Batas pembuatan identitas device tamu baru per IP per jam |
@@ -191,6 +193,9 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API
 | `REPORT_RETENTION_DAYS` | `7` | Jumlah hari penyimpanan laporan setelah kedaluwarsa sebelum dihapus otomatis |
 | `DEVICE_RETENTION_DAYS` | `90` | Jumlah hari tidak aktif sebelum device tamu tanpa laporan dihapus otomatis |
 | `AUTO_HIDE_FLAG_THRESHOLD` | `3` | Jumlah flag dari device unik agar laporan otomatis disembunyikan (`auto_flags`) |
+| `RESOLVE_THRESHOLD` | `2` | Jumlah konfirmasi `"Sudah normal"` dari device unik (non-pelapor) agar laporan ditandai selesai |
+| `RESOLVE_IP_DEDUP_MIN` | `10` | Jendela deduplikasi IP in-memory (menit) untuk konfirmasi `"Sudah normal"` non-pelapor pada laporan yang sama. **Keterbatasan:** pengguna sah di balik jaringan CGNAT/WiFi publik yang berbagi IP sama bisa tertolak dalam jendela ini, dan state dedup hilang saat server restart |
+| `REPORT_CANCEL_WINDOW_SEC` | `30` | Jendela waktu (detik) bagi pembuat laporan untuk membatalkan laporannya sendiri (`DELETE /api/reports/:id/own`) |
 | `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
 
 Membuat `ADMIN_KEY` yang kuat (64 karakter hex):

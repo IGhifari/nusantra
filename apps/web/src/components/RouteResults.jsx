@@ -16,6 +16,7 @@ export default function RouteResults({
   onResetModes,
   onToggleFavorite,
   onShareRoute,
+  onReportStop,
 }) {
   if (planning) {
     return <SkeletonCardList count={3} />;
@@ -124,6 +125,7 @@ export default function RouteResults({
             sortBy={sortBy}
             isSelected={idx === selectedRouteIdx}
             onSelect={() => onSelectRoute(idx)}
+            onReportStop={onReportStop}
           />
         ))
       )}

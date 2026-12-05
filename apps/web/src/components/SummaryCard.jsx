@@ -19,6 +19,7 @@ export default function SummaryCard({
   shareFeedback = '',
   onToggleFavorite,
   onShareRoute,
+  onReportStop,
   onTryFirstPreset,
   onClearSelectedStop,
 }) {
@@ -78,18 +79,29 @@ export default function SummaryCard({
                 </svg>
               </button>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <span className="text-xs text-muted-foreground">
                 {selectedStop.live_status?.report_count
                   ? `${selectedStop.live_status.report_count} laporan aktif`
                   : 'Kondisi normal · 0 laporan'}
               </span>
-              <Link
-                href={`/stops/${selectedStop.id}`}
-                className="inline-flex min-h-[44px] items-center rounded-pill bg-primary px-4 text-xs font-semibold text-on-primary"
-              >
-                Detail &amp; Lapor
-              </Link>
+              <div className="flex items-center gap-2">
+                {onReportStop && (
+                  <button
+                    type="button"
+                    onClick={() => onReportStop(selectedStop)}
+                    className="inline-flex min-h-[44px] items-center rounded-pill bg-primary px-4 text-xs font-semibold text-on-primary"
+                  >
+                    Laporkan kondisi
+                  </button>
+                )}
+                <Link
+                  href={`/stops/${selectedStop.id}`}
+                  className="inline-flex min-h-[44px] items-center rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground"
+                >
+                  Detail
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -145,13 +157,14 @@ export default function SummaryCard({
                     Bagikan
                   </button>
                 )}
-                {planResult.origin?.id && (
-                  <Link
-                    href={`/stops/${planResult.origin.id}`}
-                    className="rounded-pill border border-border bg-card px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary"
+                {planResult.origin && onReportStop && (
+                  <button
+                    type="button"
+                    onClick={() => onReportStop(planResult.origin)}
+                    className="rounded-pill bg-primary px-3.5 py-1.5 text-[12px] font-semibold text-on-primary transition hover:opacity-90"
                   >
-                    Lapor Kondisi
-                  </Link>
+                    Laporkan kondisi
+                  </button>
                 )}
               </div>
             </div>
@@ -213,11 +226,20 @@ export default function SummaryCard({
                 >
                   Tutup
                 </button>
+                {onReportStop && (
+                  <button
+                    type="button"
+                    onClick={() => onReportStop(selectedStop)}
+                    className="rounded-pill bg-primary px-3.5 py-1.5 text-[12px] font-semibold text-on-primary transition hover:opacity-90"
+                  >
+                    Laporkan kondisi
+                  </button>
+                )}
                 <Link
                   href={`/stops/${selectedStop.id}`}
-                  className="rounded-pill bg-primary px-3.5 py-1.5 text-[12px] font-semibold text-on-primary transition hover:opacity-90"
+                  className="rounded-pill border border-border bg-card px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary"
                 >
-                  Detail &amp; Lapor
+                  Detail
                 </Link>
               </div>
             </div>

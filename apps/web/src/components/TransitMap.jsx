@@ -24,6 +24,7 @@ export default function TransitMap({
   activeRoute,
   userLocation,
   onSelectStop,
+  onReportStop,
   onNearby,
   onOpenSearch,
 }) {
@@ -150,6 +151,24 @@ export default function TransitMap({
         .addTo(map);
     }
   }, [userLocation]);
+
+  // Delegated click handler for "+ Laporkan kondisi" button inside Leaflet popups
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !onReportStop) return;
+    const handleClick = (e) => {
+      const btn = e.target?.closest?.('[data-report-stop-id]');
+      if (!btn) return;
+      const stopId = Number(btn.getAttribute('data-report-stop-id'));
+      const found = markerMapRef.current.get(stopId)?.stop;
+      if (found) {
+        mapRef.current?.closePopup();
+        onReportStop(found);
+      }
+    };
+    el.addEventListener('click', handleClick);
+    return () => el.removeEventListener('click', handleClick);
+  }, [onReportStop]);
 
   const handleZoomIn = useCallback(() => {
     mapRef.current?.zoomIn();

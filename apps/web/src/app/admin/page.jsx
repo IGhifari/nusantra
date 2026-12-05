@@ -90,6 +90,31 @@ export default function AdminModerationPage() {
     }
   }
 
+  async function reopenResolvedReport(rep) {
+    const trimmedKey = adminKey.trim();
+    try {
+      const res = await fetch(`${API_URL}/api/reports/${rep.id}/reopen`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': trimmedKey,
+        },
+        body: JSON.stringify({ reason: 'Dibuka kembali oleh admin' }),
+      });
+      if (res.ok) {
+        setReports((prev) =>
+          prev.map((r) => (r.id === rep.id ? { ...r, resolved_at: null } : r))
+        );
+        await loadLogs(trimmedKey);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || 'Gagal membuka kembali laporan.');
+      }
+    } catch {
+      setError('Gagal membuka kembali laporan.');
+    }
+  }
+
   async function deleteReport(id) {
     const trimmedKey = adminKey.trim();
     try {
@@ -197,15 +222,29 @@ export default function AdminModerationPage() {
                         </span>
                         {statusMeta && <StatusBadge meta={statusMeta} />}
                         <span className="text-xs text-muted-foreground">
-                          Upvote: {rep.upvote_count} · Flag: {rep.abuse_flag_count}
+                          Upvote: {rep.upvote_count} · Flag: {rep.abuse_flag_count} · Normal: {rep.resolve_count ?? 0}
                         </span>
+                        {rep.resolved_at && (
+                          <span className="rounded-pill bg-status-success-bg px-2 py-0.5 text-[11px] font-bold text-status-success-fg">
+                            Dikonfirmasi normal
+                          </span>
+                        )}
                         {rep.is_hidden && (
                           <span className="rounded-pill bg-accent-lavender px-2 py-0.5 text-[11px] font-bold text-on-accent-lavender">
                             Disembunyikan{rep.hidden_reason ? ` (${rep.hidden_reason})` : ''}
                           </span>
                         )}
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {rep.resolved_at && (
+                          <button
+                            type="button"
+                            onClick={() => reopenResolvedReport(rep)}
+                            className="min-h-[44px] rounded-pill border border-primary bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted lg:min-h-[36px]"
+                          >
+                            Buka lagi
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => toggleHide(rep)}

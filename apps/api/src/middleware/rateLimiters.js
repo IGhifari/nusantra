@@ -33,6 +33,12 @@ export function createRateLimiters(overrides = {}) {
     errorMessage: 'Terlalu banyak aksi voting dari IP ini. Coba lagi nanti.',
   });
 
+  const resolveLimiter = buildLimiter({
+    windowMs: overrides.resolve?.windowMs ?? 60 * 60 * 1000,
+    limit: overrides.resolve?.limit ?? configured.resolvePerIpHour ?? DEFAULT_RATE_LIMITS.resolvePerIpHour ?? 20,
+    errorMessage: 'Terlalu banyak konfirmasi normal dari IP ini. Coba lagi nanti.',
+  });
+
   const routePlanLimiter = buildLimiter({
     windowMs: overrides.routePlan?.windowMs ?? 60 * 1000,
     limit: overrides.routePlan?.limit ?? configured.planPerMin,
@@ -50,6 +56,7 @@ export function createRateLimiters(overrides = {}) {
     globalLimiter,
     createReportLimiter,
     voteLimiter,
+    resolveLimiter,
     routePlanLimiter,
     adminLimiter,
   };

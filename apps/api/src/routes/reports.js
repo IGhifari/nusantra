@@ -3,12 +3,15 @@ import { VALID_SEVERITIES } from '@transit/shared';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 import {
+  cancelOwnReport,
   createReport,
   deleteReport,
   flagReport,
   hideReport,
   listAdminReports,
   listModerationLogs,
+  reopenReport,
+  resolveReport,
   upvoteReport,
 } from '../services/report.service.js';
 
@@ -21,6 +24,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   const router = Router();
   const createLimit = limiters.createReportLimiter ? [limiters.createReportLimiter] : [];
   const voteLimit = limiters.voteLimiter ? [limiters.voteLimiter] : [];
+  const resolveLimit = limiters.resolveLimiter ? [limiters.resolveLimiter] : [];
   const adminLimit = limiters.adminLimiter ? [limiters.adminLimiter] : [];
 
   // FR-9, FR-11, FR-14, FR-15, FR-16: Submit a community report (guest device)
@@ -109,6 +113,61 @@ export function createReportsRouter(broadcasters, limiters = {}) {
     }
   });
 
+  // Community "Sudah normal" confirmation (owner resolves immediately; others need RESOLVE_THRESHOLD)
+  router.post('/:id/resolve', ...resolveLimit, ...voteLimit, async (req, res, next) => {
+    try {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const result = await resolveReport(reportId, req.header('x-device-id'), req.ip);
+      if (result.error) {
+        return res.status(result.status).json({ error: result.error });
+      }
+
+      if (result.resolved && typeof broadcastReportRemoved === 'function') {
+        broadcastReportRemoved(result.stop_id, result.report.id, 'resolved');
+      }
+
+      res.json({
+        device_id: result.device_id,
+        report: result.report,
+        resolved: result.resolved,
+        threshold: result.threshold,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Owner self-cancel within REPORT_CANCEL_WINDOW_SEC (soft-hide so hourly quota stays intact)
+  router.delete('/:id/own', ...voteLimit, async (req, res, next) => {
+    try {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const result = await cancelOwnReport(reportId, req.header('x-device-id'), req.ip);
+      if (result.error) {
+        return res.status(result.status).json({ error: result.error });
+      }
+
+      if (typeof broadcastReportRemoved === 'function') {
+        broadcastReportRemoved(result.stop_id, result.id, 'cancelled');
+      }
+
+      res.json({
+        device_id: result.device_id,
+        cancelled: true,
+        id: result.id,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // FR-17: List reports for admin moderation (sorted by abuse flags, then newest)
   router.get('/admin', ...adminLimit, requireAdmin, async (_req, res, next) => {
     try {
@@ -162,6 +221,34 @@ export function createReportsRouter(broadcasters, limiters = {}) {
           is_hidden: report.is_hidden,
           hidden_reason: report.hidden_reason,
         },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Admin reopen a resolved report (clears resolved_at, logs 'reopen', broadcasts new_report if active)
+  router.patch('/:id/reopen', ...adminLimit, requireAdmin, async (req, res, next) => {
+    try {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : 'Reopened by admin';
+      const result = await reopenReport(reportId, { reason });
+      if (result.error) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+
+      if (result.is_active && typeof broadcastStopReport === 'function') {
+        broadcastStopReport(result.report.stop_id, result.report);
+      }
+
+      res.json({
+        report: result.report,
+        reopened: true,
+        broadcasted: result.is_active,
       });
     } catch (err) {
       next(err);

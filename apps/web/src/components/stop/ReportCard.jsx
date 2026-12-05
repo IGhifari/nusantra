@@ -1,49 +1,160 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { getSeverityLabel, getStatusMeta } from '../../lib/statusStyles';
-import { formatTimeAgo } from '../../lib/transitMeta';
+import { formatExpiryRemaining, formatTimeAgo, isReportAging } from '../../lib/transitMeta';
 import StatusBadge from '../StatusBadge';
 
-export default function ReportCard({ report, hasVoted, hasFlagged, onUpvote, onFlag }) {
+const CANCEL_WINDOW_MS = 30_000;
+
+export default function ReportCard({
+  report,
+  nowMs,
+  resolveThreshold = 2,
+  hasVoted,
+  hasFlagged,
+  hasResolved,
+  isOwnReport,
+  isBusy,
+  onUpvote,
+  onRequestFlag,
+  onResolve,
+  onCancelOwn,
+}) {
   const statusMeta = getStatusMeta({ severity: report.severity });
+  const aging = isReportAging(report, nowMs);
+  const expiryText = formatExpiryRemaining(report.expires_at, nowMs);
+  const resolveCount = Number(report.resolve_count || 0);
+
+  // Live 1s countdown only while this own report is inside the 30s cancel window
+  const [cancelLeftSec, setCancelLeftSec] = useState(() => {
+    if (!isOwnReport || !report.created_at) return 0;
+    return Math.max(
+      0,
+      Math.ceil((new Date(report.created_at).getTime() + CANCEL_WINDOW_MS - Date.now()) / 1000)
+    );
+  });
+
+  useEffect(() => {
+    if (!isOwnReport || cancelLeftSec <= 0) return;
+    const timer = setInterval(() => {
+      const left = Math.max(
+        0,
+        Math.ceil((new Date(report.created_at).getTime() + CANCEL_WINDOW_MS - Date.now()) / 1000)
+      );
+      setCancelLeftSec(left);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOwnReport, report.created_at, cancelLeftSec]);
 
   return (
-    <li className="rounded-control bg-muted p-3.5 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {statusMeta ? (
-            <StatusBadge meta={statusMeta} />
-          ) : (
-            <span className="font-semibold text-foreground">
-              {getSeverityLabel(report.severity)}
+    <li
+      className={`rounded-control border p-3.5 text-sm transition-colors ${
+        aging
+          ? 'border-border/60 bg-muted/60 opacity-85'
+          : 'border-transparent bg-muted'
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {statusMeta ? (
+              <StatusBadge meta={statusMeta} />
+            ) : (
+              <span className="font-semibold text-foreground">
+                {getSeverityLabel(report.severity)}
+              </span>
+            )}
+            <span className="text-xs font-medium text-muted-foreground">
+              {getSeverityLabel(report.category)} · {formatTimeAgo(report.created_at, nowMs)}
             </span>
+            {aging && (
+              <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>Sudah lama</span>
+              </span>
+            )}
+            {resolveCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[11px] font-semibold text-status-success-fg">
+                <span>
+                  {resolveCount}/{resolveThreshold} konfirmasi normal
+                </span>
+              </span>
+            )}
+          </div>
+          {expiryText && (
+            <div className="text-[11px] text-label">{expiryText}</div>
           )}
-          <span className="text-xs text-muted-foreground">
-            {getSeverityLabel(report.category)} · {formatTimeAgo(report.created_at)}
-          </span>
         </div>
-        <div className="flex items-center gap-2">
+
+        {isOwnReport && cancelLeftSec > 0 && (
           <button
             type="button"
-            disabled={hasVoted}
-            onClick={() => onUpvote(report.id)}
-            aria-label={`Dukung laporan ini (${report.upvote_count} upvote)`}
-            className="min-h-[44px] rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary disabled:opacity-50 lg:min-h-[36px]"
+            disabled={isBusy}
+            onClick={() => onCancelOwn(report.id)}
+            className="min-h-[44px] rounded-pill border border-destructive/40 bg-card px-3 text-xs font-semibold text-destructive transition-colors hover:bg-status-danger-bg disabled:opacity-50 lg:min-h-[34px]"
           >
-            Upvote ({report.upvote_count})
+            Batalkan ({cancelLeftSec} dtk)
           </button>
-          <button
-            type="button"
-            disabled={hasFlagged}
-            onClick={() => onFlag(report.id)}
-            aria-label={hasFlagged ? 'Laporan sudah ditandai' : 'Tandai laporan sebagai penyalahgunaan'}
-            className="min-h-[44px] rounded-pill border border-border bg-card px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:opacity-50 lg:min-h-[36px]"
-          >
-            {hasFlagged ? 'Dilaporkan' : 'Laporkan'}
-          </button>
-        </div>
+        )}
       </div>
+
       {report.note && <p className="mt-2 text-foreground">{report.note}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-2.5">
+        <button
+          type="button"
+          disabled={hasVoted}
+          aria-pressed={hasVoted}
+          onClick={() => onUpvote(report.id)}
+          aria-label={
+            hasVoted
+              ? `Sudah kamu dukung (${report.upvote_count} dukungan)`
+              : `Dukung laporan ini (${report.upvote_count} dukungan)`
+          }
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border px-3 text-xs font-semibold transition-colors lg:min-h-[34px] ${
+            hasVoted
+              ? 'border-primary bg-accent-lime text-on-accent-lime'
+              : 'border-border bg-card text-foreground hover:border-primary'
+          }`}
+        >
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill={hasVoted ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+          </svg>
+          <span>{hasVoted ? `Didukung (${report.upvote_count})` : `Dukung (${report.upvote_count})`}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={hasResolved || isBusy}
+          aria-pressed={hasResolved}
+          onClick={() => onResolve(report.id)}
+          aria-label="Konfirmasi bahwa kondisi ini sudah normal kembali"
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border px-3 text-xs font-semibold transition-colors disabled:opacity-60 lg:min-h-[34px] ${
+            hasResolved
+              ? 'border-primary bg-status-success-bg text-status-success-fg'
+              : 'border-border bg-card text-foreground hover:border-primary'
+          }`}
+        >
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span>{hasResolved ? 'Terkonfirmasi normal' : 'Sudah normal'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={hasFlagged}
+          onClick={() => onRequestFlag(report.id)}
+          aria-label={hasFlagged ? 'Laporan sudah ditandai' : 'Laporkan penyalahgunaan'}
+          className="ml-auto inline-flex min-h-[44px] items-center gap-1 rounded-pill border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:opacity-50 lg:min-h-[34px]"
+        >
+          <span>{hasFlagged ? 'Dilaporkan' : 'Laporkan'}</span>
+        </button>
+      </div>
     </li>
   );
 }

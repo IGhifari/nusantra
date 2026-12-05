@@ -31,8 +31,10 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
   const TEST_ADMIN_KEY = 'integration-test-admin-key-at-least-24-chars';
   let pool;
   let app;
+  let broadcastStopReport;
   let broadcastReportRemoved;
   let defaultDeviceCreationLimiter;
+  let defaultResolveIpDeduper;
   let bogorStopId;
   let manggaraiStopId;
   let bundaranHiStopId;
@@ -51,16 +53,23 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     const limiterMod = await import('../src/utils/deviceCreationLimiter.js');
     defaultDeviceCreationLimiter = limiterMod.defaultDeviceCreationLimiter;
 
+    const deduperMod = await import('../src/utils/resolveIpDeduper.js');
+    defaultResolveIpDeduper = deduperMod.defaultResolveIpDeduper;
+
     const rateMod = await import('../src/middleware/rateLimiters.js');
     const appMod = await import('../src/app.js');
 
+    broadcastStopReport = vi.fn();
     broadcastReportRemoved = vi.fn();
     app = appMod.createApp({
+      broadcastStopReport,
       broadcastReportRemoved,
+      trustProxy: 1,
       rateLimiters: rateMod.createRateLimiters({
         global: { limit: 10_000 },
         createReport: { limit: 10_000 },
         vote: { limit: 10_000 },
+        resolve: { limit: 10_000 },
         routePlan: { limit: 10_000 },
         admin: { limit: 10_000 },
       }),
@@ -80,8 +89,10 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
   });
 
   beforeEach(async () => {
+    broadcastStopReport.mockClear();
     broadcastReportRemoved.mockClear();
     defaultDeviceCreationLimiter.reset();
+    defaultResolveIpDeduper.reset();
     await pool.query('DELETE FROM moderation_log');
     await pool.query('DELETE FROM report_votes');
     await pool.query('DELETE FROM reports');
@@ -1002,5 +1013,125 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     const ljToBgrModes = ljToBgr.body.routes[0].legs.filter((l) => l.type === 'ride').map((l) => l.route_code);
     expect(ljToBgrModes).toContain('LJ');
     expect(ljToBgrModes).toContain('B');
+  });
+
+  it('supports community resolve (owner immediate, 2-device threshold, IP dedup), admin reopen, and owner 30s cancel keeping hourly quota', async () => {
+    // 1. Owner resolves own report immediately -> disappears from active_reports & logged
+    const owner1 = crypto.randomUUID();
+    const created1 = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', owner1)
+      .send({ stop_id: bogorStopId, category: 'disruption', severity: 'keterlambatan', note: 'Telat 10 mnt' });
+    expect(created1.status).toBe(201);
+    const rep1Id = created1.body.report.id;
+
+    const ownerResolve = await request(app)
+      .post(`/api/reports/${rep1Id}/resolve`)
+      .set('x-device-id', owner1);
+    expect(ownerResolve.status).toBe(200);
+    expect(ownerResolve.body.resolved).toBe(true);
+    expect(broadcastReportRemoved).toHaveBeenCalledWith(String(bogorStopId), rep1Id, 'resolved');
+
+    const activeAfterResolve = await pool.query('SELECT id FROM active_reports WHERE id = $1', [rep1Id]);
+    expect(activeAfterResolve.rowCount).toBe(0);
+
+    // 2. Admin reopens resolved report -> back in active_reports + logged + broadcasts new_report
+    broadcastStopReport.mockClear();
+    const reopenRes = await request(app)
+      .patch(`/api/reports/${rep1Id}/reopen`)
+      .set('x-admin-key', TEST_ADMIN_KEY)
+      .send({ reason: 'Masih tertahan' });
+    expect(reopenRes.status).toBe(200);
+    expect(reopenRes.body.reopened).toBe(true);
+    expect(broadcastStopReport).toHaveBeenCalled();
+
+    const activeAfterReopen = await pool.query('SELECT id FROM active_reports WHERE id = $1', [rep1Id]);
+    expect(activeAfterReopen.rowCount).toBe(1);
+
+    // 3. Community 2-device resolve with IP dedup
+    const owner2 = crypto.randomUUID();
+    const created2 = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', owner2)
+      .send({ stop_id: manggaraiStopId, category: 'crowding', severity: 'penuh_sesak' });
+    const rep2Id = created2.body.report.id;
+
+    const rVote1 = await request(app)
+      .post(`/api/reports/${rep2Id}/resolve`)
+      .set('x-forwarded-for', '198.51.100.10')
+      .set('x-device-id', crypto.randomUUID());
+    expect(rVote1.status).toBe(200);
+    expect(rVote1.body.resolved).toBe(false);
+
+    // Same IP with a different spoofed device ID -> 429 IP dedup
+    const rSameIp = await request(app)
+      .post(`/api/reports/${rep2Id}/resolve`)
+      .set('x-forwarded-for', '198.51.100.10')
+      .set('x-device-id', crypto.randomUUID());
+    expect(rSameIp.status).toBe(429);
+
+    // Different IP -> reaches threshold 2 -> resolved!
+    const rVote2 = await request(app)
+      .post(`/api/reports/${rep2Id}/resolve`)
+      .set('x-forwarded-for', '198.51.100.11')
+      .set('x-device-id', crypto.randomUUID());
+    expect(rVote2.status).toBe(200);
+    expect(rVote2.body.resolved).toBe(true);
+
+    // 4. Owner self-cancel within 30s, non-owner 403, outside window 410, and quota still counted
+    const owner3 = crypto.randomUUID();
+    const created3 = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', owner3)
+      .send({ stop_id: bogorStopId, category: 'crowding', severity: 'ramai' });
+    const rep3Id = created3.body.report.id;
+
+    const nonOwnerCancel = await request(app)
+      .delete(`/api/reports/${rep3Id}/own`)
+      .set('x-device-id', crypto.randomUUID());
+    expect(nonOwnerCancel.status).toBe(403);
+
+    const ownerCancel = await request(app)
+      .delete(`/api/reports/${rep3Id}/own`)
+      .set('x-device-id', owner3);
+    expect(ownerCancel.status).toBe(200);
+    expect(ownerCancel.body.cancelled).toBe(true);
+
+    // Verify cancelled report still counts toward 5 reports/hour quota
+    for (let i = 0; i < 4; i++) {
+      const r = await request(app)
+        .post('/api/reports')
+        .set('x-device-id', owner3)
+        .send({ stop_id: bogorStopId, category: 'crowding', severity: 'ramai' });
+      expect(r.status).toBe(201);
+    }
+    const sixthAttempt = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', owner3)
+      .send({ stop_id: bogorStopId, category: 'crowding', severity: 'ramai' });
+    expect(sixthAttempt.status).toBe(429);
+
+    // Outside 30s window -> 410
+    const oldOwner = crypto.randomUUID();
+    const oldCreated = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', oldOwner)
+      .send({ stop_id: bogorStopId, category: 'crowding', severity: 'ramai' });
+    const oldId = oldCreated.body.report.id;
+    await pool.query(
+      "UPDATE reports SET created_at = NOW() - INTERVAL '60 seconds' WHERE id = $1",
+      [oldId]
+    );
+    const lateCancel = await request(app)
+      .delete(`/api/reports/${oldId}/own`)
+      .set('x-device-id', oldOwner);
+    expect(lateCancel.status).toBe(410);
+
+    // Verify moderation_log contains resolve, reopen, and cancel_own
+    const logs = await pool.query('SELECT action, actor FROM moderation_log');
+    const pairs = logs.rows.map((r) => `${r.action}:${r.actor}`);
+    expect(pairs).toContain('resolve:system');
+    expect(pairs).toContain('reopen:admin');
+    expect(pairs).toContain('cancel_own:reporter');
   });
 });

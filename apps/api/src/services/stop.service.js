@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { VALID_MODES } from '@transit/shared';
 
 const LIVE_STATUS_CTE = `
@@ -92,7 +93,7 @@ export async function getStopDetail(id) {
   }
 
   const reportsRes = await pool.query(
-    `SELECT id, category, severity, note, upvote_count, abuse_flag_count, created_at, expires_at
+    `SELECT id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, created_at, expires_at
      FROM active_reports
      WHERE stop_id = $1
      ORDER BY (upvote_count * 10 - EXTRACT(EPOCH FROM (NOW() - created_at)) / 60.0) DESC, created_at DESC
@@ -103,6 +104,14 @@ export async function getStopDetail(id) {
   const recent30 = reportsRes.rows.filter(
     (r) => Date.now() - new Date(r.created_at).getTime() <= 30 * 60 * 1000
   );
+  const latestAt =
+    reportsRes.rows.length > 0
+      ? reportsRes.rows.reduce(
+          (max, r) => (new Date(r.created_at).getTime() > new Date(max).getTime() ? r.created_at : max),
+          reportsRes.rows[0].created_at
+        )
+      : null;
+
   let summary = null;
   if (recent30.length > 0) {
     const freq = new Map();
@@ -113,9 +122,17 @@ export async function getStopDetail(id) {
     summary = {
       dominant_severity: topSeverity,
       recent_count: recent30.length,
+      total_active_count: reportsRes.rows.length,
+      latest_at: latestAt,
       window_minutes: 30,
     };
   }
 
-  return { stop: stopRes.rows[0], summary, reports: reportsRes.rows };
+  return {
+    stop: stopRes.rows[0],
+    summary,
+    reports: reportsRes.rows,
+    resolve_threshold:
+      env.moderation?.resolveThreshold ?? DEFAULT_MODERATION.resolveThreshold ?? 2,
+  };
 }

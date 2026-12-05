@@ -1,19 +1,111 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, WS_URL } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
+import {
+  getOwnReports,
+  getStoredFlaggedIds,
+  getStoredResolvedIds,
+  getStoredUpvotedIds,
+  isOwnReportId,
+  markReportFlagged,
+  markReportResolved,
+  markReportUpvoted,
+  removeOwnReport,
+  unmarkReportFlagged,
+  unmarkReportResolved,
+  unmarkReportUpvoted,
+} from '../lib/communityStorage';
+
+const CANCEL_WINDOW_MS = 30_000;
+const WS_TOAST_THROTTLE_MS = 5_000;
+
+function friendlyActionError(status, rawError, fallback) {
+  if (status === 403) return 'Perangkat ini diblokir sementara dari aksi komunitas.';
+  if (status === 404) return 'Laporan tidak ditemukan.';
+  if (status === 410) return 'Laporan ini sudah tidak aktif atau telah ditandai normal.';
+  if (status === 429) return rawError || 'Terlalu banyak aksi dalam waktu singkat. Coba sebentar lagi.';
+  return rawError || fallback;
+}
+
+function buildSummaryFromReports(reports) {
+  const recent30 = reports.filter(
+    (r) => Date.now() - new Date(r.created_at).getTime() <= 30 * 60 * 1000
+  );
+  const latestAt =
+    reports.length > 0
+      ? reports.reduce(
+          (max, r) => (new Date(r.created_at).getTime() > new Date(max).getTime() ? r.created_at : max),
+          reports[0].created_at
+        )
+      : null;
+
+  if (recent30.length === 0) return null;
+  const freq = new Map();
+  for (const r of recent30) {
+    freq.set(r.severity, (freq.get(r.severity) || 0) + 1 + (r.upvote_count || 0));
+  }
+  const [topSeverity] = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
+  return {
+    dominant_severity: topSeverity,
+    recent_count: recent30.length,
+    total_active_count: reports.length,
+    latest_at: latestAt,
+    window_minutes: 30,
+  };
+}
 
 export function useStopDetail(id) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const [feedbackTone, setFeedbackTone] = useState('neutral'); // 'neutral' | 'error' | 'success'
+
   const [votedIds, setVotedIds] = useState(() => new Set());
   const [flaggedIds, setFlaggedIds] = useState(() => new Set());
+  const [resolvedIds, setResolvedIds] = useState(() => new Set());
+  const [ownReportIds, setOwnReportIds] = useState(() => new Set());
+  const [busyActionIds, setBusyActionIds] = useState(() => new Set());
+  const [toast, setToast] = useState(null);
+
+  const toastTimerRef = useRef(null);
+  const wsBatchCountRef = useRef(0);
+  const wsLastToastAtRef = useRef(0);
+  const wsBatchTimerRef = useRef(null);
+
+  useEffect(() => {
+    setVotedIds(getStoredUpvotedIds());
+    setFlaggedIds(getStoredFlaggedIds());
+    setResolvedIds(getStoredResolvedIds());
+    setOwnReportIds(new Set(getOwnReports().map((r) => Number(r.id))));
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback((nextToast, autoHideMs = 5000) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ id: Date.now(), ...nextToast });
+    if (autoHideMs > 0) {
+      toastTimerRef.current = setTimeout(() => setToast(null), autoHideMs);
+    }
+  }, []);
+
+  const removeReportFromState = useCallback((reportId) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const nextReports = prev.reports.filter((r) => Number(r.id) !== Number(reportId));
+      if (nextReports.length === prev.reports.length) return prev;
+      return {
+        ...prev,
+        reports: nextReports,
+        summary: buildSummaryFromReports(nextReports),
+      };
+    });
+  }, []);
 
   const loadStop = useCallback(async () => {
     if (!id) return;
@@ -34,6 +126,43 @@ export function useStopDetail(id) {
     setLoading(true);
     loadStop();
   }, [loadStop]);
+
+  // Throttled non-intrusive toast for incoming reports from other commuters
+  const queueIncomingReportToast = useCallback(() => {
+    wsBatchCountRef.current += 1;
+    const now = Date.now();
+    const elapsed = now - wsLastToastAtRef.current;
+
+    const flush = () => {
+      const count = wsBatchCountRef.current;
+      wsBatchCountRef.current = 0;
+      wsLastToastAtRef.current = Date.now();
+      if (count <= 0) return;
+      showToast(
+        {
+          tone: 'neutral',
+          message:
+            count === 1
+              ? 'Laporan baru masuk untuk perhentian ini.'
+              : `${count} laporan baru masuk untuk perhentian ini.`,
+        },
+        4500
+      );
+    };
+
+    if (elapsed >= WS_TOAST_THROTTLE_MS) {
+      if (wsBatchTimerRef.current) {
+        clearTimeout(wsBatchTimerRef.current);
+        wsBatchTimerRef.current = null;
+      }
+      flush();
+    } else if (!wsBatchTimerRef.current) {
+      wsBatchTimerRef.current = setTimeout(() => {
+        wsBatchTimerRef.current = null;
+        flush();
+      }, WS_TOAST_THROTTLE_MS - elapsed);
+    }
+  }, [showToast]);
 
   // FR-15: WebSocket live updates with 15s polling fallback
   useEffect(() => {
@@ -58,42 +187,24 @@ export function useStopDetail(id) {
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === 'new_report' && msg.data) {
+            let added = false;
             setData((prev) => {
               if (!prev) return prev;
-              const exists = prev.reports.some((r) => r.id === msg.data.id);
+              const exists = prev.reports.some((r) => Number(r.id) === Number(msg.data.id));
               if (exists) return prev;
+              added = true;
               const nextReports = [msg.data, ...prev.reports];
               return {
                 ...prev,
                 reports: nextReports,
-                summary: {
-                  dominant_severity: msg.data.severity,
-                  recent_count: (prev.summary?.recent_count || 0) + 1,
-                  window_minutes: 30,
-                },
+                summary: buildSummaryFromReports(nextReports),
               };
             });
+            if (added && !isOwnReportId(msg.data.id)) {
+              queueIncomingReportToast();
+            }
           } else if (msg.type === 'report_removed' && msg.report_id != null) {
-            setData((prev) => {
-              if (!prev) return prev;
-              const nextReports = prev.reports.filter(
-                (r) => Number(r.id) !== Number(msg.report_id)
-              );
-              if (nextReports.length === prev.reports.length) return prev;
-              return {
-                ...prev,
-                reports: nextReports,
-                summary:
-                  nextReports.length === 0
-                    ? null
-                    : prev.summary
-                      ? {
-                          ...prev.summary,
-                          recent_count: Math.max(0, (prev.summary.recent_count || 1) - 1),
-                        }
-                      : null,
-              };
-            });
+            removeReportFromState(msg.report_id);
           }
         } catch {
           // Ignore malformed WS message
@@ -114,114 +225,334 @@ export function useStopDetail(id) {
     return () => {
       closedByCleanup = true;
       if (pollTimer) clearInterval(pollTimer);
+      if (wsBatchTimerRef.current) clearTimeout(wsBatchTimerRef.current);
       if (ws && ws.readyState <= 1) ws.close();
     };
-  }, [id, loadStop]);
+  }, [id, loadStop, queueIncomingReportToast, removeReportFromState]);
 
-  const submitReport = useCallback(
-    async ({ category, severity, note }) => {
-      setFeedback('');
-      setSubmitting(true);
+  const cancelReport = useCallback(
+    async (reportId) => {
+      const numId = Number(reportId);
+      setBusyActionIds((prev) => new Set(prev).add(numId));
+      setToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
       try {
         const deviceId = getOrCreateDeviceId();
-        const res = await fetch(`${API_URL}/api/reports`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Device-Id': deviceId,
-          },
-          body: JSON.stringify({
-            stop_id: Number(id),
-            category,
-            severity,
-            note: note.trim(),
-          }),
+        const res = await fetch(`${API_URL}/api/reports/${numId}/own`, {
+          method: 'DELETE',
+          headers: { 'X-Device-Id': deviceId },
         });
         const json = await res.json();
         if (!res.ok) {
-          setFeedbackTone('error');
-          setFeedback(json.error || 'Gagal mengirim laporan.');
+          if (res.status === 410) {
+            removeReportFromState(numId);
+          }
+          showToast(
+            { tone: 'error', message: friendlyActionError(res.status, json.error, 'Gagal membatalkan laporan.') },
+            5000
+          );
           return false;
         }
-        setFeedbackTone('success');
-        setFeedback('Laporan terkirim. Terima kasih telah membantu komuter lain.');
-        await loadStop();
+        removeOwnReport(numId);
+        setOwnReportIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
+        removeReportFromState(numId);
+        showToast({ tone: 'neutral', message: 'Laporan kamu dibatalkan.' }, 4000);
         return true;
       } catch {
-        setFeedbackTone('error');
-        setFeedback('Gagal menghubungi server. Periksa koneksi internet Anda.');
+        showToast({ tone: 'error', message: 'Gagal menghubungi server untuk membatalkan laporan.' }, 5000);
         return false;
       } finally {
-        setSubmitting(false);
+        setBusyActionIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
       }
     },
-    [id, loadStop]
+    [removeReportFromState, showToast]
   );
 
-  const upvoteReport = useCallback(async (reportId) => {
-    try {
-      const deviceId = getOrCreateDeviceId();
-      const res = await fetch(`${API_URL}/api/reports/${reportId}/upvote`, {
-        method: 'POST',
-        headers: { 'X-Device-Id': deviceId },
+  const handleReportSubmitted = useCallback(
+    (newReport) => {
+      if (!newReport) return;
+      const numId = Number(newReport.id);
+      setOwnReportIds((prev) => new Set(prev).add(numId));
+      setData((prev) => {
+        if (!prev) return prev;
+        const exists = prev.reports.some((r) => Number(r.id) === numId);
+        const nextReports = exists ? prev.reports : [newReport, ...prev.reports];
+        return {
+          ...prev,
+          reports: nextReports,
+          summary: buildSummaryFromReports(nextReports),
+        };
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setFeedbackTone('error');
-        setFeedback(json.error || 'Gagal memberi upvote.');
-        return;
-      }
-      setVotedIds((prev) => new Set(prev).add(reportId));
+
+      const undoExpiresAt = new Date(newReport.created_at).getTime() + CANCEL_WINDOW_MS;
+      showToast(
+        {
+          tone: 'success',
+          message: 'Laporan terkirim. Terima kasih telah membantu komuter lain.',
+          undoExpiresAt,
+          onUndo: () => cancelReport(numId),
+        },
+        CANCEL_WINDOW_MS + 500
+      );
+    },
+    [cancelReport, showToast]
+  );
+
+  // Optimistic Upvote with rollback on error
+  const upvoteReport = useCallback(
+    async (reportId) => {
+      const numId = Number(reportId);
+      if (votedIds.has(numId)) return;
+
+      // Optimistic apply
+      markReportUpvoted(numId);
+      setVotedIds((prev) => new Set(prev).add(numId));
       setData((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
           reports: prev.reports.map((r) =>
-            r.id === reportId ? { ...r, upvote_count: json.report.upvote_count } : r
+            Number(r.id) === numId ? { ...r, upvote_count: (r.upvote_count || 0) + 1 } : r
           ),
         };
       });
-    } catch {
-      setFeedbackTone('error');
-      setFeedback('Gagal menghubungi server.');
-    }
-  }, []);
 
-  const flagReport = useCallback(async (reportId) => {
-    try {
-      const deviceId = getOrCreateDeviceId();
-      const res = await fetch(`${API_URL}/api/reports/${reportId}/flag`, {
-        method: 'POST',
-        headers: { 'X-Device-Id': deviceId },
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setFeedbackTone('error');
-        setFeedback(json.error || 'Gagal melaporkan penyalahgunaan.');
-        return;
+      const rollback = () => {
+        unmarkReportUpvoted(numId);
+        setVotedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            reports: prev.reports.map((r) =>
+              Number(r.id) === numId
+                ? { ...r, upvote_count: Math.max(0, (r.upvote_count || 1) - 1) }
+                : r
+            ),
+          };
+        });
+      };
+
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const res = await fetch(`${API_URL}/api/reports/${numId}/upvote`, {
+          method: 'POST',
+          headers: { 'X-Device-Id': deviceId },
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          if (res.status === 409) {
+            // Already voted on server: revert extra +1 increment, keep marked as voted
+            setData((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                reports: prev.reports.map((r) =>
+                  Number(r.id) === numId
+                    ? { ...r, upvote_count: Math.max(0, (r.upvote_count || 1) - 1) }
+                    : r
+                ),
+              };
+            });
+            showToast({ tone: 'neutral', message: 'Kamu sudah mendukung laporan ini.' }, 3500);
+            return;
+          }
+          rollback();
+          if (res.status === 410 || res.status === 404) {
+            removeReportFromState(numId);
+          }
+          showToast(
+            { tone: 'error', message: friendlyActionError(res.status, json.error, 'Gagal mendukung laporan.') },
+            5000
+          );
+          return;
+        }
+        // Sync authoritative count from server
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            reports: prev.reports.map((r) =>
+              Number(r.id) === numId ? { ...r, upvote_count: json.report.upvote_count } : r
+            ),
+          };
+        });
+      } catch {
+        rollback();
+        showToast({ tone: 'error', message: 'Gagal menghubungi server. Dukungan dibatalkan.' }, 5000);
       }
-      setFlaggedIds((prev) => new Set(prev).add(reportId));
-      setFeedbackTone('success');
-      setFeedback('Laporan ditandai untuk moderasi admin.');
-    } catch {
-      setFeedbackTone('error');
-      setFeedback('Gagal menghubungi server.');
-    }
-  }, []);
+    },
+    [votedIds, removeReportFromState, showToast]
+  );
+
+  // Optimistic Flag (called after accessible confirmation dialog)
+  const flagReport = useCallback(
+    async (reportId) => {
+      const numId = Number(reportId);
+      if (flaggedIds.has(numId)) return;
+
+      markReportFlagged(numId);
+      setFlaggedIds((prev) => new Set(prev).add(numId));
+
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const res = await fetch(`${API_URL}/api/reports/${numId}/flag`, {
+          method: 'POST',
+          headers: { 'X-Device-Id': deviceId },
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          if (res.status !== 409) {
+            unmarkReportFlagged(numId);
+            setFlaggedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(numId);
+              return next;
+            });
+          }
+          if (res.status === 410 || res.status === 404) {
+            removeReportFromState(numId);
+          }
+          showToast(
+            {
+              tone: res.status === 409 ? 'neutral' : 'error',
+              message: friendlyActionError(res.status, json.error, 'Gagal melaporkan penyalahgunaan.'),
+            },
+            5000
+          );
+          return;
+        }
+        if (json.auto_hidden) {
+          removeReportFromState(numId);
+          showToast(
+            { tone: 'success', message: 'Laporan disembunyikan otomatis untuk peninjauan moderator.' },
+            5000
+          );
+        } else {
+          showToast({ tone: 'success', message: 'Laporan ditandai untuk moderasi admin.' }, 4500);
+        }
+      } catch {
+        unmarkReportFlagged(numId);
+        setFlaggedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
+        showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);
+      }
+    },
+    [flaggedIds, removeReportFromState, showToast]
+  );
+
+  // Community "Sudah normal" confirmation
+  const resolveReport = useCallback(
+    async (reportId) => {
+      const numId = Number(reportId);
+      if (resolvedIds.has(numId)) return;
+
+      markReportResolved(numId);
+      setResolvedIds((prev) => new Set(prev).add(numId));
+      setBusyActionIds((prev) => new Set(prev).add(numId));
+
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const res = await fetch(`${API_URL}/api/reports/${numId}/resolve`, {
+          method: 'POST',
+          headers: { 'X-Device-Id': deviceId },
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          if (res.status !== 409) {
+            unmarkReportResolved(numId);
+            setResolvedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(numId);
+              return next;
+            });
+          }
+          if (res.status === 410 || res.status === 404) {
+            removeReportFromState(numId);
+          }
+          showToast(
+            {
+              tone: res.status === 409 ? 'neutral' : 'error',
+              message: friendlyActionError(res.status, json.error, 'Gagal mengonfirmasi kondisi normal.'),
+            },
+            5000
+          );
+          return;
+        }
+
+        if (json.resolved) {
+          removeReportFromState(numId);
+          showToast({ tone: 'success', message: 'Kondisi dikonfirmasi sudah normal.' }, 4500);
+        } else {
+          setData((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              reports: prev.reports.map((r) =>
+                Number(r.id) === numId
+                  ? { ...r, resolve_count: json.report.resolve_count }
+                  : r
+              ),
+            };
+          });
+          showToast(
+            {
+              tone: 'success',
+              message: `Konfirmasi normal dicatat (${json.report.resolve_count}/${json.threshold}).`,
+            },
+            4500
+          );
+        }
+      } catch {
+        unmarkReportResolved(numId);
+        setResolvedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
+        showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);
+      } finally {
+        setBusyActionIds((prev) => {
+          const next = new Set(prev);
+          next.delete(numId);
+          return next;
+        });
+      }
+    },
+    [resolvedIds, removeReportFromState, showToast]
+  );
 
   return {
     data,
     loading,
     error,
     wsConnected,
-    submitting,
-    feedback,
-    feedbackTone,
     votedIds,
     flaggedIds,
+    resolvedIds,
+    ownReportIds,
+    busyActionIds,
+    toast,
+    dismissToast,
     reload: loadStop,
-    submitReport,
+    handleReportSubmitted,
     upvoteReport,
     flagReport,
+    resolveReport,
+    cancelReport,
   };
 }
