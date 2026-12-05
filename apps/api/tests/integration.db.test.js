@@ -333,7 +333,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
 
     expect(byDir.has(0)).toBe(true);
     expect(byDir.has(1)).toBe(true);
-    for (const [dir, list] of byDir.entries()) {
+    for (const list of byDir.values()) {
       expect(list.length).toBeGreaterThanOrEqual(2);
       const stopIds = new Set();
       list.forEach((row, idx) => {
@@ -1133,5 +1133,48 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(pairs).toContain('resolve:system');
     expect(pairs).toContain('reopen:admin');
     expect(pairs).toContain('cancel_own:reporter');
+  });
+
+  it('sanitizes report URLs/control chars, flags needs_review without blocking commuters or altering abuse_flag_count, and lets admin clear review', async () => {
+    const dev = crypto.randomUUID();
+    const res = await request(app)
+      .post('/api/reports')
+      .set('x-device-id', dev)
+      .send({
+        stop_id: bogorStopId,
+        category: 'disruption',
+        severity: 'keterlambatan',
+        note: 'Antre panjang \u0007 cek https://spam.example.com/promo   sekarang',
+      });
+
+    // Commuter is NOT blocked (201 Created), URL sanitized, abuse_flag_count stays 0
+    expect(res.status).toBe(201);
+    expect(res.body.report.note).toBe('Antre panjang cek [tautan dihapus] sekarang');
+    expect(res.body.report.needs_review).toBe(true);
+    expect(res.body.report.abuse_flag_count).toBe(0);
+
+    const repId = res.body.report.id;
+
+    // Admin list places needs_review report at top with reason
+    const adminList = await request(app)
+      .get('/api/reports/admin')
+      .set('x-admin-key', TEST_ADMIN_KEY);
+    expect(adminList.status).toBe(200);
+    expect(adminList.body.reports[0].id).toBe(repId);
+    expect(adminList.body.reports[0].needs_review).toBe(true);
+    expect(adminList.body.reports[0].needs_review_reason).toBe('url_sanitized');
+
+    // Admin clears review flag
+    const cleared = await request(app)
+      .patch(`/api/reports/${repId}/review`)
+      .set('x-admin-key', TEST_ADMIN_KEY)
+      .send({ reason: 'Konten aman' });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.report.needs_review).toBe(false);
+
+    const logs = await pool.query('SELECT action, actor FROM moderation_log WHERE report_id = $1', [repId]);
+    const pairs = logs.rows.map((r) => `${r.action}:${r.actor}`);
+    expect(pairs).toContain('auto_flag:system');
+    expect(pairs).toContain('clear_review:admin');
   });
 });

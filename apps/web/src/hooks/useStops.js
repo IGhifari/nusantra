@@ -88,6 +88,25 @@ export function useStops({ onInitialDefaults }) {
     return () => controller.abort();
   }, [fetchFilteredStops, reloadNonce]);
 
+  // Strip stale live crowding/disruption badges immediately when connection drops,
+  // and refresh fresh data once connectivity returns.
+  useEffect(() => {
+    function handleOffline() {
+      const stripLive = (prev) => prev.map((s) => (s.live_status ? { ...s, live_status: null } : s));
+      setStops(stripLive);
+      setAllStops(stripLive);
+    }
+    function handleOnline() {
+      setReloadNonce((n) => n + 1);
+    }
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
   const retryFetchStops = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);

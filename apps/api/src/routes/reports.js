@@ -4,6 +4,7 @@ import { requireAdmin } from '../middleware/requireAdmin.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 import {
   cancelOwnReport,
+  clearReportReview,
   createReport,
   deleteReport,
   flagReport,
@@ -250,6 +251,24 @@ export function createReportsRouter(broadcasters, limiters = {}) {
         reopened: true,
         broadcasted: result.is_active,
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Admin clears automated note review flag (logs 'clear_review')
+  router.patch('/:id/review', ...adminLimit, requireAdmin, async (req, res, next) => {
+    try {
+      const reportId = parsePositiveIntId(req.params.id);
+      if (reportId === null) {
+        return res.status(400).json({ error: 'ID laporan tidak valid' });
+      }
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : 'Ditinjau oleh admin';
+      const report = await clearReportReview(reportId, { reason });
+      if (!report) {
+        return res.status(404).json({ error: 'Laporan tidak ditemukan' });
+      }
+      res.json({ report, reviewed: true });
     } catch (err) {
       next(err);
     }

@@ -160,6 +160,7 @@ export function useStopMarkersLayer({
             const pulseMarker = L.marker([stop.latitude, stop.longitude], {
               icon: createPulseIcon(ringColor, isSelected ? 38 : 30),
               interactive: false,
+              keyboard: false,
             }).addTo(pulseLayer);
             pulseMapRef.current.set(id, pulseMarker);
           }
@@ -190,6 +191,7 @@ export function useStopMarkersLayer({
           const pulseMarker = L.marker([stop.latitude, stop.longitude], {
             icon: createPulseIcon(ringColor, isSelected ? 38 : 30),
             interactive: false,
+            keyboard: false,
           }).addTo(pulseLayer);
           pulseMapRef.current.set(id, pulseMarker);
         }

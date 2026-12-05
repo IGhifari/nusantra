@@ -4,6 +4,7 @@ import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { defaultDeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
 import { defaultResolveIpDeduper } from '../utils/resolveIpDeduper.js';
+import { sanitizeReportNote } from '../utils/sanitizeNote.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,15 +71,50 @@ export async function createReport({ stopId, category, severity, note, rawDevice
     return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
   }
 
+  const sanitized = sanitizeReportNote(note);
   const ttlMinutes = EXPIRY_MINUTES[category];
-  const insertRes = await pool.query(
-    `INSERT INTO reports (stop_id, device_id, category, severity, note, expires_at)
-     VALUES ($1, $2::uuid, $3, $4, $5, NOW() + make_interval(mins => $6::int))
-     RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, created_at, expires_at`,
-    [stopId, device.id, category, severity, note || null, ttlMinutes]
-  );
 
-  return { device_id: device.id, report: insertRes.rows[0] };
+  if (!sanitized.needsReview) {
+    const insertRes = await pool.query(
+      `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
+       VALUES ($1, $2::uuid, $3, $4, $5, FALSE, NULL, NOW() + make_interval(mins => $6::int))
+       RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
+      [stopId, device.id, category, severity, sanitized.note || null, ttlMinutes]
+    );
+    return { device_id: device.id, report: insertRes.rows[0] };
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const insertRes = await client.query(
+      `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
+       VALUES ($1, $2::uuid, $3, $4, $5, TRUE, $6, NOW() + make_interval(mins => $7::int))
+       RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
+      [
+        stopId,
+        device.id,
+        category,
+        severity,
+        sanitized.note || null,
+        sanitized.reason,
+        ttlMinutes,
+      ]
+    );
+    const created = insertRes.rows[0];
+    await client.query(
+      `INSERT INTO moderation_log (report_id, action, actor, reason)
+       VALUES ($1, 'auto_flag', 'system', $2)`,
+      [created.id, sanitized.reason]
+    );
+    await client.query('COMMIT');
+    return { device_id: device.id, report: created };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function upvoteReport(reportId, rawDeviceId, clientIp) {
@@ -513,14 +549,47 @@ export async function reopenReport(reportId, { reason = 'Reopened by admin' } = 
   }
 }
 
+export async function clearReportReview(reportId, { reason = 'Reviewed by admin' } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const upd = await client.query(
+      `UPDATE reports
+       SET needs_review = FALSE,
+           needs_review_reason = NULL,
+           admin_reviewed = TRUE
+       WHERE id = $1
+       RETURNING id, stop_id, needs_review, needs_review_reason, admin_reviewed`,
+      [reportId]
+    );
+    if (upd.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query(
+      `INSERT INTO moderation_log (report_id, action, actor, reason)
+       VALUES ($1, 'clear_review', 'admin', $2)`,
+      [reportId, reason || 'Reviewed by admin']
+    );
+    await client.query('COMMIT');
+    return upd.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function listAdminReports() {
   const { rows } = await pool.query(
     `SELECT r.id, r.stop_id, s.name AS stop_name, s.mode AS stop_mode,
             r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count, r.resolve_count,
-            r.is_hidden, r.hidden_reason, r.admin_reviewed, r.resolved_at, r.created_at, r.expires_at
+            r.is_hidden, r.hidden_reason, r.admin_reviewed, r.needs_review, r.needs_review_reason,
+            r.resolved_at, r.created_at, r.expires_at
      FROM reports r
      JOIN stops s ON s.id = r.stop_id
-     ORDER BY r.abuse_flag_count DESC, r.created_at DESC
+     ORDER BY r.needs_review DESC, r.abuse_flag_count DESC, r.created_at DESC
      LIMIT 100`
   );
   return rows;

@@ -43,6 +43,8 @@ export default function TransitMap({
   // Initialize Leaflet map + MarkerClusterGroup once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const markerMap = markerMapRef.current;
+    const pulseMap = pulseMapRef.current;
 
     const map = L.map(containerRef.current, {
       center: JABODETABEK_CENTER,
@@ -87,8 +89,8 @@ export default function TransitMap({
       clusterLayerRef.current = null;
       pulseLayerRef.current = null;
       routeLayerRef.current = null;
-      markerMapRef.current.clear();
-      pulseMapRef.current.clear();
+      markerMap.clear();
+      pulseMap.clear();
     };
   }, []);
 
