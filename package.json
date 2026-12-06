@@ -24,6 +24,7 @@
     "db:migrate": "node db/scripts/migrate.mjs",
     "db:test:setup": "node db/scripts/setup-test-db.mjs",
     "seed:demo-reports": "node db/scripts/seed-demo-reports.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
     "db:psql": "docker compose exec db psql -U postgres -d transit_companion"
   },
   "devDependencies": {
