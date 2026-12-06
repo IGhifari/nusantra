@@ -4,7 +4,7 @@ export const DEFAULT_REGION_CODE = 'jabodetabek';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 
-const MODE_ORDER = ['krl', 'transjakarta', 'mrt', 'lrt'];
+const MODE_ORDER = ['krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt'];
 
 export function isValidRegionSlug(value) {
   return typeof value === 'string' && REGION_SLUG_RE.test(value);

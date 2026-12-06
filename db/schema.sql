@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS stops (
     external_id     TEXT NOT NULL UNIQUE,           -- e.g. 'krl:B01', 'tj:<gtfs_stop_id>', 'mrt:M01', 'lrt:JB01'
     code            TEXT,                           -- e.g. 'B01'
     name            TEXT NOT NULL,
-    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt')),
     region_code     TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     latitude        DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude       DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS routes (
     external_id         TEXT NOT NULL UNIQUE,       -- e.g. 'krl:bogor-line', 'tj:<gtfs_route_id>', 'mrt:north-south'
     code                TEXT,                       -- e.g. 'B', '1', 'M', 'CB'
     name                TEXT NOT NULL,
-    mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt')),
     region_code         TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     color_hex           TEXT,                       -- e.g. '#D62828'
     avg_headway_minutes NUMERIC(5,2) NOT NULL DEFAULT 10.0 CHECK (avg_headway_minutes > 0),
@@ -101,7 +101,7 @@ CREATE INDEX IF NOT EXISTS idx_route_service_windows_route
 CREATE TABLE IF NOT EXISTS data_sources (
     id              BIGSERIAL PRIMARY KEY,
     code            TEXT NOT NULL UNIQUE,
-    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'all')),
+    mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt', 'all')),
     region_code     TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     service_label   TEXT NOT NULL,
     source_name     TEXT NOT NULL,
@@ -162,7 +162,7 @@ CREATE INDEX IF NOT EXISTS idx_transfers_to ON transfers (to_stop_id);
 CREATE TABLE IF NOT EXISTS fares (
     id                BIGSERIAL PRIMARY KEY,
     code              TEXT NOT NULL UNIQUE,         -- e.g. 'KRL-REG', 'TJ-REG', 'MRT-REG', 'LRT-JKT'
-    mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt')),
     region_code       TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     service_name      TEXT NOT NULL,
     scheme            TEXT NOT NULL CHECK (scheme IN ('distance', 'flat')),
