@@ -158,7 +158,23 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
   return { rule: fallback, estimated: true };
 }
 
-function computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, regionCode }) {
+function resolveBandungRayaKaLokalFareSpec(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'CG') {
+    return { code: 'BDG-KA-PURWAKARTA', forceEstimated: true };
+  }
+  if (normalized === 'B') {
+    return { code: 'BDG-KA-LOKAL', forceEstimated: false };
+  }
+  return null;
+}
+
+function computeGenericRegionFare(
+  mode,
+  distanceKm,
+  fareRules,
+  { today, warn, regionCode, routeCode }
+) {
   const paidForMode = (fareRules || []).filter(
     (f) => f && f.is_active && f.mode === mode && Number(f.base_fare_idr) > 0
   );
@@ -176,9 +192,25 @@ function computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, re
     };
   }
 
+  let candidatePool = paidForMode;
+  let preferredCodes = [];
+  let forceEstimated = false;
+
+  if (regionCode === 'bandung_raya' && mode === 'ka_lokal') {
+    const spec = resolveBandungRayaKaLokalFareSpec(routeCode);
+    if (spec) {
+      const matched = paidForMode.filter((f) => f.code === spec.code);
+      if (matched.length > 0) {
+        candidatePool = matched;
+        preferredCodes = [spec.code];
+      }
+      forceEstimated = Boolean(spec.forceEstimated);
+    }
+  }
+
   const { rule, estimated } = pickPreferredRule(
-    paidForMode,
-    [],
+    candidatePool,
+    preferredCodes,
     today,
     warn,
     `${regionCode}/${mode}`
@@ -189,7 +221,7 @@ function computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, re
       : calculateFlatPaidAmount(rule);
   return {
     fareIdr,
-    estimated,
+    estimated: estimated || forceEstimated,
     unavailable: false,
     ruleCode: rule.code,
   };
@@ -210,7 +242,12 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
   const wibHour = wib.hour;
 
   if (regionCode !== 'jabodetabek') {
-    return computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, regionCode });
+    return computeGenericRegionFare(mode, distanceKm, fareRules, {
+      today,
+      warn,
+      regionCode,
+      routeCode: options.routeCode,
+    });
   }
 
   const activeForMode = (fareRules || []).filter((f) => f && f.is_active && f.mode === mode);
@@ -432,6 +469,7 @@ export function isTransJakartaBrtRoute(routeCode) {
  */
 export function getJakLingkoEligibleMode(leg) {
   if (!leg || leg.type !== 'ride') return null;
+  if (leg.region_code && leg.region_code !== 'jabodetabek') return null;
   const mode = String(leg.mode || '').toLowerCase();
   const routeCode = String(leg.route_code || '').trim().toUpperCase();
 

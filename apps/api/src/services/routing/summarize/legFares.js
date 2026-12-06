@@ -196,6 +196,7 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
   const fareResult = computeFare(leg.mode, leg.distance_km, fareRules, {
     ...fareOptsBase,
     regionCode,
+    routeCode: leg.route_code,
   });
   if (fareResult.unavailable || fareResult.fareIdr === null) {
     leg.est_fare_idr = null;
@@ -206,6 +207,12 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
     if (fareResult.estimated) state.fareEstimated = true;
   }
   state.prevOperator = leg.mode;
+  state.prevTjRouteCode = null;
+  state.prevTjWalkTransfer = false;
+  state.krl.distanceKm = 0;
+  state.krl.paidSoFar = 0;
+  state.lrtJb.distanceKm = 0;
+  state.lrtJb.paidSoFar = 0;
 }
 
 /**
@@ -246,10 +253,15 @@ export function priceRouteLegs(
       if (i > 0 && legs[i - 1].type === 'ride') {
         sameStopTransfers += 1;
       }
-      if (isJabodetabek) {
-        priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state);
+      const legRegion =
+        leg.region_code || (isJabodetabek ? DEFAULT_REGION_CODE : regionCode);
+      const legFareRules = (fareRules || []).filter(
+        (f) => !f?.region_code || f.region_code === legRegion
+      );
+      if (legRegion === DEFAULT_REGION_CODE) {
+        priceJabodetabekRideLeg(leg, legFareRules, fareOptsBase, state);
       } else {
-        priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, state);
+        priceGenericRegionRideLeg(leg, legFareRules, fareOptsBase, legRegion, state);
       }
       if (typeof leg.est_fare_idr === 'number') {
         totalFareIdr += leg.est_fare_idr;
@@ -259,7 +271,6 @@ export function priceRouteLegs(
     } else {
       totalMinutes += leg.est_minutes;
       const isInternalBrtTransfer =
-        isJabodetabek &&
         state.prevOperator === 'transjakarta' &&
         typeof leg.walk_distance_m === 'number' &&
         leg.walk_distance_m <= 150 &&

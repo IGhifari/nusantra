@@ -3,12 +3,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { getShortModeBadge, getStopColor } from '../lib/transitMeta';
 
+const REGION_SHORT_LABELS = Object.freeze({
+  jabodetabek: 'Jabodetabek',
+  bandung_raya: 'Bandung Raya',
+  diy_solo: 'Yogyakarta–Solo',
+});
+
 export default function StopAutocomplete({
   label,
   placeholder,
   stops,
   valueId,
   onSelect,
+  activeRegionCode = null,
   markerVariant = 'solid', // 'solid' | 'ring'
 }) {
   const selected = stops.find((s) => String(s.id) === String(valueId)) || null;
@@ -152,6 +159,10 @@ export default function StopAutocomplete({
               const isHighlighted = idx === activeIndex;
               const isSelected = selected && Number(selected.id) === Number(stop.id);
               const badgeColor = getStopColor(stop);
+              const crossRegionLabel =
+                activeRegionCode && stop.region_code && stop.region_code !== activeRegionCode
+                  ? REGION_SHORT_LABELS[stop.region_code] || stop.region_code
+                  : null;
               return (
                 <li
                   key={stop.id}
@@ -171,7 +182,14 @@ export default function StopAutocomplete({
                       isHighlighted ? 'bg-muted ring-1 ring-primary' : 'hover:bg-muted'
                     }`}
                   >
-                    <span className="truncate font-medium text-foreground">{stop.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-foreground">{stop.name}</span>
+                      {crossRegionLabel && (
+                        <span className="block truncate text-[11px] font-medium text-label">
+                          {crossRegionLabel}
+                        </span>
+                      )}
+                    </span>
                     <span
                       className="ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase text-white"
                       style={{ backgroundColor: badgeColor }}

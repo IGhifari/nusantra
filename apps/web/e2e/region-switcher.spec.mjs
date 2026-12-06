@@ -11,6 +11,18 @@ async function setTheme(page, mode) {
 }
 
 async function expectNoSeriousA11yViolations(page, label) {
+  // Tunggu animasi zoom/fade MarkerCluster Leaflet selesai agar kontras terbaca pada opacity penuh
+  await page
+    .waitForFunction(
+      () =>
+        !document.querySelector('.leaflet-zoom-anim') &&
+        [...document.querySelectorAll('.leaflet-marker-icon')].every(
+          (el) => Number(getComputedStyle(el).opacity) >= 0.99
+        ),
+      { timeout: 3000 }
+    )
+    .catch(() => {});
+
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
     .exclude('.leaflet-tile-pane')
@@ -106,7 +118,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await page.keyboard.press('Escape');
 
     // Tab Halte memuat filter moda Bandung Raya & daftar halte Bandung Raya
-    await page.getByRole('tab', { name: /Halte \(215\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(225\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
@@ -398,6 +410,65 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       await expect(page.locator('main')).toContainText('KA Pangrango');
 
       await expectNoSeriousA11yViolations(page, `KA Lokal Jabodetabek (${theme})`);
+    });
+  }
+
+  test('pencarian lintas wilayah Jabodetabek <-> Bandung Raya (Manggarai -> Bandung) berfungsi via autocomplete tanpa pindah wilayah', async ({
+    page,
+    request,
+  }) => {
+    const combinedRes = await request.get(
+      `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=1500`
+    );
+    expect(combinedRes.ok()).toBe(true);
+    const allJabarStops = (await combinedRes.json()).stops || [];
+    const manggarai = allJabarStops.find((s) => s.code === 'B09' && s.mode === 'krl');
+    const bandung = allJabarStops.find((s) => s.code === 'BD' && s.mode === 'ka_lokal');
+    expect(manggarai && bandung).toBeTruthy();
+
+    await page.goto('/');
+    // Autocomplete di Jabodetabek langsung menemukan Stasiun Bandung (Bandung Raya)
+    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
+    await destInput.focus();
+    await destInput.fill('Bandung');
+    const destListbox = page.getByRole('listbox', { name: /Stasiun atau halte tujuan/i });
+    await expect(destListbox).toContainText('Bandung');
+    await expect(destListbox).toContainText('Bandung Raya');
+    await page.keyboard.press('Escape');
+
+    // Rute lintas wilayah Manggarai -> Bandung via KRL Cikarang + Walahar + Garut + Commuter Line Bandung Raya
+    await page.goto(`/?from=${manggarai.id}&to=${bandung.id}&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Commuter Line Walahar');
+    await expect(page.locator('main')).toContainText('Commuter Line Garut');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada rute lintas wilayah Jabodetabek -> Bandung Raya (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const combinedRes = await request.get(
+        `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=1500`
+      );
+      expect(combinedRes.ok()).toBe(true);
+      const allJabarStops = (await combinedRes.json()).stops || [];
+      const cikarangKa = allJabarStops.find((s) => s.code === 'LW01');
+      const bandung = allJabarStops.find((s) => s.code === 'BD' && s.mode === 'ka_lokal');
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(`/?from=${cikarangKa.id}&to=${bandung.id}&at=09:00`);
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('Rp17.000');
+
+      await expectNoSeriousA11yViolations(page, `Cross-region Jabodetabek-Bandung (${theme})`);
     });
   }
 });

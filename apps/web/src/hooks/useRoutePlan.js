@@ -3,7 +3,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 
-export const ALL_ROUTE_MODES = Object.freeze(['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek']);
+export const ALL_ROUTE_MODES = Object.freeze([
+  'krl',
+  'mrt',
+  'lrt',
+  'transjakarta',
+  'bus_bodetabek',
+  'ka_lokal',
+]);
 const KNOWN_TRANSIT_MODES = Object.freeze([
   'krl',
   'mrt',

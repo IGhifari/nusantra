@@ -8,6 +8,7 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   LM: 'Jadwal terbatas (~7 perjalanan PP/hari, 05:05–23:10 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
   PG: 'Jadwal terbatas (~4 perjalanan PP/hari, 05:10–21:40 WIB; tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi) — cek jadwal & kelas di Access by KAI.',
   LW: 'Jadwal terbatas (~5 perjalanan PP/hari, 05:05–20:20 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  CG: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 04:25–22:15 WIB; tarif acuan Rp7.000–Rp8.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
 });
 
 /**

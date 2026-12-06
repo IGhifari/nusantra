@@ -201,8 +201,8 @@ export default function HomePage() {
   }, [routePlan.activeRoute, savedRoutes.favorites]);
 
   const stopNameById = useMemo(
-    () => new Map(stopsState.allStops.map((s) => [Number(s.id), s.name])),
-    [stopsState.allStops]
+    () => new Map(stopsState.plannerStops.map((s) => [Number(s.id), s.name])),
+    [stopsState.plannerStops]
   );
 
   const watchedStopIdsRef = useRef(watchedStopIds);
@@ -630,7 +630,8 @@ export default function HomePage() {
           {activeTab === 'route' ? (
             <RoutePlanner
               availableModes={availableModes}
-              allStops={stopsState.allStops}
+              activeRegionCode={regionCode}
+              allStops={stopsState.plannerStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}
               selectedModes={routePlan.selectedModes}

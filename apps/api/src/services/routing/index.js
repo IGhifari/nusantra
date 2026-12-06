@@ -1,9 +1,14 @@
 import { pool } from '../../config/db.js';
 import { DEFAULT_ROUTING, env } from '../../config/env.js';
 import { parseDepartAt } from '../../utils/wibTime.js';
-import { DEFAULT_REGION_CODE, SUPPORTED_ROUTING_TIMEZONE } from '../region.service.js';
+import {
+  areRegionsConnected,
+  DEFAULT_REGION_CODE,
+  SUPPORTED_ROUTING_TIMEZONE,
+} from '../region.service.js';
 import {
   findCachedRegionForStops,
+  getCombinedNetwork,
   getNetwork,
   invalidateNetworkCache,
 } from './networkLoader.js';
@@ -170,11 +175,28 @@ async function resolveRegionForStops(fromStopId, toStopId) {
   }
 
   if (fromRow.region_code !== toRow.region_code) {
-    return {
-      error:
-        'Stasiun asal dan tujuan berada di wilayah berbeda. Perjalanan antarwilayah belum didukung.',
-      status: 400,
-    };
+    if (!areRegionsConnected(fromRow.region_code, toRow.region_code)) {
+      return {
+        error:
+          'Stasiun asal dan tujuan berada di wilayah berbeda. Perjalanan antarwilayah belum didukung.',
+        status: 400,
+      };
+    }
+
+    if (
+      fromRow.region_status === 'coming_soon' ||
+      toRow.region_status === 'coming_soon' ||
+      fromRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE ||
+      toRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE
+    ) {
+      return {
+        error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
+        status: 422,
+      };
+    }
+
+    const combinedNetwork = await getCombinedNetwork([fromRow.region_code, toRow.region_code]);
+    return { regionCode: combinedNetwork.regionCode, network: combinedNetwork };
   }
 
   if (

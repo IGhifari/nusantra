@@ -3,8 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
+const CONNECTED_CORRIDOR_BY_REGION = Object.freeze({
+  jabodetabek: ['jabodetabek', 'bandung_raya'],
+  bandung_raya: ['bandung_raya', 'jabodetabek'],
+});
+
 export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitialDefaults }) {
   const [allStops, setAllStops] = useState([]);
+  const [plannerStops, setPlannerStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState('all');
@@ -15,30 +21,44 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
   const [isStaleCache, setIsStaleCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Load full stop list per active region for autocomplete, counts, and presets
+  // Load full stop list per active region (plus connected corridor stops for cross-region RoutePlanner autocomplete)
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    const params = new URLSearchParams({ limit: '1000' });
-    if (regionCode) params.set('region', regionCode);
+    const connected = CONNECTED_CORRIDOR_BY_REGION[regionCode];
+    const params = new URLSearchParams(
+      connected
+        ? { regions: connected.join(','), limit: '1500' }
+        : { region: regionCode, limit: '1000' }
+    );
 
     fetch(`${API_URL}/api/stops?${params.toString()}`)
       .then((r) => r.json())
       .then((data) => {
         if (!active) return;
         const fromCache = Boolean(data?.cached);
-        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+        const rawList = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
         if (fromCache) setIsStaleCache(true);
-        setAllStops(list);
-        if (list.length >= 2 && onInitialDefaults) {
+
+        const activeRegionList = connected
+          ? rawList.filter((s) => !s.region_code || s.region_code === regionCode)
+          : rawList;
+        const partnerRegionList = connected
+          ? rawList.filter((s) => s.region_code && s.region_code !== regionCode)
+          : [];
+
+        setAllStops(activeRegionList);
+        setPlannerStops(connected ? [...activeRegionList, ...partnerRegionList] : activeRegionList);
+
+        if (activeRegionList.length >= 2 && onInitialDefaults) {
           if (regionCode !== 'jabodetabek') {
             onInitialDefaults('', '', regionCode);
           } else {
-            const bgr = list.find((s) => s.code === 'B26') || list[0];
+            const bgr = activeRegionList.find((s) => s.code === 'B26') || activeRegionList[0];
             const bhi =
-              list.find(
+              activeRegionList.find(
                 (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
-              ) || list[list.length - 1];
+              ) || activeRegionList[activeRegionList.length - 1];
             onInitialDefaults(String(bgr.id), String(bhi.id), regionCode);
           }
         }
@@ -305,6 +325,7 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
 
   return {
     allStops,
+    plannerStops,
     stops,
     setStops,
     query,

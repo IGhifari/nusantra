@@ -58,6 +58,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
           'bdg:mjt:node:11953687683', // Terminal Leuwipanjang (K1/K4/K6)
           'bdg:mjt:node:13623613977', // Pasar Ikan Modern Soreang (K1)
           'bdg:mjt:node:3797907525',  // Dipatiukur (K4)
+          'diy:krl:YK',               // Stasiun Yogyakarta (DIY-Solo)
         ],
       ]
     );
@@ -89,8 +90,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 7,
-      active_stops_count: 215,
+      active_routes_count: 8,
+      active_stops_count: 225,
       available_modes: ['ka_lokal', 'mjt'],
     });
   });
@@ -98,7 +99,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
   it('GET /api/stops?region=bandung_raya returns only active Bandung Raya stops (excluding Andir pass-through and Jabodetabek)', async () => {
     const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=500');
     expect(bdgRes.status).toBe(200);
-    expect(bdgRes.body.count).toBe(215);
+    expect(bdgRes.body.count).toBe(225);
 
     const modes = new Set(bdgRes.body.stops.map((s) => s.mode));
     expect([...modes].sort()).toEqual(['ka_lokal', 'mjt']);
@@ -179,30 +180,34 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     expect(multimodal.jaklingko.applied).toBe(false);
   });
 
-  it('rejects cross-region routing between Jabodetabek and Bandung Raya with HTTP 400', async () => {
-    const jaboToBdg = await request(app).get(
-      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
+  it('rejects cross-region routing between Bandung Raya and unconnected Yogyakarta–Solo with HTTP 400', async () => {
+    const bdgToDiy = await request(app).get(
+      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(jaboToBdg.status).toBe(400);
-    expect(jaboToBdg.body.error).toMatch(/wilayah berbeda/i);
+    expect(bdgToDiy.status).toBe(400);
+    expect(bdgToDiy.body.error).toMatch(/wilayah berbeda/i);
 
-    const bdgToJabo = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['krl:B09']}&depart_at=${DAYTIME_DEPART}`
+    const diyToBdg = await request(app).get(
+      `/api/routes/plan?from=${stopIds['diy:krl:YK']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(bdgToJabo.status).toBe(400);
-    expect(bdgToJabo.body.error).toMatch(/wilayah berbeda/i);
+    expect(diyToBdg.status).toBe(400);
+    expect(diyToBdg.body.error).toMatch(/wilayah berbeda/i);
   });
 
   it('GET /api/meta/sources?region=bandung_raya returns Bandung Raya data sources and migration 017 is idempotent', async () => {
     const metaRes = await request(app).get('/api/meta/sources?region=bandung_raya');
     expect(metaRes.status).toBe(200);
-    expect(metaRes.body.sources.map((s) => s.code)).toEqual(['bdg-ka-lokal', 'bdg-mjt']);
+    expect(metaRes.body.sources.map((s) => s.code).sort()).toEqual([
+      'bdg-ka-lokal',
+      'bdg-ka-purwakarta',
+      'bdg-mjt',
+    ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 7,
-      total_stops: 215,
-      total_transfers: 55,
+      total_routes: 8,
+      total_stops: 225,
+      total_transfers: 56,
       by_mode: {
-        ka_lokal: { routes: 1, stops: 13 },
+        ka_lokal: { routes: 2, stops: 23 },
         mjt: { routes: 6, stops: 202 },
       },
     });
