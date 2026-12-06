@@ -5,6 +5,8 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
     return null;
   }
 
+  const compact = regions.length >= 3;
+
   return (
     <div className="px-5 pb-3">
       <div
@@ -21,7 +23,9 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
               type="button"
               aria-pressed={active}
               onClick={() => onSelectRegion(region.code)}
-              className={`min-h-[44px] truncate rounded-pill px-2.5 text-[12px] font-semibold transition-colors lg:min-h-[34px] ${
+              className={`min-h-[44px] truncate rounded-pill font-semibold transition-colors lg:min-h-[34px] ${
+                compact ? 'px-1.5 text-[11px]' : 'px-2.5 text-[12px]'
+              } ${
                 active
                   ? 'bg-primary text-on-primary shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'

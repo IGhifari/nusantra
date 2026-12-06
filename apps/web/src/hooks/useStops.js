@@ -31,7 +31,7 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
         if (fromCache) setIsStaleCache(true);
         setAllStops(list);
         if (list.length >= 2 && onInitialDefaults) {
-          if (regionCode === 'bandung_raya') {
+          if (regionCode !== 'jabodetabek') {
             onInitialDefaults('', '', regionCode);
           } else {
             const bgr = list.find((s) => s.code === 'B26') || list[0];
@@ -166,6 +166,9 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
     let tj = 0;
     let ka_lokal = 0;
     let mjt = 0;
+    let krl_diy = 0;
+    let ka_yia = 0;
+    let trans_jogja = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -173,13 +176,47 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
       else if (s.mode === 'lrt') lrt++;
       else if (s.mode === 'ka_lokal') ka_lokal++;
       else if (s.mode === 'mjt') mjt++;
+      else if (s.mode === 'krl_diy') krl_diy++;
+      else if (s.mode === 'ka_yia') ka_yia++;
+      else if (s.mode === 'trans_jogja') trans_jogja++;
       else tj++;
     }
-    return { reported, krl, mrt, lrt, tj, ka_lokal, mjt, total: allStops.length };
+    return { reported, krl, mrt, lrt, tj, ka_lokal, mjt, krl_diy, ka_yia, trans_jogja, total: allStops.length };
   }, [allStops]);
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
+    if (regionCode === 'diy_solo') {
+      const findTjJogja = (kw) =>
+        allStops.find((s) => s.mode === 'trans_jogja' && s.name.toLowerCase().includes(kw));
+      const items = [
+        {
+          label: 'Yogyakarta → Solo Balapan',
+          sub: 'KRL Commuter Line Yogyakarta–Palur (Rp8.000)',
+          badge: 'KRL DIY',
+          tone: 'krl-diy',
+          from: byCode.get('YK'),
+          to: byCode.get('SLO'),
+        },
+        {
+          label: 'Solo Balapan → Terminal Ngabean',
+          sub: 'KRL Jogja–Palur + Trans Jogja via St. Yogyakarta',
+          badge: 'GABUNGAN',
+          tone: 'lime',
+          from: byCode.get('SLO'),
+          to: findTjJogja('terminal ngabean'),
+        },
+        {
+          label: 'Yogyakarta → Bandara YIA',
+          sub: 'KA Bandara YIA Reguler (Rp20.000)',
+          badge: 'KA YIA',
+          tone: 'ka-yia',
+          from: byCode.get('YIA-YK'),
+          to: byCode.get('YIA'),
+        },
+      ];
+      return items.filter((p) => p.from && p.to);
+    }
     if (regionCode === 'bandung_raya') {
       const findMjt = (kw) =>
         allStops.find((s) => s.mode === 'mjt' && s.name.toLowerCase().includes(kw));

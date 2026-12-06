@@ -4,7 +4,17 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 
 export const ALL_ROUTE_MODES = Object.freeze(['krl', 'mrt', 'lrt', 'transjakarta']);
-const KNOWN_TRANSIT_MODES = Object.freeze(['krl', 'mrt', 'lrt', 'transjakarta', 'ka_lokal', 'mjt']);
+const KNOWN_TRANSIT_MODES = Object.freeze([
+  'krl',
+  'mrt',
+  'lrt',
+  'transjakarta',
+  'ka_lokal',
+  'mjt',
+  'krl_diy',
+  'ka_yia',
+  'trans_jogja',
+]);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([
   { id: 'fastest', label: 'Tercepat' },

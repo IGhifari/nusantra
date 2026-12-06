@@ -325,12 +325,16 @@ export default function RouteTimeline({
               (leg.mode === 'krl' ||
                 leg.mode === 'mrt' ||
                 leg.mode === 'lrt' ||
-                leg.mode === 'ka_lokal');
+                leg.mode === 'ka_lokal' ||
+                leg.mode === 'krl_diy' ||
+                leg.mode === 'ka_yia');
             const legColor = isRail
               ? leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl
               : leg.mode === 'mjt'
                 ? MODE_COLORS.mjt
-                : MODE_COLORS.transjakarta;
+                : leg.mode === 'trans_jogja'
+                  ? MODE_COLORS.trans_jogja
+                  : MODE_COLORS.transjakarta;
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 

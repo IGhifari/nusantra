@@ -38,9 +38,37 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'MJT',
     activeClass: 'bg-transit-mjt text-white border-transparent',
   },
+  krl_diy: {
+    id: 'krl_diy',
+    label: 'KRL DIY',
+    exploreLabel: 'KRL Jogja–Solo',
+    activeClass: 'bg-transit-krl-diy text-white border-transparent',
+  },
+  ka_yia: {
+    id: 'ka_yia',
+    label: 'KA YIA',
+    exploreLabel: 'KA Bandara YIA',
+    activeClass: 'bg-transit-ka-yia text-white border-transparent',
+  },
+  trans_jogja: {
+    id: 'trans_jogja',
+    label: 'Trans Jogja',
+    exploreLabel: 'Trans Jogja',
+    activeClass: 'bg-transit-trans-jogja text-white border-transparent',
+  },
 });
 
-const ROUTE_MODE_DISPLAY_ORDER = ['krl', 'mrt', 'lrt', 'transjakarta', 'ka_lokal', 'mjt'];
+const ROUTE_MODE_DISPLAY_ORDER = [
+  'krl',
+  'mrt',
+  'lrt',
+  'transjakarta',
+  'ka_lokal',
+  'mjt',
+  'krl_diy',
+  'ka_yia',
+  'trans_jogja',
+];
 
 export function getRouteModeOptions(availableModes) {
   const source =
@@ -88,6 +116,9 @@ export const MODE_COLORS = Object.freeze({
   transjakarta: '#0055A5',
   ka_lokal: '#1D4ED8',
   mjt: '#047857',
+  krl_diy: '#B91C1C',
+  ka_yia: '#4338CA',
+  trans_jogja: '#15803D',
 });
 
 export const RAIL_CORRIDORS = Object.freeze([
@@ -202,6 +233,23 @@ export const RAIL_CORRIDORS = Object.freeze([
     opacity: 0.82,
     codes: ['PDL', 'GK', 'CMI', 'CMD', 'CIR', 'BD', 'CTH', 'KAC', 'GDB', 'CMK', 'RCK', 'HRP', 'CCL'],
   },
+  {
+    id: 'krl-diy-jogja-palur',
+    mode: 'krl_diy',
+    color: MODE_COLORS.krl_diy,
+    weight: 3.5,
+    opacity: 0.84,
+    codes: ['YK', 'LPN', 'MGW', 'BBN', 'SWT', 'KT', 'CE', 'DL', 'GW', 'PWS', 'SLO', 'SK', 'PL'],
+  },
+  {
+    id: 'ka-yia-reguler',
+    mode: 'ka_yia',
+    color: MODE_COLORS.ka_yia,
+    weight: 3,
+    opacity: 0.82,
+    dashArray: '6 5',
+    codes: ['YIA-YK', 'WT', 'YIA'],
+  },
 ]);
 
 export function formatRupiah(amount) {
@@ -251,6 +299,9 @@ export function getShortModeBadge(mode) {
   if (mode === 'lrt') return 'LRT';
   if (mode === 'ka_lokal') return 'KA Lokal';
   if (mode === 'mjt') return 'MJT';
+  if (mode === 'krl_diy') return 'KRL DIY';
+  if (mode === 'ka_yia') return 'KA YIA';
+  if (mode === 'trans_jogja') return 'Trans Jogja';
   return 'TJ';
 }
 
@@ -259,6 +310,9 @@ export function getStopColor(stop) {
   const code = String(stop.code || '');
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
+  if (stop.mode === 'krl_diy') return MODE_COLORS.krl_diy;
+  if (stop.mode === 'ka_yia') return MODE_COLORS.ka_yia;
+  if (stop.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
@@ -288,6 +342,15 @@ export function getStopLineLabel(stop) {
   }
   if (stop.mode === 'mjt') {
     return 'Metro Jabar Trans';
+  }
+  if (stop.mode === 'krl_diy') {
+    return 'KRL Yogyakarta–Palur';
+  }
+  if (stop.mode === 'ka_yia') {
+    return 'KA Bandara YIA';
+  }
+  if (stop.mode === 'trans_jogja') {
+    return 'Trans Jogja';
   }
   if (stop.mode === 'mrt') {
     return 'MRT Jakarta (Utara–Selatan)';
@@ -338,6 +401,9 @@ export function getStopPopupModeLabel(stop) {
   const code = String(stop.code || '');
   if (stop.mode === 'ka_lokal') return 'KA LOKAL';
   if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
+  if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
+  if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
+  if (stop.mode === 'trans_jogja') return 'TRANS JOGJA';
   if (stop.mode === 'mrt') return 'MRT JAKARTA';
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) return 'LRT JAKARTA';
@@ -363,6 +429,9 @@ export function formatLegModeName(leg) {
   }
   if (leg.mode === 'ka_lokal') return 'Commuter Line';
   if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
+  if (leg.mode === 'krl_diy') return 'KRL Jogja–Palur';
+  if (leg.mode === 'ka_yia') return 'KA Bandara YIA';
+  if (leg.mode === 'trans_jogja') return `Trans Jogja ${leg.route_code || ''}`.trim();
   if (leg.mode === 'mrt') return 'MRT Jakarta';
   if (leg.mode === 'lrt') {
     if (leg.route_code === 'CB') return 'LRT Cibubur';

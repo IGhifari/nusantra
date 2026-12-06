@@ -352,6 +352,27 @@ export default function SummaryCard({
                     </div>
                   </div>
                 </>
+              ) : regionCode === 'diy_solo' ? (
+                <>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">KRL Jogja–Palur</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.krl_diy || 0} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">KA Bandara YIA</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.ka_yia || 0} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Halte Trans Jogja</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.trans_jogja || 0} halte
+                    </div>
+                  </div>
+                </>
               ) : (
                 <>
                   <div>

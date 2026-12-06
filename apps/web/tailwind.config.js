@@ -42,6 +42,9 @@ module.exports = {
         'transit-lrt-jakarta': 'var(--color-transit-lrt-jakarta)',
         'transit-ka-lokal': 'var(--color-transit-ka-lokal)',
         'transit-mjt': 'var(--color-transit-mjt)',
+        'transit-krl-diy': 'var(--color-transit-krl-diy)',
+        'transit-ka-yia': 'var(--color-transit-ka-yia)',
+        'transit-trans-jogja': 'var(--color-transit-trans-jogja)',
       },
       fontFamily: {
         sans: ['var(--font-sans)'],

@@ -40,6 +40,19 @@ async function findBandungStops(request) {
   return { padalarang, bandung, dipatiukur };
 }
 
+async function findDiySoloStops(request) {
+  const res = await request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=500`);
+  expect(res.ok()).toBe(true);
+  const { stops } = await res.json();
+  const yogyakarta = stops.find((s) => s.mode === 'krl_diy' && s.code === 'YK');
+  const soloBalapan = stops.find((s) => s.mode === 'krl_diy' && s.code === 'SLO');
+  const ngabean = stops.find((s) => s.mode === 'trans_jogja' && /^terminal ngabean$/i.test(s.name));
+  expect(yogyakarta).toBeTruthy();
+  expect(soloBalapan).toBeTruthy();
+  expect(ngabean).toBeTruthy();
+  return { yogyakarta, soloBalapan, ngabean };
+}
+
 test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () => {
   test.beforeEach(async () => {
     await resetTestCommunityData();
@@ -175,6 +188,66 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       await expect(page.locator('main').getByText(/MJT K\d/i).first()).toBeVisible();
 
       await expectNoSeriousA11yViolations(page, `Bandung Raya + Region Switcher (${theme})`);
+    });
+  }
+
+  test('berpindah ke Yogyakarta–Solo menyinkronkan URL, filter moda (KRL DIY, KA YIA, Trans Jogja), dan rute multimoda Rp10.700 tanpa JakLingko', async ({
+    page,
+    request,
+  }) => {
+    const { soloBalapan, ngabean } = await findDiySoloStops(request);
+
+    await page.goto('/');
+    const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
+    await switcher.getByRole('button', { name: 'Yogyakarta–Solo' }).click();
+    await expect(page).toHaveURL(/[?&]region=diy_solo/);
+    await expect(switcher.getByRole('button', { name: 'Yogyakarta–Solo' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+    await expect(routeModeGroup.getByRole('button', { name: 'KRL DIY' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'KA YIA' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Trans Jogja' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
+
+    await page.getByRole('tab', { name: /Halte \(314\)/ }).click();
+    await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Solo Balapan');
+    await expect(page.locator('main')).toContainText('Solo Balapan');
+    await expect(page.locator('main')).not.toContainText('Manggarai');
+
+    // Rute multimoda KRL Jogja-Palur + Trans Jogja: Solo Balapan -> Terminal Ngabean (Rp10.700, tanpa JakLingko)
+    await page.goto(
+      `/?region=diy_solo&from=${soloBalapan.id}&to=${ngabean.id}&sort=cheapest&at=09:00`
+    );
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Rp10.700');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada tampilan Yogyakarta–Solo + Region Switcher (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const { soloBalapan, ngabean } = await findDiySoloStops(request);
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(
+        `/?region=diy_solo&from=${soloBalapan.id}&to=${ngabean.id}&sort=cheapest&at=09:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp10.700');
+
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main').getByText(/Trans Jogja/i).first()).toBeVisible();
+
+      await expectNoSeriousA11yViolations(page, `Yogyakarta–Solo + Region Switcher (${theme})`);
     });
   }
 });

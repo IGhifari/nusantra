@@ -60,11 +60,38 @@ const MODE_DESCRIPTIONS_BY_REGION = {
         '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya), tarif flat umum Rp4.900.',
     },
   ],
+  diy_solo: [
+    {
+      key: 'krl_diy',
+      label: 'KRL Yogyakarta–Palur',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-krl-diy text-white',
+      details:
+        'KRL Commuter Line KAI Commuter relasi Yogyakarta – Lempuyangan – Maguwo – Klaten – Purwosari – Solo Balapan – Solo Jebres – Palur (13 stasiun), tarif flat Rp8.000, operasional 04:55–22:55 WIB.',
+    },
+    {
+      key: 'ka_yia',
+      label: 'KA Bandara YIA',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-yia text-white',
+      details:
+        'KA Bandara YIA Reguler relasi Yogyakarta – Wates – Bandara Internasional Yogyakarta (3 stasiun), tarif reguler Rp20.000, operasional 04:20–21:30 WIB.',
+    },
+    {
+      key: 'trans_jogja',
+      label: 'Trans Jogja',
+      unit: 'halte',
+      badgeClass: 'bg-transit-trans-jogja text-white',
+      details:
+        '10 koridor utama Dishub DIY (1A, 1B, 2A, 2B, 3A, 3B, 4A, 4B, 8, 10) terhubung ke Stasiun Yogyakarta, Lempuyangan, dan Maguwo, tarif flat non-tunai Rp2.700, operasional 05:30–20:30 WIB.',
+    },
+  ],
 };
 
 const TENTANG_REGIONS = [
   { code: 'jabodetabek', label: 'Jabodetabek' },
   { code: 'bandung_raya', label: 'Bandung Raya' },
+  { code: 'diy_solo', label: 'Yogyakarta–Solo' },
 ];
 
 const STATUS_BADGES = {
@@ -202,7 +229,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 2 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta) serta <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>

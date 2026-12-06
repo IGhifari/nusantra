@@ -40,7 +40,14 @@ export function useStopMarkersLayer({
   const corridorKey = useMemo(() => {
     const railIds = [];
     for (const s of stops) {
-      if (s.mode === 'krl' || s.mode === 'mrt' || s.mode === 'lrt' || s.mode === 'ka_lokal') {
+      if (
+        s.mode === 'krl' ||
+        s.mode === 'mrt' ||
+        s.mode === 'lrt' ||
+        s.mode === 'ka_lokal' ||
+        s.mode === 'krl_diy' ||
+        s.mode === 'ka_yia'
+      ) {
         railIds.push(s.id);
       }
     }
@@ -60,7 +67,12 @@ export function useStopMarkersLayer({
         .filter(
           (s) =>
             s.code &&
-            (s.mode === 'krl' || s.mode === 'mrt' || s.mode === 'lrt' || s.mode === 'ka_lokal')
+            (s.mode === 'krl' ||
+              s.mode === 'mrt' ||
+              s.mode === 'lrt' ||
+              s.mode === 'ka_lokal' ||
+              s.mode === 'krl_diy' ||
+              s.mode === 'ka_yia')
         )
         .map((s) => [`${s.mode}:${String(s.code).toUpperCase()}`, s])
     );

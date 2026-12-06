@@ -12,6 +12,9 @@ const PRESET_BADGE_CLASSES = {
   'lrt-jakarta': 'bg-transit-lrt-jakarta text-white',
   'ka-lokal': 'bg-transit-ka-lokal text-white',
   mjt: 'bg-transit-mjt text-white',
+  'krl-diy': 'bg-transit-krl-diy text-white',
+  'ka-yia': 'bg-transit-ka-yia text-white',
+  'trans-jogja': 'bg-transit-trans-jogja text-white',
 };
 
 export default function RoutePlanner({
