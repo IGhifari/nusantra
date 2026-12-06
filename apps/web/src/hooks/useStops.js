@@ -164,6 +164,7 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
     let mrt = 0;
     let lrt = 0;
     let tj = 0;
+    let bus_bodetabek = 0;
     let ka_lokal = 0;
     let mjt = 0;
     let krl_diy = 0;
@@ -174,6 +175,7 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
       if (s.mode === 'krl') krl++;
       else if (s.mode === 'mrt') mrt++;
       else if (s.mode === 'lrt') lrt++;
+      else if (s.mode === 'bus_bodetabek') bus_bodetabek++;
       else if (s.mode === 'ka_lokal') ka_lokal++;
       else if (s.mode === 'mjt') mjt++;
       else if (s.mode === 'krl_diy') krl_diy++;
@@ -181,7 +183,20 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
       else if (s.mode === 'trans_jogja') trans_jogja++;
       else tj++;
     }
-    return { reported, krl, mrt, lrt, tj, ka_lokal, mjt, krl_diy, ka_yia, trans_jogja, total: allStops.length };
+    return {
+      reported,
+      krl,
+      mrt,
+      lrt,
+      tj,
+      bus_bodetabek,
+      ka_lokal,
+      mjt,
+      krl_diy,
+      ka_yia,
+      trans_jogja,
+      total: allStops.length,
+    };
   }, [allStops]);
 
   const presets = useMemo(() => {

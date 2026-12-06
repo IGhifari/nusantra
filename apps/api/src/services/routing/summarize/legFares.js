@@ -124,6 +124,26 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     return;
   }
 
+  if (leg.mode === 'bus_bodetabek') {
+    resetRailGroups();
+    const fareResult = computeFare('bus_bodetabek', leg.distance_km, fareRules, {
+      ...fareOptsBase,
+      routeCode: leg.route_code,
+    });
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
+    state.prevOperator = 'bus_bodetabek';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    return;
+  }
+
   if (leg.mode === 'transjakarta' && state.prevOperator === 'transjakarta') {
     leg.est_fare_idr = 0;
     // Flag uncertainty without altering fare amount when free TJ transfer involves

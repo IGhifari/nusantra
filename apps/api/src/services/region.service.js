@@ -9,6 +9,7 @@ const MODE_ORDER = [
   'transjakarta',
   'mrt',
   'lrt',
+  'bus_bodetabek',
   'ka_lokal',
   'mjt',
   'krl_diy',

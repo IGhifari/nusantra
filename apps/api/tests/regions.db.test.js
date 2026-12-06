@@ -236,9 +236,9 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       center: { lat: -6.26, lng: 106.82 },
       default_zoom: 11,
       status: 'active',
-      active_routes_count: 44,
-      active_stops_count: 653,
-      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt'],
+      active_routes_count: 51,
+      active_stops_count: 864,
+      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek'],
     });
 
     const smg = byCode.get('semarang_fixture');
@@ -291,7 +291,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     // /api/meta/sources scoped by region
     const defaultMeta = await request(app).get('/api/meta/sources');
     expect(defaultMeta.status).toBe(200);
-    expect(defaultMeta.body.coverage.total_stops).toBe(653);
+    expect(defaultMeta.body.coverage.total_stops).toBe(864);
     expect(defaultMeta.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
 
     const smgMeta = await request(app).get('/api/meta/sources?region=semarang_fixture');

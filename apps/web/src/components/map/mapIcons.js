@@ -60,7 +60,10 @@ function getStatusBadgeSvg(statusMeta) {
 export function createStopMarkerIcon(stop, statusMeta, { isSelected = false, dimmed = false } = {}) {
   const color = getStopColor(stop);
   const isBus =
-    stop.mode === 'transjakarta' || stop.mode === 'mjt' || stop.mode === 'trans_jogja';
+    stop.mode === 'transjakarta' ||
+    stop.mode === 'bus_bodetabek' ||
+    stop.mode === 'mjt' ||
+    stop.mode === 'trans_jogja';
   const size = isSelected ? 30 : statusMeta ? 26 : isBus ? 20 : 24;
   const opacity = dimmed ? 0.3 : 1;
   const stroke = isSelected ? '#c8f53b' : '#ffffff';
@@ -82,6 +85,9 @@ export function createStopMarkerIcon(stop, statusMeta, { isSelected = false, dim
   } else if (stop.mode === 'lrt') {
     shapeSvg = `<polygon points="12,1.5 21,6.7 21,17.3 12,22.5 3,17.3 3,6.7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
       <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="system-ui,sans-serif">L</text>`;
+  } else if (stop.mode === 'bus_bodetabek') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">B</text>`;
   } else if (stop.mode === 'mjt') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.2" font-weight="800" font-family="system-ui,sans-serif">M</text>`;

@@ -24,12 +24,13 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
           WHEN 'transjakarta' THEN 2
           WHEN 'mrt' THEN 3
           WHEN 'lrt' THEN 4
-          WHEN 'ka_lokal' THEN 5
-          WHEN 'mjt' THEN 6
-          WHEN 'krl_diy' THEN 7
-          WHEN 'ka_yia' THEN 8
-          WHEN 'trans_jogja' THEN 9
-          ELSE 10
+          WHEN 'bus_bodetabek' THEN 5
+          WHEN 'ka_lokal' THEN 6
+          WHEN 'mjt' THEN 7
+          WHEN 'krl_diy' THEN 8
+          WHEN 'ka_yia' THEN 9
+          WHEN 'trans_jogja' THEN 10
+          ELSE 11
         END,
         code
     `,
@@ -83,6 +84,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
           transjakarta: { routes: 0, stops: 0 },
           mrt: { routes: 0, stops: 0 },
           lrt: { routes: 0, stops: 0 },
+          bus_bodetabek: { routes: 0, stops: 0 },
         }
       : {};
 

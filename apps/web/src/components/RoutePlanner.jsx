@@ -10,6 +10,7 @@ const PRESET_BADGE_CLASSES = {
   mrt: 'bg-transit-mrt text-white',
   'lrt-bekasi': 'bg-transit-lrt-bekasi text-white',
   'lrt-jakarta': 'bg-transit-lrt-jakarta text-white',
+  'bus-bodetabek': 'bg-transit-bus-bodetabek text-white',
   'ka-lokal': 'bg-transit-ka-lokal text-white',
   mjt: 'bg-transit-mjt text-white',
   'krl-diy': 'bg-transit-krl-diy text-white',
@@ -56,12 +57,14 @@ export default function RoutePlanner({
   children,
 }) {
   const modeOptions = getRouteModeOptions(availableModes);
-  const modeGridClass =
-    modeOptions.length <= 2
-      ? 'grid-cols-2'
+  const useFlexModes = modeOptions.length > 4;
+  const modeGridClass = useFlexModes
+    ? 'flex flex-wrap gap-1.5'
+    : modeOptions.length <= 2
+      ? 'grid grid-cols-2 gap-1.5'
       : modeOptions.length === 3
-        ? 'grid-cols-3'
-        : 'grid-cols-4';
+        ? 'grid grid-cols-3 gap-1.5'
+        : 'grid grid-cols-4 gap-1.5';
 
   return (
     <div className="space-y-3.5">
@@ -142,7 +145,7 @@ export default function RoutePlanner({
           <div
             role="group"
             aria-label="Filter moda transportasi rute"
-            className={`grid ${modeGridClass} gap-1.5`}
+            className={modeGridClass}
           >
             {modeOptions.map((opt) => {
               const active = selectedModes.includes(opt.id);
@@ -152,7 +155,9 @@ export default function RoutePlanner({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
-                  className={`min-h-[44px] rounded-control border px-2 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
+                  className={`min-h-[44px] rounded-control border px-2.5 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
+                    useFlexModes ? 'flex-1 whitespace-nowrap' : ''
+                  } ${
                     active
                       ? opt.activeClass
                       : 'border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground'

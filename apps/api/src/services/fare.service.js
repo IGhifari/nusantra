@@ -89,6 +89,23 @@ function calculateDistanceAmount(distanceKm, rule, defaults = { baseKm: 25, step
   return rule.max_fare_idr ? Math.min(Number(rule.max_fare_idr), raw) : raw;
 }
 
+function resolveBusBodetabekFareCode(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized.startsWith('TP-')) return 'BODETABEK-BOGOR';
+  if (normalized.startsWith('TD-')) return 'BODETABEK-DEPOK';
+  if (normalized.startsWith('BK-')) return 'BODETABEK-BEKASI';
+  if (normalized.startsWith('TY-')) return 'BODETABEK-TANGERANG';
+  return null;
+}
+
+function calculateFlatNonNegativeAmount(rule) {
+  const baseFare = Number(rule.base_fare_idr);
+  if (!Number.isFinite(baseFare) || baseFare < 0) {
+    throw new Error(`Invalid base_fare_idr for fare rule "${rule.code}"`);
+  }
+  return baseFare;
+}
+
 function calculateFlatPaidAmount(rule) {
   const baseFare = Number(rule.base_fare_idr);
   if (!Number.isFinite(baseFare) || baseFare <= 0) {
@@ -275,6 +292,44 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
     };
   }
 
+  if (mode === 'bus_bodetabek') {
+    const validPool = activeForMode.filter(
+      (f) => Number.isFinite(Number(f.base_fare_idr)) && Number(f.base_fare_idr) >= 0
+    );
+    const preferredCode = resolveBusBodetabekFareCode(options.routeCode);
+    const operatorPool = preferredCode
+      ? validPool.filter((f) => f.code === preferredCode)
+      : validPool;
+
+    if (operatorPool.length === 0) {
+      if (typeof warn === 'function') {
+        warn(
+          `[fare.service] No active Bus Bodetabek fare rule found for routeCode "${options.routeCode || ''}"; marking fare unavailable.`
+        );
+      }
+      return {
+        fareIdr: null,
+        estimated: true,
+        unavailable: true,
+        ruleCode: null,
+      };
+    }
+
+    const { rule, estimated } = pickPreferredRule(
+      operatorPool,
+      preferredCode ? [preferredCode] : [],
+      today,
+      warn,
+      `Bus Bodetabek (${preferredCode || 'default'})`
+    );
+    return {
+      fareIdr: calculateFlatNonNegativeAmount(rule),
+      estimated,
+      unavailable: false,
+      ruleCode: rule.code,
+    };
+  }
+
   // TransJakarta BRT / Non-BRT (exclude free TJ-MIKRO Rp0 rule from paid fallback)
   const paidTjPool = activeForMode.filter(
     (f) => f.code !== 'TJ-MIKRO' && Number(f.base_fare_idr) > 0
@@ -322,6 +377,7 @@ export function isTransJakartaBrtRoute(routeCode) {
  * - MRT Jakarta ('mrt')
  * - LRT Jakarta ('lrt_jakarta', route code 'LJ' only — excludes LRT Jabodebek 'CB'/'BK')
  * - TransJakarta BRT ('transjakarta_brt' — excludes non-BRT / TransJabodetabek such as 'P11')
+ * - Bus Bodetabek ('bus_bodetabek') is NEVER eligible for JakLingko integration.
  */
 export function getJakLingkoEligibleMode(leg) {
   if (!leg || leg.type !== 'ride') return null;
