@@ -1,8 +1,10 @@
 import { pool } from '../config/db.js';
+import { DEFAULT_REGION_CODE } from './region.service.js';
 
-export async function getDataSourcesMetadata() {
+export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
   const [sourcesRes, routesRes, stopsRes, transfersRes, windowsRes] = await Promise.all([
-    pool.query(`
+    pool.query(
+      `
       SELECT
         code,
         mode,
@@ -15,6 +17,7 @@ export async function getDataSourcesMetadata() {
         doc_path,
         status
       FROM data_sources
+      WHERE region_code = $1
       ORDER BY
         CASE mode
           WHEN 'krl' THEN 1
@@ -24,26 +27,48 @@ export async function getDataSourcesMetadata() {
           ELSE 5
         END,
         code
-    `),
-    pool.query(`
+    `,
+      [regionCode]
+    ),
+    pool.query(
+      `
       SELECT mode, COUNT(*)::int AS count
       FROM routes
-      WHERE is_active = TRUE
+      WHERE is_active = TRUE AND region_code = $1
       GROUP BY mode
-    `),
-    pool.query(`
+    `,
+      [regionCode]
+    ),
+    pool.query(
+      `
       SELECT mode, COUNT(*)::int AS count
       FROM stops
-      WHERE is_active = TRUE
+      WHERE is_active = TRUE AND region_code = $1
       GROUP BY mode
-    `),
-    pool.query('SELECT COUNT(*)::int AS count FROM transfers'),
-    pool.query(`
+    `,
+      [regionCode]
+    ),
+    pool.query(
+      `
+      SELECT COUNT(*)::int AS count
+      FROM transfers t
+      JOIN stops s1 ON s1.id = t.from_stop_id
+      JOIN stops s2 ON s2.id = t.to_stop_id
+      WHERE s1.region_code = $1 AND s2.region_code = $1
+    `,
+      [regionCode]
+    ),
+    pool.query(
+      `
       SELECT
-        COUNT(DISTINCT route_id)::int AS routes_with_windows,
-        COUNT(DISTINCT route_id) FILTER (WHERE is_assumed)::int AS assumed_routes
-      FROM route_service_windows
-    `),
+        COUNT(DISTINCT rsw.route_id)::int AS routes_with_windows,
+        COUNT(DISTINCT rsw.route_id) FILTER (WHERE rsw.is_assumed)::int AS assumed_routes
+      FROM route_service_windows rsw
+      JOIN routes r ON r.id = rsw.route_id
+      WHERE r.region_code = $1
+    `,
+      [regionCode]
+    ),
   ]);
 
   const byMode = {

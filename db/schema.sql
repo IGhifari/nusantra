@@ -7,6 +7,25 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ---------------------------------------------------------------------------
+-- 0. regions (metropolitan / regional transit areas)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS regions (
+    code          TEXT PRIMARY KEY CHECK (code ~ '^[a-z0-9_]+$'),
+    name          TEXT NOT NULL,
+    island        TEXT NOT NULL,
+    timezone      TEXT NOT NULL DEFAULT 'Asia/Jakarta',
+    center_lat    DOUBLE PRECISION NOT NULL CHECK (center_lat BETWEEN -90 AND 90),
+    center_lng    DOUBLE PRECISION NOT NULL CHECK (center_lng BETWEEN -180 AND 180),
+    default_zoom  INTEGER NOT NULL DEFAULT 11 CHECK (default_zoom BETWEEN 1 AND 22),
+    status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'beta', 'coming_soon')),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO regions (code, name, island, timezone, center_lat, center_lng, default_zoom, status)
+VALUES ('jabodetabek', 'Jabodetabek', 'Jawa', 'Asia/Jakarta', -6.26, 106.82, 11, 'active')
+ON CONFLICT (code) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- 1. stops (KRL, MRT, LRT stations & TransJakarta shelters/bus stops)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS stops (
@@ -15,6 +34,7 @@ CREATE TABLE IF NOT EXISTS stops (
     code            TEXT,                           -- e.g. 'B01'
     name            TEXT NOT NULL,
     mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    region_code     TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     latitude        DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude       DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     geom            GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
@@ -26,8 +46,10 @@ CREATE TABLE IF NOT EXISTS stops (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE stops ADD COLUMN IF NOT EXISTS region_code TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code);
 CREATE INDEX IF NOT EXISTS idx_stops_geom ON stops USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_stops_mode ON stops (mode) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_stops_region_mode ON stops (region_code, mode);
 CREATE INDEX IF NOT EXISTS idx_stops_name_lower ON stops (LOWER(name));
 
 -- ---------------------------------------------------------------------------
@@ -39,6 +61,7 @@ CREATE TABLE IF NOT EXISTS routes (
     code                TEXT,                       -- e.g. 'B', '1', 'M', 'CB'
     name                TEXT NOT NULL,
     mode                TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    region_code         TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     color_hex           TEXT,                       -- e.g. '#D62828'
     avg_headway_minutes NUMERIC(5,2) NOT NULL DEFAULT 10.0 CHECK (avg_headway_minutes > 0),
     avg_stop_minutes    NUMERIC(5,2) NOT NULL DEFAULT 3.0 CHECK (avg_stop_minutes > 0),
@@ -47,7 +70,9 @@ CREATE TABLE IF NOT EXISTS routes (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS region_code TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code);
 CREATE INDEX IF NOT EXISTS idx_routes_mode ON routes (mode) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_routes_region_mode ON routes (region_code, mode);
 
 -- ---------------------------------------------------------------------------
 -- 2b. route_service_windows (operating hours & period headways in WIB / UTC+7)
@@ -77,6 +102,7 @@ CREATE TABLE IF NOT EXISTS data_sources (
     id              BIGSERIAL PRIMARY KEY,
     code            TEXT NOT NULL UNIQUE,
     mode            TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'all')),
+    region_code     TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     service_label   TEXT NOT NULL,
     source_name     TEXT NOT NULL,
     source_url      TEXT,
@@ -88,7 +114,9 @@ CREATE TABLE IF NOT EXISTS data_sources (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS region_code TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code);
 CREATE INDEX IF NOT EXISTS idx_data_sources_mode ON data_sources (mode, code);
+CREATE INDEX IF NOT EXISTS idx_data_sources_region_mode ON data_sources (region_code, mode, code);
 
 -- ---------------------------------------------------------------------------
 -- 3. route_stops (ordered stop sequence per route & direction)
@@ -135,6 +163,7 @@ CREATE TABLE IF NOT EXISTS fares (
     id                BIGSERIAL PRIMARY KEY,
     code              TEXT NOT NULL UNIQUE,         -- e.g. 'KRL-REG', 'TJ-REG', 'MRT-REG', 'LRT-JKT'
     mode              TEXT NOT NULL CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt')),
+    region_code       TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code),
     service_name      TEXT NOT NULL,
     scheme            TEXT NOT NULL CHECK (scheme IN ('distance', 'flat')),
     base_fare_idr     INTEGER NOT NULL CHECK (base_fare_idr >= 0),
@@ -152,7 +181,9 @@ CREATE TABLE IF NOT EXISTS fares (
     CHECK (valid_to IS NULL OR valid_to >= valid_from)
 );
 
+ALTER TABLE fares ADD COLUMN IF NOT EXISTS region_code TEXT NOT NULL DEFAULT 'jabodetabek' REFERENCES regions(code);
 CREATE INDEX IF NOT EXISTS idx_fares_mode_valid ON fares (mode, valid_from, valid_to) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_fares_region_mode ON fares (region_code, mode);
 
 -- ---------------------------------------------------------------------------
 -- 6. devices (anonymous guest identities for MVP, no login required - FR-16)

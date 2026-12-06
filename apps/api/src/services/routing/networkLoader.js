@@ -1,12 +1,40 @@
 import { pool } from '../../config/db.js';
+import { DEFAULT_REGION_CODE } from '../region.service.js';
 
 const NETWORK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-let networkCache = null; // { data, expiresAt }
-let inFlightNetworkLoad = null;
+// Map<regionCode, { data: NetworkData | null, expiresAt: number, inFlight: Promise<NetworkData> | null }>
+const networkCache = new Map();
 
-export function invalidateNetworkCache() {
-  networkCache = null;
-  inFlightNetworkLoad = null;
+/**
+ * Clears cached transit network data.
+ * - With `regionCode`: invalidates only that region's cache entry.
+ * - Without arguments: invalidates all cached regions.
+ */
+export function invalidateNetworkCache(regionCode) {
+  if (regionCode !== undefined && regionCode !== null) {
+    networkCache.delete(regionCode);
+    return;
+  }
+  networkCache.clear();
+}
+
+export function hasCachedNetwork(regionCode = DEFAULT_REGION_CODE) {
+  const entry = networkCache.get(regionCode);
+  return Boolean(entry?.data && Date.now() < entry.expiresAt);
+}
+
+/**
+ * Checks currently valid cached regional networks for a region that contains both stops.
+ */
+export function findCachedRegionForStops(fromStopId, toStopId) {
+  const now = Date.now();
+  for (const [regionCode, entry] of networkCache.entries()) {
+    if (!entry?.data || now >= entry.expiresAt) continue;
+    if (entry.data.stopsById.has(fromStopId) && entry.data.stopsById.has(toStopId)) {
+      return { regionCode, network: entry.data };
+    }
+  }
+  return null;
 }
 
 /**
@@ -116,29 +144,48 @@ function freezeNetworkForTest(network) {
   return Object.freeze(network);
 }
 
-export async function fetchNetworkDataFromDb() {
+export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
       pool.query(
-        'SELECT id, code, name, mode, latitude, longitude, metadata FROM stops WHERE is_active = TRUE'
+        'SELECT id, code, name, mode, latitude, longitude, metadata FROM stops WHERE is_active = TRUE AND region_code = $1',
+        [regionCode]
       ),
       pool.query(
-        'SELECT id, code, name, mode, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE'
+        'SELECT id, code, name, mode, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = $1',
+        [regionCode]
       ),
-      pool.query(`
-        SELECT route_id, stop_id, direction_id, stop_sequence, distance_from_prev_km, est_minutes_from_prev
-        FROM route_stops
-        ORDER BY route_id, direction_id, stop_sequence
-      `),
       pool.query(
-        'SELECT from_stop_id, to_stop_id, walk_distance_m, walk_minutes, is_bidirectional, notes FROM transfers'
+        `
+        SELECT rs.route_id, rs.stop_id, rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km, rs.est_minutes_from_prev
+        FROM route_stops rs
+        JOIN routes r ON r.id = rs.route_id
+        WHERE r.is_active = TRUE AND r.region_code = $1
+        ORDER BY rs.route_id, rs.direction_id, rs.stop_sequence
+      `,
+        [regionCode]
       ),
-      pool.query('SELECT * FROM fares WHERE is_active = TRUE'),
-      pool.query(`
-        SELECT route_id, day_type, start_minute, end_minute, headway_minutes, is_assumed, source_name, notes
-        FROM route_service_windows
-        ORDER BY route_id, start_minute
-      `),
+      pool.query(
+        `
+        SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
+        FROM transfers t
+        JOIN stops s1 ON s1.id = t.from_stop_id
+        JOIN stops s2 ON s2.id = t.to_stop_id
+        WHERE s1.region_code = $1 AND s2.region_code = $1
+      `,
+        [regionCode]
+      ),
+      pool.query('SELECT * FROM fares WHERE is_active = TRUE AND region_code = $1', [regionCode]),
+      pool.query(
+        `
+        SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, rsw.source_name, rsw.notes
+        FROM route_service_windows rsw
+        JOIN routes r ON r.id = rsw.route_id
+        WHERE r.is_active = TRUE AND r.region_code = $1
+        ORDER BY rsw.route_id, rsw.start_minute
+      `,
+        [regionCode]
+      ),
     ]);
 
   const stopsById = new Map(stopsRes.rows.map((s) => [Number(s.id), s]));
@@ -161,6 +208,7 @@ export async function fetchNetworkDataFromDb() {
   buildTransferEdges(transfersRes.rows, stopsById, addEdge);
 
   const network = {
+    regionCode,
     stopsById,
     routesById,
     serviceWindowsByRouteId,
@@ -172,25 +220,41 @@ export async function fetchNetworkDataFromDb() {
 }
 
 /**
- * Single entry point for loading and caching the transit network graph (5-min TTL + in-flight dedup).
+ * Single entry point for loading and caching the per-region transit network graph (5-min TTL + in-flight dedup).
  */
-export async function getNetwork() {
+export async function getNetwork(regionCode = DEFAULT_REGION_CODE) {
   const now = Date.now();
-  if (networkCache && now < networkCache.expiresAt) {
-    return networkCache.data;
+  const existing = networkCache.get(regionCode);
+  if (existing?.data && now < existing.expiresAt) {
+    return existing.data;
   }
-  if (inFlightNetworkLoad) {
-    return inFlightNetworkLoad;
+  if (existing?.inFlight) {
+    return existing.inFlight;
   }
 
-  inFlightNetworkLoad = fetchNetworkDataFromDb()
+  const loadPromise = fetchNetworkDataFromDb(regionCode)
     .then((data) => {
-      networkCache = { data, expiresAt: Date.now() + NETWORK_CACHE_TTL_MS };
+      if (networkCache.get(regionCode)?.inFlight === loadPromise) {
+        networkCache.set(regionCode, {
+          data,
+          expiresAt: Date.now() + NETWORK_CACHE_TTL_MS,
+          inFlight: null,
+        });
+      }
       return data;
     })
-    .finally(() => {
-      inFlightNetworkLoad = null;
+    .catch((err) => {
+      if (networkCache.get(regionCode)?.inFlight === loadPromise) {
+        networkCache.delete(regionCode);
+      }
+      throw err;
     });
 
-  return inFlightNetworkLoad;
+  networkCache.set(regionCode, {
+    data: null,
+    expiresAt: 0,
+    inFlight: loadPromise,
+  });
+
+  return loadPromise;
 }

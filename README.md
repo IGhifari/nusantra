@@ -125,7 +125,8 @@ nusantra/
 │   │   ├── 010_community_resolve_and_cancel.sql # Konfirmasi "Sudah normal", batal 30 dtk, & aksi reopen admin
 │   │   ├── 011_note_review_flag.sql        # Penanda tinjauan otomatis catatan (needs_review) & aksi auto_flag/clear_review
 │   │   ├── 012_route_service_hours.sql     # Jam operasional & headway per periode WIB (route_service_windows)
-│   │   └── 013_data_sources.sql            # Metadata sumber data & atribusi otomatis (data_sources)
+│   │   ├── 013_data_sources.sql            # Metadata sumber data & atribusi otomatis (data_sources)
+│   │   └── 014_add_regions.sql             # Fondasi multi-wilayah: tabel regions & region_code pada tabel inti
 │   ├── scripts/
 │   │   ├── load-all.sh                     # Skrip POSIX terpadu: schema -> seeds -> semua migrasi (Docker/CI/test)
 │   │   ├── migrate.mjs                     # Runner seluruh db/migrations/*.sql ke container transit-db
@@ -258,6 +259,24 @@ Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tangga
 - **Verifikasi berkala:** tarif, daftar stasiun aktif, jam operasional, dan headway diverifikasi per tanggal yang tertulis di dokumen sumber masing-masing dan perlu dicek ulang secara berkala mengikuti perubahan Gapeka, pembukaan stasiun baru (mis. MRT Fase 2A, LRT Jakarta Matraman & Proklamasi), atau penyesuaian tarif operator.
 - **Disclaimer tarif & waktu tempuh:** seluruh tarif, jam operasional, dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/koordinat (pada lintas tanpa tabel jarak resmi), headway per periode, dan durasi antar perhentian; bukan jadwal atau penagihan resmi operator. Hari libur nasional mengikuti pola akhir pekan.
 - **Atribusi:** data GTFS TransJakarta bersumber dari **PT Transportasi Jakarta** dengan lisensi **Creative Commons Attribution 4.0 International (CC BY 4.0)** (`https://gtfs.transjakarta.co.id/files/file_gtfs.zip`) dan arsip dasar TUMI Data Hub (proyek portofolio non-komersial); peta dan koordinat memanfaatkan OpenStreetMap (`© OpenStreetMap contributors`, ODbL) serta Wikidata (`P625`, CC0).
+
+## Fondasi Multi-Wilayah
+
+Mulai migrasi `014_add_regions.sql`, skema dan API mendukung banyak wilayah metropolitan secara backward-compatible dengan wilayah bawaan `jabodetabek`:
+
+- **Model data:** tabel `regions` (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`) menjadi induk bagi kolom `region_code` (default `'jabodetabek'`) di tabel `stops`, `routes`, `fares`, dan `data_sources`. Tabel relasional (`transfers`, `route_stops`, `route_service_windows`, `reports`) tidak menyimpan `region_code` terpisah — wilayahnya diturunkan lewat relasi ke `stops`/`routes`.
+- **Konvensi kode tarif (`fares.code`):** kolom `fares.code` bersifat `UNIQUE` secara global. Saat menambah wilayah baru, setiap kode aturan tarif **wajib diawali prefiks wilayah** (mis. `BDG-BRT`, `BDG-KRL`, `SBY-BUS`) agar tidak bentrok dengan wilayah lain.
+- **Endpoint & aturan region:**
+  - `GET /api/regions`: mengembalikan daftar wilayah beserta jumlah rute aktif, jumlah perhentian aktif, dan moda tersedia.
+  - `GET /api/stops`, `GET /api/stops/nearby`, `GET /api/meta/sources`: menerima query opsional `?region=<code>` (default `jabodetabek`; format slug `^[a-z0-9_]+$` dan wajib terdaftar di `regions`, selain itu `400`).
+  - `GET /api/routes/plan`: **tidak** menerima `?region=`; wilayah diturunkan otomatis dari stasiun asal. Perjalanan lintas wilayah mengembalikan `400`; wilayah berstatus `coming_soon` atau zona waktu di luar `Asia/Jakarta` mengembalikan `422`.
+  - **Isolasi cache & tarif:** cache graf jaringan dipisah per wilayah (`Map<regionCode, ...>`) dan `invalidateNetworkCache(regionCode?)` dapat menghapus satu wilayah atau seluruhnya. Aturan tarif khusus Jabodetabek/DKI (integrasi JakLingko, KA Bandara Basoetta, matriks MRT Jakarta, tarif pagi/BRT internal TransJakarta, LRT Jakarta/Jabodebek) hanya aktif untuk `jabodetabek`. Di wilayah lain, jika suatu moda berbayar belum memiliki aturan di `fares`, leg diberi `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true` (tidak pernah diam-diam Rp0); urutan `cheapest` menempatkan rute bertarif `null` paling belakang secara deterministik.
+- **Syarat Fase B (frontend):** sebelum mengaktifkan pemilih wilayah di UI, komponen hasil rute harus menangani `total_est_fare_idr === null` / `fare_unavailable: true` dengan menampilkan label seperti `"Tarif belum tersedia"` (bukan `Rp0`).
+- **Utang teknis yang sengaja ditunda:**
+  1. Generalisasi `apps/api/src/utils/wibTime.js` per zona waktu region (`Asia/Makassar` / WITA, `Asia/Jayapura` / WIT) agar wilayah non-WIB tidak lagi ditolak `422`.
+  2. Filter wilayah untuk langganan WebSocket `subscribe_all` ketika kota kedua mulai aktif melayani laporan langsung.
+  3. Guard & aturan tarif khusus per wilayah saat kota kedua (mis. integrasi lokal atau tarif berbasis jarak operator daerah) ditambahkan.
+  4. Rute antarkota dan antarpulau (berbasis jadwal keberangkatan tetap, bukan headway perkotaan) ditunda ke fase terpisah.
 
 ## Menambah Lini atau Rute Baru
 

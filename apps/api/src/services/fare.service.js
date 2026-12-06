@@ -126,16 +126,60 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
   return { rule: fallback, estimated: true };
 }
 
+function computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, regionCode }) {
+  const paidForMode = (fareRules || []).filter(
+    (f) => f && f.is_active && f.mode === mode && Number(f.base_fare_idr) > 0
+  );
+  if (paidForMode.length === 0) {
+    if (typeof warn === 'function') {
+      warn(
+        `[fare.service] No active paid fare rule found for region "${regionCode}" mode "${mode}"; marking fare unavailable.`
+      );
+    }
+    return {
+      fareIdr: null,
+      estimated: true,
+      unavailable: true,
+      ruleCode: null,
+    };
+  }
+
+  const { rule, estimated } = pickPreferredRule(
+    paidForMode,
+    [],
+    today,
+    warn,
+    `${regionCode}/${mode}`
+  );
+  const fareIdr =
+    rule.scheme === 'distance'
+      ? calculateDistanceAmount(distanceKm, rule, { baseKm: 25, stepKm: 10 })
+      : calculateFlatPaidAmount(rule);
+  return {
+    fareIdr,
+    estimated,
+    unavailable: false,
+    ruleCode: rule.code,
+  };
+}
+
 /**
  * Computes fare in IDR along with whether an expired fallback rule was used.
- * Never silently returns Rp0 or null for paid transit modes (krl, transjakarta, mrt, lrt).
+ * Never silently returns Rp0 for paid transit modes (krl, transjakarta, mrt, lrt).
+ * Jabodetabek-specific rules (MRT matrix, LRT Jakarta/Jabodebek, TJ morning/Mikro)
+ * run only when `options.regionCode` is omitted or `'jabodetabek'`.
  */
 export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
   const now = options.now instanceof Date ? options.now : new Date();
   const warn = options.warn ?? console.warn;
+  const regionCode = options.regionCode || 'jabodetabek';
   const wib = getWibParts(now);
   const today = wib.isoDate;
   const wibHour = wib.hour;
+
+  if (regionCode !== 'jabodetabek') {
+    return computeGenericRegionFare(mode, distanceKm, fareRules, { today, warn, regionCode });
+  }
 
   const activeForMode = (fareRules || []).filter((f) => f && f.is_active && f.mode === mode);
   if (activeForMode.length === 0) {
