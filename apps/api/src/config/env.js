@@ -38,7 +38,7 @@ export const DEFAULT_SERVICE_HOURS = Object.freeze({
 });
 
 export const DEFAULT_ROUTING = Object.freeze({
-  cheapestMaxTimeRatio: 0,
+  cheapestMaxTimeRatio: 2.5,
 });
 
 export function parseTrustProxy(raw) {

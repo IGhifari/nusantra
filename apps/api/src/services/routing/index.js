@@ -295,7 +295,9 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       const withinRatio = results.filter(
         (r) => r.total_est_minutes <= fastestMinutes * maxTimeRatio
       );
-      if (withinRatio.length > 0) {
+      const hasAnyPriced = results.some((r) => typeof r.total_est_fare_idr === 'number');
+      const withinHasPriced = withinRatio.some((r) => typeof r.total_est_fare_idr === 'number');
+      if (withinRatio.length > 0 && (!hasAnyPriced || withinHasPriced)) {
         rankedResults = withinRatio;
       }
     }

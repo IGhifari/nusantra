@@ -1,4 +1,4 @@
-import { computeFare } from '../../fare.service.js';
+import { computeFare, isTransJakartaBrtRoute } from '../../fare.service.js';
 import { DEFAULT_REGION_CODE } from '../../region.service.js';
 
 const AIRPORT_CITY_CODES = new Set(['B09', 'C11', 'C09']);
@@ -63,6 +63,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     leg.est_fare_idr = computeBasoettaFareIdr(leg);
     state.fareEstimated = true;
     state.prevOperator = 'basoetta';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
@@ -70,6 +72,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     state.lrtJb.distanceKm = 0;
     state.lrtJb.paidSoFar = 0;
     priceIntegratedRailLeg(leg, 'krl', 'krl', state.krl, fareRules, fareOptsBase, state);
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
@@ -83,6 +87,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     leg.est_fare_idr = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
     state.prevOperator = 'lrt_jakarta';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
@@ -98,6 +104,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
       { ...fareOptsBase, routeCode: leg.route_code, service: 'lrt_jabodebek' },
       state
     );
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
@@ -111,12 +119,24 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     leg.est_fare_idr = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
     state.prevOperator = 'mrt';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
   if (leg.mode === 'transjakarta' && state.prevOperator === 'transjakarta') {
     leg.est_fare_idr = 0;
+    // Flag uncertainty without altering fare amount when free TJ transfer involves
+    // a non-BRT route (e.g. P11) or a walking transfer leg (not same-stop BRT -> BRT).
+    const involvesNonBrt =
+      !isTransJakartaBrtRoute(state.prevTjRouteCode) || !isTransJakartaBrtRoute(leg.route_code);
+    if (involvesNonBrt || state.prevTjWalkTransfer) {
+      state.fareEstimated = true;
+      state.tjTransitFareUncertain = true;
+    }
     state.prevOperator = 'transjakarta';
+    state.prevTjRouteCode = leg.route_code || null;
+    state.prevTjWalkTransfer = false;
     return;
   }
 
@@ -125,6 +145,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
   leg.est_fare_idr = fareResult.fareIdr;
   if (fareResult.estimated) state.fareEstimated = true;
   state.prevOperator = leg.mode;
+  state.prevTjRouteCode = leg.mode === 'transjakarta' ? leg.route_code || null : null;
+  state.prevTjWalkTransfer = false;
 }
 
 function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, state) {
@@ -164,10 +186,13 @@ export function priceRouteLegs(
   const state = {
     stopsById,
     prevOperator: null,
+    prevTjRouteCode: null,
+    prevTjWalkTransfer: false,
     krl: { distanceKm: 0, paidSoFar: 0 },
     lrtJb: { distanceKm: 0, paidSoFar: 0 },
     fareEstimated: false,
     fareUnavailable: false,
+    tjTransitFareUncertain: false,
   };
 
   let totalMinutes = 0;
@@ -199,8 +224,12 @@ export function priceRouteLegs(
         typeof leg.walk_distance_m === 'number' &&
         leg.walk_distance_m <= 150 &&
         String(leg.notes || '').includes('TransJakarta');
-      if (!isInternalBrtTransfer) {
+      if (isInternalBrtTransfer) {
+        state.prevTjWalkTransfer = true;
+      } else {
         state.prevOperator = null;
+        state.prevTjRouteCode = null;
+        state.prevTjWalkTransfer = false;
         state.krl.distanceKm = 0;
         state.krl.paidSoFar = 0;
         state.lrtJb.distanceKm = 0;
@@ -215,6 +244,7 @@ export function priceRouteLegs(
     totalDistanceKm,
     fareEstimated: state.fareEstimated,
     fareUnavailable: state.fareUnavailable,
+    tjTransitFareUncertain: state.tjTransitFareUncertain,
     sameStopTransfers,
   };
 }
