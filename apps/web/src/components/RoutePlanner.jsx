@@ -13,6 +13,7 @@ const PRESET_BADGE_CLASSES = {
   'bus-bodetabek': 'bg-transit-bus-bodetabek text-white',
   'ka-lokal': 'bg-transit-ka-lokal text-white',
   mjt: 'bg-transit-mjt text-white',
+  whoosh: 'bg-transit-whoosh text-white',
   'krl-diy': 'bg-transit-krl-diy text-white',
   'ka-yia': 'bg-transit-ka-yia text-white',
   'trans-jogja': 'bg-transit-trans-jogja text-white',
@@ -20,6 +21,8 @@ const PRESET_BADGE_CLASSES = {
 
 export default function RoutePlanner({
   availableModes,
+  activeRegionCode = null,
+  showRegionLabels = false,
   allStops,
   fromId,
   toId,
@@ -57,17 +60,20 @@ export default function RoutePlanner({
   children,
 }) {
   const modeOptions = getRouteModeOptions(availableModes);
-  const useFlexModes = modeOptions.length > 4 && modeOptions.length !== 6;
+  const useFlexModes =
+    modeOptions.length > 4 && modeOptions.length !== 6 && modeOptions.length !== 8;
   const modeGridClass =
     modeOptions.length === 6
       ? 'grid grid-cols-3 gap-1.5'
-      : useFlexModes
-        ? 'flex flex-wrap gap-1.5'
-        : modeOptions.length <= 2
-          ? 'grid grid-cols-2 gap-1.5'
-          : modeOptions.length === 3
-            ? 'grid grid-cols-3 gap-1.5'
-            : 'grid grid-cols-4 gap-1.5';
+      : modeOptions.length === 8
+        ? 'grid grid-cols-4 gap-1.5'
+        : useFlexModes
+          ? 'flex flex-wrap gap-1.5'
+          : modeOptions.length <= 2
+            ? 'grid grid-cols-2 gap-1.5'
+            : modeOptions.length === 3
+              ? 'grid grid-cols-3 gap-1.5'
+              : 'grid grid-cols-4 gap-1.5';
 
   return (
     <div className="space-y-3.5">
@@ -79,6 +85,8 @@ export default function RoutePlanner({
             stops={allStops}
             valueId={fromId}
             onSelect={onSelectFrom}
+            activeRegionCode={activeRegionCode}
+            showRegionLabels={showRegionLabels}
             markerVariant="solid"
           />
           <StopAutocomplete
@@ -87,6 +95,8 @@ export default function RoutePlanner({
             stops={allStops}
             valueId={toId}
             onSelect={onSelectTo}
+            activeRegionCode={activeRegionCode}
+            showRegionLabels={showRegionLabels}
             markerVariant="ring"
           />
           <button
@@ -158,7 +168,9 @@ export default function RoutePlanner({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
-                  className={`min-h-[44px] rounded-control border px-2.5 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
+                  className={`min-h-[44px] rounded-control border font-bold transition-colors lg:min-h-[34px] ${
+                    modeOptions.length === 8 ? 'px-1.5 text-[11px] leading-tight' : 'px-2.5 text-[11.5px]'
+                  } ${
                     useFlexModes ? 'flex-1 whitespace-nowrap' : ''
                   } ${
                     active

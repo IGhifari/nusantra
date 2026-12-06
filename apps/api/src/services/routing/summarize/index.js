@@ -42,8 +42,12 @@ export function summarizePath(pathEdges, network, departInfo) {
     tjTransitFareUncertain,
   });
 
+  const hasJabodetabekLeg =
+    regionCode === DEFAULT_REGION_CODE ||
+    legs.some((l) => l.type === 'ride' && l.region_code === DEFAULT_REGION_CODE);
+
   const jaklingko =
-    regionCode === DEFAULT_REGION_CODE && !fareUnavailable
+    hasJabodetabekLeg && !fareUnavailable
       ? calculateJakLingkoIntegration(legs)
       : emptyJakLingkoResult();
 

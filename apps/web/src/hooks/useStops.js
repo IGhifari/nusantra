@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
-export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitialDefaults }) {
+export function useStops({
+  regionCode = 'jabodetabek',
+  memberRegions = null,
+  enabled = true,
+  onInitialDefaults,
+}) {
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
@@ -15,12 +20,24 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
   const [isStaleCache, setIsStaleCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Load full stop list per active region for autocomplete, counts, and presets
+  const regionsKey = useMemo(() => {
+    const list =
+      Array.isArray(memberRegions) && memberRegions.length > 0
+        ? memberRegions
+        : [regionCode || 'jabodetabek'];
+    return [...new Set(list)].join(',');
+  }, [memberRegions, regionCode]);
+  const isMultiRegion = regionsKey.includes(',');
+
+  // Load full stop list for the active network (unified Jabodetabek-Bandung or single region)
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    const params = new URLSearchParams({ limit: '1000' });
-    if (regionCode) params.set('region', regionCode);
+    const params = new URLSearchParams(
+      isMultiRegion
+        ? { regions: regionsKey, limit: '1500' }
+        : { region: regionsKey, limit: '1000' }
+    );
 
     fetch(`${API_URL}/api/stops?${params.toString()}`)
       .then((r) => r.json())
@@ -29,7 +46,9 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
         const fromCache = Boolean(data?.cached);
         const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
         if (fromCache) setIsStaleCache(true);
+
         setAllStops(list);
+
         if (list.length >= 2 && onInitialDefaults) {
           if (regionCode !== 'jabodetabek') {
             onInitialDefaults('', '', regionCode);
@@ -49,13 +68,16 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [regionCode, enabled]);
+  }, [regionCode, regionsKey, isMultiRegion, enabled]);
 
   const fetchFilteredStops = useCallback(
     async (signal) => {
       if (!enabled) return;
-      const params = new URLSearchParams({ limit: '1000' });
-      if (regionCode) params.set('region', regionCode);
+      const params = new URLSearchParams(
+        isMultiRegion
+          ? { regions: regionsKey, limit: '1500' }
+          : { region: regionsKey, limit: '1000' }
+      );
       if (query.trim()) params.set('q', query.trim());
       if (modeFilter !== 'all') params.set('mode', modeFilter);
       if (onlyReported) params.set('has_reports', 'true');
@@ -90,7 +112,7 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
         }
       }
     },
-    [enabled, regionCode, query, modeFilter, onlyReported]
+    [enabled, regionsKey, isMultiRegion, query, modeFilter, onlyReported]
   );
 
   useEffect(() => {
@@ -266,6 +288,8 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
 
     const findTj = (kw) =>
       allStops.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw));
+    const findMjt = (kw) =>
+      allStops.find((s) => s.mode === 'mjt' && s.name.toLowerCase().includes(kw));
     const items = [
       {
         label: 'Bogor → Bundaran HI',
@@ -276,6 +300,22 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
         to: byCode.get('M13') || findTj('bundaran hi'),
       },
       {
+        label: 'Manggarai → Bandung',
+        sub: 'KRL Cikarang + Walahar + Garut + Commuter Line',
+        badge: 'LINTAS KOTA',
+        tone: 'ka-lokal',
+        from: byCode.get('B09'),
+        to: byCode.get('BD'),
+      },
+      {
+        label: 'Padalarang → Dipatiukur',
+        sub: 'Commuter Line Bandung Raya + MJT K4',
+        badge: 'BANDUNG',
+        tone: 'mjt',
+        from: byCode.get('PDL'),
+        to: findMjt('dipatiukur'),
+      },
+      {
         label: 'Lebak Bulus → Bundaran HI',
         sub: 'MRT Jakarta (Utara–Selatan)',
         badge: 'MRT LANGSUNG',
@@ -283,28 +323,13 @@ export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitial
         from: byCode.get('M01'),
         to: byCode.get('M13'),
       },
-      {
-        label: 'Jatimulya → Dukuh Atas',
-        sub: 'LRT Jabodebek Bekasi Line',
-        badge: 'LRT LANGSUNG',
-        tone: 'lrt-bekasi',
-        from: byCode.get('BK14'),
-        to: byCode.get('JB01'),
-      },
-      {
-        label: 'Pegangsaan Dua → Manggarai',
-        sub: 'LRT Jakarta (Fase 1A + 1B)',
-        badge: 'LRT JAKARTA',
-        tone: 'lrt-jakarta',
-        from: byCode.get('LJ01'),
-        to: byCode.get('LJ11'),
-      },
     ];
     return items.filter((p) => p.from && p.to);
   }, [allStops, regionCode]);
 
   return {
     allStops,
+    plannerStops: allStops,
     stops,
     setStops,
     query,

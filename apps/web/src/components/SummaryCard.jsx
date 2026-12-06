@@ -346,9 +346,9 @@ export default function SummaryCard({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-medium text-label">TransJakarta &amp; Bus</div>
+                    <div className="text-[11px] font-medium text-label">TJ, Bus &amp; MJT</div>
                     <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                      {counts.tj} TJ · {counts.bus_bodetabek || 0} Bodetabek
+                      {counts.tj} TJ · {counts.bus_bodetabek || 0} Bus · {counts.mjt || 0} MJT
                     </div>
                   </div>
                 </>

@@ -4,6 +4,26 @@ export const DEFAULT_REGION_CODE = 'jabodetabek';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 
+// Connected transit corridors where cross-region rail links exist in the DB graph.
+// Unconnected regions (e.g., diy_solo) remain strictly isolated and return HTTP 400.
+export const CONNECTED_REGION_GROUPS = Object.freeze([
+  Object.freeze(['bandung_raya', 'jabodetabek']),
+]);
+
+export function areRegionsConnected(regionA, regionB) {
+  if (!regionA || !regionB) return false;
+  if (regionA === regionB) return true;
+  return CONNECTED_REGION_GROUPS.some(
+    (group) => group.includes(regionA) && group.includes(regionB)
+  );
+}
+
+export function getConnectedRegionCodes(regionCode) {
+  const code = String(regionCode || DEFAULT_REGION_CODE).trim();
+  const group = CONNECTED_REGION_GROUPS.find((g) => g.includes(code));
+  return group ? [...group] : [code];
+}
+
 const MODE_ORDER = [
   'krl',
   'transjakarta',
@@ -12,6 +32,7 @@ const MODE_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'whoosh',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
@@ -53,6 +74,46 @@ export async function resolveRegionParam(rawRegion) {
     };
   }
   return { regionCode: res.rows[0].code, region: res.rows[0] };
+}
+
+/**
+ * Validates comma-separated ?regions= query parameter (e.g., ?regions=jabodetabek,bandung_raya).
+ * Returns { regionCodes } or { status: 400, error }.
+ */
+export async function resolveRegionsParam(rawRegions) {
+  const parts = String(rawRegions || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (parts.length === 0) {
+    return { regionCodes: [DEFAULT_REGION_CODE] };
+  }
+
+  const unique = [...new Set(parts)];
+  for (const slug of unique) {
+    if (!isValidRegionSlug(slug)) {
+      return {
+        status: 400,
+        error:
+          'Format parameter wilayah (regions) tidak valid. Gunakan huruf kecil, angka, dan garis bawah.',
+      };
+    }
+  }
+
+  const res = await pool.query(
+    'SELECT code FROM regions WHERE code = ANY($1::text[])',
+    [unique]
+  );
+  const found = new Set(res.rows.map((r) => r.code));
+  const missing = unique.find((slug) => !found.has(slug));
+  if (missing) {
+    return {
+      status: 400,
+      error: `Wilayah "${missing}" tidak ditemukan.`,
+    };
+  }
+  return { regionCodes: unique };
 }
 
 /**

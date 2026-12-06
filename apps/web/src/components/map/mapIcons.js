@@ -76,6 +76,9 @@ export function createStopMarkerIcon(stop, statusMeta, { isSelected = false, dim
   } else if (stop.mode === 'ka_lokal') {
     shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.2" text-anchor="middle" fill="#ffffff" font-size="8.2" font-weight="800" font-family="system-ui,sans-serif">KA</text>`;
+  } else if (stop.mode === 'whoosh') {
+    shapeSvg = `<polygon points="12,1.5 21.5,7.5 19.5,21.5 4.5,21.5 2.5,7.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
+      <text x="12" y="16" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">W</text>`;
   } else if (stop.mode === 'ka_yia') {
     shapeSvg = `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">Y</text>`;

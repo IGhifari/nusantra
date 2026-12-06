@@ -8,6 +8,14 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   LM: 'Jadwal terbatas (~7 perjalanan PP/hari, 05:05–23:10 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
   PG: 'Jadwal terbatas (~4 perjalanan PP/hari, 05:10–21:40 WIB; tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi) — cek jadwal & kelas di Access by KAI.',
   LW: 'Jadwal terbatas (~5 perjalanan PP/hari, 05:05–20:20 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  SL: 'Jadwal terbatas (~3 perjalanan PP/hari, 05:15–21:45 WIB; tarif zona PSO Rp2.000–Rp5.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  CG: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 04:25–22:15 WIB; tarif acuan Rp7.000–Rp8.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  GR: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 05:35–22:15 WIB; tarif acuan Rp6.000, kisaran Rp6.000–Rp14.000 tergantung relasi) — cek jadwal pasti & pesan tiket di Access by KAI.',
+});
+
+const WHOOSH_WARNINGS = Object.freeze({
+  WH: 'Tarif dinamis Premium Economy (kisaran Rp150.000–Rp350.000 Halim–Bandung; pesan tiket di ticket.kcic.co.id / aplikasi Whoosh) — hadir minimal 30 mnt sebelum berangkat (gerbang boarding ditutup 5 mnt sebelum berangkat).',
+  WF: 'Gratis (Rp0) khusus pemegang tiket Kereta Cepat Whoosh relasi Padalarang — sesuaikan jadwal keberangkatan KA Feeder di aplikasi Whoosh / Access by KAI.',
 });
 
 /**
@@ -29,7 +37,11 @@ export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = 
     if (leg.type !== 'ride') continue;
     const routeCode = String(leg.route_code || '').trim().toUpperCase();
     const scheduledNotice =
-      leg.mode === 'ka_lokal' ? SCHEDULED_RAIL_WARNINGS[routeCode] || null : null;
+      leg.mode === 'ka_lokal'
+        ? SCHEDULED_RAIL_WARNINGS[routeCode] || null
+        : leg.mode === 'whoosh'
+          ? WHOOSH_WARNINGS[routeCode] || null
+          : null;
     if (scheduledNotice && !leg.service_warning) {
       leg.service_warning = scheduledNotice;
     }

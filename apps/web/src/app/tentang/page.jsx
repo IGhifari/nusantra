@@ -51,21 +51,29 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     },
     {
       key: 'ka_lokal',
-      label: 'KA Lokal (Merak, Pangrango & Walahar)',
+      label: 'KA Lokal (Merak, Pangrango, Walahar & Siliwangi)',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Kereta lokal lanjutan non-JakLingko berjadwal terbatas (cek jadwal pasti & pesan tiket di Access by KAI): Commuter Line Merak LM Rangkasbitung–Serang–Merak (11 stasiun, tarif flat PSO Rp3.000, 05:05–23:10 WIB, 7 perjalanan PP/hari, transit Stasiun Rangkasbitung), KA Pangrango PG Bogor Paledang–Sukabumi (10 stasiun, tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi, 05:10–21:40 WIB, 4 perjalanan PP/hari, transit via Skybridge Stasiun Bogor), dan Commuter Line Walahar LW Cikarang–Karawang–Cikampek–Purwakarta (10 stasiun, tarif flat PSO Rp4.000, 05:05–20:20 WIB, 5 perjalanan PP/hari, transit Stasiun Cikarang).',
+        'Kereta lokal lanjutan non-JakLingko berjadwal terbatas (cek jadwal pasti & pesan tiket di Access by KAI): Commuter Line Merak LM Rangkasbitung–Serang–Merak (11 stasiun, Rp3.000, 05:05–23:10 WIB, 7x PP/hari), KA Pangrango PG Bogor Paledang–Sukabumi (10 stasiun, Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi, 05:10–21:40 WIB, 4x PP/hari, transit via Skybridge Stasiun Bogor), Commuter Line Walahar LW Cikarang–Purwakarta (10 stasiun, Rp4.000, 05:05–20:20 WIB, 5x PP/hari, transit Stasiun Cikarang), dan KA Siliwangi SL Sukabumi–Cianjur–Cipatat (9 stasiun, tarif zona PSO Rp3.000 Barat / Rp2.000 Timur / Rp5.000 lintas Cianjur, 05:15–21:45 WIB, 3x PP/hari, transit Stasiun Sukabumi).',
+    },
+    {
+      key: 'whoosh',
+      label: 'Kereta Cepat Whoosh',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-whoosh text-white',
+      details:
+        'Kereta Cepat Whoosh KCIC koridor Halim – Karawang – Padalarang – Tegalluar Summarecon (terhubung skybridge ke LRT Jabodebek Halim; estimasi tarif dinamis Premium Economy Rp125.000–Rp250.000, kisaran Rp150.000–Rp350.000 Halim–Bandung, operasional 06:00–21:00 WIB; gerbang boarding dibuka 30 mnt & ditutup 5 mnt sebelum berangkat). Pesan tiket di ticket.kcic.co.id / aplikasi Whoosh.',
     },
   ],
   bandung_raya: [
     {
       key: 'ka_lokal',
-      label: 'Commuter Line Bandung Raya',
+      label: 'Commuter Line Bandung Raya & Lintas Garut',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Layanan KA Lokal KAI Commuter Wilayah 2 Bandung relasi Padalarang – Cicalengka (14 stasiun dari OSM: 13 aktif naik-turun + Stasiun Andir pass-through operasional), tarif flat Rp5.000.',
+        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), ruas penghubung Commuter Line Garut Purwakarta – Padalarang (10 stasiun, tarif acuan Rp8.000 estimasi, 04:25–22:15 WIB), serta lanjutan Commuter Line Garut Sisi Timur Cicalengka – Cibatu – Garut (9 stasiun, tarif acuan Rp6.000 estimasi [Rp6.000–Rp14.000], 05:35–22:15 WIB, 2–3 perjalanan PP/hari via Access by KAI).',
     },
     {
       key: 'mjt',
@@ -74,6 +82,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-mjt text-white',
       details:
         '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya), tarif flat umum Rp4.900.',
+    },
+    {
+      key: 'whoosh',
+      label: 'Whoosh & KA Feeder Whoosh',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-whoosh text-white',
+      details:
+        'Kereta Cepat Whoosh ruas Padalarang – Tegalluar Summarecon (estimasi Rp75.000) serta KA Feeder Whoosh Padalarang – Cimahi – Bandung (~19 mnt, Rp0 gratis khusus pemegang tiket Whoosh, 06:00–21:30 WIB).',
     },
   ],
   diy_solo: [
@@ -245,7 +261,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, serta KA Lokal Commuter Line Merak, KA Pangrango, &amp; Commuter Line Walahar), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
@@ -411,7 +427,7 @@ export default function TentangPage() {
           </h2>
           <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
             <li>
-              Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
+              Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, Whoosh / ticket.kcic.co.id, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
             </li>
             <li>
               Jam operasional memakai pola hari kerja (Senin–Jumat) dan akhir pekan (Sabtu–Minggu) dalam waktu <strong>WIB (UTC+7)</strong>; hari libur nasional mengikuti pola akhir pekan. Lini dengan tanda <strong>jam perkiraan</strong> tetap ditampilkan agar tidak memblokir rute secara keliru.
