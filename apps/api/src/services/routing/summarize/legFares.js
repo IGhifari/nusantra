@@ -1,0 +1,182 @@
+import { computeFare } from '../../fare.service.js';
+
+const AIRPORT_CITY_CODES = new Set(['B09', 'C11', 'C09']);
+const AIRPORT_OUTER_CODES = new Set(['T06', 'T09']);
+
+/**
+ * Computes separate non-subsidized KA Bandara Soekarno-Hatta (Basoetta, route code 'A') partial fare.
+ * Airport rail uses separate ticket gates and is never merged into KRL-REG distance integration.
+ */
+export function computeBasoettaFareIdr(leg) {
+  const fromCode = String(leg.from_stop?.code || '').toUpperCase();
+  const toCode = String(leg.to_stop?.code || '').toUpperCase();
+  const touchesAirport = fromCode === 'A05' || toCode === 'A05';
+  if (touchesAirport) {
+    const other = fromCode === 'A05' ? toCode : fromCode;
+    return AIRPORT_OUTER_CODES.has(other) ? 35000 : 70000;
+  }
+  if (AIRPORT_CITY_CODES.has(fromCode) && AIRPORT_CITY_CODES.has(toCode)) {
+    return 10000;
+  }
+  return 35000;
+}
+
+function hasEstimatedStopDistance(leg, stopsById) {
+  return (leg.stops || []).some((st) => {
+    const fullStop = stopsById.get(Number(st.id));
+    return fullStop?.metadata?.distance_source === 'postgis_estimated';
+  });
+}
+
+function priceIntegratedRailLeg(leg, mode, operatorKey, group, fareRules, computeOpts, state) {
+  if (hasEstimatedStopDistance(leg, state.stopsById)) {
+    state.fareEstimated = true;
+  }
+
+  if (state.prevOperator === operatorKey) {
+    group.distanceKm = Number((group.distanceKm + leg.distance_km).toFixed(2));
+    const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
+    leg.est_fare_idr = Math.max(0, fareResult.fareIdr - group.paidSoFar);
+    group.paidSoFar = fareResult.fareIdr;
+    if (fareResult.estimated) state.fareEstimated = true;
+  } else {
+    group.distanceKm = leg.distance_km;
+    const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
+    leg.est_fare_idr = fareResult.fareIdr;
+    group.paidSoFar = fareResult.fareIdr;
+    if (fareResult.estimated) state.fareEstimated = true;
+  }
+  state.prevOperator = operatorKey;
+}
+
+function priceSingleRideLeg(leg, fareRules, fareOptsBase, state) {
+  const resetRailGroups = () => {
+    state.krl.distanceKm = 0;
+    state.krl.paidSoFar = 0;
+    state.lrtJb.distanceKm = 0;
+    state.lrtJb.paidSoFar = 0;
+  };
+
+  if (leg.mode === 'krl' && leg.route_code === 'A') {
+    resetRailGroups();
+    leg.est_fare_idr = computeBasoettaFareIdr(leg);
+    state.fareEstimated = true;
+    state.prevOperator = 'basoetta';
+    return;
+  }
+
+  if (leg.mode === 'krl') {
+    state.lrtJb.distanceKm = 0;
+    state.lrtJb.paidSoFar = 0;
+    priceIntegratedRailLeg(leg, 'krl', 'krl', state.krl, fareRules, fareOptsBase, state);
+    return;
+  }
+
+  if (leg.mode === 'lrt' && leg.route_code === 'LJ') {
+    resetRailGroups();
+    const fareResult = computeFare('lrt', leg.distance_km, fareRules, {
+      ...fareOptsBase,
+      routeCode: 'LJ',
+      service: 'lrt_jakarta',
+    });
+    leg.est_fare_idr = fareResult.fareIdr;
+    if (fareResult.estimated) state.fareEstimated = true;
+    state.prevOperator = 'lrt_jakarta';
+    return;
+  }
+
+  if (leg.mode === 'lrt') {
+    state.krl.distanceKm = 0;
+    state.krl.paidSoFar = 0;
+    priceIntegratedRailLeg(
+      leg,
+      'lrt',
+      'lrt_jabodebek',
+      state.lrtJb,
+      fareRules,
+      { ...fareOptsBase, routeCode: leg.route_code, service: 'lrt_jabodebek' },
+      state
+    );
+    return;
+  }
+
+  if (leg.mode === 'mrt') {
+    resetRailGroups();
+    const fareResult = computeFare('mrt', leg.distance_km, fareRules, {
+      ...fareOptsBase,
+      fromCode: leg.from_stop?.code,
+      toCode: leg.to_stop?.code,
+    });
+    leg.est_fare_idr = fareResult.fareIdr;
+    if (fareResult.estimated) state.fareEstimated = true;
+    state.prevOperator = 'mrt';
+    return;
+  }
+
+  if (leg.mode === 'transjakarta' && state.prevOperator === 'transjakarta') {
+    leg.est_fare_idr = 0;
+    state.prevOperator = 'transjakarta';
+    return;
+  }
+
+  resetRailGroups();
+  const fareResult = computeFare(leg.mode, leg.distance_km, fareRules, fareOptsBase);
+  leg.est_fare_idr = fareResult.fareIdr;
+  if (fareResult.estimated) state.fareEstimated = true;
+  state.prevOperator = leg.mode;
+}
+
+/**
+ * Computes per-leg fares (mutating only the freshly constructed `legs` array) and
+ * returns cumulative route totals for fare, duration, distance, transfers, and estimation flag.
+ */
+export function priceRouteLegs(legs, stopsById, fareRules, departInfo) {
+  const fareOptsBase = departInfo?.date ? { now: departInfo.date } : {};
+  const state = {
+    stopsById,
+    prevOperator: null,
+    krl: { distanceKm: 0, paidSoFar: 0 },
+    lrtJb: { distanceKm: 0, paidSoFar: 0 },
+    fareEstimated: false,
+  };
+
+  let totalMinutes = 0;
+  let totalFareIdr = 0;
+  let totalDistanceKm = 0;
+  let sameStopTransfers = 0;
+
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    if (leg.type === 'ride') {
+      if (i > 0 && legs[i - 1].type === 'ride') {
+        sameStopTransfers += 1;
+      }
+      priceSingleRideLeg(leg, fareRules, fareOptsBase, state);
+      totalFareIdr += leg.est_fare_idr;
+      totalMinutes += leg.est_wait_minutes + leg.est_ride_minutes;
+      totalDistanceKm += leg.distance_km;
+    } else {
+      totalMinutes += leg.est_minutes;
+      const isInternalBrtTransfer =
+        state.prevOperator === 'transjakarta' &&
+        typeof leg.walk_distance_m === 'number' &&
+        leg.walk_distance_m <= 150 &&
+        String(leg.notes || '').includes('TransJakarta');
+      if (!isInternalBrtTransfer) {
+        state.prevOperator = null;
+        state.krl.distanceKm = 0;
+        state.krl.paidSoFar = 0;
+        state.lrtJb.distanceKm = 0;
+        state.lrtJb.paidSoFar = 0;
+      }
+    }
+  }
+
+  return {
+    totalMinutes,
+    totalFareIdr,
+    totalDistanceKm,
+    fareEstimated: state.fareEstimated,
+    sameStopTransfers,
+  };
+}
