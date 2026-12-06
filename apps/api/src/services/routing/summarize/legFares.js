@@ -149,6 +149,8 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     const fareResult = computeFare('ka_lokal', leg.distance_km, fareRules, {
       ...fareOptsBase,
       routeCode: leg.route_code,
+      fromCode: leg.from_stop?.code,
+      toCode: leg.to_stop?.code,
     });
     if (fareResult.unavailable || fareResult.fareIdr === null) {
       leg.est_fare_idr = null;

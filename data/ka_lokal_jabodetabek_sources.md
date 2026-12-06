@@ -2,7 +2,7 @@
 
 Verifikasi terakhir: **6 Desember 2026**  
 Wilayah: **`jabodetabek`** · Moda: **`ka_lokal`** (warna `#1D4ED8`, non-JakLingko)  
-Migrasi terkait: `db/migrations/020_add_ka_lokal_jabodetabek.sql`, `db/migrations/021_add_ka_lokal_walahar.sql`
+Migrasi terkait: `db/migrations/020_add_ka_lokal_jabodetabek.sql`, `db/migrations/021_add_ka_lokal_walahar.sql`, `db/migrations/023_add_ka_siliwangi.sql`
 
 ---
 
@@ -13,19 +13,22 @@ Migrasi terkait: `db/migrations/020_add_ka_lokal_jabodetabek.sql`, `db/migration
 | `LM` | Commuter Line Merak | KAI Commuter | Rangkasbitung – Serang – Merak | 11 | **Rp3.000** flat PSO (`JKT-KA-MERAK`, `fare_estimated: false`) | ~110 mnt | `05:05–23:10` | **7 perjalanan PP/hari** |
 | `PG` | KA Pangrango | PT KAI (Persero) Daop 1 Jakarta | Bogor Paledang – Sukabumi | 10 | Mulai **Rp45.000** Ekonomi (`JKT-KA-PANGRANGO`, `fare_estimated: true`) | ~102 mnt | `05:10–21:40` | **4 perjalanan PP/hari** |
 | `LW` | Commuter Line Walahar | KAI Commuter | Cikarang – Karawang – Cikampek – Purwakarta | 10 | **Rp4.000** flat PSO (`JKT-KA-WALAHAR`, `fare_estimated: false`) | ~97 mnt | `05:05–20:20` | **5 perjalanan PP/hari** |
+| `SL` | KA Siliwangi | PT KAI (Persero) | Sukabumi – Cianjur – Cipatat | 9 | Zona PSO **Rp3.000** (Barat) / **Rp2.000** (Timur) / **Rp5.000** (Lintas Cianjur) (`JKT-KA-SILIWANGI`, `fare_estimated: false`) | ~135 mnt | `05:15–21:45` | **3 perjalanan PP/hari** |
 
 ### Catatan Penting Operasional & Tarif
-- **Frekuensi Terbatas (Kereta Terjadwal):** Commuter Line Merak (7 perjalanan PP/hari), KA Pangrango (4 perjalanan PP/hari), dan Commuter Line Walahar (5 perjalanan PP/hari) bukan layanan *turn-up-and-go* seperti KRL Jabodetabek. Penumpang **wajib mengecek jadwal keberangkatan pasti dan memesan tiket terlebih dahulu melalui aplikasi resmi Access by KAI** (atau loket stasiun sesuai kuota).
+- **Frekuensi Terbatas (Kereta Terjadwal):** Commuter Line Merak (7 perjalanan PP/hari), KA Pangrango (4 perjalanan PP/hari), Commuter Line Walahar (5 perjalanan PP/hari), dan KA Siliwangi (3 perjalanan PP/hari) bukan layanan *turn-up-and-go* seperti KRL Jabodetabek. Penumpang **wajib mengecek jadwal keberangkatan pasti dan memesan tiket terlebih dahulu melalui aplikasi resmi Access by KAI** (atau loket stasiun sesuai kuota).
+- **Catatan Ruas Cipatat–Padalarang (`SL`):** Reaktivasi ruas rel **Cipatat – Padalarang** belum beroperasi secara aktif untuk layanan penumpang; layanan KA Siliwangi saat ini berakhir di Stasiun Cipatat (`SL09`), sehingga tidak dihubungkan ke Padalarang di graf.
 - **Catatan Commuter Line Jatiluhur:** Layanan pelengkap **Commuter Line Jatiluhur** (2 perjalanan PP/hari, relasi lebih pendek Cikarang – Cikampek, tarif PSO Rp3.000) berbagi lintas Cikarang–Cikampek dengan Walahar dan **belum dimodelkan sebagai rute terpisah** pada rilis ini.
 - **Variasi Kelas KA Pangrango (`fare_estimated: true`):** KA Pangrango melayani kelas **Ekonomi** (mulai **Rp45.000**) dan **Eksekutif** (sekitar **Rp80.000** sesuai subkelas). Aplikasi menampilkan tarif acuan kelas Ekonomi (`Rp45.000`) dengan penanda `fare_estimated: true` (`perkiraan`).
-- **Tarif Terpisah & Non-JakLingko:** Ketiga layanan memakai sistem tiket terpisah (pemesanan Access by KAI / tiket lokal) dan **tidak** tergabung dalam akumulasi jarak KRL Commuter Line Jabodetabek (`KRL-REG`) maupun **Tarif Integrasi JakLingko**. Penambahan `ka_lokal` di Jabodetabek tidak memengaruhi tarif `ka_lokal` di wilayah `bandung_raya` (`BDG-KA-LOKAL` Rp5.000).
-- **Jarak & Waktu Antar-Stasiun:** Jarak segmen (`distance_from_prev_km`) dihitung menggunakan rumus Haversine dari koordinat nyata OpenStreetMap; estimasi waktu tempuh antar-stasiun diproporsikan terhadap jarak segmen agar total perjalanan mendekati waktu tempuh aktual Gapeka 2026 (~110 menit Rangkasbitung–Merak, ~102 menit Bogor Paledang–Sukabumi, ~97 menit Cikarang–Purwakarta).
+- **Tarif Zona Resmi KA Siliwangi (`fare_estimated: false`):** Zona Barat (`SL01` Sukabumi – `SL06` Cianjur) **Rp3.000**, Zona Timur (`SL06` Cianjur – `SL09` Cipatat) **Rp2.000**, dan perjalanan melintasi Stasiun Cianjur (`SL01–SL05` ↔ `SL07–SL09`) **Rp5.000**.
+- **Tarif Terpisah & Non-JakLingko:** Keempat layanan memakai sistem tiket terpisah (pemesanan Access by KAI / tiket lokal) dan **tidak** tergabung dalam akumulasi jarak KRL Commuter Line Jabodetabek (`KRL-REG`) maupun **Tarif Integrasi JakLingko**. Penambahan `ka_lokal` di Jabodetabek tidak memengaruhi tarif `ka_lokal` di wilayah `bandung_raya` (`BDG-KA-LOKAL` Rp5.000).
+- **Jarak & Waktu Antar-Stasiun:** Jarak segmen (`distance_from_prev_km`) dihitung menggunakan rumus Haversine dari koordinat nyata OpenStreetMap; estimasi waktu tempuh antar-stasiun diproporsikan terhadap jarak segmen agar total perjalanan mendekati waktu tempuh aktual Gapeka 2026 (~110 menit Rangkasbitung–Merak, ~102 menit Bogor Paledang–Sukabumi, ~97 menit Cikarang–Purwakarta, ~135 menit Sukabumi–Cipatat).
 
 ---
 
 ## 2. Daftar Stasiun & Atribusi Koordinat OpenStreetMap (ODbL 1.0)
 
-Seluruh koordinat geografis 31 stasiun diperoleh langsung dari **OpenStreetMap** melalui API Nominatim (`© OpenStreetMap contributors`, lisensi **ODbL 1.0**, diverifikasi **6 Desember 2026**). Tidak ada koordinat karangan.
+Seluruh koordinat geografis 40 stasiun diperoleh langsung dari **OpenStreetMap** melalui API Nominatim (`© OpenStreetMap contributors`, lisensi **ODbL 1.0**, diverifikasi **6 Desember 2026**). Tidak ada koordinat karangan.
 
 ### 2.1 Commuter Line Merak (`LM` — 11 Stasiun)
 
@@ -75,6 +78,20 @@ Seluruh koordinat geografis 31 stasiun diperoleh langsung dari **OpenStreetMap**
 | 9 | `LW09` | Cibungur | `node/6466270050` | `-6.467838` | `107.479565` | `7.20` | `47.35` | `12.0` |
 | 10 | `LW10` | Purwakarta | `node/6483392223` | `-6.552780` | `107.446532` | `10.13` | `57.48` | `16.2` |
 
+### 2.4 KA Siliwangi (`SL` — 9 Stasiun)
+
+| Urutan | Kode | Nama Stasiun | Referensi OSM | Latitude | Longitude | Jarak Segmen (km) | Kumulatif (km) | Est. Segmen (mnt) |
+|---:|---|---|---|---:|---:|---:|---:|---:|
+| 1 | `SL01` | Sukabumi (KA Siliwangi) | `node/12001817641` | `-6.924971` | `106.929623` | `0.00` | `0.00` | `0.0` |
+| 2 | `SL02` | Gandasoli | `node/1235360981` | `-6.941468` | `106.992051` | `7.13` | `7.13` | `15.7` |
+| 3 | `SL03` | Cireungas | `node/1196313314` | `-6.958551` | `107.037160` | `5.33` | `12.46` | `12.3` |
+| 4 | `SL04` | Lampegan | `node/1226210092` | `-6.949950` | `107.061370` | `2.84` | `15.30` | `7.5` |
+| 5 | `SL05` | Cibeber | `node/1226209916` | `-6.937540` | `107.121172` | `6.74` | `22.04` | `15.0` |
+| 6 | `SL06` | Cianjur | `node/12001790867` | `-6.824594` | `107.142642` | `12.78` | `34.82` | `26.6` |
+| 7 | `SL07` | Ciranjang | `node/1226209881` | `-6.814202` | `107.251210` | `12.04` | `46.86` | `25.2` |
+| 8 | `SL08` | Cipeuyeum | `node/7835804888` | `-6.818469` | `107.298172` | `5.21` | `52.07` | `12.0` |
+| 9 | `SL09` | Cipatat | `node/7835804889` | `-6.822039` | `107.386046` | `9.71` | `61.78` | `20.7` |
+
 ---
 
 ## 3. Tautan Transfer Antarmoda (`transfers`)
@@ -83,6 +100,7 @@ Seluruh koordinat geografis 31 stasiun diperoleh langsung dari **OpenStreetMap**
 |---|---|---:|---:|---|
 | `LM01` Rangkasbitung (`ka_lokal`) | `R22` Rangkasbitung (`krl`) | `50 m` | `3,0 mnt` | Transfer antar-peron di kompleks Stasiun Rangkasbitung (keluar gate KRL, masuk gate Commuter Line Merak). |
 | `LW01` Cikarang (`ka_lokal`) | `C26` Cikarang (`krl`) | `50 m` | `3,0 mnt` | Transfer antar-peron di kompleks Stasiun Cikarang (keluar gate KRL Cikarang Line, masuk gate Commuter Line Walahar). |
+| `SL01` Sukabumi (`ka_lokal`) | `PG10` Sukabumi (`ka_lokal`) | `50 m` | `3,0 mnt` | Transfer antar-peron di kompleks Stasiun Sukabumi (KA Pangrango ↔ KA Siliwangi). |
 | `PG01` Bogor Paledang (`ka_lokal`) | `B26` Bogor (`krl`) | `396 m` | `5,0 mnt` | Transfer via Skybridge / JPO penghubung Stasiun Bogor – Stasiun Bogor Paledang. |
 | `PG01` Bogor Paledang (`ka_lokal`) | `TP021` Halte Taman Topi (`bus_bodetabek`) | `186 m` | `3,0 mnt` | Akses ke BisKita Trans Pakuan Bogor (`TP-K2`, `TP-K5`, `TP-K6`). |
 | `PG01` Bogor Paledang (`ka_lokal`) | `TP022` Halte Katedral (`bus_bodetabek`) | `236 m` | `3,5 mnt` | Akses ke BisKita Trans Pakuan Bogor (`TP-K2`). |
@@ -93,5 +111,5 @@ Seluruh koordinat geografis 31 stasiun diperoleh langsung dari **OpenStreetMap**
 
 ## 4. Sumber Resmi & Lisensi
 1. **PT Kereta Commuter Indonesia (KAI Commuter)** — Informasi layanan Commuter Line Merak (Gapeka 2026, tarif PSO Rp3.000, 7 perjalanan PP/hari, 05:05–23:10 WIB) & Commuter Line Walahar (Gapeka 2026, tarif PSO Rp4.000, 5 perjalanan PP/hari, 05:05–20:20 WIB; catatan Jatiluhur 2x PP/hari Rp3.000 belum dimodelkan terpisah): https://commuterline.id
-2. **PT Kereta Api Indonesia (Persero)** — Informasi layanan KA Pangrango Bogor Paledang–Sukabumi (Gapeka 2026, 4 perjalanan PP/hari, kelas Ekonomi mulai Rp45.000 & Eksekutif, operasional 05:10–21:40 WIB, pemesanan Access by KAI): https://www.kai.id
-3. **OpenStreetMap Contributors (ODbL 1.0)** — Koordinat 31 stasiun melalui Nominatim API: https://www.openstreetmap.org/copyright
+2. **PT Kereta Api Indonesia (Persero)** — Informasi layanan KA Pangrango Bogor Paledang–Sukabumi (Gapeka 2026, 4 perjalanan PP/hari, kelas Ekonomi mulai Rp45.000 & Eksekutif, 05:10–21:40 WIB) dan KA Siliwangi Sukabumi–Cianjur–Cipatat (Gapeka 2026, 3 perjalanan PP/hari, tarif zona PSO Rp3.000/Rp2.000/Rp5.000, 05:15–21:45 WIB, pemesanan Access by KAI; ruas Cipatat–Padalarang belum aktif): https://www.kai.id
+3. **OpenStreetMap Contributors (ODbL 1.0)** — Koordinat 40 stasiun melalui Nominatim API: https://www.openstreetmap.org/copyright

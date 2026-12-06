@@ -17,8 +17,14 @@ const MIGRATION_021_PATH = path.resolve(
   __dirname,
   '../../../db/migrations/021_add_ka_lokal_walahar.sql'
 );
+const MIGRATION_023_PATH = path.resolve(
+  __dirname,
+  '../../../db/migrations/023_add_ka_siliwangi.sql'
+);
 
-describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integration tests', () => {
+describeDb(
+  'KA Lokal Jabodetabek (Merak LM, Pangrango PG, Walahar LW & Siliwangi SL) DB integration tests',
+  () => {
   let pool;
   let app;
   let stopIds = {};
@@ -51,6 +57,10 @@ describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integr
           // Commuter Line Walahar (LW)
           'jkt:ka:LW01', // Cikarang (KA Lokal)
           'jkt:ka:LW10', // Purwakarta
+          // KA Siliwangi (SL)
+          'jkt:ka:SL01', // Sukabumi (KA Siliwangi)
+          'jkt:ka:SL06', // Cianjur
+          'jkt:ka:SL09', // Cipatat
           // Existing Jabodetabek KRL hubs
           'krl:B09', // Manggarai
           'krl:C10', // Tanah Abang
@@ -76,24 +86,29 @@ describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integr
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 58,
-      active_stops_count: 950,
+      active_routes_count: 59,
+      active_stops_count: 959,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal'],
     });
 
     const stopsRes = await request(app).get('/api/stops?region=jabodetabek&mode=ka_lokal&limit=100');
     expect(stopsRes.status).toBe(200);
-    expect(stopsRes.body.count).toBe(31);
+    expect(stopsRes.body.count).toBe(40);
     expect(stopsRes.body.stops.every((s) => s.mode === 'ka_lokal')).toBe(true);
 
     const metaRes = await request(app).get('/api/meta/sources');
     expect(metaRes.status).toBe(200);
-    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 3, stops: 31 });
+    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 4, stops: 40 });
     const sourceCodes = metaRes.body.sources
       .filter((s) => s.mode === 'ka_lokal')
       .map((s) => s.code)
       .sort();
-    expect(sourceCodes).toEqual(['jkt-ka-merak', 'jkt-ka-pangrango', 'jkt-ka-walahar']);
+    expect(sourceCodes).toEqual([
+      'jkt-ka-merak',
+      'jkt-ka-pangrango',
+      'jkt-ka-siliwangi',
+      'jkt-ka-walahar',
+    ]);
   });
 
   it('plans Commuter Line Merak (LM) Rangkasbitung -> Serang & Rangkasbitung -> Merak at flat PSO Rp3.000 (fare_estimated=false)', async () => {
@@ -226,7 +241,58 @@ describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integr
     expect(route.warnings.some((w) => /Access by KAI/i.test(w))).toBe(true);
   });
 
-  it('preserves Bandung Raya ka_lokal fare at Rp5.000 and keeps migrations 020 & 021 strictly idempotent', async () => {
+  it('plans KA Siliwangi (SL) across all 3 official PSO fare zones (Rp3.000, Rp2.000, Rp5.000; fare_estimated=false)', async () => {
+    for (const [label, fromExtId, toExtId, expectedFareIdr, expectedMinRide] of [
+      ['Sukabumi -> Cianjur (Zona Barat)', 'jkt:ka:SL01', 'jkt:ka:SL06', 3000, 65],
+      ['Cianjur -> Cipatat (Zona Timur)', 'jkt:ka:SL06', 'jkt:ka:SL09', 2000, 50],
+      ['Sukabumi -> Cipatat (Lintas Cianjur)', 'jkt:ka:SL01', 'jkt:ka:SL09', 5000, 120],
+    ]) {
+      const res = await request(app).get(
+        `/api/routes/plan?from=${stopIds[fromExtId]}&to=${stopIds[toExtId]}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+      );
+      expect(res.status, label).toBe(200);
+      expect(res.body.routes.length, label).toBeGreaterThanOrEqual(1);
+
+      const best = res.body.routes[0];
+      const rideLegs = best.legs.filter((l) => l.type === 'ride');
+      expect(rideLegs, label).toHaveLength(1);
+      expect(rideLegs[0].mode, label).toBe('ka_lokal');
+      expect(rideLegs[0].route_code, label).toBe('SL');
+      expect(rideLegs[0].est_fare_idr, label).toBe(expectedFareIdr);
+      expect(rideLegs[0].est_ride_minutes, label).toBeGreaterThanOrEqual(expectedMinRide);
+      expect(best.total_est_fare_idr, label).toBe(expectedFareIdr);
+      expect(best.fare_estimated, label).toBe(false);
+      expect(best.jaklingko.applied, label).toBe(false);
+      expect(best.warnings.some((w) => /Access by KAI/i.test(w)), label).toBe(true);
+    }
+  });
+
+  it('plans multimodal Bogor Paledang -> Cianjur (KA Pangrango PG + Sukabumi transfer + KA Siliwangi SL) at Rp48.000 without JakLingko', async () => {
+    const res = await request(app).get(
+      `/api/routes/plan?from=${stopIds['jkt:ka:PG01']}&to=${stopIds['jkt:ka:SL06']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
+
+    const route = res.body.routes[0];
+    const rideLegs = route.legs.filter((l) => l.type === 'ride');
+    const pgLeg = rideLegs.find((l) => l.mode === 'ka_lokal' && l.route_code === 'PG');
+    const slLeg = rideLegs.find((l) => l.mode === 'ka_lokal' && l.route_code === 'SL');
+    const transferLeg = route.legs.find((l) => l.type === 'transfer');
+
+    expect(pgLeg).toBeTruthy();
+    expect(slLeg).toBeTruthy();
+    expect(transferLeg).toBeTruthy();
+    expect(transferLeg.notes).toMatch(/Sukabumi/i);
+    expect(pgLeg.est_fare_idr).toBe(45000);
+    expect(slLeg.est_fare_idr).toBe(3000);
+    expect(route.total_est_fare_idr).toBe(48000);
+    expect(route.fare_estimated).toBe(true);
+    expect(route.jaklingko.applied).toBe(false);
+    expect(route.warnings.some((w) => /Access by KAI/i.test(w))).toBe(true);
+  });
+
+  it('preserves Bandung Raya ka_lokal fare at Rp5.000 and keeps migrations 020, 021 & 023 strictly idempotent', async () => {
     const bdgRes = await request(app).get(
       `/api/routes/plan?from=${stopIds['bdg:ka:PDL']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
     );
@@ -244,6 +310,7 @@ describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integr
 
     await pool.query(fs.readFileSync(MIGRATION_020_PATH, 'utf8'));
     await pool.query(fs.readFileSync(MIGRATION_021_PATH, 'utf8'));
+    await pool.query(fs.readFileSync(MIGRATION_023_PATH, 'utf8'));
 
     const afterCounts = await pool.query(`
       SELECT
@@ -254,6 +321,6 @@ describeDb('KA Lokal Jabodetabek (Merak LM, Pangrango PG & Walahar LW) DB integr
     `);
 
     expect(afterCounts.rows[0]).toEqual(beforeCounts.rows[0]);
-    expect(afterCounts.rows[0]).toEqual({ stops: 31, routes: 3, fares: 3, sources: 3 });
+    expect(afterCounts.rows[0]).toEqual({ stops: 40, routes: 4, fares: 4, sources: 4 });
   });
 });

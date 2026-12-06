@@ -261,6 +261,14 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['LW01', 'LW02', 'LW03', 'LW04', 'LW05', 'LW06', 'LW07', 'LW08', 'LW09', 'LW10'],
   },
   {
+    id: 'ka-lokal-siliwangi',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['SL01', 'SL02', 'SL03', 'SL04', 'SL05', 'SL06', 'SL07', 'SL08', 'SL09'],
+  },
+  {
     id: 'ka-lokal-garut',
     mode: 'ka_lokal',
     color: MODE_COLORS.ka_lokal,
@@ -401,6 +409,9 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) {
       return 'Commuter Line Walahar';
     }
+    if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) {
+      return 'KA Siliwangi';
+    }
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) {
       return 'Commuter Line Garut (Purwakarta–Padalarang)';
     }
@@ -478,6 +489,7 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) return 'COMMUTER LINE MERAK';
     if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) return 'KA PANGRANGO';
     if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) return 'COMMUTER LINE WALAHAR';
+    if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) return 'KA SILIWANGI';
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     return 'KA LOKAL';
   }
@@ -522,6 +534,7 @@ export function formatLegModeName(leg) {
     if (code === 'LM') return 'Commuter Line Merak';
     if (code === 'PG') return 'KA Pangrango';
     if (code === 'LW') return 'Commuter Line Walahar';
+    if (code === 'SL') return 'KA Siliwangi';
     if (code === 'CG') return 'Commuter Line Garut (Purwakarta–Padalarang)';
     return 'Commuter Line';
   }

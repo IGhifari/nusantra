@@ -110,7 +110,27 @@ function resolveJabodetabekKaLokalFareSpec(routeCode) {
   if (normalized === 'LW') {
     return { code: 'JKT-KA-WALAHAR', forceEstimated: false };
   }
+  if (normalized === 'SL') {
+    return { code: 'JKT-KA-SILIWANGI', forceEstimated: false, zoneMode: 'siliwangi' };
+  }
   return null;
+}
+
+function parseSiliwangiStopIndex(code) {
+  const m = /^SL0?([1-9])$/i.exec(String(code || '').trim());
+  return m ? Number(m[1]) : null;
+}
+
+function computeSiliwangiZoneFareIdr(fromCode, toCode, fallbackBaseFareIdr) {
+  const fromIdx = parseSiliwangiStopIndex(fromCode);
+  const toIdx = parseSiliwangiStopIndex(toCode);
+  if (fromIdx === null || toIdx === null) return fallbackBaseFareIdr;
+  // Zona Barat: SL01 (Sukabumi) .. SL06 (Cianjur) = Rp3.000
+  if (fromIdx <= 6 && toIdx <= 6) return 3000;
+  // Zona Timur: SL06 (Cianjur) .. SL09 (Cipatat) = Rp2.000
+  if (fromIdx >= 6 && toIdx >= 6) return 2000;
+  // Lintas penuh melewati Cianjur (SL01..SL05 <-> SL07..SL09) = Rp5.000
+  return fallbackBaseFareIdr;
 }
 
 function calculateFlatNonNegativeAmount(rule) {
@@ -410,8 +430,13 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
       warn,
       `KA Lokal Jabodetabek (${spec?.code || 'default'})`
     );
+    const basePaid = calculateFlatPaidAmount(rule);
+    const fareIdr =
+      spec?.zoneMode === 'siliwangi'
+        ? computeSiliwangiZoneFareIdr(options.fromCode, options.toCode, basePaid)
+        : basePaid;
     return {
-      fareIdr: calculateFlatPaidAmount(rule),
+      fareIdr,
       estimated: estimated || Boolean(spec?.forceEstimated),
       unavailable: false,
       ruleCode: rule.code,

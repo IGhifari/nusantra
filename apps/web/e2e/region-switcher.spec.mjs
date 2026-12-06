@@ -70,7 +70,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 7 moda & 1175 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 7 moda & 1184 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
@@ -106,8 +106,8 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat seluruh 1175 titik gabungan termasuk filter MJT & pencarian Padalarang
-    await page.getByRole('tab', { name: /Halte \(1175\)/ }).click();
+    // Tab Halte memuat seluruh 1184 titik gabungan termasuk filter MJT & pencarian Padalarang
+    await page.getByRole('tab', { name: /Halte \(1184\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toBeVisible();
@@ -121,7 +121,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(1175\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1184\)/ })).toBeVisible();
   });
 
   test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
@@ -276,7 +276,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(1175\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1184\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
@@ -324,7 +324,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     });
   }
 
-  test('Jabodetabek – Bandung menampilkan 7 tombol filter moda rapi (termasuk KA Lokal & MJT) serta rute Merak, Pangrango & Walahar', async ({
+  test('Jabodetabek – Bandung menampilkan 7 tombol filter moda rapi (termasuk KA Lokal & MJT) serta rute Merak, Pangrango, Walahar & Siliwangi', async ({
     page,
     request,
   }) => {
@@ -339,7 +339,11 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     const sukabumi = kaStops.find((s) => s.code === 'PG10');
     const cikarangKa = kaStops.find((s) => s.code === 'LW01');
     const purwakarta = kaStops.find((s) => s.code === 'LW10');
-    expect(rangkas && serang && paledang && sukabumi && cikarangKa && purwakarta).toBeTruthy();
+    const sukabumiSl = kaStops.find((s) => s.code === 'SL01');
+    const cianjur = kaStops.find((s) => s.code === 'SL06');
+    expect(
+      rangkas && serang && paledang && sukabumi && cikarangKa && purwakarta && sukabumiSl && cianjur
+    ).toBeTruthy();
 
     await page.goto('/');
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
@@ -375,6 +379,14 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
     await expect(page.locator('main')).toContainText('Commuter Line Walahar');
     await expect(page.locator('main')).toContainText('Rp4.000');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // KA Siliwangi (SL): Zona Barat Sukabumi -> Cianjur Rp3.000, bukan perkiraan, Access by KAI, non-JakLingko
+    await page.goto(`/?from=${sukabumiSl.id}&to=${cianjur.id}&modes=ka_lokal&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('KA Siliwangi');
+    await expect(page.locator('main')).toContainText('Rp3.000');
     await expect(page.locator('main')).toContainText('Access by KAI');
     await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
   });
