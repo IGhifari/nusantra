@@ -32,6 +32,7 @@ const MODE_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'whoosh',
   'krl_diy',
   'ka_yia',
   'trans_jogja',

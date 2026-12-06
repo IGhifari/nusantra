@@ -46,6 +46,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
           leg.mode === 'mrt' ||
           leg.mode === 'lrt' ||
           leg.mode === 'ka_lokal' ||
+          leg.mode === 'whoosh' ||
           leg.mode === 'krl_diy' ||
           leg.mode === 'ka_yia';
         const strokeColor = isRailLeg

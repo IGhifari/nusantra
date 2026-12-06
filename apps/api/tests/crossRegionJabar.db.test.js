@@ -82,7 +82,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
   it('plans cross-region Cikarang -> Bandung (LW + CG + Commuter Line Bandung Raya) with exact Rp17.000 fare and no JakLingko', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['jkt:ka:LW01']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['jkt:ka:LW01']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -105,7 +105,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
     // Reverse direction (Bandung -> Cikarang) also works seamlessly
     const rev = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['jkt:ka:LW01']}&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['jkt:ka:LW01']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
     );
     expect(rev.status).toBe(200);
     expect(rev.body.routes[0].total_est_fare_idr).toBe(17000);
@@ -114,7 +114,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
   it('plans full cross-region Manggarai -> Bandung (KRL Cikarang + LW + CG + Commuter Line Bandung Raya) with per-leg fare isolation', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['bdg:ka:BD']}&modes=krl,ka_lokal&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -148,7 +148,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
       '/api/stops?regions=jabodetabek,bandung_raya&limit=1500'
     );
     expect(combinedStops.status).toBe(200);
-    expect(combinedStops.body.count).toBe(1184);
+    expect(combinedStops.body.count).toBe(1191);
     const regionsPresent = new Set(combinedStops.body.stops.map((s) => s.region_code));
     expect([...regionsPresent].sort()).toEqual(['bandung_raya', 'jabodetabek']);
 

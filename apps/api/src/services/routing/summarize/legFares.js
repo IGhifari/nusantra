@@ -144,6 +144,28 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
     return;
   }
 
+  if (leg.mode === 'whoosh') {
+    resetRailGroups();
+    const fareResult = computeFare('whoosh', leg.distance_km, fareRules, {
+      ...fareOptsBase,
+      routeCode: leg.route_code,
+      fromCode: leg.from_stop?.code,
+      toCode: leg.to_stop?.code,
+    });
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
+    state.prevOperator = 'whoosh';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    return;
+  }
+
   if (leg.mode === 'ka_lokal') {
     resetRailGroups();
     const fareResult = computeFare('ka_lokal', leg.distance_km, fareRules, {
@@ -199,6 +221,8 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
     ...fareOptsBase,
     regionCode,
     routeCode: leg.route_code,
+    fromCode: leg.from_stop?.code,
+    toCode: leg.to_stop?.code,
   });
   if (fareResult.unavailable || fareResult.fareIdr === null) {
     leg.est_fare_idr = null;

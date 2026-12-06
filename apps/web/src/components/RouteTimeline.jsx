@@ -326,6 +326,7 @@ export default function RouteTimeline({
                 leg.mode === 'mrt' ||
                 leg.mode === 'lrt' ||
                 leg.mode === 'ka_lokal' ||
+                leg.mode === 'whoosh' ||
                 leg.mode === 'krl_diy' ||
                 leg.mode === 'ka_yia');
             const legColor = isRail
@@ -413,7 +414,9 @@ export default function RouteTimeline({
                                 ? 'Terintegrasi (transit LRT)'
                                 : leg.mode === 'bus_bodetabek'
                                   ? 'Rp0 (gratis)'
-                                  : 'Gratis (transit BRT)'
+                                  : leg.mode === 'whoosh'
+                                    ? 'Rp0 (gratis pemegang tiket Whoosh)'
+                                    : 'Gratis (transit BRT)'
                             : formatRupiah(leg.est_fare_idr)}
                       </span>
                       {leg.hours_assumed && (

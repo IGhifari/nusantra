@@ -45,6 +45,7 @@ export function useStopMarkersLayer({
         s.mode === 'mrt' ||
         s.mode === 'lrt' ||
         s.mode === 'ka_lokal' ||
+        s.mode === 'whoosh' ||
         s.mode === 'krl_diy' ||
         s.mode === 'ka_yia'
       ) {
@@ -71,6 +72,7 @@ export function useStopMarkersLayer({
               s.mode === 'mrt' ||
               s.mode === 'lrt' ||
               s.mode === 'ka_lokal' ||
+              s.mode === 'whoosh' ||
               s.mode === 'krl_diy' ||
               s.mode === 'ka_yia')
         )

@@ -313,10 +313,18 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
         ? Number(options.cheapestMaxTimeRatio)
         : (env.routing?.cheapestMaxTimeRatio ?? DEFAULT_ROUTING.cheapestMaxTimeRatio);
     if (Number.isFinite(maxTimeRatio) && maxTimeRatio > 0) {
+      const routeUsesWhoosh = (r) =>
+        Array.isArray(r?.legs) && r.legs.some((l) => l.type === 'ride' && l.mode === 'whoosh');
       const fastestMinutes = Math.min(...results.map((r) => r.total_est_minutes));
-      const withinRatio = results.filter(
-        (r) => r.total_est_minutes <= fastestMinutes * maxTimeRatio
-      );
+      const nonWhooshRoutes = results.filter((r) => !routeUsesWhoosh(r));
+      const fastestNonWhooshMinutes =
+        nonWhooshRoutes.length > 0
+          ? Math.min(...nonWhooshRoutes.map((r) => r.total_est_minutes))
+          : fastestMinutes;
+      const withinRatio = results.filter((r) => {
+        const baseline = routeUsesWhoosh(r) ? fastestMinutes : fastestNonWhooshMinutes;
+        return r.total_est_minutes <= baseline * maxTimeRatio;
+      });
       const hasAnyPriced = results.some((r) => typeof r.total_est_fare_idr === 'number');
       const withinHasPriced = withinRatio.some((r) => typeof r.total_est_fare_idr === 'number');
       if (withinRatio.length > 0 && (!hasAnyPriced || withinHasPriced)) {
