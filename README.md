@@ -126,7 +126,9 @@ nusantra/
 │   │   ├── 011_note_review_flag.sql        # Penanda tinjauan otomatis catatan (needs_review) & aksi auto_flag/clear_review
 │   │   ├── 012_route_service_hours.sql     # Jam operasional & headway per periode WIB (route_service_windows)
 │   │   ├── 013_data_sources.sql            # Metadata sumber data & atribusi otomatis (data_sources)
-│   │   └── 014_add_regions.sql             # Fondasi multi-wilayah: tabel regions & region_code pada tabel inti
+│   │   ├── 014_add_regions.sql             # Fondasi multi-wilayah: tabel regions & region_code pada tabel inti
+│   │   ├── 015_add_jaklingko_data_source.sql # Metadata verifikasi aturan tarif integrasi JakLingko (data_sources)
+│   │   └── 016_add_tj_transit_fare_source.sql # Metadata verifikasi parsial aturan tarif transit TransJakarta (data_sources)
 │   ├── scripts/
 │   │   ├── load-all.sh                     # Skrip POSIX terpadu: schema -> seeds -> semua migrasi (Docker/CI/test)
 │   │   ├── migrate.mjs                     # Runner seluruh db/migrations/*.sql ke container transit-db
@@ -147,7 +149,9 @@ nusantra/
 │   ├── nambo_branch_sources.md             # Sumber & catatan KRL Bogor Cabang Nambo
 │   ├── pink_basoetta_sources.md            # Sumber & catatan KRL Pink Line & KA Bandara Basoetta
 │   ├── mrt_lrt_sources.md                  # Sumber & catatan MRT Jakarta, LRT Jabodebek, & LRT Jakarta
-│   └── service_hours_sources.md            # Sumber jam operasional & headway per lini (WIB)
+│   ├── service_hours_sources.md            # Sumber jam operasional & headway per lini (WIB)
+│   ├── jaklingko_fare_sources.md           # Verifikasi aturan tarif integrasi JakLingko (PT JakLingko Indonesia)
+│   └── tj_transit_fare_sources.md          # Verifikasi parsial aturan tarif transit TransJakarta (PT Transjakarta)
 ├── design-system/
 │   └── transit-companion/                  # MASTER.md, tokens.css, tokens.json (panduan & token desain)
 ├── docs/
@@ -207,6 +211,7 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API
 | `RESOLVE_IP_DEDUP_MIN` | `10` | Jendela deduplikasi IP in-memory (menit) untuk konfirmasi `"Sudah normal"` non-pelapor pada laporan yang sama. **Keterbatasan:** pengguna sah di balik jaringan CGNAT/WiFi publik yang berbagi IP sama bisa tertolak dalam jendela ini, dan state dedup hilang saat server restart |
 | `REPORT_CANCEL_WINDOW_SEC` | `30` | Jendela waktu (detik) bagi pembuat laporan untuk membatalkan laporannya sendiri (`DELETE /api/reports/:id/own`) |
 | `KRL_SERVICE_TOLERANCE_MIN` | `30` | Toleransi jam operasional khusus moda KRL (menit) sebelum/sesudah window lini; di dalam toleransi rute tetap lolos dengan peringatan `"jam perkiraan"`, baru diblokir jika lewat `> 30` menit (moda lain tidak memakai toleransi) |
+| `CHEAPEST_MAX_TIME_RATIO` | `2.5` | Opsional: batas rasio waktu tempuh maksimum terhadap rute tercepat untuk kandidat `sort=cheapest` (angka `> 0`, default `2.5`; set `0` untuk menonaktifkan). Kandidat yang melampaui rasio dibuang kecuali tidak ada kandidat lain |
 | `PROFANITY_WORDS` | *(opsional)* | Daftar kata tambahan (dipisah koma) untuk penandaan otomatis `needs_review` pada catatan laporan bebas di luar daftar bawaan |
 | `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test & E2E (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`). Jika kosong, integration test dilewati otomatis |
 
@@ -251,6 +256,8 @@ Seluruh data jaringan, koordinat, dan aturan tarif dicatat dengan URL dan tangga
 | **KRL Tanjung Priok (Pink) & KA Bandara Basoetta** | KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/pink_basoetta_sources.md](data/pink_basoetta_sources.md) |
 | **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (Fase 1A + 1B aktif), OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/mrt_lrt_sources.md](data/mrt_lrt_sources.md) |
 | **Jam Operasional & Headway per Periode (WIB)** | GTFS Resmi PT Transportasi Jakarta (20 Nov 2026, CC BY 4.0, per rute), PT MRT Jakarta, PT KAI / KAI Commuter (Gapeka 2026), PT LRT Jakarta | 5 Desember 2026 | [data/service_hours_sources.md](data/service_hours_sources.md) |
+| **Tarif Integrasi JakLingko (Jabodetabek)** | PT JakLingko Indonesia — FAQ Tarif Integrasi (`Rp2.500 + Rp250/km`, maks `Rp10.000`, jendela `180 mnt` tap-out pertama → terakhir; TJ BRT + MRT + LRT Jakarta) | 5 Desember 2026 | [data/jaklingko_fare_sources.md](data/jaklingko_fare_sources.md) |
+| **Aturan Tarif Transit TransJakarta** | PT Transjakarta (akun resmi X, balasan layanan pelanggan; BRT–BRT area berbayar gratis, keluar halte / non-BRT bayar ulang; status `partial`) | 6 Desember 2026 | [data/tj_transit_fare_sources.md](data/tj_transit_fare_sources.md) |
 
 **Catatan & keterbatasan data:**
 - **Cakupan TransJakarta bersifat sebagian:** seed `db/seeds/tj_gtfs_seed.sql` hanya memuat **31 rute** dan **519 halte** (bukan seluruh koridor, pengumpan non-BRT, maupun Mikrotrans), ditambah 1 rute `P11` dan 9 halte baru pada migrasi `003` (total 32 rute & 528 halte).

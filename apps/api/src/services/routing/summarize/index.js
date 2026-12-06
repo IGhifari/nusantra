@@ -34,10 +34,13 @@ export function summarizePath(pathEdges, network, departInfo) {
     totalDistanceKm,
     fareEstimated,
     fareUnavailable,
+    tjTransitFareUncertain,
     sameStopTransfers,
   } = priceRouteLegs(legs, stopsById, fareRules, departInfo, regionCode);
 
-  const { warnings, hasAssumedHours } = collectRouteWarnings(legs);
+  const { warnings, hasAssumedHours } = collectRouteWarnings(legs, {
+    tjTransitFareUncertain,
+  });
 
   const jaklingko =
     regionCode === DEFAULT_REGION_CODE && !fareUnavailable

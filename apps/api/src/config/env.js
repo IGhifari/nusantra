@@ -37,6 +37,10 @@ export const DEFAULT_SERVICE_HOURS = Object.freeze({
   krlToleranceMin: 30,
 });
 
+export const DEFAULT_ROUTING = Object.freeze({
+  cheapestMaxTimeRatio: 2.5,
+});
+
 export function parseTrustProxy(raw) {
   if (raw === undefined || raw === null) return false;
   const trimmed = String(raw).trim();
@@ -71,6 +75,23 @@ export function parseNonNegativeIntEnv(raw, defaultValue, varName, { warn, shoul
   if (NON_NEGATIVE_INT_RE.test(trimmed)) {
     const parsed = Number(trimmed);
     if (Number.isSafeInteger(parsed) && parsed >= 0) {
+      return parsed;
+    }
+  }
+  if (shouldWarn && typeof warn === 'function') {
+    warn(`[config/env] Warning: Invalid ${varName} value "${trimmed}". Falling back to default (${defaultValue}).`);
+  }
+  return defaultValue;
+}
+
+export function parseNonNegativeFloatEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return defaultValue;
+  }
+  const trimmed = String(raw).trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed) && parsed >= 0) {
       return parsed;
     }
   }
@@ -221,6 +242,15 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
+  const routing = Object.freeze({
+    cheapestMaxTimeRatio: parseNonNegativeFloatEnv(
+      source.CHEAPEST_MAX_TIME_RATIO,
+      DEFAULT_ROUTING.cheapestMaxTimeRatio,
+      'CHEAPEST_MAX_TIME_RATIO',
+      { warn: warnFn, shouldWarn }
+    ),
+  });
+
   return Object.freeze({
     nodeEnv,
     port,
@@ -232,6 +262,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     cleanup,
     moderation,
     serviceHours,
+    routing,
   });
 }
 
