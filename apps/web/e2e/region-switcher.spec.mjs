@@ -70,7 +70,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 8 moda & 1191 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 8 moda & 1200 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
@@ -106,8 +106,8 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat seluruh 1191 titik gabungan termasuk filter MJT & Whoosh
-    await page.getByRole('tab', { name: /Halte \(1191\)/ }).click();
+    // Tab Halte memuat seluruh 1200 titik gabungan termasuk filter MJT & Whoosh
+    await page.getByRole('tab', { name: /Halte \(1200\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
@@ -122,7 +122,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(1191\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1200\)/ })).toBeVisible();
   });
 
   test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
@@ -277,7 +277,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(1191\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1200\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('266 perhentian ditemukan');

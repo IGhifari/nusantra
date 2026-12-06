@@ -6,6 +6,7 @@ Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tangga
 - **Cakupan moda:**
   - **Commuter Line Bandung Raya** (`mode = 'ka_lokal'`, rute `B` dua arah, 14 stasiun — 13 aktif penumpang + 1 *pass-through* Stasiun Andir)
   - **Commuter Line Garut / Ruas Purwakarta–Padalarang** (`mode = 'ka_lokal'`, rute `CG` dua arah, 10 stasiun — penghubung lintas wilayah **Jabodetabek ↔ Bandung Raya** via Stasiun Purwakarta & Stasiun Padalarang, migrasi `022`)
+  - **Commuter Line Garut / Sisi Timur Cicalengka–Garut** (`mode = 'ka_lokal'`, rute `GR` dua arah, 9 stasiun — lanjutan Priangan Timur Cicalengka–Cibatu–Garut via Stasiun Cicalengka, migrasi `025`)
   - **Metro Jabar Trans / MJT** (`mode = 'mjt'`, 6 koridor utama `K1`–`K6` dua arah, 202 halte unik)
 - **Status metadata (`data_sources`):** `partial` (koordinat seluruh stasiun & halte bersumber dari OpenStreetMap tanpa titik rekaan, dan tarif bersumber dari informasi resmi operator, sedangkan waktu tempuh antar-perhentian, headway rata-rata, dan kelengkapan sebagian halte K6 arah pulang bersifat estimasi/parsial).
 
@@ -17,6 +18,7 @@ Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tangga
 |---|---|---|---|
 | **Commuter Line Bandung Raya** (`ka_lokal`, `B`) | PT Kereta Commuter Indonesia (KAI Commuter Wilayah 2 Bandung) — daftar stasiun Padalarang–Cicalengka, tarif flat Rp5.000, status operasional Stasiun Andir ([commuterline.id](https://commuterline.id)) | OpenStreetMap API v0.6 / Overpass (`overpass.openstreetmap.fr`), lisensi **ODbL 1.0** | 2026-12-06 |
 | **Commuter Line Garut — Ruas Purwakarta–Padalarang** (`ka_lokal`, `CG`) | PT Kereta Commuter Indonesia (KAI Commuter Wilayah 2 Bandung, Gapeka 2026) — penghubung Purwakarta–Padalarang, frekuensi terbatas 2–3 perjalanan PP/hari (`04:25–22:15 WIB`), tarif acuan Rp7.000–Rp8.000 via Access by KAI ([commuterline.id](https://commuterline.id)) | OpenStreetMap Nominatim (`node/6483392223`..`node/10693460259`), lisensi **ODbL 1.0** | 2026-12-06 |
+| **Commuter Line Garut — Sisi Timur Cicalengka–Garut** (`ka_lokal`, `GR`) | PT Kereta Commuter Indonesia (KAI Commuter Wilayah 2 Bandung, Gapeka 2026) — Cicalengka–Cibatu–Garut, frekuensi terbatas 2–3 perjalanan PP/hari (`05:35–22:15 WIB`), tarif acuan Rp6.000 (kisaran resmi Rp6.000–Rp14.000 tergantung relasi) via Access by KAI ([commuterline.id](https://commuterline.id)) | OpenStreetMap Nominatim & Overpass (`node/8022755448`..`node/7069851670`), lisensi **ODbL 1.0** | 2026-12-06 |
 | **Metro Jabar Trans (MJT)** (`mjt`, K1–K6) | Dinas Perhubungan Provinsi Jawa Barat / PT Jasa Sarana / Metro Jabar Trans — daftar 6 koridor utama, tarif umum Rp4.900 (non-tunai KUE/QRIS; tarif khusus Rp2.000 pelajar/lansia/disabilitas belum dimodelkan terpisah), dan jam operasional per koridor WIB | OpenStreetMap API v0.6 / Overpass (`overpass.openstreetmap.fr`), 12 relasi rute `network="Metro Jabar Trans"`, lisensi **ODbL 1.0** | 2026-12-06 |
 
 > **Atribusi OSM:** Data geografis perhentian © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright) di bawah lisensi Open Database License (ODbL 1.0).
@@ -73,6 +75,30 @@ Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tangga
 | 8 | `CG08` | Sasaksaat | `node/7835804895` | `-6.780158` | `107.431989` | `3.33` | `10.4` |
 | 9 | `CG09` | Cilame | `node/7835804291` | `-6.803314` | `107.463446` | `4.32` | `12.9` |
 | 10 | `CG10` | Padalarang (Lintas Garut) | `node/10693460259` | `-6.842265` | `107.496909` | `5.69` | `16.3` |
+
+---
+
+## 2C. Commuter Line Garut — Sisi Timur Cicalengka–Cibatu–Garut (`ka_lokal`, `GR`)
+
+- **Relasi:** Cicalengka – Cibatu – Garut (2 arah, `bdg:ka:cicalengka-garut`, kode rute `GR`, migrasi `025`).
+- **Peran konektivitas:** Melanjutkan jaringan rel Bandung Raya ke Priangan Timur melalui transfer antar-peron di **Stasiun Cicalengka** (`GR01` ↔ `CCL` Commuter Line Bandung Raya, `50 m` / `3,0 mnt`).
+- **Tarif acuan:** **Rp6.000** (`BDG-KA-GARUT`, ditandai `fare_estimated: true` karena tarif resmi Commuter Line Garut bervariasi Rp6.000–Rp14.000 tergantung relasi penuh/sub-relasi; non-JakLingko, terpisah dari `B` Rp5.000 & `CG` Rp8.000).
+- **Jam operasional & frekuensi (WIB):** `05:35–22:15 WIB`, **frekuensi terbatas 2–3 perjalanan PP/hari** — penumpang wajib mengecek jadwal pasti & memesan tiket di **Access by KAI**.
+- **Estimasi waktu tempuh:** `~98,9 menit` (`41,50 km` Haversine melintasi pegunungan Nagreg–Leles–Cibatu–Garut).
+
+### Daftar 9 Stasiun Ruas Cicalengka–Garut (OSM Node ID)
+
+| No | Kode | Nama Stasiun | OSM Node | Latitude | Longitude | Segmen (km) | Est. Segmen (mnt) |
+|---:|---|---|---|---:|---:|---:|---:|
+| 1 | `GR01` | Cicalengka (Lintas Garut) | `node/8022755448` | `-6.981429` | `107.832589` | `0.00` | `0.0` |
+| 2 | `GR02` | Nagreg | `node/535284215` | `-7.018236` | `107.886264` | `7.20` | `16.4` |
+| 3 | `GR03` | Leles | `node/10312427697` | `-7.084442` | `107.899761` | `7.51` | `17.0` |
+| 4 | `GR04` | Karangsari | `node/5298715925` | `-7.098302` | `107.931097` | `3.79` | `9.6` |
+| 5 | `GR05` | Leuwigoong | `node/1229557441` | `-7.103331` | `107.958185` | `3.04` | `8.1` |
+| 6 | `GR06` | Cibatu | `node/1229556924` | `-7.100024` | `107.979436` | `2.37` | `6.7` |
+| 7 | `GR07` | Pasirjengkol | `node/7069851672` | `-7.128316` | `107.992448` | `3.46` | `8.9` |
+| 8 | `GR08` | Wanaraja | `node/7069851671` | `-7.164861` | `107.976706` | `4.42` | `10.8` |
+| 9 | `GR09` | Garut | `node/7069851670` | `-7.213370` | `107.903550` | `9.71` | `21.4` |
 
 ---
 

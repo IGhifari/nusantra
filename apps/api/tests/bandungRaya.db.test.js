@@ -90,8 +90,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 10,
-      active_stops_count: 230,
+      active_routes_count: 11,
+      active_stops_count: 239,
       available_modes: ['ka_lokal', 'mjt', 'whoosh'],
     });
   });
@@ -99,7 +99,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
   it('GET /api/stops?region=bandung_raya returns only active Bandung Raya stops (excluding Andir pass-through and Jabodetabek)', async () => {
     const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=500');
     expect(bdgRes.status).toBe(200);
-    expect(bdgRes.body.count).toBe(230);
+    expect(bdgRes.body.count).toBe(239);
 
     const modes = new Set(bdgRes.body.stops.map((s) => s.mode));
     expect([...modes].sort()).toEqual(['ka_lokal', 'mjt', 'whoosh']);
@@ -198,17 +198,18 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     const metaRes = await request(app).get('/api/meta/sources?region=bandung_raya');
     expect(metaRes.status).toBe(200);
     expect(metaRes.body.sources.map((s) => s.code).sort()).toEqual([
+      'bdg-ka-garut',
       'bdg-ka-lokal',
       'bdg-ka-purwakarta',
       'bdg-mjt',
       'bdg-whoosh',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 10,
-      total_stops: 230,
-      total_transfers: 65,
+      total_routes: 11,
+      total_stops: 239,
+      total_transfers: 66,
       by_mode: {
-        ka_lokal: { routes: 2, stops: 23 },
+        ka_lokal: { routes: 3, stops: 32 },
         mjt: { routes: 6, stops: 202 },
         whoosh: { routes: 2, stops: 5 },
       },

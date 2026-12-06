@@ -254,6 +254,9 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   if (normalized === 'CG') {
     return { code: 'BDG-KA-PURWAKARTA', forceEstimated: true };
   }
+  if (normalized === 'GR') {
+    return { code: 'BDG-KA-GARUT', forceEstimated: true };
+  }
   if (normalized === 'B') {
     return { code: 'BDG-KA-LOKAL', forceEstimated: false };
   }

@@ -294,6 +294,14 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['PDL', 'GK', 'CMI', 'CMD', 'CIR', 'BD', 'CTH', 'KAC', 'GDB', 'CMK', 'RCK', 'HRP', 'CCL'],
   },
   {
+    id: 'ka-lokal-garut-east',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09'],
+  },
+  {
     id: 'whoosh-main',
     mode: 'whoosh',
     color: MODE_COLORS.whoosh,
@@ -443,6 +451,9 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) {
       return 'Commuter Line Garut (Purwakarta–Padalarang)';
     }
+    if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) {
+      return 'Commuter Line Garut (Cicalengka–Garut)';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -525,6 +536,7 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) return 'COMMUTER LINE WALAHAR';
     if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) return 'KA SILIWANGI';
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
+    if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
@@ -576,6 +588,7 @@ export function formatLegModeName(leg) {
     if (code === 'LW') return 'Commuter Line Walahar';
     if (code === 'SL') return 'KA Siliwangi';
     if (code === 'CG') return 'Commuter Line Garut (Purwakarta–Padalarang)';
+    if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
     return 'Commuter Line';
   }
   if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();

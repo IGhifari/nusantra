@@ -73,7 +73,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000) serta ruas penghubung Commuter Line Garut Purwakarta – Padalarang (10 stasiun, tarif acuan Rp8.000 estimasi, 04:25–22:15 WIB, 2–3 perjalanan PP/hari via Access by KAI) yang menyambungkan jaringan rel Jabodetabek ↔ Bandung Raya di Stasiun Purwakarta.',
+        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), ruas penghubung Commuter Line Garut Purwakarta – Padalarang (10 stasiun, tarif acuan Rp8.000 estimasi, 04:25–22:15 WIB), serta lanjutan Commuter Line Garut Sisi Timur Cicalengka – Cibatu – Garut (9 stasiun, tarif acuan Rp6.000 estimasi [Rp6.000–Rp14.000], 05:35–22:15 WIB, 2–3 perjalanan PP/hari via Access by KAI).',
     },
     {
       key: 'mjt',
@@ -261,7 +261,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, ruas penghubung Commuter Line Garut Purwakarta–Padalarang, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>

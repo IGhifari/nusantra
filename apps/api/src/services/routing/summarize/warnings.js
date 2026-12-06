@@ -10,6 +10,7 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   LW: 'Jadwal terbatas (~5 perjalanan PP/hari, 05:05–20:20 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
   SL: 'Jadwal terbatas (~3 perjalanan PP/hari, 05:15–21:45 WIB; tarif zona PSO Rp2.000–Rp5.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
   CG: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 04:25–22:15 WIB; tarif acuan Rp7.000–Rp8.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  GR: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 05:35–22:15 WIB; tarif acuan Rp6.000, kisaran Rp6.000–Rp14.000 tergantung relasi) — cek jadwal pasti & pesan tiket di Access by KAI.',
 });
 
 const WHOOSH_WARNINGS = Object.freeze({

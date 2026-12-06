@@ -13,6 +13,10 @@ const MIGRATION_022_PATH = path.resolve(
   __dirname,
   '../../../db/migrations/022_add_purwakarta_padalarang_link.sql'
 );
+const MIGRATION_025_PATH = path.resolve(
+  __dirname,
+  '../../../db/migrations/025_add_garut_east_line.sql'
+);
 
 describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang CG) DB integration tests', () => {
   let pool;
@@ -47,6 +51,9 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
           'bdg:ka:CG10', // Padalarang (Lintas Garut)
           'bdg:ka:PDL', // Padalarang (Bandung Raya)
           'bdg:ka:BD', // Bandung
+          'bdg:ka:CCL', // Cicalengka (Bandung Raya)
+          'bdg:ka:GR01', // Cicalengka (Lintas Garut)
+          'bdg:ka:GR09', // Garut
           // DIY-Solo (unconnected control)
           'diy:krl:YK', // Yogyakarta
         ],
@@ -148,7 +155,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
       '/api/stops?regions=jabodetabek,bandung_raya&limit=1500'
     );
     expect(combinedStops.status).toBe(200);
-    expect(combinedStops.body.count).toBe(1191);
+    expect(combinedStops.body.count).toBe(1200);
     const regionsPresent = new Set(combinedStops.body.stops.map((s) => s.region_code));
     expect([...regionsPresent].sort()).toEqual(['bandung_raya', 'jabodetabek']);
 
@@ -170,7 +177,51 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
     }
   });
 
-  it('keeps migration 022 strictly idempotent without duplicating Bandung Raya ka_lokal rows', async () => {
+  it('plans Commuter Line Garut East (GR) Cicalengka -> Garut (Rp6.000 est), Bandung -> Garut (Rp11.000), and cross-region Manggarai -> Garut', async () => {
+    // 1. Direct GR: Cicalengka (GR01) -> Garut (GR09) at Rp6.000 (fare_estimated=true, Access by KAI)
+    const grRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['bdg:ka:GR01']}&to=${stopIds['bdg:ka:GR09']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(grRes.status).toBe(200);
+    expect(grRes.body.routes.length).toBeGreaterThanOrEqual(1);
+    const grBest = grRes.body.routes[0];
+    const grRides = grBest.legs.filter((l) => l.type === 'ride');
+    expect(grRides).toHaveLength(1);
+    expect(grRides[0].mode).toBe('ka_lokal');
+    expect(grRides[0].route_code).toBe('GR');
+    expect(grRides[0].est_fare_idr).toBe(6000);
+    expect(grRides[0].est_ride_minutes).toBeGreaterThanOrEqual(90);
+    expect(grBest.total_est_fare_idr).toBe(6000);
+    expect(grBest.fare_estimated).toBe(true);
+    expect(grBest.jaklingko.applied).toBe(false);
+    expect(grBest.warnings.some((w) => /Access by KAI/i.test(w))).toBe(true);
+
+    // 2. Multimodal Bandung -> Garut: Commuter Line Bandung Raya (B, Rp5.000) + Cicalengka transfer + GR (Rp6.000) = Rp11.000
+    const bdgGarutRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['bdg:ka:GR09']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(bdgGarutRes.status).toBe(200);
+    const bdgGarut = bdgGarutRes.body.routes[0];
+    const bdgGarutRides = bdgGarut.legs.filter((l) => l.type === 'ride');
+    expect(bdgGarutRides.map((l) => l.route_code)).toEqual(['B', 'GR']);
+    expect(bdgGarutRides[0].est_fare_idr).toBe(5000);
+    expect(bdgGarutRides[1].est_fare_idr).toBe(6000);
+    expect(bdgGarut.total_est_fare_idr).toBe(11000);
+    expect(bdgGarut.fare_estimated).toBe(true);
+    expect(bdgGarut.jaklingko.applied).toBe(false);
+
+    // 3. Cross-region Manggarai -> Garut succeeds (HTTP 200, no cross-region 400) and ends on GR
+    const jktGarutRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['bdg:ka:GR09']}&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(jktGarutRes.status).toBe(200);
+    expect(jktGarutRes.body.routes.length).toBeGreaterThanOrEqual(1);
+    const jktGarutRides = jktGarutRes.body.routes[0].legs.filter((l) => l.type === 'ride');
+    expect(jktGarutRides[jktGarutRides.length - 1].route_code).toBe('GR');
+    expect(jktGarutRes.body.routes[0].jaklingko.applied).toBe(false);
+  });
+
+  it('keeps migrations 022 & 025 strictly idempotent without duplicating Bandung Raya ka_lokal rows', async () => {
     const queryCounts = () =>
       pool.query(`
         SELECT
@@ -182,9 +233,10 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
     const before = await queryCounts();
     await pool.query(fs.readFileSync(MIGRATION_022_PATH, 'utf8'));
+    await pool.query(fs.readFileSync(MIGRATION_025_PATH, 'utf8'));
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 23, routes: 2, fares: 2, sources: 2 });
+    expect(after.rows[0]).toEqual({ stops: 32, routes: 3, fares: 3, sources: 3 });
   });
 });
