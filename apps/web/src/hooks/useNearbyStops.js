@@ -5,6 +5,7 @@ import { API_URL } from '../lib/transitMeta';
 
 export function useNearbyStops({
   regionCode = 'jabodetabek',
+  memberRegions = null,
   requestLocation,
   onStopsLoaded,
   onBeforeLocate,
@@ -12,6 +13,11 @@ export function useNearbyStops({
 }) {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState('');
+
+  const regionsKey =
+    Array.isArray(memberRegions) && memberRegions.length > 0
+      ? [...new Set(memberRegions)].join(',')
+      : regionCode || 'jabodetabek';
 
   const findNearby = useCallback(() => {
     setNearbyError('');
@@ -22,20 +28,34 @@ export function useNearbyStops({
     requestLocation(
       async ({ lat, lng }) => {
         try {
-          const params = new URLSearchParams({
-            lat: String(lat),
-            lng: String(lng),
-            radius: '3000',
-          });
-          if (regionCode) params.set('region', regionCode);
-          const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || 'Gagal memuat data perhentian terdekat.');
+          const targetRegions = regionsKey.split(',').filter(Boolean);
+          const responses = await Promise.all(
+            targetRegions.map(async (rCode) => {
+              const params = new URLSearchParams({
+                lat: String(lat),
+                lng: String(lng),
+                radius: '3000',
+                region: rCode,
+              });
+              const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
+              const data = await res.json();
+              if (!res.ok) {
+                throw new Error(data.error || 'Gagal memuat data perhentian terdekat.');
+              }
+              return data.stops || [];
+            })
+          );
+          const deduped = new Map();
+          for (const stopsList of responses) {
+            for (const stop of stopsList) {
+              if (!deduped.has(stop.id)) deduped.set(stop.id, stop);
+            }
           }
-          const list = data.stops || [];
-          if (onStopsLoaded) onStopsLoaded(list);
-          if (onStatusChange) onStatusChange(`${data.count ?? list.length} perhentian dalam radius 3 km`);
+          const merged = [...deduped.values()]
+            .sort((a, b) => (a.distance_m ?? 999999) - (b.distance_m ?? 999999))
+            .slice(0, 20);
+          if (onStopsLoaded) onStopsLoaded(merged);
+          if (onStatusChange) onStatusChange(`${merged.length} perhentian dalam radius 3 km`);
         } catch (err) {
           const msg = err?.message || 'Gagal memuat data perhentian terdekat.';
           setNearbyError(msg);
@@ -50,7 +70,7 @@ export function useNearbyStops({
         if (onStatusChange) onStatusChange(errMsg);
       }
     );
-  }, [regionCode, requestLocation, onStopsLoaded, onBeforeLocate, onStatusChange]);
+  }, [regionsKey, requestLocation, onStopsLoaded, onBeforeLocate, onStatusChange]);
 
   return {
     nearbyLoading,

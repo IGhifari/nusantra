@@ -81,7 +81,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -108,6 +108,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'transjakarta', label: 'TransJakarta' },
   { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
   { id: 'ka_lokal', label: 'KA Lokal' },
+  { id: 'mjt', label: 'MJT' },
 ]);
 
 export const MODE_COLORS = Object.freeze({

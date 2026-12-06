@@ -21,6 +21,7 @@ const PRESET_BADGE_CLASSES = {
 export default function RoutePlanner({
   availableModes,
   activeRegionCode = null,
+  showRegionLabels = false,
   allStops,
   fromId,
   toId,
@@ -81,6 +82,7 @@ export default function RoutePlanner({
             valueId={fromId}
             onSelect={onSelectFrom}
             activeRegionCode={activeRegionCode}
+            showRegionLabels={showRegionLabels}
             markerVariant="solid"
           />
           <StopAutocomplete
@@ -90,6 +92,7 @@ export default function RoutePlanner({
             valueId={toId}
             onSelect={onSelectTo}
             activeRegionCode={activeRegionCode}
+            showRegionLabels={showRegionLabels}
             markerVariant="ring"
           />
           <button

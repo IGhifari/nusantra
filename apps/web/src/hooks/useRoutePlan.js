@@ -10,6 +10,7 @@ export const ALL_ROUTE_MODES = Object.freeze([
   'transjakarta',
   'bus_bodetabek',
   'ka_lokal',
+  'mjt',
 ]);
 const KNOWN_TRANSIT_MODES = Object.freeze([
   'krl',

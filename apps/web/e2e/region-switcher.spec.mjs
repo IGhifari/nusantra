@@ -65,86 +65,78 @@ async function findDiySoloStops(request) {
   return { yogyakarta, soloBalapan, ngabean };
 }
 
-test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () => {
+test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–Solo)', () => {
   test.beforeEach(async () => {
     await resetTestCommunityData();
   });
 
-  test('berpindah Jabodetabek -> Bandung Raya menyinkronkan URL, filter moda dinamis, reset form, dan daftar halte', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 7 moda & 1175 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
 
     const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
     await expect(switcher).toBeVisible();
-    await expect(switcher.getByRole('button', { name: 'Jabodetabek' })).toHaveAttribute(
+    await expect(switcher.getByRole('button')).toHaveCount(2);
+    await expect(switcher.getByRole('button', { name: 'Jabodetabek – Bandung' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+    await expect(switcher.getByRole('button', { name: 'Yogyakarta–Solo' })).toBeVisible();
+    await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/[?&]region=/);
 
-    // Filter moda Jabodetabek tampil lengkap
+    // Filter moda terpadu memuat 7 moda (KRL, MRT, LRT, TJ, Bus Bodetabek, KA Lokal, MJT) tanpa overflow
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button', { name: 'KRL' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toBeVisible();
-
-    // Pindah ke Bandung Raya
-    await switcher.getByRole('button', { name: 'Bandung Raya' }).click();
-    await expect(page).toHaveURL(/[?&]region=bandung_raya/);
-    await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(7);
+    for (const label of ['KRL', 'MRT', 'LRT', 'TJ', 'Bus Bodetabek', 'KA Lokal', 'MJT']) {
+      await expect(routeModeGroup.getByRole('button', { name: label })).toBeVisible();
+    }
+    const noOverflow = await routeModeGroup.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1
     );
+    expect(noOverflow).toBe(true);
 
-    // Form asal & tujuan ter-reset (tidak membawa perhentian Jabodetabek)
+    // Tanpa pindah jaringan, autocomplete langsung menemukan perhentian Bandung Raya (Padalarang)
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
-    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
-    await expect(originInput).toHaveValue('');
-    await expect(destInput).toHaveValue('');
-
-    // Filter moda berganti ke KA Lokal & MJT (MRT / TJ tidak tampil)
-    await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
-    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toHaveCount(0);
-
-    // Autocomplete memuat perhentian Bandung Raya
     await originInput.focus();
     await originInput.fill('Padalarang');
-    await expect(page.getByRole('listbox', { name: /Stasiun atau halte asal/i })).toContainText(
-      'Padalarang'
-    );
+    const originListbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
+    await expect(originListbox).toContainText('Padalarang');
+    await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat filter moda Bandung Raya & daftar halte Bandung Raya
-    await page.getByRole('tab', { name: /Halte \(225\)/ }).click();
+    // Tab Halte memuat seluruh 1175 titik gabungan termasuk filter MJT & pencarian Padalarang
+    await page.getByRole('tab', { name: /Halte \(1175\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
-    await expect(exploreModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
-    await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toHaveCount(0);
-    await expect(exploreModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
+    await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toBeVisible();
 
     await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Padalarang');
     await expect(page.locator('main')).toContainText('Padalarang');
-    await expect(page.locator('main')).not.toContainText('Manggarai');
+
+    // URL lama ?region=bandung_raya tetap bekerja anggun pada jaringan Jabodetabek – Bandung
+    await page.goto('/?region=bandung_raya');
+    await expect(switcher.getByRole('button', { name: 'Jabodetabek – Bandung' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByRole('tab', { name: /Halte \(1175\)/ })).toBeVisible();
   });
 
-  test('pencarian rute Bandung Raya (KA Lokal + MJT) menampilkan tarif benar tanpa JakLingko dan menangani tarif null secara aman', async ({
+  test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
     page,
     request,
   }) => {
     const { padalarang, bandung, dipatiukur } = await findBandungStops(request);
 
-    // 1. Rute tunggal KA Lokal: Padalarang -> Bandung (Rp5.000 flat, tanpa JakLingko)
-    await page.goto(
-      `/?region=bandung_raya&from=${padalarang.id}&to=${bandung.id}&at=09:00`
-    );
+    // 1. Langsung dari / default (tanpa ?region=): Padalarang -> Bandung (Rp5.000 flat, tanpa JakLingko)
+    await page.goto(`/?from=${padalarang.id}&to=${bandung.id}&at=09:00`);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
     await expect(page.locator('main')).toContainText('Rp5.000');
     await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
 
-    // 2. Rute multimoda KA Lokal + MJT: Padalarang -> Dipatiukur (Rp9.900, tanpa JakLingko)
+    // 2. Link lama ?region=bandung_raya: Padalarang -> Dipatiukur (Rp9.900, tanpa JakLingko)
     await page.goto(
       `/?region=bandung_raya&from=${padalarang.id}&to=${dipatiukur.id}&sort=cheapest&at=09:00`
     );
@@ -284,7 +276,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(950\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1175\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
@@ -332,7 +324,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     });
   }
 
-  test('Jabodetabek menampilkan 6 tombol filter moda rapi (termasuk KA Lokal) serta rute Commuter Line Merak & KA Pangrango', async ({
+  test('Jabodetabek – Bandung menampilkan 7 tombol filter moda rapi (termasuk KA Lokal & MJT) serta rute Merak, Pangrango & Walahar', async ({
     page,
     request,
   }) => {
@@ -352,8 +344,9 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await page.goto('/');
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
     const modeButtons = routeModeGroup.getByRole('button');
-    await expect(modeButtons).toHaveCount(6);
+    await expect(modeButtons).toHaveCount(7);
     await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
 
     const noOverflow = await routeModeGroup.evaluate(
       (el) => el.scrollWidth <= el.clientWidth + 1

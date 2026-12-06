@@ -37,9 +37,9 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
         })}
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-label">
-        {activeRegionCode === 'jabodetabek' || activeRegionCode === 'bandung_raya'
-          ? 'Jabodetabek ↔ Bandung Raya terhubung untuk rute lintas wilayah · klik wilayah untuk fokus peta'
-          : 'Pencarian berlaku dalam wilayah terpilih · koneksi antarkota ke wilayah ini menyusul'}
+        {activeRegionCode === 'jabodetabek'
+          ? 'Jabodetabek & Bandung Raya terhubung dalam satu jaringan · koneksi ke Yogyakarta–Solo menyusul'
+          : 'Pencarian berlaku dalam wilayah Yogyakarta–Solo · koneksi antarkota menyusul'}
       </p>
     </div>
   );
