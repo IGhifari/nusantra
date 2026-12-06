@@ -51,11 +51,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     },
     {
       key: 'ka_lokal',
-      label: 'KA Lokal (Merak & Pangrango)',
+      label: 'KA Lokal (Merak, Pangrango & Walahar)',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Kereta lokal lanjutan non-JakLingko berjadwal terbatas (cek jadwal pasti & pesan tiket di Access by KAI): Commuter Line Merak LM Rangkasbitung–Serang–Merak (11 stasiun, tarif flat PSO Rp3.000, 05:05–23:10 WIB, 7 perjalanan PP/hari, transit di Stasiun Rangkasbitung) dan KA Pangrango PG Bogor Paledang–Sukabumi (10 stasiun, tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi, 05:10–21:40 WIB, 4 perjalanan PP/hari, transit via Skybridge Stasiun Bogor).',
+        'Kereta lokal lanjutan non-JakLingko berjadwal terbatas (cek jadwal pasti & pesan tiket di Access by KAI): Commuter Line Merak LM Rangkasbitung–Serang–Merak (11 stasiun, tarif flat PSO Rp3.000, 05:05–23:10 WIB, 7 perjalanan PP/hari, transit Stasiun Rangkasbitung), KA Pangrango PG Bogor Paledang–Sukabumi (10 stasiun, tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi, 05:10–21:40 WIB, 4 perjalanan PP/hari, transit via Skybridge Stasiun Bogor), dan Commuter Line Walahar LW Cikarang–Karawang–Cikampek–Purwakarta (10 stasiun, tarif flat PSO Rp4.000, 05:05–20:20 WIB, 5 perjalanan PP/hari, transit Stasiun Cikarang).',
     },
   ],
   bandung_raya: [
@@ -245,7 +245,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, serta KA Lokal Commuter Line Merak &amp; KA Pangrango), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, serta KA Lokal Commuter Line Merak, KA Pangrango, &amp; Commuter Line Walahar), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
