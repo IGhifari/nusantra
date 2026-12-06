@@ -1,29 +1,55 @@
-import { calculateJakLingkoIntegration } from '../../fare.service.js';
+import {
+  calculateJakLingkoIntegration,
+  JAKLINGKO_MAX_DURATION_MINUTES,
+} from '../../fare.service.js';
+import { DEFAULT_REGION_CODE } from '../../region.service.js';
 import { formatMinuteOfDayWib } from '../../../utils/wibTime.js';
 import { buildRouteLegs } from './buildLegs.js';
 import { priceRouteLegs } from './legFares.js';
 import { collectRouteWarnings } from './warnings.js';
+
+function emptyJakLingkoResult() {
+  return {
+    applied: false,
+    fare_idr: null,
+    normal_eligible_fare_idr: 0,
+    savings_idr: 0,
+    modes: [],
+    distance_km: 0,
+    duration_minutes: 0,
+    max_duration_minutes: JAKLINGKO_MAX_DURATION_MINUTES,
+  };
+}
 
 /**
  * Transforms raw Dijkstra path edges into the full public route summary object.
  */
 export function summarizePath(pathEdges, network, departInfo) {
   const { stopsById, routesById, fareRules } = network;
+  const regionCode = network.regionCode || DEFAULT_REGION_CODE;
   const legs = buildRouteLegs(pathEdges, stopsById, routesById);
   const {
     totalMinutes,
     totalFareIdr: normalFareIdr,
     totalDistanceKm,
     fareEstimated,
+    fareUnavailable,
     sameStopTransfers,
-  } = priceRouteLegs(legs, stopsById, fareRules, departInfo);
+  } = priceRouteLegs(legs, stopsById, fareRules, departInfo, regionCode);
 
   const { warnings, hasAssumedHours } = collectRouteWarnings(legs);
 
-  const jaklingko = calculateJakLingkoIntegration(legs);
-  const effectiveFareIdr = jaklingko.applied
-    ? Math.max(0, normalFareIdr - jaklingko.savings_idr)
-    : normalFareIdr;
+  const jaklingko =
+    regionCode === DEFAULT_REGION_CODE && !fareUnavailable
+      ? calculateJakLingkoIntegration(legs)
+      : emptyJakLingkoResult();
+
+  const effectiveFareIdr =
+    fareUnavailable || normalFareIdr === null
+      ? null
+      : jaklingko.applied
+        ? Math.max(0, normalFareIdr - jaklingko.savings_idr)
+        : normalFareIdr;
 
   const roundedMinutes = Math.round(totalMinutes);
   const estArrivalWib = departInfo
@@ -37,6 +63,7 @@ export function summarizePath(pathEdges, network, departInfo) {
     normal_est_fare_idr: normalFareIdr,
     jaklingko,
     fare_estimated: fareEstimated,
+    ...(fareUnavailable ? { fare_unavailable: true } : {}),
     has_assumed_hours: hasAssumedHours,
     warnings,
     est_arrival_wib: estArrivalWib,

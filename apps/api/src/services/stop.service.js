@@ -1,6 +1,7 @@
 import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { VALID_MODES } from '@transit/shared';
+import { DEFAULT_REGION_CODE } from './region.service.js';
 
 const LIVE_STATUS_CTE = `
   WITH stop_live AS (
@@ -33,9 +34,9 @@ const LIVE_STATUS_SELECT = `
   END AS live_status
 `;
 
-export async function listStops({ q, mode, hasReports, limit }) {
-  const params = [];
-  const where = ['s.is_active = TRUE'];
+export async function listStops({ q, mode, hasReports, limit, regionCode = DEFAULT_REGION_CODE }) {
+  const params = [regionCode];
+  const where = ['s.is_active = TRUE', 's.region_code = $1'];
 
   if (VALID_MODES.has(mode)) {
     params.push(mode);
@@ -65,7 +66,7 @@ export async function listStops({ q, mode, hasReports, limit }) {
   return rows;
 }
 
-export async function findNearbyStops({ lat, lng, radius, limit }) {
+export async function findNearbyStops({ lat, lng, radius, limit, regionCode = DEFAULT_REGION_CODE }) {
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
@@ -75,11 +76,12 @@ export async function findNearbyStops({ lat, lng, radius, limit }) {
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
     WHERE s.is_active = TRUE
+      AND s.region_code = $5
       AND ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
     ORDER BY distance_m ASC
     LIMIT $4
   `;
-  const { rows } = await pool.query(sql, [lng, lat, radius, limit]);
+  const { rows } = await pool.query(sql, [lng, lat, radius, limit, regionCode]);
   return rows;
 }
 

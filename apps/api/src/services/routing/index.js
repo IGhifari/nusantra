@@ -1,5 +1,11 @@
+import { pool } from '../../config/db.js';
 import { parseDepartAt } from '../../utils/wibTime.js';
-import { getNetwork, invalidateNetworkCache } from './networkLoader.js';
+import { DEFAULT_REGION_CODE, SUPPORTED_ROUTING_TIMEZONE } from '../region.service.js';
+import {
+  findCachedRegionForStops,
+  getNetwork,
+  invalidateNetworkCache,
+} from './networkLoader.js';
 import { runDijkstra } from './pathfinder.js';
 import { findNextServiceInfo } from './serviceInfo.js';
 import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
@@ -21,18 +27,83 @@ function resolveDepartInfo(departAt) {
 }
 
 /**
+ * Derives the transit region from the origin stop and verifies both stops belong to
+ * the same active, supported region.
+ *
+ * Fast path: checks valid regional caches first, then falls back to the default
+ * 'jabodetabek' network before issuing an extra DB lookup. This keeps warm-cache
+ * routing at 0 DB queries and preserves the exact 6-query contract expected by
+ * existing mocked unit tests (routing.test.js, serviceHours.test.js), while
+ * producing identical user-visible behavior to querying stops directly:
+ * - missing/inactive stop -> 404
+ * - origin and destination in different regions (either direction) -> 400
+ * - region status 'coming_soon' or timezone !== 'Asia/Jakarta' -> 422
+ */
+async function resolveRegionForStops(fromStopId, toStopId) {
+  const cached = findCachedRegionForStops(fromStopId, toStopId);
+  if (cached) {
+    return { regionCode: cached.regionCode, network: cached.network };
+  }
+
+  const defaultNet = await getNetwork(DEFAULT_REGION_CODE);
+  if (defaultNet.stopsById.has(fromStopId) && defaultNet.stopsById.has(toStopId)) {
+    return { regionCode: DEFAULT_REGION_CODE, network: defaultNet };
+  }
+
+  const lookupIds = fromStopId === toStopId ? [fromStopId] : [fromStopId, toStopId];
+  const res = await pool.query(
+    `SELECT s.id, s.region_code, r.status AS region_status, r.timezone AS region_timezone
+     FROM stops s
+     JOIN regions r ON r.code = s.region_code
+     WHERE s.id = ANY($1::bigint[]) AND s.is_active = TRUE`,
+    [lookupIds]
+  );
+
+  const byId = new Map((res?.rows || []).map((row) => [Number(row.id), row]));
+  const fromRow = byId.get(fromStopId);
+  const toRow = byId.get(toStopId);
+
+  if (!fromRow || !toRow) {
+    return { error: 'Stop not found', status: 404 };
+  }
+
+  if (fromRow.region_code !== toRow.region_code) {
+    return {
+      error:
+        'Stasiun asal dan tujuan berada di wilayah berbeda. Perjalanan antarwilayah belum didukung.',
+      status: 400,
+    };
+  }
+
+  if (
+    fromRow.region_status === 'coming_soon' ||
+    fromRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE
+  ) {
+    return {
+      error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
+      status: 422,
+    };
+  }
+
+  const network = await getNetwork(fromRow.region_code);
+  return { regionCode: fromRow.region_code, network };
+}
+
+/**
  * Plans up to 3 distinct routes between fromStopId and toStopId (FR-5..FR-8).
+ * Region is automatically derived from the origin stop (no region query parameter).
  * Optional options:
  * - modes?: string[] | null
  * - sort?: 'fastest' | 'cheapest' | 'fewest_transfers'
  * - departAt?: string | Date | parsed departInfo (defaults to now WIB)
  */
 export async function planRoutes(fromStopId, toStopId, options = {}) {
-  const network = await getNetwork();
-
-  if (!network.stopsById.has(fromStopId) || !network.stopsById.has(toStopId)) {
-    return { error: 'Stop not found', status: 404 };
+  const resolved = await resolveRegionForStops(fromStopId, toStopId);
+  if (resolved.error) {
+    return { error: resolved.error, status: resolved.status };
   }
+
+  const { network } = resolved;
   if (fromStopId === toStopId) {
     return { error: 'Origin and destination must be different', status: 400 };
   }

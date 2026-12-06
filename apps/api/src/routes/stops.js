@@ -1,17 +1,29 @@
 import { Router } from 'express';
+import { resolveRegionParam } from '../services/region.service.js';
 import { findNearbyStops, getStopDetail, listStops } from '../services/stop.service.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 const router = Router();
 
-// FR-1 & FR-2: List or search stops by name, mode, and optional has_reports=true
+// FR-1 & FR-2: List or search stops by name, mode, optional has_reports=true, and optional region
 router.get('/', async (req, res, next) => {
   try {
     const { q, mode, has_reports, limit = 100 } = req.query;
+    const regionRes = await resolveRegionParam(req.query.region);
+    if (regionRes.error) {
+      return res.status(regionRes.status || 400).json({ error: regionRes.error });
+    }
+
     const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 1000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
-    const rows = await listStops({ q, mode, hasReports, limit: safeLimit });
+    const rows = await listStops({
+      q,
+      mode,
+      hasReports,
+      limit: safeLimit,
+      regionCode: regionRes.regionCode,
+    });
     res.json({ count: rows.length, stops: rows });
   } catch (err) {
     next(err);
@@ -30,7 +42,18 @@ router.get('/nearby', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid lat/lng query parameters' });
     }
 
-    const rows = await findNearbyStops({ lat, lng, radius, limit });
+    const regionRes = await resolveRegionParam(req.query.region);
+    if (regionRes.error) {
+      return res.status(regionRes.status || 400).json({ error: regionRes.error });
+    }
+
+    const rows = await findNearbyStops({
+      lat,
+      lng,
+      radius,
+      limit,
+      regionCode: regionRes.regionCode,
+    });
     res.json({ count: rows.length, stops: rows });
   } catch (err) {
     next(err);
