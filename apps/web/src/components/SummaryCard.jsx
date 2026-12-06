@@ -3,11 +3,17 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { getStatusMeta } from '../lib/statusStyles';
-import { formatRupiah, getStopColor, getStopLineLabel } from '../lib/transitMeta';
+import {
+  formatRupiah,
+  getStopColor,
+  getStopLineLabel,
+  getStopPopupModeLabel,
+} from '../lib/transitMeta';
 import StatusBadge from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export default function SummaryCard({
+  activeRegion,
   activeRoute,
   planResult,
   activeRouteModes,
@@ -23,6 +29,8 @@ export default function SummaryCard({
   onTryFirstPreset,
   onClearSelectedStop,
 }) {
+  const regionCode = activeRegion?.code || 'jabodetabek';
+  const regionName = activeRegion?.name || 'Jabodetabek';
   const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
   const mobileSheetRef = useRef(null);
 
@@ -55,7 +63,7 @@ export default function SummaryCard({
                     className="rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white"
                     style={{ backgroundColor: getStopColor(selectedStop) }}
                   >
-                    {selectedStop.mode === 'transjakarta' ? 'TRANSJAKARTA' : selectedStop.mode.toUpperCase()}
+                    {getStopPopupModeLabel(selectedStop)}
                   </span>
                   {selectedStopMeta && <StatusBadge meta={selectedStopMeta} />}
                 </div>
@@ -130,11 +138,13 @@ export default function SummaryCard({
                     <span>Tarif Integrasi JakLingko</span>
                   </span>
                 )}
-                {activeRoute.fare_estimated && (
-                  <span className="shrink-0 rounded-pill bg-accent-lavender px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-on-accent-lavender">
-                    TARIF PERKIRAAN
-                  </span>
-                )}
+                {activeRoute.fare_estimated &&
+                  !activeRoute.fare_unavailable &&
+                  activeRoute.total_est_fare_idr != null && (
+                    <span className="shrink-0 rounded-pill bg-accent-lavender px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-on-accent-lavender">
+                      TARIF PERKIRAAN
+                    </span>
+                  )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {shareFeedback && (
@@ -226,7 +236,7 @@ export default function SummaryCard({
                   className="shrink-0 rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-white"
                   style={{ backgroundColor: getStopColor(selectedStop) }}
                 >
-                  {selectedStop.mode === 'transjakarta' ? 'TRANSJAKARTA' : selectedStop.mode.toUpperCase()}
+                  {getStopPopupModeLabel(selectedStop)}
                 </span>
                 {selectedStopMeta && <StatusBadge meta={selectedStopMeta} />}
               </div>
@@ -295,7 +305,7 @@ export default function SummaryCard({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <h2 className="truncate text-[15px] font-bold tracking-tight text-foreground">
-                  Jaringan Transit Jabodetabek
+                  Jaringan Transit {regionName}
                 </h2>
                 <span className="shrink-0 rounded-pill bg-primary px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-on-primary">
                   {wsLive ? 'LIVE FEED' : 'SIAP'}
@@ -321,24 +331,70 @@ export default function SummaryCard({
             </div>
 
             <div className="mt-3 grid grid-cols-5 gap-4 border-t border-border pt-3">
-              <div>
-                <div className="text-[11px] font-medium text-label">Stasiun KRL</div>
-                <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                  {counts.krl} stasiun
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-medium text-label">MRT &amp; LRT</div>
-                <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                  {counts.mrt} MRT · {counts.lrt} LRT
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-medium text-label">Halte TransJakarta</div>
-                <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                  {counts.tj} halte
-                </div>
-              </div>
+              {regionCode === 'jabodetabek' ? (
+                <>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Stasiun KRL</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.krl} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">MRT &amp; LRT</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.mrt} MRT · {counts.lrt} LRT
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Halte TransJakarta</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.tj} halte
+                    </div>
+                  </div>
+                </>
+              ) : regionCode === 'diy_solo' ? (
+                <>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">KRL Jogja–Palur</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.krl_diy || 0} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">KA Bandara YIA</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.ka_yia || 0} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Halte Trans Jogja</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.trans_jogja || 0} halte
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Commuter Line</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.ka_lokal || 0} stasiun
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Metro Jabar Trans</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.mjt || 0} halte
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-label">Total Perhentian</div>
+                    <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
+                      {counts.total || 0} titik
+                    </div>
+                  </div>
+                </>
+              )}
               <div>
                 <div className="text-[11px] font-medium text-label">Titik Dilaporkan</div>
                 <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">

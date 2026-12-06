@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
 import NavRail from '../components/NavRail';
+import RegionSwitcher from '../components/RegionSwitcher';
 import RoutePlanner from '../components/RoutePlanner';
 import RouteResults from '../components/RouteResults';
 import ExplorePanel from '../components/ExplorePanel';
@@ -16,8 +17,9 @@ import RouteAlertStrip from '../components/RouteAlertStrip';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { useLiveReports } from '../hooks/useLiveReports';
+import { useRegion } from '../hooks/useRegion';
 import { useStops } from '../hooks/useStops';
-import { ALL_ROUTE_MODES, parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
+import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { isOwnReportId, removeOwnReport } from '../lib/communityStorage';
@@ -30,7 +32,7 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
   loading: () => (
     <div className="flex h-full w-full items-center justify-center bg-background text-sm text-muted-foreground">
-      Memuat peta Jabodetabek...
+      Memuat peta jaringan transit...
     </div>
   ),
 });
@@ -49,8 +51,22 @@ export default function HomePage() {
   const toastTimerRef = useRef(null);
   const lastAlertAtRef = useRef(0);
 
+  const regionState = useRegion();
+  const { regions, activeRegion, regionCode, regionReady, selectRegion } = regionState;
+  const availableModes = activeRegion.available_modes;
+
   const savedRoutes = useSavedRoutes();
   const { recordHistory, toggleFavorite } = savedRoutes;
+
+  const regionFavorites = useMemo(
+    () => savedRoutes.favorites.filter((f) => (f.regionCode || 'jabodetabek') === regionCode),
+    [savedRoutes.favorites, regionCode]
+  );
+
+  const regionHistory = useMemo(
+    () => savedRoutes.history.filter((h) => (h.regionCode || 'jabodetabek') === regionCode),
+    [savedRoutes.history, regionCode]
+  );
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -71,6 +87,7 @@ export default function HomePage() {
       if (data?.origin && data?.destination) {
         const first = data.routes?.[0];
         recordHistory({
+          regionCode,
           fromId: data.origin.id,
           fromName: data.origin.name,
           fromMode: data.origin.mode,
@@ -84,10 +101,10 @@ export default function HomePage() {
         });
       }
     },
-    [recordHistory]
+    [recordHistory, regionCode]
   );
 
-  const routePlan = useRoutePlan({ onPlanSuccess: handlePlanSuccess });
+  const routePlan = useRoutePlan({ availableModes, onPlanSuccess: handlePlanSuccess });
   const {
     setFromId,
     setToId,
@@ -96,6 +113,7 @@ export default function HomePage() {
     setDepartMode,
     setDepartTime,
     executePlan,
+    resetForRegion,
     selectedModes,
     sortBy,
     planResult,
@@ -103,7 +121,7 @@ export default function HomePage() {
 
   const handleInitialDefaults = useCallback(
     (srcId, dstId) => {
-      const urlParams = parseRouteUrlParams();
+      const urlParams = parseRouteUrlParams(availableModes);
       if (urlParams && !hasRestoredUrlRef.current) {
         hasRestoredUrlRef.current = true;
         setActiveTab('route');
@@ -123,20 +141,47 @@ export default function HomePage() {
         });
         return;
       }
+      setSelectedModes([...availableModes]);
       setFromId(srcId);
       setToId(dstId);
     },
-    [setFromId, setToId, setSelectedModes, setSortBy, setDepartMode, setDepartTime, executePlan]
+    [
+      availableModes,
+      setFromId,
+      setToId,
+      setSelectedModes,
+      setSortBy,
+      setDepartMode,
+      setDepartTime,
+      executePlan,
+    ]
   );
 
-  const stopsState = useStops({ onInitialDefaults: handleInitialDefaults });
+  const stopsState = useStops({
+    regionCode,
+    enabled: regionReady,
+    onInitialDefaults: handleInitialDefaults,
+  });
   const {
     applyLiveReport,
     removeLiveReport,
     setOnlyReported,
     setStops,
     setStatus,
+    setQuery,
+    setModeFilter,
   } = stopsState;
+
+  // Keep selected route modes synced when initial region resolves (e.g. direct visit to /?region=bandung_raya)
+  const syncedRegionModesRef = useRef(null);
+  useEffect(() => {
+    if (!regionReady) return;
+    if (syncedRegionModesRef.current === regionCode) return;
+    syncedRegionModesRef.current = regionCode;
+    if (!hasRestoredUrlRef.current) {
+      setSelectedModes([...availableModes]);
+    }
+  }, [regionReady, regionCode, availableModes, setSelectedModes]);
 
   // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
   const watchedStopIds = useMemo(() => {
@@ -214,6 +259,7 @@ export default function HomePage() {
   const geo = useGeolocation();
   const { requestLocation } = geo;
   const nearby = useNearbyStops({
+    regionCode,
     requestLocation,
     onBeforeLocate: useCallback(() => {
       setActiveTab('explore');
@@ -223,6 +269,36 @@ export default function HomePage() {
     onStopsLoaded: setStops,
     onStatusChange: setStatus,
   });
+
+  const handleSelectRegion = useCallback(
+    (nextCode) => {
+      const target = regions.find((r) => r.code === nextCode);
+      if (!target || target.code === regionCode) return;
+      hasRestoredUrlRef.current = true;
+      syncedRegionModesRef.current = target.code;
+      setSelectedStop(null);
+      setReportSheetStop(null);
+      setRouteAlert(null);
+      setOriginLocationHint('');
+      setOriginLocationError('');
+      setQuery('');
+      setModeFilter('all');
+      setOnlyReported(false);
+      nearby.clearNearbyError();
+      resetForRegion(target.available_modes);
+      selectRegion(target.code);
+    },
+    [
+      regions,
+      regionCode,
+      setQuery,
+      setModeFilter,
+      setOnlyReported,
+      nearby,
+      resetForRegion,
+      selectRegion,
+    ]
+  );
 
   const handleOpenReportSheet = useCallback(
     (stopLike) => {
@@ -287,7 +363,13 @@ export default function HomePage() {
     requestLocation(
       async ({ lat, lng }) => {
         try {
-          const res = await fetch(`${API_URL}/api/stops/nearby?lat=${lat}&lng=${lng}&radius=5000`);
+          const params = new URLSearchParams({
+            lat: String(lat),
+            lng: String(lng),
+            radius: '5000',
+            region: regionCode,
+          });
+          const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
           const data = await res.json();
           if (!res.ok) {
             throw new Error(data.error || 'Gagal mencari stasiun atau halte terdekat.');
@@ -316,7 +398,7 @@ export default function HomePage() {
         setLocatingOrigin(false);
       }
     );
-  }, [requestLocation, selectedModes, setFromId]);
+  }, [requestLocation, regionCode, selectedModes, setFromId]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -357,8 +439,12 @@ export default function HomePage() {
     (saved) => {
       const src = String(saved.fromId);
       const dst = String(saved.toId);
+      const allowedSet = new Set(availableModes);
+      const filteredSavedModes = Array.isArray(saved.modes)
+        ? saved.modes.filter((m) => allowedSet.has(m))
+        : [];
       const nextModes =
-        Array.isArray(saved.modes) && saved.modes.length > 0 ? saved.modes : [...ALL_ROUTE_MODES];
+        filteredSavedModes.length > 0 ? filteredSavedModes : [...availableModes];
       const nextSort = saved.sort || 'fastest';
       setActiveTab('route');
       routePlan.setFromId(src);
@@ -367,7 +453,7 @@ export default function HomePage() {
       routePlan.setSortBy(nextSort);
       routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort });
     },
-    [routePlan]
+    [routePlan, availableModes]
   );
 
   const isCurrentFavorite = savedRoutes.isFavorite(
@@ -378,6 +464,7 @@ export default function HomePage() {
   const handleToggleCurrentFavorite = useCallback(() => {
     if (!planResult?.origin || !planResult?.destination) return;
     toggleFavorite({
+      regionCode,
       fromId: planResult.origin.id,
       fromName: planResult.origin.name,
       fromMode: planResult.origin.mode,
@@ -387,7 +474,7 @@ export default function HomePage() {
       modes: selectedModes,
       sort: sortBy,
     });
-  }, [planResult, selectedModes, sortBy, toggleFavorite]);
+  }, [planResult, regionCode, selectedModes, sortBy, toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
@@ -402,6 +489,7 @@ export default function HomePage() {
       {/* Full-bleed monochrome interactive map canvas */}
       <div className="relative h-[46vh] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
         <TransitMap
+          activeRegion={activeRegion}
           stops={stopsState.stops}
           selectedStop={selectedStop}
           activeRoute={routePlan.activeRoute}
@@ -498,6 +586,13 @@ export default function HomePage() {
           </div>
         </header>
 
+        {/* Region Switcher (Jabodetabek / Bandung Raya) */}
+        <RegionSwitcher
+          regions={regions}
+          activeRegionCode={regionCode}
+          onSelectRegion={handleSelectRegion}
+        />
+
         {/* Pill segmented tabs */}
         <div className="px-5 pb-3.5">
           <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill bg-subtle p-1">
@@ -534,6 +629,7 @@ export default function HomePage() {
         <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {activeTab === 'route' ? (
             <RoutePlanner
+              availableModes={availableModes}
               allStops={stopsState.allStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}
@@ -550,8 +646,8 @@ export default function HomePage() {
               originLocationError={originLocationError}
               showPresets={!routePlan.planResult && !routePlan.planning}
               presets={stopsState.presets}
-              favorites={savedRoutes.favorites}
-              history={savedRoutes.history}
+              favorites={regionFavorites}
+              history={regionHistory}
               onSelectFrom={(id) => {
                 setOriginLocationHint('');
                 setOriginLocationError('');
@@ -592,6 +688,7 @@ export default function HomePage() {
             </RoutePlanner>
           ) : (
             <ExplorePanel
+              availableModes={availableModes}
               searchInputRef={searchInputRef}
               query={stopsState.query}
               modeFilter={stopsState.modeFilter}
@@ -629,6 +726,7 @@ export default function HomePage() {
 
       {/* Floating bottom-right summary card (desktop) + selected-stop sheet (mobile) */}
       <SummaryCard
+        activeRegion={activeRegion}
         activeRoute={routePlan.activeRoute}
         planResult={routePlan.planResult}
         activeRouteModes={routePlan.activeRouteModes}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
-export function useStops({ onInitialDefaults }) {
+export function useStops({ regionCode = 'jabodetabek', enabled = true, onInitialDefaults }) {
   const [allStops, setAllStops] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
@@ -15,10 +15,14 @@ export function useStops({ onInitialDefaults }) {
   const [isStaleCache, setIsStaleCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Load full stop list once for autocomplete, counts, and presets
+  // Load full stop list per active region for autocomplete, counts, and presets
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
-    fetch(`${API_URL}/api/stops?limit=1000`)
+    const params = new URLSearchParams({ limit: '1000' });
+    if (regionCode) params.set('region', regionCode);
+
+    fetch(`${API_URL}/api/stops?${params.toString()}`)
       .then((r) => r.json())
       .then((data) => {
         if (!active) return;
@@ -27,11 +31,16 @@ export function useStops({ onInitialDefaults }) {
         if (fromCache) setIsStaleCache(true);
         setAllStops(list);
         if (list.length >= 2 && onInitialDefaults) {
-          const bgr = list.find((s) => s.code === 'B26') || list[0];
-          const bhi =
-            list.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')) ||
-            list[list.length - 1];
-          onInitialDefaults(String(bgr.id), String(bhi.id));
+          if (regionCode !== 'jabodetabek') {
+            onInitialDefaults('', '', regionCode);
+          } else {
+            const bgr = list.find((s) => s.code === 'B26') || list[0];
+            const bhi =
+              list.find(
+                (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
+              ) || list[list.length - 1];
+            onInitialDefaults(String(bgr.id), String(bhi.id), regionCode);
+          }
         }
       })
       .catch(() => {});
@@ -40,11 +49,13 @@ export function useStops({ onInitialDefaults }) {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [regionCode, enabled]);
 
   const fetchFilteredStops = useCallback(
     async (signal) => {
+      if (!enabled) return;
       const params = new URLSearchParams({ limit: '1000' });
+      if (regionCode) params.set('region', regionCode);
       if (query.trim()) params.set('q', query.trim());
       if (modeFilter !== 'all') params.set('mode', modeFilter);
       if (onlyReported) params.set('has_reports', 'true');
@@ -79,7 +90,7 @@ export function useStops({ onInitialDefaults }) {
         }
       }
     },
-    [query, modeFilter, onlyReported]
+    [enabled, regionCode, query, modeFilter, onlyReported]
   );
 
   useEffect(() => {
@@ -153,18 +164,91 @@ export function useStops({ onInitialDefaults }) {
     let mrt = 0;
     let lrt = 0;
     let tj = 0;
+    let ka_lokal = 0;
+    let mjt = 0;
+    let krl_diy = 0;
+    let ka_yia = 0;
+    let trans_jogja = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
       else if (s.mode === 'mrt') mrt++;
       else if (s.mode === 'lrt') lrt++;
+      else if (s.mode === 'ka_lokal') ka_lokal++;
+      else if (s.mode === 'mjt') mjt++;
+      else if (s.mode === 'krl_diy') krl_diy++;
+      else if (s.mode === 'ka_yia') ka_yia++;
+      else if (s.mode === 'trans_jogja') trans_jogja++;
       else tj++;
     }
-    return { reported, krl, mrt, lrt, tj };
+    return { reported, krl, mrt, lrt, tj, ka_lokal, mjt, krl_diy, ka_yia, trans_jogja, total: allStops.length };
   }, [allStops]);
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
+    if (regionCode === 'diy_solo') {
+      const findTjJogja = (kw) =>
+        allStops.find((s) => s.mode === 'trans_jogja' && s.name.toLowerCase().includes(kw));
+      const items = [
+        {
+          label: 'Yogyakarta → Solo Balapan',
+          sub: 'KRL Commuter Line Yogyakarta–Palur (Rp8.000)',
+          badge: 'KRL DIY',
+          tone: 'krl-diy',
+          from: byCode.get('YK'),
+          to: byCode.get('SLO'),
+        },
+        {
+          label: 'Solo Balapan → Terminal Ngabean',
+          sub: 'KRL Jogja–Palur + Trans Jogja via St. Yogyakarta',
+          badge: 'GABUNGAN',
+          tone: 'lime',
+          from: byCode.get('SLO'),
+          to: findTjJogja('terminal ngabean'),
+        },
+        {
+          label: 'Yogyakarta → Bandara YIA',
+          sub: 'KA Bandara YIA Reguler (Rp20.000)',
+          badge: 'KA YIA',
+          tone: 'ka-yia',
+          from: byCode.get('YIA-YK'),
+          to: byCode.get('YIA'),
+        },
+      ];
+      return items.filter((p) => p.from && p.to);
+    }
+    if (regionCode === 'bandung_raya') {
+      const findMjt = (kw) =>
+        allStops.find((s) => s.mode === 'mjt' && s.name.toLowerCase().includes(kw));
+      const items = [
+        {
+          label: 'Padalarang → Bandung',
+          sub: 'Commuter Line Bandung Raya (Rp5.000)',
+          badge: 'KA LOKAL',
+          tone: 'ka-lokal',
+          from: byCode.get('PDL'),
+          to: byCode.get('BD'),
+        },
+        {
+          label: 'Padalarang → Dipatiukur',
+          sub: 'Commuter Line + MJT K4 via Stasiun Bandung',
+          badge: 'GABUNGAN',
+          tone: 'lime',
+          from: byCode.get('PDL'),
+          to: findMjt('dipatiukur'),
+        },
+        {
+          label: 'Leuwipanjang → Soreang',
+          sub: 'Metro Jabar Trans K1 (Rp4.900)',
+          badge: 'MJT K1',
+          tone: 'mjt',
+          from: findMjt('terminal leuwipanjang'),
+          to: findMjt('pasar ikan modern'),
+        },
+      ];
+      return items.filter((p) => p.from && p.to);
+    }
+
     const findTj = (kw) =>
       allStops.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw));
     const items = [
@@ -202,7 +286,7 @@ export function useStops({ onInitialDefaults }) {
       },
     ];
     return items.filter((p) => p.from && p.to);
-  }, [allStops]);
+  }, [allStops, regionCode]);
 
   return {
     allStops,

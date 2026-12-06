@@ -40,7 +40,14 @@ export function useStopMarkersLayer({
   const corridorKey = useMemo(() => {
     const railIds = [];
     for (const s of stops) {
-      if (s.mode === 'krl' || s.mode === 'mrt' || s.mode === 'lrt') {
+      if (
+        s.mode === 'krl' ||
+        s.mode === 'mrt' ||
+        s.mode === 'lrt' ||
+        s.mode === 'ka_lokal' ||
+        s.mode === 'krl_diy' ||
+        s.mode === 'ka_yia'
+      ) {
         railIds.push(s.id);
       }
     }
@@ -57,8 +64,17 @@ export function useStopMarkersLayer({
 
     const byCode = new Map(
       stops
-        .filter((s) => s.code && (s.mode === 'krl' || s.mode === 'mrt' || s.mode === 'lrt'))
-        .map((s) => [String(s.code).toUpperCase(), s])
+        .filter(
+          (s) =>
+            s.code &&
+            (s.mode === 'krl' ||
+              s.mode === 'mrt' ||
+              s.mode === 'lrt' ||
+              s.mode === 'ka_lokal' ||
+              s.mode === 'krl_diy' ||
+              s.mode === 'ka_yia')
+        )
+        .map((s) => [`${s.mode}:${String(s.code).toUpperCase()}`, s])
     );
 
     for (const corridor of RAIL_CORRIDORS) {
@@ -68,7 +84,9 @@ export function useStopMarkersLayer({
           .filter((s) => s.mode === corridor.mode && corridor.dynamicPrefix.test(String(s.code || '')))
           .sort((a, b) => Number(String(a.code).slice(1)) - Number(String(b.code).slice(1)));
       } else {
-        corridorStops = (corridor.codes || []).map((c) => byCode.get(c)).filter(Boolean);
+        corridorStops = (corridor.codes || [])
+          .map((c) => byCode.get(`${corridor.mode}:${c}`))
+          .filter(Boolean);
       }
 
       if (corridorStops.length >= 2) {

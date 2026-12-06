@@ -41,10 +41,20 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
           lineJoin: 'round',
         }).addTo(layer);
       } else {
-        const isRailLeg = leg.mode === 'krl' || leg.mode === 'mrt' || leg.mode === 'lrt';
+        const isRailLeg =
+          leg.mode === 'krl' ||
+          leg.mode === 'mrt' ||
+          leg.mode === 'lrt' ||
+          leg.mode === 'ka_lokal' ||
+          leg.mode === 'krl_diy' ||
+          leg.mode === 'ka_yia';
         const strokeColor = isRailLeg
-          ? leg.color_hex || MODE_COLORS.krl
-          : MODE_COLORS.transjakarta;
+          ? leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl
+          : leg.mode === 'mjt'
+            ? MODE_COLORS.mjt
+            : leg.mode === 'trans_jogja'
+              ? MODE_COLORS.trans_jogja
+              : MODE_COLORS.transjakarta;
 
         L.polyline(coords, {
           color: '#ffffff',

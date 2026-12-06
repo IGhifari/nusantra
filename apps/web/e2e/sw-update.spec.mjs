@@ -66,7 +66,10 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
     expect(oldSwBody).not.toBe(realSwBody);
 
     // 1. Pada kunjungan awal, sajikan /sw.js versi lama via context.route('**/sw.js')
-    // (fetch skrip Service Worker berjalan di level BrowserContext)
+    // (fetch skrip Service Worker berjalan di level BrowserContext).
+    // Saat context.route aktif di Chromium, fetch cross-origin dari dalam SW
+    // (http://localhost:4100/api/stops) dapat gagal dengan net::ERR_FAILED -> 503
+    // kecuali diteruskan secara eksplisit melalui route.fetch() + route.fulfill().
     let servedOldSw = false;
     await context.route('**/sw.js', async (route) => {
       servedOldSw = true;
@@ -79,6 +82,11 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
         },
         body: oldSwBody,
       });
+    });
+
+    await context.route('**/api/stops**', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response });
     });
 
     await page.goto('/');
@@ -108,8 +116,9 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
     // Instalasi pertama TIDAK boleh menampilkan toast "Versi baru tersedia"
     await expect(page.getByText('Versi baru tersedia')).toBeHidden();
 
-    // 2. Lepas mock agar registration.update() mengambil /sw.js versi produksi terbaru dari server
-    await context.unroute('**/sw.js');
+    // 2. Lepas semua interceptor secara sinkron (tunggu handler in-flight selesai dulu)
+    // agar registration.update() mengambil /sw.js produksi asli dan SW baru mengakses /api/stops langsung
+    await context.unrouteAll({ behavior: 'wait' });
 
     await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration();

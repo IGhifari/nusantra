@@ -51,27 +51,43 @@ function getStatusBadgeSvg(statusMeta) {
 /**
  * Mode-distinct vector marker icons (distinct shape + glyph, not color alone):
  * - KRL: Rounded square + 'K'
+ * - KA Lokal: Rounded square + 'KA'
  * - MRT: Diamond + 'M'
  * - LRT: Hexagon + 'L'
  * - TransJakarta: Circle + 'T'
+ * - Metro Jabar Trans (MJT): Circle + 'M'
  */
 export function createStopMarkerIcon(stop, statusMeta, { isSelected = false, dimmed = false } = {}) {
   const color = getStopColor(stop);
-  const size = isSelected ? 30 : statusMeta ? 26 : stop.mode === 'transjakarta' ? 20 : 24;
+  const isBus =
+    stop.mode === 'transjakarta' || stop.mode === 'mjt' || stop.mode === 'trans_jogja';
+  const size = isSelected ? 30 : statusMeta ? 26 : isBus ? 20 : 24;
   const opacity = dimmed ? 0.3 : 1;
   const stroke = isSelected ? '#c8f53b' : '#ffffff';
   const strokeWidth = isSelected ? 2.6 : 2;
 
   let shapeSvg;
-  if (stop.mode === 'krl') {
+  if (stop.mode === 'krl' || stop.mode === 'krl_diy') {
     shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="system-ui,sans-serif">K</text>`;
+  } else if (stop.mode === 'ka_lokal') {
+    shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15.2" text-anchor="middle" fill="#ffffff" font-size="8.2" font-weight="800" font-family="system-ui,sans-serif">KA</text>`;
+  } else if (stop.mode === 'ka_yia') {
+    shapeSvg = `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
+      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">Y</text>`;
   } else if (stop.mode === 'mrt') {
     shapeSvg = `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">M</text>`;
   } else if (stop.mode === 'lrt') {
     shapeSvg = `<polygon points="12,1.5 21,6.7 21,17.3 12,22.5 3,17.3 3,6.7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
       <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="system-ui,sans-serif">L</text>`;
+  } else if (stop.mode === 'mjt') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.2" font-weight="800" font-family="system-ui,sans-serif">M</text>`;
+  } else if (stop.mode === 'trans_jogja') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="system-ui,sans-serif">TJ</text>`;
   } else {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">T</text>`;
