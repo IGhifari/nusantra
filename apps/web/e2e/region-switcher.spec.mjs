@@ -272,7 +272,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(919\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(940\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
@@ -317,6 +317,77 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       await expect(page.locator('main')).toContainText('Trans Depok K1');
 
       await expectNoSeriousA11yViolations(page, `Bus Bodetabek Jabodetabek (${theme})`);
+    });
+  }
+
+  test('Jabodetabek menampilkan 6 tombol filter moda rapi (termasuk KA Lokal) serta rute Commuter Line Merak & KA Pangrango', async ({
+    page,
+    request,
+  }) => {
+    const stopsRes = await request.get(
+      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=ka_lokal&limit=100`
+    );
+    expect(stopsRes.ok()).toBe(true);
+    const kaStops = (await stopsRes.json()).stops || [];
+    const rangkas = kaStops.find((s) => s.code === 'LM01');
+    const serang = kaStops.find((s) => s.code === 'LM06');
+    const paledang = kaStops.find((s) => s.code === 'PG01');
+    const sukabumi = kaStops.find((s) => s.code === 'PG10');
+    expect(rangkas && serang && paledang && sukabumi).toBeTruthy();
+
+    await page.goto('/');
+    const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+    const modeButtons = routeModeGroup.getByRole('button');
+    await expect(modeButtons).toHaveCount(6);
+    await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+
+    const noOverflow = await routeModeGroup.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1
+    );
+    expect(noOverflow).toBe(true);
+
+    // Commuter Line Merak (LM): Rp3.000, bukan perkiraan, ada peringatan Access by KAI, non-JakLingko
+    await page.goto(`/?from=${rangkas.id}&to=${serang.id}&modes=ka_lokal&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Commuter Line Merak');
+    await expect(page.locator('main')).toContainText('Rp3.000');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // KA Pangrango (PG): Rp45.000 + perkiraan + Access by KAI, non-JakLingko
+    await page.goto(`/?from=${paledang.id}&to=${sukabumi.id}&modes=ka_lokal&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('KA Pangrango');
+    await expect(page.locator('main')).toContainText('Rp45.000');
+    await expect(page.locator('main')).toContainText('perkiraan');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada tampilan KA Lokal Jabodetabek (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const stopsRes = await request.get(
+        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=ka_lokal&limit=100`
+      );
+      expect(stopsRes.ok()).toBe(true);
+      const kaStops = (await stopsRes.json()).stops || [];
+      const paledang = kaStops.find((s) => s.code === 'PG01');
+      const sukabumi = kaStops.find((s) => s.code === 'PG10');
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(`/?from=${paledang.id}&to=${sukabumi.id}&modes=ka_lokal&at=09:00`);
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('KA Pangrango');
+
+      await expectNoSeriousA11yViolations(page, `KA Lokal Jabodetabek (${theme})`);
     });
   }
 });

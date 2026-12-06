@@ -99,6 +99,17 @@ function resolveBusBodetabekFareCode(routeCode) {
   return null;
 }
 
+function resolveJabodetabekKaLokalFareSpec(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'LM') {
+    return { code: 'JKT-KA-MERAK', forceEstimated: false };
+  }
+  if (normalized === 'PG') {
+    return { code: 'JKT-KA-PANGRANGO', forceEstimated: true };
+  }
+  return null;
+}
+
 function calculateFlatNonNegativeAmount(rule) {
   const baseFare = Number(rule.base_fare_idr);
   if (!Number.isFinite(baseFare) || baseFare < 0) {
@@ -326,6 +337,42 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
     return {
       fareIdr: calculateFlatNonNegativeAmount(rule),
       estimated,
+      unavailable: false,
+      ruleCode: rule.code,
+    };
+  }
+
+  if (mode === 'ka_lokal') {
+    const validPool = activeForMode.filter(
+      (f) => Number.isFinite(Number(f.base_fare_idr)) && Number(f.base_fare_idr) > 0
+    );
+    const spec = resolveJabodetabekKaLokalFareSpec(options.routeCode);
+    const routePool = spec ? validPool.filter((f) => f.code === spec.code) : validPool;
+
+    if (routePool.length === 0) {
+      if (typeof warn === 'function') {
+        warn(
+          `[fare.service] No active Jabodetabek ka_lokal fare rule found for routeCode "${options.routeCode || ''}"; marking fare unavailable.`
+        );
+      }
+      return {
+        fareIdr: null,
+        estimated: true,
+        unavailable: true,
+        ruleCode: null,
+      };
+    }
+
+    const { rule, estimated } = pickPreferredRule(
+      routePool,
+      spec ? [spec.code] : [],
+      today,
+      warn,
+      `KA Lokal Jabodetabek (${spec?.code || 'default'})`
+    );
+    return {
+      fareIdr: calculateFlatPaidAmount(rule),
+      estimated: estimated || Boolean(spec?.forceEstimated),
       unavailable: false,
       ruleCode: rule.code,
     };

@@ -81,7 +81,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -107,6 +107,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'lrt', label: 'LRT' },
   { id: 'transjakarta', label: 'TransJakarta' },
   { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
+  { id: 'ka_lokal', label: 'KA Lokal' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -235,6 +236,22 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['LJ01', 'LJ02', 'LJ03', 'LJ04', 'LJ05', 'LJ06', 'LJ07', 'LJ08', 'LJ11'],
   },
   {
+    id: 'ka-lokal-merak',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['LM01', 'LM02', 'LM03', 'LM04', 'LM05', 'LM06', 'LM07', 'LM08', 'LM09', 'LM10', 'LM11'],
+  },
+  {
+    id: 'ka-lokal-pangrango',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['PG01', 'PG02', 'PG03', 'PG04', 'PG05', 'PG06', 'PG07', 'PG08', 'PG09', 'PG10'],
+  },
+  {
     id: 'ka-lokal-bandung-raya',
     mode: 'ka_lokal',
     color: MODE_COLORS.ka_lokal,
@@ -358,6 +375,12 @@ export function getStopLineLabel(stop) {
     return 'Bus Bodetabek';
   }
   if (stop.mode === 'ka_lokal') {
+    if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) {
+      return 'Commuter Line Merak';
+    }
+    if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) {
+      return 'KA Pangrango';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -428,7 +451,11 @@ export function getStopPopupModeLabel(stop) {
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
     return 'BUS BODETABEK';
   }
-  if (stop.mode === 'ka_lokal') return 'KA LOKAL';
+  if (stop.mode === 'ka_lokal') {
+    if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) return 'COMMUTER LINE MERAK';
+    if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) return 'KA PANGRANGO';
+    return 'KA LOKAL';
+  }
   if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
@@ -465,7 +492,12 @@ export function formatLegModeName(leg) {
     if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
     return `Bus Bodetabek ${code}`.trim();
   }
-  if (leg.mode === 'ka_lokal') return 'Commuter Line';
+  if (leg.mode === 'ka_lokal') {
+    const code = String(leg.route_code || '').trim().toUpperCase();
+    if (code === 'LM') return 'Commuter Line Merak';
+    if (code === 'PG') return 'KA Pangrango';
+    return 'Commuter Line';
+  }
   if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
   if (leg.mode === 'krl_diy') return 'KRL Jogja–Palur';
   if (leg.mode === 'ka_yia') return 'KA Bandara YIA';

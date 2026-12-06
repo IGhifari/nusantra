@@ -57,14 +57,17 @@ export default function RoutePlanner({
   children,
 }) {
   const modeOptions = getRouteModeOptions(availableModes);
-  const useFlexModes = modeOptions.length > 4;
-  const modeGridClass = useFlexModes
-    ? 'flex flex-wrap gap-1.5'
-    : modeOptions.length <= 2
-      ? 'grid grid-cols-2 gap-1.5'
-      : modeOptions.length === 3
-        ? 'grid grid-cols-3 gap-1.5'
-        : 'grid grid-cols-4 gap-1.5';
+  const useFlexModes = modeOptions.length > 4 && modeOptions.length !== 6;
+  const modeGridClass =
+    modeOptions.length === 6
+      ? 'grid grid-cols-3 gap-1.5'
+      : useFlexModes
+        ? 'flex flex-wrap gap-1.5'
+        : modeOptions.length <= 2
+          ? 'grid grid-cols-2 gap-1.5'
+          : modeOptions.length === 3
+            ? 'grid grid-cols-3 gap-1.5'
+            : 'grid grid-cols-4 gap-1.5';
 
   return (
     <div className="space-y-3.5">
