@@ -353,6 +353,7 @@ export function getStopLineLabel(stop) {
     if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return 'Bus Tayo (Tangerang)';
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'BisKita Trans Depok';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'BisKita Trans Bekasi Patriot';
+    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'Trans Beken (Bekasi)';
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
     return 'Bus Bodetabek';
   }
@@ -423,6 +424,7 @@ export function getStopPopupModeLabel(stop) {
     if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return 'BUS TAYO';
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'TRANS DEPOK';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'TRANS BEKASI';
+    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'TRANS BEKEN';
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
     return 'BUS BODETABEK';
   }
@@ -459,6 +461,7 @@ export function formatLegModeName(leg) {
     if (code.startsWith('TY-')) return `Bus Tayo ${code.slice(3)}`;
     if (code.startsWith('TD-')) return `Trans Depok ${code.slice(3)}`;
     if (code.startsWith('BK-')) return `Trans Bekasi ${code.slice(3)}`;
+    if (code.startsWith('TB-')) return `Trans Beken ${code.slice(3)}`;
     if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
     return `Bus Bodetabek ${code}`.trim();
   }

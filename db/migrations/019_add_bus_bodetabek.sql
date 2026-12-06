@@ -1,4 +1,4 @@
--- Migration 019: Add Bus Bodetabek (Bus Tayo Tangerang K1-K4, BisKita Trans Depok K1, BisKita Trans Bekasi Patriot K1, BisKita Trans Pakuan Bogor K1)
+-- Migration 019: Add Bus Bodetabek (Bus Tayo Tangerang K1-K4, BisKita Trans Depok K1, BisKita Trans Bekasi Patriot K1, Trans Beken Bekasi K1, BisKita Trans Pakuan Bogor K1/K2/K5/K6)
 -- Idempotent: safe to run multiple times via db/scripts/migrate.mjs and db/scripts/load-all.sh.
 -- Sources verified 2026-12-06 (see data/bodetabek_bus_sources.md):
 --   - Coordinates & corridor relations: OpenStreetMap Overpass + API v0.6 (ODbL 1.0)
@@ -821,6 +821,392 @@ INSERT INTO data_sources (
     'Informasi publik operator; koordinat ODbL 1.0 (OpenStreetMap)',
     DATE '2026-12-06',
     'Koridor 1 Terminal Bubulak - Cidangiang (16 halte unik dari OSM), tarif non-tunai Rp4.000 (rencana Rp5.000 Jan 2027), jam 05:00-21:00 WIB. Koridor K2, K5, & K6 belum terpetakan lengkap di OSM.',
+    'data/bodetabek_bus_sources.md',
+    'partial'
+  )
+ON CONFLICT (code) DO UPDATE SET
+  mode           = EXCLUDED.mode,
+  region_code    = EXCLUDED.region_code,
+  service_label  = EXCLUDED.service_label,
+  source_name    = EXCLUDED.source_name,
+  source_url     = EXCLUDED.source_url,
+  license        = EXCLUDED.license,
+  verified_at    = EXCLUDED.verified_at,
+  coverage_notes = EXCLUDED.coverage_notes,
+  doc_path       = EXCLUDED.doc_path,
+  status         = EXCLUDED.status,
+  updated_at     = NOW();
+
+-- ---------------------------------------------------------------------------
+-- 9. Extension: BisKita Trans Pakuan K2/K5/K6 (Bogor) & Trans Beken K1 (Bekasi)
+--    Verified OSM nodes/ways/POIs (ODbL 1.0, zero fabricated coordinates)
+-- ---------------------------------------------------------------------------
+INSERT INTO fares (
+  code, mode, region_code, service_name, scheme,
+  base_fare_idr, base_distance_km, step_fare_idr, step_distance_km, max_fare_idr,
+  active_hours, valid_from, valid_to, is_active, notes
+) VALUES
+  (
+    'BODETABEK-BEKASI-TB', 'bus_bodetabek', 'jabodetabek',
+    'Trans Beken / Trans Bekasi Keren (K1)', 'flat',
+    4500, NULL, 0, NULL, 4500,
+    '05:00-21:00', DATE '2024-01-01', NULL, TRUE,
+    'Tarif flat non-tunai Trans Beken Kota Bekasi K1 sebesar Rp4.500 (tap-in/tap-out KUE). Tidak termasuk Tarif Integrasi JakLingko dan terpisah dari BisKita Trans Bekasi Patriot.'
+  )
+ON CONFLICT (code) DO UPDATE SET
+  mode             = EXCLUDED.mode,
+  region_code      = EXCLUDED.region_code,
+  service_name     = EXCLUDED.service_name,
+  scheme           = EXCLUDED.scheme,
+  base_fare_idr    = EXCLUDED.base_fare_idr,
+  base_distance_km = EXCLUDED.base_distance_km,
+  step_fare_idr    = EXCLUDED.step_fare_idr,
+  step_distance_km = EXCLUDED.step_distance_km,
+  max_fare_idr     = EXCLUDED.max_fare_idr,
+  active_hours     = EXCLUDED.active_hours,
+  valid_from       = EXCLUDED.valid_from,
+  valid_to         = EXCLUDED.valid_to,
+  is_active        = EXCLUDED.is_active,
+  notes            = EXCLUDED.notes,
+  updated_at       = NOW();
+
+-- Stops: +55 unique OSM stops/POIs for TP-K2/K5/K6 & TB-K1
+INSERT INTO stops (external_id, code, name, mode, region_code, latitude, longitude, metadata, is_active) VALUES
+  ('bodetabek:tp:way:784678277', 'TP017', 'RS Marzoeki Mahdi', 'bus_bodetabek', 'jabodetabek', -6.582267, 106.780663, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"way/784678277","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:4754561649', 'TP018', 'Halte Pasar Gunung Batu', 'bus_bodetabek', 'jabodetabek', -6.594258, 106.77796, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/4754561649","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:9673224754', 'TP019', 'Halte Veteran', 'bus_bodetabek', 'jabodetabek', -6.595387, 106.785991, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/9673224754","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:3887172571', 'TP020', 'Halte Jembatan Merah', 'bus_bodetabek', 'jabodetabek', -6.595878, 106.789377, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/3887172571","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:3887172572', 'TP021', 'Halte Taman Topi (Stasiun Bogor)', 'bus_bodetabek', 'jabodetabek', -6.596178, 106.790769, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2","TP-K5","TP-K6"],"osm_id":"node/3887172572","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:3887172570', 'TP022', 'Halte Katedral', 'bus_bodetabek', 'jabodetabek', -6.596513, 106.792323, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2","TP-K5"],"osm_id":"node/3887172570","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:584206028', 'TP023', 'Balaikota Bogor', 'bus_bodetabek', 'jabodetabek', -6.595146, 106.793792, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"way/584206028","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:473365748', 'TP024', 'Terminal Baranangsiang', 'bus_bodetabek', 'jabodetabek', -6.604072, 106.805998, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/473365748","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:13355347646', 'TP025', 'Sukasari', 'bus_bodetabek', 'jabodetabek', -6.615721, 106.812165, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/13355347646","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:854210411', 'TP026', 'Ekalokasari', 'bus_bodetabek', 'jabodetabek', -6.621727, 106.817284, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/854210411","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:11928298970', 'TP027', 'Dishub Tajur', 'bus_bodetabek', 'jabodetabek', -6.629637, 106.824161, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/11928298970","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:11928283796', 'TP028', 'Pakuan 1', 'bus_bodetabek', 'jabodetabek', -6.636576, 106.829292, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/11928283796","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:1561279604', 'TP029', 'Unitex Tajur', 'bus_bodetabek', 'jabodetabek', -6.636461, 106.832091, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/1561279604","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:11987153611', 'TP030', 'Putra Pelangi (Tajur)', 'bus_bodetabek', 'jabodetabek', -6.640855, 106.836105, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"node/11987153611","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:rel:19958189', 'TP031', 'Sindangsari', 'bus_bodetabek', 'jabodetabek', -6.646754, 106.843887, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"relation/19958189","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:164437917', 'TP032', 'Pasar Ciawi', 'bus_bodetabek', 'jabodetabek', -6.65661, 106.847443, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K2"],"osm_id":"way/164437917","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:1120108797', 'TP033', 'Terminal Ciparigi', 'bus_bodetabek', 'jabodetabek', -6.542452, 106.815618, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"way/1120108797","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:1308675558', 'TP034', 'Villa Bogor Indah', 'bus_bodetabek', 'jabodetabek', -6.545187, 106.809649, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"node/1308675558","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:256264497', 'TP035', 'SMPN 19 Bogor', 'bus_bodetabek', 'jabodetabek', -6.54711, 106.810011, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"way/256264497","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:rel:19957917', 'TP036', 'Kedung Halang', 'bus_bodetabek', 'jabodetabek', -6.550106, 106.808424, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"relation/19957917","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227362798', 'TP037', 'Jambu Dua', 'bus_bodetabek', 'jabodetabek', -6.568658, 106.807858, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227362798","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227366386', 'TP038', 'SLPTN 8', 'bus_bodetabek', 'jabodetabek', -6.568834, 106.806367, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227366386","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227362792', 'TP039', 'SMPN 5', 'bus_bodetabek', 'jabodetabek', -6.568928, 106.800034, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227362792","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227142188', 'TP040', 'DPRD', 'bus_bodetabek', 'jabodetabek', -6.573165, 106.796591, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227142188","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227142186', 'TP041', 'GOR Pajajaran', 'bus_bodetabek', 'jabodetabek', -6.577453, 106.796594, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227142186","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:168094426', 'TP042', 'Air Mancur', 'bus_bodetabek', 'jabodetabek', -6.581141, 106.796828, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"way/168094426","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227118185', 'TP043', 'Sudirman 1', 'bus_bodetabek', 'jabodetabek', -6.588124, 106.796913, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5","TP-K6"],"osm_id":"node/6227118185","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:783849590', 'TP044', 'RS Salak', 'bus_bodetabek', 'jabodetabek', -6.591417, 106.797558, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"way/783849590","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:4991557619', 'TP045', 'Bappeda', 'bus_bodetabek', 'jabodetabek', -6.596456, 106.792896, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K5"],"osm_id":"node/4991557619","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:91020225', 'TP046', 'Parung Banteng', 'bus_bodetabek', 'jabodetabek', -6.622025, 106.823537, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"way/91020225","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:1265780286', 'TP047', 'Griya Bogor Raya', 'bus_bodetabek', 'jabodetabek', -6.615637, 106.823992, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"way/1265780286","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:4994363543', 'TP048', 'Ciheuleut', 'bus_bodetabek', 'jabodetabek', -6.599036, 106.812623, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"node/4994363543","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227650792', 'TP049', 'IPB MM', 'bus_bodetabek', 'jabodetabek', -6.587009, 106.805634, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"node/6227650792","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:node:6227472489', 'TP050', 'Bantar Jati 1', 'bus_bodetabek', 'jabodetabek', -6.581771, 106.806462, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"node/6227472489","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tp:way:162291542', 'TP051', 'Pandu Raya (Jl. Achmad Adnawijaya)', 'bus_bodetabek', 'jabodetabek', -6.56909, 106.809971, '{"operator":"trans_pakuan","city":"Kota Bogor","corridors":["TP-K6"],"osm_id":"way/162291542","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:1218797417', 'TB001', 'Terminal Induk Kota Bekasi', 'bus_bodetabek', 'jabodetabek', -6.249977, 107.013225, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/1218797417","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:5155429394', 'TB002', 'Stasiun Bekasi Timur (Trans Beken)', 'bus_bodetabek', 'jabodetabek', -6.246795, 107.018105, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/5155429394","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:339671040', 'TB003', 'Bekasi Trade Center (BTC)', 'bus_bodetabek', 'jabodetabek', -6.258612, 107.021505, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/339671040","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:12594368782', 'TB004', 'Stasiun LRT Jatimulya (Trans Beken)', 'bus_bodetabek', 'jabodetabek', -6.263691, 107.021381, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/12594368782","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:13081235455', 'TB005', 'Betos Cut Mutia', 'bus_bodetabek', 'jabodetabek', -6.253608, 107.009805, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/13081235455","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:659857170', 'TB006', 'Blu Plaza', 'bus_bodetabek', 'jabodetabek', -6.256056, 107.007879, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/659857170","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:13081261401', 'TB007', 'Unisma Bekasi', 'bus_bodetabek', 'jabodetabek', -6.256747, 107.005021, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/13081261401","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:409719045', 'TB008', 'Hotel Merapi Merbabu (Cut Mutia)', 'bus_bodetabek', 'jabodetabek', -6.262177, 107.001026, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/409719045","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:120193531', 'TB009', 'Bekasi Cyber Park', 'bus_bodetabek', 'jabodetabek', -6.246705, 106.991182, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/120193531","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:258733740', 'TB010', 'RSUD Kota Bekasi', 'bus_bodetabek', 'jabodetabek', -6.242195, 107.000779, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/258733740","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:3469731328', 'TB011', 'Stasiun Bekasi (Trans Beken)', 'bus_bodetabek', 'jabodetabek', -6.236214, 106.998744, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/3469731328","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:28994077', 'TB012', 'Kantor Wali Kota Bekasi', 'bus_bodetabek', 'jabodetabek', -6.236315, 106.994179, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/28994077","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:626583660', 'TB013', 'Stadion Patriot Candrabhaga', 'bus_bodetabek', 'jabodetabek', -6.238491, 106.991885, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/626583660","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:4148235211', 'TB014', 'Grand Mall Bekasi', 'bus_bodetabek', 'jabodetabek', -6.228337, 106.983439, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/4148235211","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:316743611', 'TB015', 'Stasiun Kranji (Trans Beken)', 'bus_bodetabek', 'jabodetabek', -6.224513, 106.979827, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/316743611","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:304755891', 'TB016', 'Alexindo (Jl. Sultan Agung)', 'bus_bodetabek', 'jabodetabek', -6.212385, 106.981386, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/304755891","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:1049506899', 'TB017', 'Naga Swalayan Pondok Ungu', 'bus_bodetabek', 'jabodetabek', -6.19679, 106.974756, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/1049506899","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:11925077201', 'TB018', 'RS Citra Harapan Indah', 'bus_bodetabek', 'jabodetabek', -6.184978, 106.977245, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/11925077201","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:node:11925077203', 'TB019', 'Bundaran Harapan Indah', 'bus_bodetabek', 'jabodetabek', -6.183629, 106.9773, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"node/11925077203","distance_source":"haversine_osm"}'::jsonb, TRUE),
+  ('bodetabek:tb:way:518507175', 'TB020', 'Pasar Modern Harapan Indah', 'bus_bodetabek', 'jabodetabek', -6.168718, 106.973035, '{"operator":"trans_beken","city":"Kota Bekasi","corridors":["TB-K1"],"osm_id":"way/518507175","distance_source":"haversine_osm"}'::jsonb, TRUE)
+ON CONFLICT (external_id) DO UPDATE SET
+  code        = EXCLUDED.code,
+  name        = EXCLUDED.name,
+  mode        = EXCLUDED.mode,
+  region_code = EXCLUDED.region_code,
+  latitude    = EXCLUDED.latitude,
+  longitude   = EXCLUDED.longitude,
+  metadata    = EXCLUDED.metadata,
+  is_active   = EXCLUDED.is_active,
+  updated_at  = NOW();
+
+-- Routes: TP-K2, TP-K5, TP-K6, TB-K1
+INSERT INTO routes (external_id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes, is_active) VALUES
+  ('bodetabek:tp:k2', 'TP-K2', 'BisKita Trans Pakuan K2 (Terminal Bubulak – Ciawi)', 'bus_bodetabek', 'jabodetabek', '#A21CAF', 12.0, 2.5, TRUE),
+  ('bodetabek:tp:k5', 'TP-K5', 'BisKita Trans Pakuan K5 (Terminal Ciparigi – Stasiun Bogor)', 'bus_bodetabek', 'jabodetabek', '#A21CAF', 12.0, 2.5, TRUE),
+  ('bodetabek:tp:k6', 'TP-K6', 'BisKita Trans Pakuan K6 (Parung Banteng – Stasiun Bogor)', 'bus_bodetabek', 'jabodetabek', '#A21CAF', 12.0, 2.5, TRUE),
+  ('bodetabek:tb:k1', 'TB-K1', 'Trans Beken K1 (Terminal Bekasi – Harapan Indah)', 'bus_bodetabek', 'jabodetabek', '#A21CAF', 12.0, 2.5, TRUE)
+ON CONFLICT (external_id) DO UPDATE SET
+  code                = EXCLUDED.code,
+  name                = EXCLUDED.name,
+  mode                = EXCLUDED.mode,
+  region_code         = EXCLUDED.region_code,
+  color_hex           = EXCLUDED.color_hex,
+  avg_headway_minutes = EXCLUDED.avg_headway_minutes,
+  avg_stop_minutes    = EXCLUDED.avg_stop_minutes,
+  is_active           = EXCLUDED.is_active,
+  updated_at          = NOW();
+
+-- Route Stops for TP-K2, TP-K5, TP-K6, TB-K1 (142 directional entries)
+DELETE FROM route_stops WHERE route_id IN (SELECT id FROM routes WHERE external_id IN ('bodetabek:tp:k2','bodetabek:tp:k5','bodetabek:tp:k6','bodetabek:tb:k1'));
+WITH seed_rs_ext(route_ext_id, stop_ext_id, direction_id, stop_sequence, distance_from_prev_km, cumulative_distance_km, est_minutes_from_prev) AS (
+  VALUES
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:14051283379', 0, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:784678277', 0, 2, 3.08, 3.08, 9.2),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:4754561649', 0, 3, 1.37, 4.45, 4.1),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:9673224754', 0, 4, 0.90, 5.35, 2.7),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:3887172571', 0, 5, 0.38, 5.73, 1.1),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:3887172572', 0, 6, 0.16, 5.89, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:3887172570', 0, 7, 0.18, 6.07, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:584206028', 0, 8, 0.22, 6.29, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:158840510', 0, 9, 1.63, 7.92, 4.9),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:473365748', 0, 10, 0.16, 8.08, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:13355347646', 0, 11, 1.46, 9.54, 4.4),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:854210411', 0, 12, 0.88, 10.42, 2.6),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11928298970', 0, 13, 1.16, 11.58, 3.5),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11928283796', 0, 14, 0.96, 12.54, 2.9),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:1561279604', 0, 15, 0.31, 12.85, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11987153611', 0, 16, 0.66, 13.51, 2.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:rel:19958189', 0, 17, 1.08, 14.59, 3.2),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:164437917', 0, 18, 1.16, 15.75, 3.5),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:1120108797', 0, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:1308675558', 0, 2, 0.73, 0.73, 2.2),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:256264497', 0, 3, 0.22, 0.95, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:rel:19957917', 0, 4, 0.38, 1.33, 1.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227362798', 0, 5, 2.06, 3.39, 6.2),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227366386', 0, 6, 0.17, 3.56, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227362792', 0, 7, 0.70, 4.26, 2.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227142188', 0, 8, 0.61, 4.87, 1.8),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227142186', 0, 9, 0.48, 5.35, 1.4),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:168094426', 0, 10, 0.41, 5.76, 1.2),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227118185', 0, 11, 0.78, 6.54, 2.3),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:783849590', 0, 12, 0.37, 6.91, 1.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:4991557619', 0, 13, 0.76, 7.67, 2.3),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:3887172570', 0, 14, 0.06, 7.73, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:3887172572', 0, 15, 0.18, 7.91, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:3887172572', 1, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:3887172570', 1, 2, 0.18, 0.18, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:4991557619', 1, 3, 0.06, 0.24, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:783849590', 1, 4, 0.76, 1.00, 2.3),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227118185', 1, 5, 0.37, 1.37, 1.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:168094426', 1, 6, 0.78, 2.15, 2.3),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227142186', 1, 7, 0.41, 2.56, 1.2),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227142188', 1, 8, 0.48, 3.04, 1.4),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227362792', 1, 9, 0.61, 3.65, 1.8),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227366386', 1, 10, 0.70, 4.35, 2.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:6227362798', 1, 11, 0.17, 4.52, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:rel:19957917', 1, 12, 2.06, 6.58, 6.2),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:256264497', 1, 13, 0.38, 6.96, 1.1),
+    ('bodetabek:tp:k5', 'bodetabek:tp:node:1308675558', 1, 14, 0.22, 7.18, 1.0),
+    ('bodetabek:tp:k5', 'bodetabek:tp:way:1120108797', 1, 15, 0.73, 7.91, 2.2),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:91020225', 0, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:1265780286', 0, 2, 0.71, 0.71, 2.1),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:4994363543', 0, 3, 2.23, 2.94, 6.7),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227650792', 0, 4, 1.54, 4.48, 4.6),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227475995', 0, 5, 0.47, 4.95, 1.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227472489', 0, 6, 0.12, 5.07, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227378486', 0, 7, 0.97, 6.04, 2.9),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:162291542', 0, 8, 0.49, 6.53, 1.5),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227362798', 0, 9, 0.24, 6.77, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227366386', 0, 10, 0.17, 6.94, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227362792', 0, 11, 0.70, 7.64, 2.1),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227142188', 0, 12, 0.61, 8.25, 1.8),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227142186', 0, 13, 0.48, 8.73, 1.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:168094426', 0, 14, 0.41, 9.14, 1.2),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227118185', 0, 15, 0.78, 9.92, 2.3),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:3887172572', 0, 16, 1.12, 11.04, 3.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:3887172572', 1, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227118185', 1, 2, 1.12, 1.12, 3.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:168094426', 1, 3, 0.78, 1.90, 2.3),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227142186', 1, 4, 0.41, 2.31, 1.2),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227142188', 1, 5, 0.48, 2.79, 1.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227362792', 1, 6, 0.61, 3.40, 1.8),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227366386', 1, 7, 0.70, 4.10, 2.1),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227362798', 1, 8, 0.17, 4.27, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:162291542', 1, 9, 0.24, 4.51, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227378486', 1, 10, 0.49, 5.00, 1.5),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227472489', 1, 11, 0.97, 5.97, 2.9),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227475995', 1, 12, 0.12, 6.09, 1.0),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:6227650792', 1, 13, 0.47, 6.56, 1.4),
+    ('bodetabek:tp:k6', 'bodetabek:tp:node:4994363543', 1, 14, 1.54, 8.10, 4.6),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:1265780286', 1, 15, 2.23, 10.33, 6.7),
+    ('bodetabek:tp:k6', 'bodetabek:tp:way:91020225', 1, 16, 0.71, 11.04, 2.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:1218797417', 0, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:5155429394', 0, 2, 0.65, 0.65, 2.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:339671040', 0, 3, 1.37, 2.02, 4.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:12594368782', 0, 4, 0.56, 2.58, 1.7),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:13081235455', 0, 5, 1.70, 4.28, 5.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:659857170', 0, 6, 0.35, 4.63, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:13081261401', 0, 7, 0.33, 4.96, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:409719045', 0, 8, 0.75, 5.71, 2.3),
+    ('bodetabek:tb:k1', 'bodetabek:bk:node:12646523971', 0, 9, 1.46, 7.17, 4.4),
+    ('bodetabek:tb:k1', 'bodetabek:bk:node:12646523970', 0, 10, 0.30, 7.47, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:120193531', 0, 11, 0.67, 8.14, 2.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:258733740', 0, 12, 1.17, 9.31, 3.5),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:3469731328', 0, 13, 0.70, 10.01, 2.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:28994077', 0, 14, 0.50, 10.51, 1.5),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:626583660', 0, 15, 0.35, 10.86, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:4148235211', 0, 16, 1.47, 12.33, 4.4),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:316743611', 0, 17, 0.58, 12.91, 1.7),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:304755891', 0, 18, 1.36, 14.27, 4.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:1049506899', 0, 19, 1.88, 16.15, 5.6),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:11925077201', 0, 20, 1.34, 17.49, 4.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:11925077203', 0, 21, 0.15, 17.64, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:518507175', 0, 22, 1.72, 19.36, 5.2),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:518507175', 1, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:11925077203', 1, 2, 1.72, 1.72, 5.2),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:11925077201', 1, 3, 0.15, 1.87, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:1049506899', 1, 4, 1.34, 3.21, 4.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:304755891', 1, 5, 1.88, 5.09, 5.6),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:316743611', 1, 6, 1.36, 6.45, 4.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:4148235211', 1, 7, 0.58, 7.03, 1.7),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:626583660', 1, 8, 1.47, 8.50, 4.4),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:28994077', 1, 9, 0.35, 8.85, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:3469731328', 1, 10, 0.50, 9.35, 1.5),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:258733740', 1, 11, 0.70, 10.05, 2.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:120193531', 1, 12, 1.17, 11.22, 3.5),
+    ('bodetabek:tb:k1', 'bodetabek:bk:node:12646523970', 1, 13, 0.67, 11.89, 2.0),
+    ('bodetabek:tb:k1', 'bodetabek:bk:node:12646523971', 1, 14, 0.30, 12.19, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:409719045', 1, 15, 1.46, 13.65, 4.4),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:13081261401', 1, 16, 0.75, 14.40, 2.3),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:659857170', 1, 17, 0.33, 14.73, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:13081235455', 1, 18, 0.35, 15.08, 1.0),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:12594368782', 1, 19, 1.70, 16.78, 5.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:339671040', 1, 20, 0.56, 17.34, 1.7),
+    ('bodetabek:tb:k1', 'bodetabek:tb:node:5155429394', 1, 21, 1.37, 18.71, 4.1),
+    ('bodetabek:tb:k1', 'bodetabek:tb:way:1218797417', 1, 22, 0.65, 19.36, 2.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:164437917', 1, 1, 0.00, 0.00, 0.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:rel:19958189', 1, 2, 1.16, 1.16, 3.5),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11987153611', 1, 3, 1.08, 2.24, 3.2),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:1561279604', 1, 4, 0.66, 2.90, 2.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11928283796', 1, 5, 0.31, 3.21, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:11928298970', 1, 6, 0.96, 4.17, 2.9),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:854210411', 1, 7, 1.16, 5.33, 3.5),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:13355347646', 1, 8, 0.88, 6.21, 2.6),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:473365748', 1, 9, 1.46, 7.67, 4.4),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:158840510', 1, 10, 0.16, 7.83, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:14051293407', 1, 11, 0.28, 8.11, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:14051293405', 1, 12, 0.28, 8.39, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227650792', 1, 13, 1.24, 9.63, 3.7),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227475995', 1, 14, 0.47, 10.10, 1.4),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227378486', 1, 15, 1.09, 11.19, 3.3),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227362798', 1, 16, 0.51, 11.70, 1.5),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227362792', 1, 17, 0.86, 12.56, 2.6),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227142188', 1, 18, 0.61, 13.17, 1.8),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227142186', 1, 19, 0.48, 13.65, 1.4),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:168094426', 1, 20, 0.41, 14.06, 1.2),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:6227118185', 1, 21, 0.78, 14.84, 2.3),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:3887172572', 1, 22, 1.12, 15.96, 3.4),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:3887172571', 1, 23, 0.16, 16.12, 1.0),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:9673224754', 1, 24, 0.38, 16.50, 1.1),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:4754561649', 1, 25, 0.90, 17.40, 2.7),
+    ('bodetabek:tp:k2', 'bodetabek:tp:way:784678277', 1, 26, 1.37, 18.77, 4.1),
+    ('bodetabek:tp:k2', 'bodetabek:tp:node:14051283379', 1, 27, 3.08, 21.85, 9.2)
+)
+INSERT INTO route_stops (route_id, stop_id, direction_id, stop_sequence, distance_from_prev_km, cumulative_distance_km, est_minutes_from_prev)
+SELECT r.id, s.id, v.direction_id, v.stop_sequence, v.distance_from_prev_km, v.cumulative_distance_km, v.est_minutes_from_prev
+FROM seed_rs_ext v
+JOIN routes r ON r.external_id = v.route_ext_id
+JOIN stops s ON s.external_id = v.stop_ext_id
+ON CONFLICT (route_id, direction_id, stop_sequence) DO UPDATE SET
+  stop_id                = EXCLUDED.stop_id,
+  distance_from_prev_km  = EXCLUDED.distance_from_prev_km,
+  cumulative_distance_km = EXCLUDED.cumulative_distance_km,
+  est_minutes_from_prev  = EXCLUDED.est_minutes_from_prev;
+
+-- Service Windows for TP-K2, TP-K5, TP-K6, TB-K1
+WITH seed_win_ext(route_ext_id, day_type, start_minute, end_minute, headway_minutes, is_assumed, source_name, source_url, verified_at, notes) AS (
+  VALUES
+    ('bodetabek:tp:k2', 'all', 300, 1260, 12.0, TRUE, 'Perumda Trans Pakuan / Dishub Kota Bogor & OpenStreetMap', 'https://kotabogor.go.id', DATE '2026-12-06', 'Jam operasional resmi BisKita Trans Pakuan K2 05:00-21:00 WIB; tarif non-tunai Rp4.000 (rencana Rp5.000 Jan 2027).'),
+    ('bodetabek:tp:k5', 'all', 300, 1260, 12.0, TRUE, 'Perumda Trans Pakuan / Dishub Kota Bogor & OpenStreetMap', 'https://kotabogor.go.id', DATE '2026-12-06', 'Jam operasional resmi BisKita Trans Pakuan K5 05:00-21:00 WIB; tarif non-tunai Rp4.000 (rencana Rp5.000 Jan 2027).'),
+    ('bodetabek:tp:k6', 'all', 300, 1260, 12.0, TRUE, 'Perumda Trans Pakuan / Dishub Kota Bogor & OpenStreetMap', 'https://kotabogor.go.id', DATE '2026-12-06', 'Jam operasional resmi BisKita Trans Pakuan K6 05:00-21:00 WIB; tarif non-tunai Rp4.000 (rencana Rp5.000 Jan 2027).'),
+    ('bodetabek:tb:k1', 'all', 300, 1260, 12.0, TRUE, 'Dishub Kota Bekasi (Trans Beken) & OpenStreetMap', 'https://bekasikota.go.id', DATE '2026-12-06', 'Jam operasional resmi Trans Beken K1 05:00-21:00 WIB; tarif non-tunai Rp4.500 (terpisah dari JakLingko & BisKita Patriot).')
+)
+INSERT INTO route_service_windows (route_id, day_type, start_minute, end_minute, headway_minutes, is_assumed, source_name, source_url, verified_at, notes)
+SELECT r.id, v.day_type, v.start_minute, v.end_minute, v.headway_minutes, v.is_assumed, v.source_name, v.source_url, v.verified_at, v.notes
+FROM seed_win_ext v
+JOIN routes r ON r.external_id = v.route_ext_id
+ON CONFLICT (route_id, day_type, start_minute, end_minute) DO UPDATE SET
+  headway_minutes = EXCLUDED.headway_minutes,
+  is_assumed      = EXCLUDED.is_assumed,
+  source_name     = EXCLUDED.source_name,
+  source_url      = EXCLUDED.source_url,
+  verified_at     = EXCLUDED.verified_at,
+  notes           = EXCLUDED.notes;
+
+-- Walking Transfers for TP-K2/K5/K6 & TB-K1 (26 pairs)
+WITH seed_transfers_ext(from_ext_id, to_ext_id, walk_distance_m, walk_minutes, notes) AS (
+  VALUES
+    ('bodetabek:tp:node:3887172571', 'krl:B26', 234, 3.1, 'Transfer jalan kaki Halte Jembatan Merah (TP-K2) - KRL Bogor (~234m)'),
+    ('bodetabek:tp:node:3887172572', 'krl:B26', 210, 2.8, 'Transfer jalan kaki Halte Taman Topi (Stasiun Bogor) (TP-K2/TP-K5/TP-K6) - KRL Bogor (~210m)'),
+    ('bodetabek:tp:node:3887172570', 'krl:B26', 301, 4.0, 'Transfer jalan kaki Halte Katedral (TP-K2/TP-K5) - KRL Bogor (~301m)'),
+    ('bodetabek:tp:way:584206028', 'krl:B26', 347, 4.6, 'Transfer jalan kaki Balaikota Bogor (TP-K2) - KRL Bogor (~347m)'),
+    ('bodetabek:tp:node:473365748', 'tj:B08181P', 241, 3.2, 'Transfer jalan kaki Terminal Baranangsiang (TP-K2) - TRANSJAKARTA Botani Square (~241m)'),
+    ('bodetabek:tp:node:473365748', 'bodetabek:tp:way:158840510', 155, 2.1, 'Transfer Bus Bodetabek Terminal Baranangsiang (TP-K2) - Halte Cidangiang (~155m)'),
+    ('bodetabek:tp:node:6227362798', 'bodetabek:tp:node:14051293401', 215, 2.9, 'Transfer Bus Bodetabek Jambu Dua (TP-K5/TP-K6) - KS Tubun 1 (~215m)'),
+    ('bodetabek:tp:node:4991557619', 'krl:B26', 337, 4.5, 'Transfer jalan kaki Bappeda (TP-K5) - KRL Bogor (~337m)'),
+    ('bodetabek:tp:node:6227472489', 'bodetabek:tp:node:6227492990', 169, 2.3, 'Transfer Bus Bodetabek Bantar Jati 1 (TP-K6) - Bantar Jati 2 (~169m)'),
+    ('bodetabek:tp:node:6227472489', 'bodetabek:tp:node:6227475995', 121, 1.6, 'Transfer Bus Bodetabek Bantar Jati 1 (TP-K6) - SMKN 1 (~121m)'),
+    ('bodetabek:tp:way:162291542', 'bodetabek:tp:node:14051293401', 171, 2.3, 'Transfer Bus Bodetabek Pandu Raya (Jl. Achmad Adnawijaya) (TP-K6) - KS Tubun 1 (~171m)'),
+    ('bodetabek:tb:node:5155429394', 'krl:C22', 0, 1.0, 'Transfer jalan kaki Stasiun Bekasi Timur (Trans Beken) (TB-K1) - KRL Bekasi Timur (~0m)'),
+    ('bodetabek:tb:node:12594368782', 'lrt:BK14', 30, 1.0, 'Transfer jalan kaki Stasiun LRT Jatimulya (Trans Beken) (TB-K1) - LRT LRT Jatimulya (~30m)'),
+    ('bodetabek:tb:way:120193531', 'bodetabek:bk:node:12385033083', 248, 3.3, 'Transfer Bus Bodetabek Bekasi Cyber Park (TB-K1) - Metropolitan Mall Bekasi (~248m)'),
+    ('bodetabek:tb:node:3469731328', 'krl:C21', 0, 1.0, 'Transfer jalan kaki Stasiun Bekasi (Trans Beken) (TB-K1) - KRL Bekasi (~0m)'),
+    ('bodetabek:tb:way:28994077', 'bodetabek:bk:node:12646523961', 230, 3.1, 'Transfer Bus Bodetabek Kantor Wali Kota Bekasi (TB-K1) - Samedja (~230m)'),
+    ('bodetabek:tb:way:626583660', 'bodetabek:bk:node:12646523960', 134, 1.8, 'Transfer Bus Bodetabek Stadion Patriot Candrabhaga (TB-K1) - Patriot Chandrabaga (~134m)'),
+    ('bodetabek:tb:way:626583660', 'bodetabek:bk:node:12646523961', 165, 2.2, 'Transfer Bus Bodetabek Stadion Patriot Candrabhaga (TB-K1) - Samedja (~165m)'),
+    ('bodetabek:tb:node:316743611', 'krl:C20', 0, 1.0, 'Transfer jalan kaki Stasiun Kranji (Trans Beken) (TB-K1) - KRL Kranji (~0m)'),
+    ('bodetabek:tp:node:3887172571', 'bodetabek:tp:node:3887172572', 157, 2.1, 'Transfer Bus Bodetabek Halte Jembatan Merah (TP-K2) - Halte Taman Topi (Stasiun Bogor) (TP-K2/TP-K5/TP-K6, ~157m)'),
+    ('bodetabek:tp:node:3887172572', 'bodetabek:tp:node:3887172570', 176, 2.3, 'Transfer Bus Bodetabek Halte Taman Topi (Stasiun Bogor) (TP-K2/TP-K5/TP-K6) - Halte Katedral (TP-K2/TP-K5, ~176m)'),
+    ('bodetabek:tp:node:3887172572', 'bodetabek:tp:node:4991557619', 237, 3.2, 'Transfer Bus Bodetabek Halte Taman Topi (Stasiun Bogor) (TP-K2/TP-K5/TP-K6) - Bappeda (TP-K5, ~237m)'),
+    ('bodetabek:tp:node:3887172570', 'bodetabek:tp:way:584206028', 222, 3.0, 'Transfer Bus Bodetabek Halte Katedral (TP-K2/TP-K5) - Balaikota Bogor (TP-K2, ~222m)'),
+    ('bodetabek:tp:node:3887172570', 'bodetabek:tp:node:4991557619', 64, 1.0, 'Transfer Bus Bodetabek Halte Katedral (TP-K2/TP-K5) - Bappeda (TP-K5, ~64m)'),
+    ('bodetabek:tp:way:584206028', 'bodetabek:tp:node:4991557619', 176, 2.3, 'Transfer Bus Bodetabek Balaikota Bogor (TP-K2) - Bappeda (TP-K5, ~176m)'),
+    ('bodetabek:tp:node:6227362798', 'bodetabek:tp:way:162291542', 238, 3.2, 'Transfer Bus Bodetabek Jambu Dua (TP-K5/TP-K6) - Pandu Raya (Jl. Achmad Adnawijaya) (TP-K6, ~238m)')
+)
+INSERT INTO transfers (from_stop_id, to_stop_id, walk_distance_m, walk_minutes, is_bidirectional, notes)
+SELECT s1.id, s2.id, v.walk_distance_m, v.walk_minutes, TRUE, v.notes
+FROM seed_transfers_ext v
+JOIN stops s1 ON s1.external_id = v.from_ext_id
+JOIN stops s2 ON s2.external_id = v.to_ext_id
+ON CONFLICT (from_stop_id, to_stop_id) DO UPDATE SET
+  walk_distance_m  = EXCLUDED.walk_distance_m,
+  walk_minutes     = EXCLUDED.walk_minutes,
+  is_bidirectional = EXCLUDED.is_bidirectional,
+  notes            = EXCLUDED.notes;
+
+-- Update Trans Pakuan attribution (now K1, K2, K5, K6) & add Trans Beken attribution
+INSERT INTO data_sources (
+  code, mode, region_code, service_label, source_name, source_url,
+  license, verified_at, coverage_notes, doc_path, status
+) VALUES
+  (
+    'bodetabek-trans-pakuan', 'bus_bodetabek', 'jabodetabek',
+    'BisKita Trans Pakuan Bogor (K1, K2, K5, K6)',
+    'Perumda Trans Pakuan / Dishub Kota Bogor & OpenStreetMap (rel/20237323 + node/POI halte Kota Bogor)',
+    'https://kotabogor.go.id',
+    'Informasi publik operator; koordinat ODbL 1.0 (OpenStreetMap)',
+    DATE '2026-12-06',
+    '4 koridor aktif (K1 Bubulak-Cidangiang, K2 Bubulak-Ciawi, K5 Ciparigi-Stasiun Bogor, K6 Parung Banteng-Stasiun Bogor; 51 halte unik OSM terhubung ke KRL Stasiun Bogor & TJ P11 Botani Square), tarif non-tunai Rp4.000 (rencana Rp5.000 Jan 2027), jam 05:00-21:00 WIB. Sebagian halte mikro tanpa node OSM dilewati.',
+    'data/bodetabek_bus_sources.md',
+    'partial'
+  ),
+  (
+    'bodetabek-trans-beken', 'bus_bodetabek', 'jabodetabek',
+    'Trans Beken / Trans Bekasi Keren (K1)',
+    'Dishub Kota Bekasi (Trans Beken) & OpenStreetMap (node/way halte & simpul Kota Bekasi)',
+    'https://bekasikota.go.id',
+    'Informasi publik operator; koordinat ODbL 1.0 (OpenStreetMap)',
+    DATE '2026-12-06',
+    'Koridor 1 Terminal Bekasi - Harapan Indah (22 halte OSM, 2 berbagi titik fisik dgn BK-K1 di Revo Mall & LRT Bekasi Barat; terhubung ke KRL Kranji, Bekasi, Bekasi Timur, LRT Jatimulya, & LRT Bekasi Barat), tarif non-tunai Rp4.500, jam 05:00-21:00 WIB. Sebagian titik henti kecil tanpa node OSM dilewati.',
     'data/bodetabek_bus_sources.md',
     'partial'
   )

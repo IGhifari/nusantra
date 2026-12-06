@@ -94,6 +94,7 @@ function resolveBusBodetabekFareCode(routeCode) {
   if (normalized.startsWith('TP-')) return 'BODETABEK-BOGOR';
   if (normalized.startsWith('TD-')) return 'BODETABEK-DEPOK';
   if (normalized.startsWith('BK-')) return 'BODETABEK-BEKASI';
+  if (normalized.startsWith('TB-')) return 'BODETABEK-BEKASI-TB';
   if (normalized.startsWith('TY-')) return 'BODETABEK-TANGERANG';
   return null;
 }

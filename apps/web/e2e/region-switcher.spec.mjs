@@ -272,10 +272,10 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(864\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(919\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
-    await expect(page.locator('main')).toContainText('211 perhentian ditemukan');
+    await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
 
     // Rute langsung BisKita Trans Depok K1: Rp0 (gratis), bukan "Tarif belum tersedia", tanpa JakLingko
     await page.goto(
