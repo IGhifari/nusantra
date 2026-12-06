@@ -330,11 +330,13 @@ export default function RouteTimeline({
                 leg.mode === 'ka_yia');
             const legColor = isRail
               ? leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl
-              : leg.mode === 'mjt'
-                ? MODE_COLORS.mjt
-                : leg.mode === 'trans_jogja'
-                  ? MODE_COLORS.trans_jogja
-                  : MODE_COLORS.transjakarta;
+              : leg.mode === 'bus_bodetabek'
+                ? MODE_COLORS.bus_bodetabek
+                : leg.mode === 'mjt'
+                  ? MODE_COLORS.mjt
+                  : leg.mode === 'trans_jogja'
+                    ? MODE_COLORS.trans_jogja
+                    : MODE_COLORS.transjakarta;
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 
@@ -409,7 +411,9 @@ export default function RouteTimeline({
                               ? 'Terintegrasi (transit KRL)'
                               : leg.mode === 'lrt'
                                 ? 'Terintegrasi (transit LRT)'
-                                : 'Gratis (transit BRT)'
+                                : leg.mode === 'bus_bodetabek'
+                                  ? 'Rp0 (gratis)'
+                                  : 'Gratis (transit BRT)'
                             : formatRupiah(leg.est_fare_idr)}
                       </span>
                       {leg.hours_assumed && (

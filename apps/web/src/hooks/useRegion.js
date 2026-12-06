@@ -14,9 +14,9 @@ export const DEFAULT_JABODETABEK_REGION = Object.freeze({
   center: { lat: -6.26, lng: 106.82 },
   default_zoom: 11,
   status: 'active',
-  active_routes_count: 44,
-  active_stops_count: 653,
-  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt'],
+  active_routes_count: 55,
+  active_stops_count: 919,
+  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek'],
 });
 
 function sortRegionsForUi(list) {

@@ -76,9 +76,9 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     expect(byCode.get('jabodetabek')).toMatchObject({
       code: 'jabodetabek',
       status: 'active',
-      active_routes_count: 44,
-      active_stops_count: 653,
-      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt'],
+      active_routes_count: 55,
+      active_stops_count: 919,
+      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek'],
     });
 
     expect(byCode.get('bandung_raya')).toMatchObject({
@@ -112,7 +112,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
 
     const jaboRes = await request(app).get('/api/stops?limit=1000');
     expect(jaboRes.status).toBe(200);
-    expect(jaboRes.body.count).toBe(653);
+    expect(jaboRes.body.count).toBe(919);
     expect(jaboRes.body.stops.some((s) => s.name === 'Padalarang')).toBe(false);
   });
 

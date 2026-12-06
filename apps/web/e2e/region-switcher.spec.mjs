@@ -250,4 +250,73 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       await expectNoSeriousA11yViolations(page, `Yogyakarta–Solo + Region Switcher (${theme})`);
     });
   }
+
+  test('Jabodetabek menampilkan filter Bus Bodetabek dan rute BisKita Trans Depok K1 bertarif Rp0 (gratis) tanpa JakLingko', async ({
+    page,
+    request,
+  }) => {
+    const stopsRes = await request.get(
+      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+    );
+    expect(stopsRes.ok()).toBe(true);
+    const bodetabekStops = (await stopsRes.json()).stops || [];
+    const terminalDepok = bodetabekStops.find((s) => s.name === 'Terminal Depok Baru');
+    const lrtHarjamuktiBus = bodetabekStops.find((s) => s.name === 'Stasiun LRT Harjamukti 1');
+    expect(terminalDepok).toBeTruthy();
+    expect(lrtHarjamuktiBus).toBeTruthy();
+
+    await page.goto('/');
+    const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+    const busBodetabekBtn = routeModeGroup.getByRole('button', { name: 'Bus Bodetabek' });
+    await expect(busBodetabekBtn).toBeVisible();
+    await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Tab Halte mendukung filter Bus Bodetabek
+    await page.getByRole('tab', { name: /Halte \(919\)/ }).click();
+    const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
+    await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
+    await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
+
+    // Rute langsung BisKita Trans Depok K1: Rp0 (gratis), bukan "Tarif belum tersedia", tanpa JakLingko
+    await page.goto(
+      `/?from=${terminalDepok.id}&to=${lrtHarjamuktiBus.id}&modes=bus_bodetabek&at=09:00`
+    );
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Rp0');
+    await expect(page.locator('main')).not.toContainText('Tarif belum tersedia');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+    await expect(page.locator('main')).toContainText('Trans Depok K1');
+    await expect(page.locator('main')).toContainText('Rp0 (gratis)');
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada tampilan Bus Bodetabek di Jabodetabek (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const stopsRes = await request.get(
+        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+      );
+      expect(stopsRes.ok()).toBe(true);
+      const bodetabekStops = (await stopsRes.json()).stops || [];
+      const terminalDepok = bodetabekStops.find((s) => s.name === 'Terminal Depok Baru');
+      const lrtHarjamuktiBus = bodetabekStops.find((s) => s.name === 'Stasiun LRT Harjamukti 1');
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(
+        `/?from=${terminalDepok.id}&to=${lrtHarjamuktiBus.id}&modes=bus_bodetabek&at=09:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('Trans Depok K1');
+
+      await expectNoSeriousA11yViolations(page, `Bus Bodetabek Jabodetabek (${theme})`);
+    });
+  }
 });

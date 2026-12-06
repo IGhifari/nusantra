@@ -3,6 +3,7 @@ export const TRANSIT_MODES = Object.freeze({
   TRANSJAKARTA: 'transjakarta',
   MRT: 'mrt',
   LRT: 'lrt',
+  BUS_BODETABEK: 'bus_bodetabek',
   KA_LOKAL: 'ka_lokal',
   MJT: 'mjt',
   KRL_DIY: 'krl_diy',

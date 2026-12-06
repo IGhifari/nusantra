@@ -26,6 +26,12 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'TransJakarta',
     activeClass: 'bg-transit-tj text-white border-transparent',
   },
+  bus_bodetabek: {
+    id: 'bus_bodetabek',
+    label: 'Bus Bodetabek',
+    exploreLabel: 'Bus Bodetabek',
+    activeClass: 'bg-transit-bus-bodetabek text-white border-transparent',
+  },
   ka_lokal: {
     id: 'ka_lokal',
     label: 'KA Lokal',
@@ -63,6 +69,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'mrt',
   'lrt',
   'transjakarta',
+  'bus_bodetabek',
   'ka_lokal',
   'mjt',
   'krl_diy',
@@ -74,7 +81,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -99,6 +106,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'mrt', label: 'MRT' },
   { id: 'lrt', label: 'LRT' },
   { id: 'transjakarta', label: 'TransJakarta' },
+  { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -114,6 +122,7 @@ export const MODE_COLORS = Object.freeze({
   lrt_bekasi: '#6D28D9',
   lrt_jakarta: '#B45309',
   transjakarta: '#0055A5',
+  bus_bodetabek: '#A21CAF',
   ka_lokal: '#1D4ED8',
   mjt: '#047857',
   krl_diy: '#B91C1C',
@@ -297,6 +306,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'krl') return 'KRL';
   if (mode === 'mrt') return 'MRT';
   if (mode === 'lrt') return 'LRT';
+  if (mode === 'bus_bodetabek') return 'Bus Bodetabek';
   if (mode === 'ka_lokal') return 'KA Lokal';
   if (mode === 'mjt') return 'MJT';
   if (mode === 'krl_diy') return 'KRL DIY';
@@ -308,6 +318,7 @@ export function getShortModeBadge(mode) {
 export function getStopColor(stop) {
   if (!stop) return MODE_COLORS.transjakarta;
   const code = String(stop.code || '');
+  if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
   if (stop.mode === 'krl_diy') return MODE_COLORS.krl_diy;
@@ -337,6 +348,15 @@ export function getStopColor(stop) {
 export function getStopLineLabel(stop) {
   if (!stop) return '';
   const code = String(stop.code || '');
+  if (stop.mode === 'bus_bodetabek') {
+    const op = stop.metadata?.operator;
+    if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return 'Bus Tayo (Tangerang)';
+    if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'BisKita Trans Depok';
+    if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'BisKita Trans Bekasi Patriot';
+    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'Trans Beken (Bekasi)';
+    if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
+    return 'Bus Bodetabek';
+  }
   if (stop.mode === 'ka_lokal') {
     return 'Commuter Line Bandung Raya';
   }
@@ -399,6 +419,15 @@ export function getStopLineLabel(stop) {
 export function getStopPopupModeLabel(stop) {
   if (!stop) return 'TRANSJAKARTA';
   const code = String(stop.code || '');
+  if (stop.mode === 'bus_bodetabek') {
+    const op = stop.metadata?.operator;
+    if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return 'BUS TAYO';
+    if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'TRANS DEPOK';
+    if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'TRANS BEKASI';
+    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'TRANS BEKEN';
+    if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
+    return 'BUS BODETABEK';
+  }
   if (stop.mode === 'ka_lokal') return 'KA LOKAL';
   if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
@@ -426,6 +455,15 @@ export function getStopPopupModeLabel(stop) {
 export function formatLegModeName(leg) {
   if (leg.mode === 'krl') {
     return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
+  }
+  if (leg.mode === 'bus_bodetabek') {
+    const code = String(leg.route_code || '').trim().toUpperCase();
+    if (code.startsWith('TY-')) return `Bus Tayo ${code.slice(3)}`;
+    if (code.startsWith('TD-')) return `Trans Depok ${code.slice(3)}`;
+    if (code.startsWith('BK-')) return `Trans Bekasi ${code.slice(3)}`;
+    if (code.startsWith('TB-')) return `Trans Beken ${code.slice(3)}`;
+    if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
+    return `Bus Bodetabek ${code}`.trim();
   }
   if (leg.mode === 'ka_lokal') return 'Commuter Line';
   if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
