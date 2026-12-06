@@ -334,9 +334,9 @@ export default function SummaryCard({
               {regionCode === 'jabodetabek' ? (
                 <>
                   <div>
-                    <div className="text-[11px] font-medium text-label">Stasiun KRL</div>
+                    <div className="text-[11px] font-medium text-label">KRL &amp; KA Lokal</div>
                     <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                      {counts.krl} stasiun
+                      {counts.krl} KRL · {counts.ka_lokal || 0} KA Lokal
                     </div>
                   </div>
                   <div>

@@ -106,9 +106,9 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 55,
-      active_stops_count: 919,
-      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek'],
+      active_routes_count: 57,
+      active_stops_count: 940,
+      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal'],
     });
 
     const stopsRes = await request(app).get('/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500');

@@ -4,9 +4,14 @@ const ASSUMED_HOURS_WARNING =
 export const TJ_TRANSIT_UNCERTAIN_WARNING =
   'Tarif transit TransJakarta perkiraan; cek aturan tap-out di halte';
 
+const SCHEDULED_RAIL_WARNINGS = Object.freeze({
+  LM: 'Jadwal terbatas (~7 perjalanan PP/hari, 05:05–23:10 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  PG: 'Jadwal terbatas (~4 perjalanan PP/hari, 05:10–21:40 WIB; tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi) — cek jadwal & kelas di Access by KAI.',
+});
+
 /**
- * Collects deduplicated service-hour warnings, assumed-hours status, and optional
- * TransJakarta transit fare uncertainty notice from route legs.
+ * Collects deduplicated service-hour warnings, assumed-hours status, scheduled local-rail
+ * notices, and optional TransJakarta transit fare uncertainty notice from route legs.
  */
 export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = {}) {
   const warnings = [];
@@ -21,8 +26,17 @@ export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = 
   let hasAssumedHours = false;
   for (const leg of legs) {
     if (leg.type !== 'ride') continue;
+    const routeCode = String(leg.route_code || '').trim().toUpperCase();
+    const scheduledNotice =
+      leg.mode === 'ka_lokal' ? SCHEDULED_RAIL_WARNINGS[routeCode] || null : null;
+    if (scheduledNotice && !leg.service_warning) {
+      leg.service_warning = scheduledNotice;
+    }
     if (leg.service_warning) {
       pushWarning(`${leg.route_name}: ${leg.service_warning}`);
+    }
+    if (scheduledNotice && leg.service_warning !== scheduledNotice) {
+      pushWarning(`${leg.route_name}: ${scheduledNotice}`);
     }
     if (leg.hours_assumed) {
       hasAssumedHours = true;
