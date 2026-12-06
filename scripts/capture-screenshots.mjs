@@ -4,7 +4,7 @@
  * - Refuses to run when NODE_ENV=production or DATABASE_URL targets a production database.
  * - Seeds clean "[Demo]" reports on the local development DB via `npm run seed:demo-reports`.
  * - Reuses running local web/api servers (default :3000/:4000) or spawns them automatically.
- * - Saves optimized WebP screenshots (<= 250 KB/file, <= 1.5 MB total) to docs/screenshots/
+ * - Saves optimized WebP screenshots (<= 250 KB/file, <= 2 MB total) to docs/screenshots/
  *   plus docs/social-preview.png (1280x640).
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -22,7 +22,7 @@ const OUT_DIR = path.join(ROOT_DIR, 'docs', 'screenshots');
 const SOCIAL_OUT = path.join(ROOT_DIR, 'docs', 'social-preview.png');
 
 const MAX_FILE_BYTES = 250 * 1024;
-const MAX_TOTAL_BYTES = 1.5 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
 
 // Load apps/api/.env read-only to verify DATABASE_URL safely (never modifies .env)
 dotenv.config({ path: path.join(API_DIR, '.env') });
@@ -111,9 +111,13 @@ async function ensureServersRunning(apiUrl, webUrl) {
 
   return () => {
     for (const child of started) {
-      if (!child.killed) {
+      if (!child.killed && child.pid) {
         try {
-          child.kill('SIGTERM');
+          if (process.platform === 'win32') {
+            spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+          } else {
+            child.kill('SIGTERM');
+          }
         } catch {
           // ignore
         }
@@ -215,21 +219,32 @@ async function main() {
   let browser;
 
   try {
-    // Query live stop IDs and network counts directly from API
-    const [stopsResp, regionsResp, metaResp] = await Promise.all([
+    // Query live stop IDs and network counts directly from API across all 3 active regions
+    const [stopsResp, bdgStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
       fetch(`${apiUrl}/api/stops?limit=1000`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=500`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?region=diy_solo&limit=500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/regions`).then((r) => r.json()),
       fetch(`${apiUrl}/api/meta/sources`).then((r) => r.json()),
     ]);
     const stops = stopsResp.stops || [];
+    const bdgStops = bdgStopsResp.stops || [];
+    const diyStops = diyStopsResp.stops || [];
     const bogor = stops.find((s) => s.mode === 'krl' && s.code === 'B26');
     const manggarai = stops.find((s) => s.mode === 'krl' && s.code === 'B09');
     const bundaranHi =
       stops.find((s) => s.mode === 'mrt' && s.code === 'M13') ||
       stops.find((s) => /bundaran hi/i.test(s.name));
+    const padalarang = bdgStops.find((s) => s.mode === 'ka_lokal' && s.code === 'PDL');
+    const dipatiukur = bdgStops.find((s) => s.mode === 'mjt' && /dipatiukur/i.test(s.name));
+    const soloBalapan = diyStops.find((s) => s.mode === 'krl_diy' && s.code === 'SLO');
+    const ngabean = diyStops.find((s) => s.mode === 'trans_jogja' && /terminal ngabean/i.test(s.name));
 
     if (!bogor || !manggarai || !bundaranHi) {
       throw new Error('Stasiun Bogor/Manggarai/Bundaran HI tidak ditemukan di /api/stops.');
+    }
+    if (!padalarang || !dipatiukur || !soloBalapan || !ngabean) {
+      throw new Error('Stasiun/halte Bandung Raya atau Yogyakarta–Solo tidak ditemukan di /api/stops.');
     }
 
     console.log(
@@ -338,7 +353,46 @@ async function main() {
       await context.close();
     }
 
-    // 8. Optional GitHub Social Preview (1280x640 PNG)
+    // 8. Desktop Bandung Raya multi-region route (Padalarang -> Dipatiukur, KA Lokal + MJT K4, 09:00 WIB)
+    {
+      const { context, page } = await newThemedPage(browser, {
+        width: 1280,
+        height: 800,
+        theme: 'light',
+      });
+      await page.goto(
+        `${webUrl}/?region=bandung_raya&from=${padalarang.id}&to=${dipatiukur.id}&sort=cheapest&at=09:00`,
+        { waitUntil: 'networkidle' }
+      );
+      const resultsBadge = page.getByText(/\d+ alternatif ditemukan/);
+      await resultsBadge.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForSelector('.leaflet-overlay-pane svg path', { state: 'visible', timeout: 15_000 });
+      await waitForMapStable(page);
+      results.push(await captureWebp(page, path.join(OUT_DIR, 'desktop-bandung-raya.webp')));
+      await context.close();
+    }
+
+    // 9. Mobile Yogyakarta-Solo multi-region + RegionSwitcher (Solo Balapan -> Terminal Ngabean, 09:00 WIB)
+    {
+      const { context, page } = await newThemedPage(browser, {
+        width: 390,
+        height: 844,
+        theme: 'light',
+        isMobile: true,
+      });
+      await page.goto(
+        `${webUrl}/?region=diy_solo&from=${soloBalapan.id}&to=${ngabean.id}&sort=cheapest&at=09:00`,
+        { waitUntil: 'networkidle' }
+      );
+      const resultsBadge = page.getByText(/\d+ alternatif ditemukan/);
+      await resultsBadge.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForSelector('.leaflet-overlay-pane svg path', { state: 'visible', timeout: 15_000 });
+      await waitForMapStable(page);
+      results.push(await captureWebp(page, path.join(OUT_DIR, 'mobile-diy-solo.webp')));
+      await context.close();
+    }
+
+    // 10. Optional GitHub Social Preview (1280x640 PNG)
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 640 } });
       const page = await context.newPage();
@@ -371,7 +425,7 @@ async function main() {
     }
     console.log(`  Total: ${(totalBytes / 1024).toFixed(1)} KB`);
     if (totalBytes > MAX_TOTAL_BYTES) {
-      throw new Error(`Total ukuran docs/screenshots/ melebihi batas 1,5 MB`);
+      throw new Error(`Total ukuran docs/screenshots/ melebihi batas 2 MB`);
     }
   } finally {
     if (browser) await browser.close();
