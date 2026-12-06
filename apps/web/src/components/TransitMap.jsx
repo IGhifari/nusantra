@@ -7,7 +7,7 @@ import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import MapControls from './map/MapControls';
 import {
-  JABODETABEK_BOUNDS,
+  INDONESIA_BOUNDS,
   JABODETABEK_CENTER,
   JABODETABEK_ZOOM,
   OSM_TILE_URL,
@@ -49,9 +49,9 @@ export default function TransitMap({
     const map = L.map(containerRef.current, {
       center: JABODETABEK_CENTER,
       zoom: JABODETABEK_ZOOM,
-      minZoom: 10,
+      minZoom: 5,
       maxZoom: 18,
-      maxBounds: JABODETABEK_BOUNDS,
+      maxBounds: INDONESIA_BOUNDS,
       maxBoundsViscosity: 0.75,
       zoomControl: false,
       preferCanvas: false,

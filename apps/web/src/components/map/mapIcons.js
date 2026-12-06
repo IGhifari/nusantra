@@ -7,6 +7,10 @@ export const JABODETABEK_BOUNDS = [
   [-6.85, 106.2],
   [-5.9, 107.4],
 ];
+export const INDONESIA_BOUNDS = [
+  [-11.5, 94.5],
+  [6.5, 141.5],
+];
 export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 export function prefersReducedMotion() {
