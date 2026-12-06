@@ -3,6 +3,8 @@ export const TRANSIT_MODES = Object.freeze({
   TRANSJAKARTA: 'transjakarta',
   MRT: 'mrt',
   LRT: 'lrt',
+  KA_LOKAL: 'ka_lokal',
+  MJT: 'mjt',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));

@@ -24,7 +24,9 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
           WHEN 'transjakarta' THEN 2
           WHEN 'mrt' THEN 3
           WHEN 'lrt' THEN 4
-          ELSE 5
+          WHEN 'ka_lokal' THEN 5
+          WHEN 'mjt' THEN 6
+          ELSE 7
         END,
         code
     `,
@@ -71,22 +73,27 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     ),
   ]);
 
-  const byMode = {
-    krl: { routes: 0, stops: 0 },
-    transjakarta: { routes: 0, stops: 0 },
-    mrt: { routes: 0, stops: 0 },
-    lrt: { routes: 0, stops: 0 },
-  };
+  const byMode =
+    regionCode === DEFAULT_REGION_CODE
+      ? {
+          krl: { routes: 0, stops: 0 },
+          transjakarta: { routes: 0, stops: 0 },
+          mrt: { routes: 0, stops: 0 },
+          lrt: { routes: 0, stops: 0 },
+        }
+      : {};
 
   let totalRoutes = 0;
   for (const row of routesRes.rows) {
-    if (byMode[row.mode]) byMode[row.mode].routes = row.count;
+    if (!byMode[row.mode]) byMode[row.mode] = { routes: 0, stops: 0 };
+    byMode[row.mode].routes = row.count;
     totalRoutes += row.count;
   }
 
   let totalStops = 0;
   for (const row of stopsRes.rows) {
-    if (byMode[row.mode]) byMode[row.mode].stops = row.count;
+    if (!byMode[row.mode]) byMode[row.mode] = { routes: 0, stops: 0 };
+    byMode[row.mode].stops = row.count;
     totalStops += row.count;
   }
 

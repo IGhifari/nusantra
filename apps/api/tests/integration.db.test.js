@@ -1308,13 +1308,16 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       expect(modesInMeta.has(m)).toBe(true);
     }
 
-    // Anti-drift 1: every data/*_sources.md file on disk must be referenced in data_sources.doc_path
+    // Anti-drift 1: every data/*_sources.md file on disk must be referenced in data_sources.doc_path (across all regions)
     const dataDir = path.join(REPO_ROOT, 'data');
     const sourceDocsOnDisk = fs
       .readdirSync(dataDir)
       .filter((f) => f.endsWith('_sources.md'))
       .map((f) => `data/${f}`);
-    const docPathsInDb = new Set(res.body.sources.map((s) => s.doc_path).filter(Boolean));
+    const allDocsRes = await pool.query(
+      'SELECT DISTINCT doc_path FROM data_sources WHERE doc_path IS NOT NULL'
+    );
+    const docPathsInDb = new Set(allDocsRes.rows.map((r) => r.doc_path));
     for (const docRel of sourceDocsOnDisk) {
       expect(docPathsInDb.has(docRel)).toBe(true);
     }

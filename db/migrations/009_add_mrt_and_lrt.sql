@@ -9,19 +9,47 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- 1. Expand mode CHECK constraints on stops, routes, and fares
+-- 1. Expand mode CHECK constraints on stops, routes, and fares (idempotent:
+--    never narrows a superset constraint added by later migrations e.g. 017)
 -- ---------------------------------------------------------------------------
-ALTER TABLE stops DROP CONSTRAINT IF EXISTS stops_mode_check;
-ALTER TABLE stops
-  ADD CONSTRAINT stops_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'stops'::regclass
+      AND conname = 'stops_mode_check'
+      AND pg_get_constraintdef(oid) LIKE '%mrt%'
+      AND pg_get_constraintdef(oid) LIKE '%lrt%'
+  ) THEN
+    ALTER TABLE stops DROP CONSTRAINT IF EXISTS stops_mode_check;
+    ALTER TABLE stops
+      ADD CONSTRAINT stops_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+  END IF;
 
-ALTER TABLE routes DROP CONSTRAINT IF EXISTS routes_mode_check;
-ALTER TABLE routes
-  ADD CONSTRAINT routes_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'routes'::regclass
+      AND conname = 'routes_mode_check'
+      AND pg_get_constraintdef(oid) LIKE '%mrt%'
+      AND pg_get_constraintdef(oid) LIKE '%lrt%'
+  ) THEN
+    ALTER TABLE routes DROP CONSTRAINT IF EXISTS routes_mode_check;
+    ALTER TABLE routes
+      ADD CONSTRAINT routes_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+  END IF;
 
-ALTER TABLE fares DROP CONSTRAINT IF EXISTS fares_mode_check;
-ALTER TABLE fares
-  ADD CONSTRAINT fares_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'fares'::regclass
+      AND conname = 'fares_mode_check'
+      AND pg_get_constraintdef(oid) LIKE '%mrt%'
+      AND pg_get_constraintdef(oid) LIKE '%lrt%'
+  ) THEN
+    ALTER TABLE fares DROP CONSTRAINT IF EXISTS fares_mode_check;
+    ALTER TABLE fares
+      ADD CONSTRAINT fares_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt'));
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Insert / upsert MRT & LRT fare rules

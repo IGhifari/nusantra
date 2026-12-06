@@ -22,6 +22,8 @@ export const MODE_COLORS = Object.freeze({
   lrt_bekasi: '#6D28D9',
   lrt_jakarta: '#B45309',
   transjakarta: '#0055A5',
+  ka_lokal: '#1D4ED8',
+  mjt: '#0D9488',
 });
 
 export const RAIL_CORRIDORS = Object.freeze([
@@ -168,12 +170,16 @@ export function getShortModeBadge(mode) {
   if (mode === 'krl') return 'KRL';
   if (mode === 'mrt') return 'MRT';
   if (mode === 'lrt') return 'LRT';
+  if (mode === 'ka_lokal') return 'KA Lokal';
+  if (mode === 'mjt') return 'MJT';
   return 'TJ';
 }
 
 export function getStopColor(stop) {
   if (!stop) return MODE_COLORS.transjakarta;
   const code = String(stop.code || '');
+  if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
+  if (stop.mode === 'mjt') return MODE_COLORS.mjt;
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
@@ -198,6 +204,12 @@ export function getStopColor(stop) {
 export function getStopLineLabel(stop) {
   if (!stop) return '';
   const code = String(stop.code || '');
+  if (stop.mode === 'ka_lokal') {
+    return 'Commuter Line Bandung Raya';
+  }
+  if (stop.mode === 'mjt') {
+    return 'Metro Jabar Trans';
+  }
   if (stop.mode === 'mrt') {
     return 'MRT Jakarta (Utara–Selatan)';
   }
@@ -245,6 +257,8 @@ export function getStopLineLabel(stop) {
 export function getStopPopupModeLabel(stop) {
   if (!stop) return 'TRANSJAKARTA';
   const code = String(stop.code || '');
+  if (stop.mode === 'ka_lokal') return 'KA LOKAL';
+  if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
   if (stop.mode === 'mrt') return 'MRT JAKARTA';
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) return 'LRT JAKARTA';
@@ -268,6 +282,8 @@ export function formatLegModeName(leg) {
   if (leg.mode === 'krl') {
     return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
   }
+  if (leg.mode === 'ka_lokal') return 'Commuter Line';
+  if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
   if (leg.mode === 'mrt') return 'MRT Jakarta';
   if (leg.mode === 'lrt') {
     if (leg.route_code === 'CB') return 'LRT Cibubur';

@@ -60,16 +60,16 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
   let planRoutes;
 
   let jaboOriginId;
-  let bdgStopAId;
-  let bdgStopBId;
-  let bdgStopB2Id;
-  let bdgStopCId;
+  let smgStopAId;
+  let smgStopBId;
+  let smgStopB2Id;
+  let smgStopCId;
   let soonStop1Id;
   let soonStop2Id;
   let witaStop1Id;
   let witaStop2Id;
 
-  const FIXTURE_REGIONS = ['bandung_raya', 'surabaya_soon', 'makassar_wita'];
+  const FIXTURE_REGIONS = ['semarang_fixture', 'surabaya_soon', 'makassar_wita'];
 
   async function cleanupFixtures() {
     if (!pool) return;
@@ -119,46 +119,46 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     );
     jaboOriginId = Number(jaboRes.rows[0].id);
 
-    // 1. Insert dummy regions: bandung_raya (beta, WIB), surabaya_soon (coming_soon, WIB), makassar_wita (active, WITA)
+    // 1. Insert dummy regions: semarang_fixture (beta, WIB), surabaya_soon (coming_soon, WIB), makassar_wita (active, WITA)
     await pool.query(`
       INSERT INTO regions (code, name, island, timezone, center_lat, center_lng, default_zoom, status)
       VALUES
-        ('bandung_raya', 'Bandung Raya', 'Jawa', 'Asia/Jakarta', -6.9175, 107.6191, 12, 'beta'),
+        ('semarang_fixture', 'Semarang Fixture', 'Jawa', 'Asia/Jakarta', -6.9932, 110.4203, 12, 'beta'),
         ('surabaya_soon', 'Surabaya Raya', 'Jawa', 'Asia/Jakarta', -7.2575, 112.7521, 12, 'coming_soon'),
         ('makassar_wita', 'Makassar', 'Sulawesi', 'Asia/Makassar', -5.1477, 119.4327, 12, 'active')
     `);
 
-    // 2. Insert stops for bandung_raya (Note: BDG_A uses code 'A05' to verify Basoetta rule stays Jabodetabek-only)
-    const bdgStopsRes = await pool.query(`
+    // 2. Insert stops for semarang_fixture (Note: SMG_A uses code 'A05' to verify Basoetta rule stays Jabodetabek-only)
+    const smgStopsRes = await pool.query(`
       INSERT INTO stops (external_id, code, name, mode, region_code, latitude, longitude, is_active)
       VALUES
-        ('test:bdg:stop-a', 'A05', 'Alun-Alun Bandung', 'transjakarta', 'bandung_raya', -6.9218, 107.6070, TRUE),
-        ('test:bdg:stop-b', 'BDG02', 'Simpang Dago', 'transjakarta', 'bandung_raya', -6.8850, 107.6135, TRUE),
-        ('test:bdg:stop-b2', 'M01', 'Stasiun Dago', 'mrt', 'bandung_raya', -6.8855, 107.6140, TRUE),
-        ('test:bdg:stop-c', 'M13', 'Ledeng Terminal', 'mrt', 'bandung_raya', -6.8580, 107.5940, TRUE)
+        ('test:smg:stop-a', 'A05', 'Simpang Lima Fixture', 'transjakarta', 'semarang_fixture', -6.9903, 110.4229, TRUE),
+        ('test:smg:stop-b', 'SMG02', 'Tugu Muda Fixture', 'transjakarta', 'semarang_fixture', -6.9844, 110.4093, TRUE),
+        ('test:smg:stop-b2', 'M01', 'Stasiun Tugu Fixture', 'mrt', 'semarang_fixture', -6.9849, 110.4098, TRUE),
+        ('test:smg:stop-c', 'M13', 'Terboyo Fixture', 'mrt', 'semarang_fixture', -6.9580, 110.4560, TRUE)
       RETURNING external_id, id
     `);
-    const bdgStopMap = new Map(bdgStopsRes.rows.map((r) => [r.external_id, Number(r.id)]));
-    bdgStopAId = bdgStopMap.get('test:bdg:stop-a');
-    bdgStopBId = bdgStopMap.get('test:bdg:stop-b');
-    bdgStopB2Id = bdgStopMap.get('test:bdg:stop-b2');
-    bdgStopCId = bdgStopMap.get('test:bdg:stop-c');
+    const smgStopMap = new Map(smgStopsRes.rows.map((r) => [r.external_id, Number(r.id)]));
+    smgStopAId = smgStopMap.get('test:smg:stop-a');
+    smgStopBId = smgStopMap.get('test:smg:stop-b');
+    smgStopB2Id = smgStopMap.get('test:smg:stop-b2');
+    smgStopCId = smgStopMap.get('test:smg:stop-c');
 
-    // 3. Insert 3 routes in bandung_raya:
-    //    - TJ code '1' (BDG_A -> BDG_B) + MRT code 'M' (BDG_B2 -> BDG_C): would trigger JakLingko in Jabodetabek, must NOT in bandung_raya!
-    //    - KRL code 'A' (BDG_A -> BDG_C, faster direct): intentionally has NO krl fare rule in bandung_raya & uses route code 'A' to prove no Basoetta and null/fare_unavailable!
-    const bdgRoutesRes = await pool.query(`
+    // 3. Insert 3 routes in semarang_fixture:
+    //    - TJ code '1' (SMG_A -> SMG_B) + MRT code 'M' (SMG_B2 -> SMG_C): would trigger JakLingko in Jabodetabek, must NOT in semarang_fixture!
+    //    - KRL code 'A' (SMG_A -> SMG_C, faster direct): intentionally has NO krl fare rule in semarang_fixture & uses route code 'A' to prove no Basoetta and null/fare_unavailable!
+    const smgRoutesRes = await pool.query(`
       INSERT INTO routes (external_id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes, is_active)
       VALUES
-        ('test:bdg:tj-1', '1', 'Metro Jabar Trans 1', 'transjakarta', 'bandung_raya', '#1D4ED8', 8, 5, TRUE),
-        ('test:bdg:mrt-m', 'M', 'Bandung Metro Demo', 'mrt', 'bandung_raya', '#0F766E', 6, 4, TRUE),
-        ('test:bdg:krl-a', 'A', 'Commuter Bandung A', 'krl', 'bandung_raya', '#DC2626', 6, 3, TRUE)
+        ('test:smg:tj-1', '1', 'Trans Semarang Fixture 1', 'transjakarta', 'semarang_fixture', '#1D4ED8', 8, 5, TRUE),
+        ('test:smg:mrt-m', 'M', 'Semarang Metro Demo', 'mrt', 'semarang_fixture', '#0F766E', 6, 4, TRUE),
+        ('test:smg:krl-a', 'A', 'Commuter Semarang A', 'krl', 'semarang_fixture', '#DC2626', 6, 3, TRUE)
       RETURNING external_id, id
     `);
-    const bdgRouteMap = new Map(bdgRoutesRes.rows.map((r) => [r.external_id, Number(r.id)]));
-    const bdgTjId = bdgRouteMap.get('test:bdg:tj-1');
-    const bdgMrtId = bdgRouteMap.get('test:bdg:mrt-m');
-    const bdgKrlId = bdgRouteMap.get('test:bdg:krl-a');
+    const smgRouteMap = new Map(smgRoutesRes.rows.map((r) => [r.external_id, Number(r.id)]));
+    const smgTjId = smgRouteMap.get('test:smg:tj-1');
+    const smgMrtId = smgRouteMap.get('test:smg:mrt-m');
+    const smgKrlId = smgRouteMap.get('test:smg:krl-a');
 
     await pool.query(
       `
@@ -171,30 +171,30 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
         ($3, $4, 0, 1, 0, 0, 0),
         ($3, $7, 0, 2, 8.0, 8.0, 6)
     `,
-      [bdgTjId, bdgMrtId, bdgKrlId, bdgStopAId, bdgStopBId, bdgStopB2Id, bdgStopCId]
+      [smgTjId, smgMrtId, smgKrlId, smgStopAId, smgStopBId, smgStopB2Id, smgStopCId]
     );
 
-    // Transfer between BDG_B and BDG_B2 (100m walk)
+    // Transfer between SMG_B and SMG_B2 (100m walk)
     await pool.query(
       `
       INSERT INTO transfers (from_stop_id, to_stop_id, walk_distance_m, walk_minutes, is_bidirectional, notes)
-      VALUES ($1, $2, 100, 2.0, TRUE, 'Transfer TransJakarta Dago')
+      VALUES ($1, $2, 100, 2.0, TRUE, 'Transfer Tugu Muda Fixture')
     `,
-      [bdgStopBId, bdgStopB2Id]
+      [smgStopBId, smgStopB2Id]
     );
 
-    // Fares for bandung_raya: transjakarta Rp4.900 + mrt Rp6.000; NO krl fare row intentionally!
+    // Fares for semarang_fixture: transjakarta Rp4.900 + mrt Rp6.000; NO krl fare row intentionally!
     await pool.query(`
       INSERT INTO fares (code, mode, region_code, service_name, scheme, base_fare_idr, valid_from, is_active)
       VALUES
-        ('BDG-BRT-TEST', 'transjakarta', 'bandung_raya', 'Metro Jabar Trans', 'flat', 4900, '2024-01-01', TRUE),
-        ('BDG-MRT-TEST', 'mrt', 'bandung_raya', 'Bandung Metro Demo', 'flat', 6000, '2024-01-01', TRUE)
+        ('SMG-BRT-TEST', 'transjakarta', 'semarang_fixture', 'Trans Semarang Fixture', 'flat', 4900, '2024-01-01', TRUE),
+        ('SMG-MRT-TEST', 'mrt', 'semarang_fixture', 'Semarang Metro Demo', 'flat', 6000, '2024-01-01', TRUE)
     `);
 
-    // Data source for bandung_raya
+    // Data source for semarang_fixture
     await pool.query(`
       INSERT INTO data_sources (code, mode, region_code, service_label, source_name, verified_at, status)
-      VALUES ('BDG-TEST-SRC', 'transjakarta', 'bandung_raya', 'Metro Jabar Trans (Fixture)', 'Dishub Jabar (Test)', '2026-12-06', 'partial')
+      VALUES ('SMG-TEST-SRC', 'transjakarta', 'semarang_fixture', 'Trans Semarang (Fixture)', 'Dishub Jateng (Test)', '2026-12-06', 'partial')
     `);
 
     // Stops for coming_soon & non-WIB regions
@@ -241,10 +241,10 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt'],
     });
 
-    const bdg = byCode.get('bandung_raya');
-    expect(bdg).toMatchObject({
-      code: 'bandung_raya',
-      name: 'Bandung Raya',
+    const smg = byCode.get('semarang_fixture');
+    expect(smg).toMatchObject({
+      code: 'semarang_fixture',
+      name: 'Semarang Fixture',
       island: 'Jawa',
       timezone: 'Asia/Jakarta',
       status: 'beta',
@@ -253,53 +253,53 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       available_modes: ['krl', 'transjakarta', 'mrt'],
     });
 
-    // Ordering: active (jabodetabek, makassar_wita) -> beta (bandung_raya) -> coming_soon (surabaya_soon)
+    // Ordering: active (jabodetabek, bandung_raya, makassar_wita) -> beta (semarang_fixture) -> coming_soon (surabaya_soon)
     const codes = res.body.regions.map((r) => r.code);
-    expect(codes.indexOf('jabodetabek')).toBeLessThan(codes.indexOf('bandung_raya'));
-    expect(codes.indexOf('bandung_raya')).toBeLessThan(codes.indexOf('surabaya_soon'));
+    expect(codes.indexOf('jabodetabek')).toBeLessThan(codes.indexOf('semarang_fixture'));
+    expect(codes.indexOf('semarang_fixture')).toBeLessThan(codes.indexOf('surabaya_soon'));
   });
 
   it('filters /api/stops, /api/stops/nearby, and /api/meta/sources by ?region=, defaults to jabodetabek, and rejects invalid/unknown regions with 400', async () => {
-    // Default (no ?region=) === ?region=jabodetabek, excludes bandung_raya stops
+    // Default (no ?region=) === ?region=jabodetabek, excludes semarang_fixture stops
     const defaultStops = await request(app).get('/api/stops?limit=1000');
     const jaboStops = await request(app).get('/api/stops?region=jabodetabek&limit=1000');
     expect(defaultStops.status).toBe(200);
     expect(jaboStops.status).toBe(200);
     expect(defaultStops.body.count).toBe(jaboStops.body.count);
-    expect(defaultStops.body.stops.some((s) => s.name === 'Alun-Alun Bandung')).toBe(false);
+    expect(defaultStops.body.stops.some((s) => s.name === 'Simpang Lima Fixture')).toBe(false);
 
-    // ?region=bandung_raya returns only the 4 Bandung fixture stops
-    const bdgStops = await request(app).get('/api/stops?region=bandung_raya');
-    expect(bdgStops.status).toBe(200);
-    expect(bdgStops.body.count).toBe(4);
-    expect(bdgStops.body.stops.map((s) => s.name)).toContain('Alun-Alun Bandung');
+    // ?region=semarang_fixture returns only the 4 Semarang fixture stops
+    const smgStops = await request(app).get('/api/stops?region=semarang_fixture');
+    expect(smgStops.status).toBe(200);
+    expect(smgStops.body.count).toBe(4);
+    expect(smgStops.body.stops.map((s) => s.name)).toContain('Simpang Lima Fixture');
 
     // /api/stops/nearby scoped by region
-    const bdgNearby = await request(app).get(
-      '/api/stops/nearby?lat=-6.9218&lng=107.6070&radius=5000&region=bandung_raya'
+    const smgNearby = await request(app).get(
+      '/api/stops/nearby?lat=-6.9903&lng=110.4229&radius=5000&region=semarang_fixture'
     );
-    expect(bdgNearby.status).toBe(200);
-    expect(bdgNearby.body.count).toBeGreaterThanOrEqual(1);
-    expect(bdgNearby.body.stops[0].name).toBe('Alun-Alun Bandung');
+    expect(smgNearby.status).toBe(200);
+    expect(smgNearby.body.count).toBeGreaterThanOrEqual(1);
+    expect(smgNearby.body.stops[0].name).toBe('Simpang Lima Fixture');
 
-    const jaboNearbyAtBandung = await request(app).get(
-      '/api/stops/nearby?lat=-6.9218&lng=107.6070&radius=5000'
+    const jaboNearbyAtSemarang = await request(app).get(
+      '/api/stops/nearby?lat=-6.9903&lng=110.4229&radius=5000'
     );
-    expect(jaboNearbyAtBandung.status).toBe(200);
-    expect(jaboNearbyAtBandung.body.count).toBe(0);
+    expect(jaboNearbyAtSemarang.status).toBe(200);
+    expect(jaboNearbyAtSemarang.body.count).toBe(0);
 
     // /api/meta/sources scoped by region
     const defaultMeta = await request(app).get('/api/meta/sources');
     expect(defaultMeta.status).toBe(200);
     expect(defaultMeta.body.coverage.total_stops).toBe(653);
-    expect(defaultMeta.body.sources.some((s) => s.code === 'BDG-TEST-SRC')).toBe(false);
+    expect(defaultMeta.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
 
-    const bdgMeta = await request(app).get('/api/meta/sources?region=bandung_raya');
-    expect(bdgMeta.status).toBe(200);
-    expect(bdgMeta.body.coverage.total_routes).toBe(3);
-    expect(bdgMeta.body.coverage.total_stops).toBe(4);
-    expect(bdgMeta.body.coverage.total_transfers).toBe(1);
-    expect(bdgMeta.body.sources.map((s) => s.code)).toEqual(['BDG-TEST-SRC']);
+    const smgMeta = await request(app).get('/api/meta/sources?region=semarang_fixture');
+    expect(smgMeta.status).toBe(200);
+    expect(smgMeta.body.coverage.total_routes).toBe(3);
+    expect(smgMeta.body.coverage.total_stops).toBe(4);
+    expect(smgMeta.body.coverage.total_transfers).toBe(1);
+    expect(smgMeta.body.sources.map((s) => s.code)).toEqual(['SMG-TEST-SRC']);
 
     // Validation errors -> 400 with Indonesian message
     for (const url of [
@@ -317,19 +317,19 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
   });
 
   it('derives region from origin stop on /api/routes/plan, rejects cross-region (both directions) with 400, and rejects coming_soon or non-WIB with 422', async () => {
-    // Cross-region: jabodetabek -> bandung_raya => 400
-    const jaboToBdg = await request(app).get(
-      `/api/routes/plan?from=${jaboOriginId}&to=${bdgStopAId}&depart_at=${DAYTIME_DEPART}`
+    // Cross-region: jabodetabek -> semarang_fixture => 400
+    const jaboToSmg = await request(app).get(
+      `/api/routes/plan?from=${jaboOriginId}&to=${smgStopAId}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(jaboToBdg.status).toBe(400);
-    expect(jaboToBdg.body.error).toMatch(/wilayah berbeda/i);
+    expect(jaboToSmg.status).toBe(400);
+    expect(jaboToSmg.body.error).toMatch(/wilayah berbeda/i);
 
-    // Cross-region reverse: bandung_raya -> jabodetabek => 400
-    const bdgToJabo = await request(app).get(
-      `/api/routes/plan?from=${bdgStopAId}&to=${jaboOriginId}&depart_at=${DAYTIME_DEPART}`
+    // Cross-region reverse: semarang_fixture -> jabodetabek => 400
+    const smgToJabo = await request(app).get(
+      `/api/routes/plan?from=${smgStopAId}&to=${jaboOriginId}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(bdgToJabo.status).toBe(400);
-    expect(bdgToJabo.body.error).toMatch(/wilayah berbeda/i);
+    expect(smgToJabo.status).toBe(400);
+    expect(smgToJabo.body.error).toMatch(/wilayah berbeda/i);
 
     // coming_soon region => 422
     const soonRes = await request(app).get(
@@ -351,28 +351,28 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
 
     // Load both regions and verify graph & fare isolation
     const jaboNet = await getNetwork('jabodetabek');
-    const bdgNet = await getNetwork('bandung_raya');
+    const smgNet = await getNetwork('semarang_fixture');
 
-    expect(jaboNet.stopsById.has(bdgStopAId)).toBe(false);
-    expect(bdgNet.stopsById.has(jaboOriginId)).toBe(false);
-    expect(jaboNet.fareRules.some((f) => f.code === 'BDG-BRT-TEST')).toBe(false);
-    expect(bdgNet.fareRules.map((f) => f.code).sort()).toEqual(['BDG-BRT-TEST', 'BDG-MRT-TEST']);
+    expect(jaboNet.stopsById.has(smgStopAId)).toBe(false);
+    expect(smgNet.stopsById.has(jaboOriginId)).toBe(false);
+    expect(jaboNet.fareRules.some((f) => f.code === 'SMG-BRT-TEST')).toBe(false);
+    expect(smgNet.fareRules.map((f) => f.code).sort()).toEqual(['SMG-BRT-TEST', 'SMG-MRT-TEST']);
 
     // Selective cache invalidation does not clear the other region
     expect(hasCachedNetwork('jabodetabek')).toBe(true);
-    expect(hasCachedNetwork('bandung_raya')).toBe(true);
+    expect(hasCachedNetwork('semarang_fixture')).toBe(true);
 
-    invalidateNetworkCache('bandung_raya');
-    expect(hasCachedNetwork('bandung_raya')).toBe(false);
+    invalidateNetworkCache('semarang_fixture');
+    expect(hasCachedNetwork('semarang_fixture')).toBe(false);
     expect(hasCachedNetwork('jabodetabek')).toBe(true);
 
-    await getNetwork('bandung_raya');
+    await getNetwork('semarang_fixture');
     invalidateNetworkCache('jabodetabek');
     expect(hasCachedNetwork('jabodetabek')).toBe(false);
-    expect(hasCachedNetwork('bandung_raya')).toBe(true);
+    expect(hasCachedNetwork('semarang_fixture')).toBe(true);
 
-    // Planning in bandung_raya while jabodetabek is invalidated uses warm bandung_raya cache without reloading jabodetabek
-    const cheapestRes = await planRoutes(bdgStopAId, bdgStopCId, {
+    // Planning in semarang_fixture while jabodetabek is invalidated uses warm semarang_fixture cache without reloading jabodetabek
+    const cheapestRes = await planRoutes(smgStopAId, smgStopCId, {
       sort: 'cheapest',
       departAt: '2026-12-07T08:00:00+07:00',
     });
@@ -399,7 +399,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
 
     // Under sort=fastest, the direct 6-min KRL route comes first even with null fare
     const fastestRes = await request(app).get(
-      `/api/routes/plan?from=${bdgStopAId}&to=${bdgStopCId}&sort=fastest&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${smgStopAId}&to=${smgStopCId}&sort=fastest&depart_at=${DAYTIME_DEPART}`
     );
     expect(fastestRes.status).toBe(200);
     expect(fastestRes.body.routes[0].legs[0].mode).toBe('krl');
