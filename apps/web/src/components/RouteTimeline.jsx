@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { buildModeChain, formatLegModeName, formatRupiah, MODE_COLORS } from '../lib/transitMeta';
+import {
+  buildModeChain,
+  formatLegModeName,
+  formatRupiah,
+  getShortModeBadge,
+  MODE_COLORS,
+} from '../lib/transitMeta';
 
 export default function RouteTimeline({
   route,
@@ -210,15 +216,18 @@ export default function RouteTimeline({
           <div className="text-[11px] font-medium text-label">Tarif</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[12px] font-semibold text-foreground">
             <span>{formatRupiah(route.total_est_fare_idr)}</span>
-            {jkApplied && route.normal_est_fare_idr > route.total_est_fare_idr && (
-              <span
-                className="text-[11px] font-normal text-label line-through"
-                aria-label={`Tarif normal ${formatRupiah(route.normal_est_fare_idr)}`}
-              >
-                {formatRupiah(route.normal_est_fare_idr)}
-              </span>
-            )}
-            {route.fare_estimated && (
+            {jkApplied &&
+              route.normal_est_fare_idr != null &&
+              route.total_est_fare_idr != null &&
+              route.normal_est_fare_idr > route.total_est_fare_idr && (
+                <span
+                  className="text-[11px] font-normal text-label line-through"
+                  aria-label={`Tarif normal ${formatRupiah(route.normal_est_fare_idr)}`}
+                >
+                  {formatRupiah(route.normal_est_fare_idr)}
+                </span>
+              )}
+            {route.fare_estimated && !route.fare_unavailable && route.total_est_fare_idr != null && (
               <span className="whitespace-nowrap rounded bg-accent-lavender px-1.5 py-0.5 text-[11px] font-bold text-on-accent-lavender">
                 perkiraan
               </span>
@@ -244,7 +253,7 @@ export default function RouteTimeline({
         <div className="mt-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-[11px] font-bold text-on-primary">
-              {firstStop.code || (firstStop.mode === 'transjakarta' ? 'TJ' : firstStop.mode.toUpperCase())}
+              {firstStop.code || getShortModeBadge(firstStop.mode)}
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-label">Keberangkatan</div>
@@ -311,10 +320,17 @@ export default function RouteTimeline({
         <div className="mt-2.5 space-y-3 border-t border-border pt-3">
           {route.legs.map((leg, legIdx) => {
             const isWalk = leg.type === 'transfer';
-            const isRail = !isWalk && (leg.mode === 'krl' || leg.mode === 'mrt' || leg.mode === 'lrt');
+            const isRail =
+              !isWalk &&
+              (leg.mode === 'krl' ||
+                leg.mode === 'mrt' ||
+                leg.mode === 'lrt' ||
+                leg.mode === 'ka_lokal');
             const legColor = isRail
-              ? leg.color_hex || MODE_COLORS.krl
-              : MODE_COLORS.transjakarta;
+              ? leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl
+              : leg.mode === 'mjt'
+                ? MODE_COLORS.mjt
+                : MODE_COLORS.transjakarta;
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 
@@ -381,13 +397,16 @@ export default function RouteTimeline({
                       <span>tunggu ~{leg.est_wait_minutes} mnt</span>
                       <span>· jalan ~{leg.est_ride_minutes} mnt</span>
                       <span className="font-semibold text-foreground">
-                        · {leg.est_fare_idr === 0
-                          ? leg.mode === 'krl'
-                            ? 'Terintegrasi (transit KRL)'
-                            : leg.mode === 'lrt'
-                              ? 'Terintegrasi (transit LRT)'
-                              : 'Gratis (transit BRT)'
-                          : formatRupiah(leg.est_fare_idr)}
+                        ·{' '}
+                        {leg.est_fare_idr === null || leg.est_fare_idr === undefined
+                          ? 'Tarif belum tersedia'
+                          : leg.est_fare_idr === 0
+                            ? leg.mode === 'krl'
+                              ? 'Terintegrasi (transit KRL)'
+                              : leg.mode === 'lrt'
+                                ? 'Terintegrasi (transit LRT)'
+                                : 'Gratis (transit BRT)'
+                            : formatRupiah(leg.est_fare_idr)}
                       </span>
                       {leg.hours_assumed && (
                         <span className="rounded-pill bg-status-warning-bg px-1.5 py-0.5 text-[10.5px] font-bold text-status-warning-fg">

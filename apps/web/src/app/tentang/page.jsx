@@ -7,35 +7,64 @@ import ThemeToggle from '../../components/ThemeToggle';
 import { ErrorState, SkeletonCardList } from '../../components/StateFeedback';
 import { API_URL } from '../../lib/transitMeta';
 
-const MODE_DESCRIPTIONS = [
-  {
-    key: 'krl',
-    label: 'KRL Commuter Line & KA Bandara',
-    badgeClass: 'bg-transit-krl text-white',
-    details:
-      'KRL Bogor Line (Jakarta Kota – Bogor) + Cabang Nambo, KRL Cikarang Line (via Manggarai & Pasar Senen; Stasiun Karet tutup sementara), KRL Rangkasbitung Line (termasuk Stasiun Jatake), KRL Tangerang Line, KRL Tanjung Priok / Pink Line (JIS satu arah barat), dan KA Bandara Soekarno-Hatta (pola reguler 6 stasiun).',
-  },
-  {
-    key: 'transjakarta',
-    label: 'TransJakarta',
-    badgeClass: 'bg-transit-tj text-white',
-    details:
-      'Koridor utama BRT 1–14 (termasuk AMARI 24 jam), rute lintas koridor dari seed GTFS (cakupan sebagian, belum mencakup seluruh Non-BRT atau Mikrotrans), ditambah rute TransJabodetabek P11 (Bogor – Blok M).',
-  },
-  {
-    key: 'mrt',
-    label: 'MRT Jakarta',
-    badgeClass: 'bg-transit-mrt text-white',
-    details:
-      'Jalur Utara–Selatan Fase 1 (Lebak Bulus Grab – Bundaran HI Bank DKI). Fase 2A belum dimasukkan karena belum beroperasi penuh.',
-  },
-  {
-    key: 'lrt',
-    label: 'LRT Jabodebek & LRT Jakarta',
-    badgeClass: 'bg-transit-lrt text-white',
-    details:
-      'LRT Jabodebek Cibubur Line & Bekasi Line (berbagi 8 stasiun trunk Dukuh Atas – Cawang) serta LRT Jakarta Fase 1A + 1B aktif (Pegangsaan Dua – Manggarai; Matraman & Proklamasi sementara melintas langsung).',
-  },
+const MODE_DESCRIPTIONS_BY_REGION = {
+  jabodetabek: [
+    {
+      key: 'krl',
+      label: 'KRL Commuter Line & KA Bandara',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-krl text-white',
+      details:
+        'KRL Bogor Line (Jakarta Kota – Bogor) + Cabang Nambo, KRL Cikarang Line (via Manggarai & Pasar Senen; Stasiun Karet tutup sementara), KRL Rangkasbitung Line (termasuk Stasiun Jatake), KRL Tangerang Line, KRL Tanjung Priok / Pink Line (JIS satu arah barat), dan KA Bandara Soekarno-Hatta (pola reguler 6 stasiun).',
+    },
+    {
+      key: 'transjakarta',
+      label: 'TransJakarta',
+      unit: 'halte',
+      badgeClass: 'bg-transit-tj text-white',
+      details:
+        'Koridor utama BRT 1–14 (termasuk AMARI 24 jam), rute lintas koridor dari seed GTFS (cakupan sebagian, belum mencakup seluruh Non-BRT atau Mikrotrans), ditambah rute TransJabodetabek P11 (Bogor – Blok M).',
+    },
+    {
+      key: 'mrt',
+      label: 'MRT Jakarta',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-mrt text-white',
+      details:
+        'Jalur Utara–Selatan Fase 1 (Lebak Bulus Grab – Bundaran HI Bank DKI). Fase 2A belum dimasukkan karena belum beroperasi penuh.',
+    },
+    {
+      key: 'lrt',
+      label: 'LRT Jabodebek & LRT Jakarta',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-lrt text-white',
+      details:
+        'LRT Jabodebek Cibubur Line & Bekasi Line (berbagi 8 stasiun trunk Dukuh Atas – Cawang) serta LRT Jakarta Fase 1A + 1B aktif (Pegangsaan Dua – Manggarai; Matraman & Proklamasi sementara melintas langsung).',
+    },
+  ],
+  bandung_raya: [
+    {
+      key: 'ka_lokal',
+      label: 'Commuter Line Bandung Raya',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details:
+        'Layanan KA Lokal KAI Commuter Wilayah 2 Bandung relasi Padalarang – Cicalengka (14 stasiun dari OSM: 13 aktif naik-turun + Stasiun Andir pass-through operasional), tarif flat Rp5.000.',
+    },
+    {
+      key: 'mjt',
+      label: 'Metro Jabar Trans (MJT)',
+      unit: 'halte',
+      badgeClass: 'bg-transit-mjt text-white',
+      details:
+        '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya), tarif flat umum Rp4.900.',
+    },
+  ],
+};
+
+const TENTANG_REGIONS = [
+  { code: 'jabodetabek', label: 'Jabodetabek' },
+  { code: 'bandung_raya', label: 'Bandung Raya' },
 ];
 
 const STATUS_BADGES = {
@@ -95,6 +124,7 @@ function StatusMiniIcon({ icon }) {
 }
 
 export default function TentangPage() {
+  const [selectedRegion, setSelectedRegion] = useState('jabodetabek');
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -104,7 +134,8 @@ export default function TentangPage() {
     let active = true;
     setLoading(true);
     setError('');
-    fetch(`${API_URL}/api/meta/sources`)
+    const query = selectedRegion === 'jabodetabek' ? '' : `?region=${encodeURIComponent(selectedRegion)}`;
+    fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
@@ -125,10 +156,12 @@ export default function TentangPage() {
     return () => {
       active = false;
     };
-  }, [reloadNonce]);
+  }, [selectedRegion, reloadNonce]);
 
   const coverage = meta?.coverage;
   const sources = meta?.sources || [];
+  const modeDescriptions =
+    MODE_DESCRIPTIONS_BY_REGION[selectedRegion] || MODE_DESCRIPTIONS_BY_REGION.jabodetabek;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -169,9 +202,36 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> Jabodetabek, angkutan darat (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta). Moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 2 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta) serta <strong>Bandung Raya</strong> (Commuter Line Bandung Raya dan Metro Jabar Trans koridor K1–K6). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
-          <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+            <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
+            <div
+              role="group"
+              aria-label="Pilih wilayah data pada halaman Tentang"
+              className="inline-flex rounded-pill border border-border bg-subtle p-1"
+            >
+              {TENTANG_REGIONS.map((reg) => {
+                const active = selectedRegion === reg.code;
+                return (
+                  <button
+                    key={reg.code}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedRegion(reg.code)}
+                    className={`min-h-[38px] rounded-pill px-3 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-primary text-on-primary shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {reg.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <dl className="mt-3 grid grid-cols-3 gap-3">
             <div className="rounded-control bg-muted p-3">
               <dt className="text-[11px] font-medium text-label">Total Rute</dt>
               <dd className="mt-0.5 text-lg font-bold text-foreground">
@@ -197,10 +257,10 @@ export default function TentangPage() {
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>
           <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-            {MODE_DESCRIPTIONS.map((item) => {
+            {modeDescriptions.map((item) => {
               const stats = coverage?.by_mode?.[item.key];
               const summaryText = stats
-                ? `${stats.routes} rute · ${stats.stops} ${item.key === 'transjakarta' ? 'halte' : 'stasiun'}`
+                ? `${stats.routes} rute · ${stats.stops} ${item.unit}`
                 : 'Memuat cakupan...';
               return (
                 <article key={item.key} className="rounded-control bg-muted p-4">

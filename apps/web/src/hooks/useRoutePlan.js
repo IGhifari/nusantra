@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 
 export const ALL_ROUTE_MODES = Object.freeze(['krl', 'mrt', 'lrt', 'transjakarta']);
+const KNOWN_TRANSIT_MODES = Object.freeze(['krl', 'mrt', 'lrt', 'transjakarta', 'ka_lokal', 'mjt']);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([
   { id: 'fastest', label: 'Tercepat' },
@@ -11,7 +12,7 @@ export const ROUTE_SORT_OPTIONS = Object.freeze([
   { id: 'fewest_transfers', label: 'Minim transit' },
 ]);
 
-const VALID_MODES_SET = new Set(ALL_ROUTE_MODES);
+const VALID_MODES_SET = new Set(KNOWN_TRANSIT_MODES);
 const VALID_SORTS_SET = new Set(ROUTE_SORT_OPTIONS.map((o) => o.id));
 const VALID_AT_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -40,12 +41,20 @@ function toFriendlyRouteError(status, rawMessage) {
   return rawMessage || 'Gagal mencari rute. Periksa koneksi internet lalu coba lagi.';
 }
 
-export function buildShareUrl({ fromId, toId, modes, sortBy, routeIdx, departAt }) {
+export function buildShareUrl({
+  fromId,
+  toId,
+  modes,
+  availableModes = ALL_ROUTE_MODES,
+  sortBy,
+  routeIdx,
+  departAt,
+}) {
   if (typeof window === 'undefined' || !fromId || !toId) return '';
   const url = new URL(window.location.href);
   url.searchParams.set('from', String(fromId));
   url.searchParams.set('to', String(toId));
-  if (Array.isArray(modes) && modes.length > 0 && modes.length < ALL_ROUTE_MODES.length) {
+  if (Array.isArray(modes) && modes.length > 0 && modes.length < availableModes.length) {
     url.searchParams.set('modes', modes.join(','));
   } else {
     url.searchParams.delete('modes');
@@ -68,20 +77,23 @@ export function buildShareUrl({ fromId, toId, modes, sortBy, routeIdx, departAt 
   return url.toString();
 }
 
-export function parseRouteUrlParams() {
+export function parseRouteUrlParams(availableModes = ALL_ROUTE_MODES) {
   if (typeof window === 'undefined') return null;
   const sp = new URLSearchParams(window.location.search);
   const from = sp.get('from');
   const to = sp.get('to');
   if (!from || !to) return null;
 
+  const allowedSet = new Set(
+    Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES
+  );
   const rawModes = sp.get('modes');
-  let modes = [...ALL_ROUTE_MODES];
+  let modes = [...allowedSet];
   if (rawModes) {
     const parsed = rawModes
       .split(',')
       .map((m) => m.trim().toLowerCase())
-      .filter((m) => VALID_MODES_SET.has(m));
+      .filter((m) => VALID_MODES_SET.has(m) && allowedSet.has(m));
     if (parsed.length > 0) {
       modes = [...new Set(parsed)];
     }
@@ -99,7 +111,16 @@ export function parseRouteUrlParams() {
   return { from, to, modes, sortBy, routeIdx, departAt };
 }
 
-function syncBrowserUrl({ fromId, toId, modes, sortBy, routeIdx, departAt, clear = false }) {
+function syncBrowserUrl({
+  fromId,
+  toId,
+  modes,
+  availableModes = ALL_ROUTE_MODES,
+  sortBy,
+  routeIdx,
+  departAt,
+  clear = false,
+}) {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
@@ -113,7 +134,7 @@ function syncBrowserUrl({ fromId, toId, modes, sortBy, routeIdx, departAt, clear
     } else {
       url.searchParams.set('from', String(fromId));
       url.searchParams.set('to', String(toId));
-      if (modes.length > 0 && modes.length < ALL_ROUTE_MODES.length) {
+      if (modes.length > 0 && modes.length < availableModes.length) {
         url.searchParams.set('modes', modes.join(','));
       } else {
         url.searchParams.delete('modes');
@@ -140,10 +161,14 @@ function syncBrowserUrl({ fromId, toId, modes, sortBy, routeIdx, departAt, clear
   }
 }
 
-export function useRoutePlan({ onPlanSuccess } = {}) {
+export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess } = {}) {
+  const normalizedAvailableModes = useMemo(
+    () => (Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES),
+    [availableModes]
+  );
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
-  const [selectedModes, setSelectedModes] = useState(() => [...ALL_ROUTE_MODES]);
+  const [selectedModes, setSelectedModes] = useState(() => [...normalizedAvailableModes]);
   const [sortBy, setSortBy] = useState('fastest');
   const [departMode, setDepartMode] = useState('now'); // 'now' | 'custom'
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
@@ -191,7 +216,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
           from: String(srcId),
           to: String(dstId),
         });
-        if (activeModes.length > 0 && activeModes.length < ALL_ROUTE_MODES.length) {
+        if (activeModes.length > 0 && activeModes.length < normalizedAvailableModes.length) {
           params.set('modes', activeModes.join(','));
         }
         if (activeSort && activeSort !== 'fastest') {
@@ -217,6 +242,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
             fromId: srcId,
             toId: dstId,
             modes: activeModes,
+            availableModes: normalizedAvailableModes,
             sortBy: activeSort,
             routeIdx: safeIdx,
             departAt: effectiveDepartAt,
@@ -238,7 +264,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
         }
       }
     },
-    [onPlanSuccess, selectedModes, sortBy, activeDepartAt]
+    [onPlanSuccess, selectedModes, normalizedAvailableModes, sortBy, activeDepartAt]
   );
 
   const handleSelectRouteIdx = useCallback(
@@ -249,13 +275,14 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
           fromId,
           toId,
           modes: selectedModes,
+          availableModes: normalizedAvailableModes,
           sortBy,
           routeIdx: idx,
           departAt: activeDepartAt,
         });
       }
     },
-    [planResult, fromId, toId, selectedModes, sortBy, activeDepartAt]
+    [planResult, fromId, toId, selectedModes, normalizedAvailableModes, sortBy, activeDepartAt]
   );
 
   const handleChangeDepartMode = useCallback(
@@ -314,13 +341,13 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
   );
 
   const handleResetModes = useCallback(() => {
-    const all = [...ALL_ROUTE_MODES];
+    const all = [...normalizedAvailableModes];
     setModeHint('');
     setSelectedModes(all);
     if (planResult && fromId && toId) {
       executePlan(fromId, toId, { modes: all, sortBy });
     }
-  }, [planResult, fromId, toId, sortBy, executePlan]);
+  }, [normalizedAvailableModes, planResult, fromId, toId, sortBy, executePlan]);
 
   const handleChangeSort = useCallback(
     (nextSort) => {
@@ -344,10 +371,29 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
   }, [fromId, toId, planResult, selectedModes, sortBy, executePlan]);
 
   const resetPlan = useCallback(() => {
+    planSeqRef.current += 1;
+    setPlanning(false);
     setPlanResult(null);
     setPlanError('');
     setSelectedRouteIdx(0);
     syncBrowserUrl({ clear: true });
+  }, []);
+
+  const resetForRegion = useCallback((nextAvailableModes) => {
+    planSeqRef.current += 1;
+    const modes =
+      Array.isArray(nextAvailableModes) && nextAvailableModes.length > 0
+        ? [...nextAvailableModes]
+        : [...ALL_ROUTE_MODES];
+    setPlanning(false);
+    setFromId('');
+    setToId('');
+    setSelectedModes(modes);
+    setPlanResult(null);
+    setPlanError('');
+    setModeHint('');
+    setSelectedRouteIdx(0);
+    setShareFeedback('');
   }, []);
 
   const shareCurrentRoute = useCallback(async () => {
@@ -355,6 +401,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
       fromId,
       toId,
       modes: selectedModes,
+      availableModes: normalizedAvailableModes,
       sortBy,
       routeIdx: selectedRouteIdx,
       departAt: activeDepartAt,
@@ -390,7 +437,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
     setShareFeedback(copied ? 'Tautan rute disalin!' : 'Salin tautan dari bilah alamat browser.');
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     shareTimerRef.current = setTimeout(() => setShareFeedback(''), 2600);
-  }, [fromId, toId, selectedModes, sortBy, selectedRouteIdx, activeDepartAt]);
+  }, [fromId, toId, selectedModes, normalizedAvailableModes, sortBy, selectedRouteIdx, activeDepartAt]);
 
   const activeRoute = planResult?.routes?.[selectedRouteIdx] || null;
   const activeRouteModes = useMemo(() => {
@@ -399,7 +446,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
     return rides.map(formatLegModeName).join(' → ');
   }, [activeRoute]);
 
-  const isFilteredByMode = selectedModes.length < ALL_ROUTE_MODES.length;
+  const isFilteredByMode = selectedModes.length < normalizedAvailableModes.length;
 
   return {
     fromId,
@@ -434,6 +481,7 @@ export function useRoutePlan({ onPlanSuccess } = {}) {
     handleApplySuggestedTime,
     handleSwap,
     resetPlan,
+    resetForRegion,
     shareCurrentRoute,
   };
 }

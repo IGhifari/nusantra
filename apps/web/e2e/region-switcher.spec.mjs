@@ -1,0 +1,180 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
+
+async function setTheme(page, mode) {
+  await page.evaluate((nextMode) => {
+    localStorage.setItem('tc_theme', nextMode);
+    document.documentElement.classList.toggle('dark', nextMode === 'dark');
+    document.documentElement.dataset.themeMode = nextMode;
+  }, mode);
+}
+
+async function expectNoSeriousA11yViolations(page, label) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .exclude('.leaflet-tile-pane')
+    .analyze();
+
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical'
+  );
+
+  const details = serious
+    .map((v) => `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.html).join(' | ')})`)
+    .join('\n');
+
+  expect(serious, `Pelanggaran a11y pada ${label}:\n${details}`).toEqual([]);
+}
+
+async function findBandungStops(request) {
+  const res = await request.get(`${API_BASE_URL}/api/stops?region=bandung_raya&limit=500`);
+  expect(res.ok()).toBe(true);
+  const { stops } = await res.json();
+  const padalarang = stops.find((s) => s.mode === 'ka_lokal' && s.code === 'PDL');
+  const bandung = stops.find((s) => s.mode === 'ka_lokal' && s.code === 'BD');
+  const dipatiukur = stops.find((s) => s.mode === 'mjt' && /^dipatiukur$/i.test(s.name));
+  expect(padalarang).toBeTruthy();
+  expect(bandung).toBeTruthy();
+  expect(dipatiukur).toBeTruthy();
+  return { padalarang, bandung, dipatiukur };
+}
+
+test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () => {
+  test.beforeEach(async () => {
+    await resetTestCommunityData();
+  });
+
+  test('berpindah Jabodetabek -> Bandung Raya menyinkronkan URL, filter moda dinamis, reset form, dan daftar halte', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
+    await expect(switcher).toBeVisible();
+    await expect(switcher.getByRole('button', { name: 'Jabodetabek' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page).not.toHaveURL(/[?&]region=/);
+
+    // Filter moda Jabodetabek tampil lengkap
+    const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+    await expect(routeModeGroup.getByRole('button', { name: 'KRL' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toBeVisible();
+
+    // Pindah ke Bandung Raya
+    await switcher.getByRole('button', { name: 'Bandung Raya' }).click();
+    await expect(page).toHaveURL(/[?&]region=bandung_raya/);
+    await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Form asal & tujuan ter-reset (tidak membawa perhentian Jabodetabek)
+    const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
+    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
+    await expect(originInput).toHaveValue('');
+    await expect(destInput).toHaveValue('');
+
+    // Filter moda berganti ke KA Lokal & MJT (MRT / TJ tidak tampil)
+    await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
+    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toHaveCount(0);
+
+    // Autocomplete memuat perhentian Bandung Raya
+    await originInput.focus();
+    await originInput.fill('Padalarang');
+    await expect(page.getByRole('listbox', { name: /Stasiun atau halte asal/i })).toContainText(
+      'Padalarang'
+    );
+    await page.keyboard.press('Escape');
+
+    // Tab Halte memuat filter moda Bandung Raya & daftar halte Bandung Raya
+    await page.getByRole('tab', { name: /Halte \(215\)/ }).click();
+    const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
+    await expect(exploreModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+    await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
+    await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toHaveCount(0);
+    await expect(exploreModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
+
+    await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Padalarang');
+    await expect(page.locator('main')).toContainText('Padalarang');
+    await expect(page.locator('main')).not.toContainText('Manggarai');
+  });
+
+  test('pencarian rute Bandung Raya (KA Lokal + MJT) menampilkan tarif benar tanpa JakLingko dan menangani tarif null secara aman', async ({
+    page,
+    request,
+  }) => {
+    const { padalarang, bandung, dipatiukur } = await findBandungStops(request);
+
+    // 1. Rute tunggal KA Lokal: Padalarang -> Bandung (Rp5.000 flat, tanpa JakLingko)
+    await page.goto(
+      `/?region=bandung_raya&from=${padalarang.id}&to=${bandung.id}&at=09:00`
+    );
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Rp5.000');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // 2. Rute multimoda KA Lokal + MJT: Padalarang -> Dipatiukur (Rp9.900, tanpa JakLingko)
+    await page.goto(
+      `/?region=bandung_raya&from=${padalarang.id}&to=${dipatiukur.id}&sort=cheapest&at=09:00`
+    );
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Rp9.900');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // 3. Penanganan tarif null / tidak tersedia menampilkan "Tarif belum tersedia" (bukan Rp0 / RpNaN)
+    await page.route('**/api/routes/plan*', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      if (Array.isArray(json.routes) && json.routes.length > 0) {
+        json.routes[0] = {
+          ...json.routes[0],
+          total_est_fare_idr: null,
+          normal_est_fare_idr: null,
+          fare_unavailable: true,
+          fare_estimated: true,
+          legs: (json.routes[0].legs || []).map((leg) =>
+            leg.type === 'ride' ? { ...leg, est_fare_idr: null } : leg
+          ),
+        };
+      }
+      await route.fulfill({ response, json });
+    });
+
+    await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
+    await expect(page.locator('main').getByText('Tarif belum tersedia').first()).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('RpNaN');
+    await expect(page.locator('main')).not.toContainText('Rp0');
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada tampilan Bandung Raya + Region Switcher (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const { padalarang, dipatiukur } = await findBandungStops(request);
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(
+        `/?region=bandung_raya&from=${padalarang.id}&to=${dipatiukur.id}&sort=cheapest&at=09:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp9.900');
+
+      // Buka rincian perjalanan agar badge KA Lokal & MJT juga diaudit kontrasnya
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main').getByText(/MJT K\d/i).first()).toBeVisible();
+
+      await expectNoSeriousA11yViolations(page, `Bandung Raya + Region Switcher (${theme})`);
+    });
+  }
+});

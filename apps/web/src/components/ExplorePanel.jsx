@@ -2,11 +2,17 @@
 
 import Link from 'next/link';
 import { getStatusMeta } from '../lib/statusStyles';
-import { MODE_FILTERS, getShortModeBadge, getStopColor, getStopLineLabel } from '../lib/transitMeta';
+import {
+  getExploreModeFilters,
+  getShortModeBadge,
+  getStopColor,
+  getStopLineLabel,
+} from '../lib/transitMeta';
 import StatusBadge from './StatusBadge';
 import { EmptyState, ErrorState, SkeletonCardList } from './StateFeedback';
 
 export default function ExplorePanel({
+  availableModes,
   searchInputRef,
   query,
   modeFilter,
@@ -25,6 +31,8 @@ export default function ExplorePanel({
   onRetry,
   onResetFilters,
 }) {
+  const modeFilters = getExploreModeFilters(availableModes);
+
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
@@ -48,7 +56,7 @@ export default function ExplorePanel({
 
       {/* Filter pills */}
       <div role="group" aria-label="Filter moda dan laporan" className="flex flex-wrap gap-1.5">
-        {MODE_FILTERS.map((m) => (
+        {modeFilters.map((m) => (
           <button
             key={m.id}
             type="button"

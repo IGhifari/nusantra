@@ -1,6 +1,6 @@
 # PRD: Nusantra — Panduan Transportasi Umum Indonesia
 
-Versi 0.3.1 · 5 Desember 2026 · Proyek portofolio, dikerjakan solo
+Versi 0.4 · 6 Desember 2026 · Proyek portofolio, dikerjakan solo
 
 ## Riwayat Perubahan
 
@@ -9,12 +9,13 @@ Versi 0.3.1 · 5 Desember 2026 · Proyek portofolio, dikerjakan solo
 | 0.2 (draft) | 30 November 2026 | Spesifikasi awal MVP untuk KRL Bogor Line (24 stasiun) + TransJakarta GTFS, perencana rute gabungan, laporan komunitas, WebSocket, moderasi admin, dan PWA. |
 | 0.3 | 3 Desember 2026 | Perluasan cakupan dari KRL Bogor Line + TransJakarta menjadi seluruh 6 lini KRL Jabodetabek + KA Bandara Basoetta, TransJakarta (31 rute GTFS + TransJabodetabek P11), MRT Jakarta Fase 1, LRT Jabodebek (Cibubur & Bekasi), dan LRT Jakarta (Fase 1A + 1B aktif). Pembaruan Non-Tujuan, tabel sumber data aktual (`data/*_sources.md`), penambahan tabel Status Implementasi FR-1..FR-19 berbasis bukti kode, Keterbatasan yang Diketahui, dan Backlog. |
 | 0.3.1 | 5 Desember 2026 | Rebrand identitas publik dari "Transit Companion" menjadi **Nusantra** (visi panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek; pembaruan SEO, manifest PWA, ikon, UI, `/tentang`, dan README). |
+| 0.4 | 6 Desember 2026 | Fondasi multi-wilayah (Fase A: tabel `regions`, `region_code`, data **Bandung Raya** — Commuter Line Bandung Raya `ka_lokal` & Metro Jabar Trans `mjt` K1–K6 via migrasi `014` & `017`) serta **Region Switcher UI (Fase B)** pada beranda & `/tentang` lengkap dengan filter moda dinamis per wilayah, sinkronisasi peta Leaflet, dan tampilan tarif `null`/belum tersedia yang aman. |
 
 ## 1. Ringkasan
 
 **Nusantra** adalah web app ringan (PWA) dengan visi: *"Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek."*
 
-**Cakupan saat ini:** Jabodetabek, angkutan darat (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**). Moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (*akan datang*). Aplikasi membantu pengguna merencanakan rute gabungan antarmoda beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
+**Cakupan saat ini:** 2 wilayah aktif angkutan darat — **Jabodetabek** (**KRL Commuter Line + KA Bandara**, **TransJakarta**, **MRT Jakarta**, **LRT Jabodebek**, dan **LRT Jakarta**) serta **Bandung Raya** (**Commuter Line Bandung Raya** dan **Metro Jabar Trans** koridor K1–K6). Perjalanan antarkota, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (*akan datang*). Aplikasi membantu pengguna merencanakan rute gabungan antarmoda dalam wilayah terpilih beserta estimasi tarif dan waktu tempuh, serta menampilkan laporan kondisi stasiun/halte dari sesama penumpang (kepadatan dan gangguan).
 
 Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data jaringan statis di database sendiri.
 
@@ -206,9 +207,14 @@ Karena ini proyek portofolio, metrik dibagi menjadi dua jenis.
 3. **Masa kedaluwarsa laporan (masih terbuka untuk validasi pengguna):** default 60 menit (kepadatan) dan 180 menit (gangguan); perlu dievaluasi setelah dipakai komuter nyata.
 4. **Lisensi data TransJakarta (masih terbuka sebelum rilis luas):** perlu konfirmasi ulang lisensi/izin penggunaan jika aplikasi melampaui proyek portofolio non-komersial.
 
-## 14. Backlog (Setelah v0.3)
+## 14. Backlog & Peta Jalan Multi-Wilayah
 
-Item berikut **bukan** bagian dari implementasi saat ini, dicatat sebagai backlog terencana:
+Status ekspansi multi-wilayah:
+- **Fase A — Fondasi Multi-Wilayah & Data Bandung Raya:** **Selesai** (`db/migrations/014_add_regions.sql`, `db/migrations/017_add_bandung_raya.sql`, `GET /api/regions`, isolasi graf/cache/tarif per wilayah, dan `data/bandung_raya_sources.md`).
+- **Fase B — Region Switcher UI:** **Selesai** (`apps/web/src/hooks/useRegion.js`, `apps/web/src/components/RegionSwitcher.jsx`, filter moda dinamis per wilayah di `RoutePlanner` & `ExplorePanel`, sinkronisasi `flyTo` peta Leaflet, sinkronisasi URL `?region=`, penanganan tarif `null`/"Tarif belum tersedia", serta pembaruan `/tentang`).
+- **Fase C — Kota Tambahan & Perjalanan Antarkota:** *Akan datang* (penambahan wilayah seperti Surabaya Raya, Semarang, Yogyakarta, Makassar serta perencana perjalanan antarkota, moda laut, dan udara).
+
+Item backlog lanjutan lainnya:
 
 - Penerapan penuh **dark mode** di seluruh halaman & peta (menyelesaikan FR-19) serta pembaruan teks `apps/web/public/manifest.json`.
 - Perluasan cakupan koridor & rute pengumpan TransJakarta dari arsip GTFS terbaru.

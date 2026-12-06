@@ -40,6 +40,8 @@ module.exports = {
         'transit-lrt': 'var(--color-transit-lrt)',
         'transit-lrt-bekasi': 'var(--color-transit-lrt-bekasi)',
         'transit-lrt-jakarta': 'var(--color-transit-lrt-jakarta)',
+        'transit-ka-lokal': 'var(--color-transit-ka-lokal)',
+        'transit-mjt': 'var(--color-transit-mjt)',
       },
       fontFamily: {
         sans: ['var(--font-sans)'],

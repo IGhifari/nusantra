@@ -62,6 +62,7 @@ export function useSavedRoutes() {
         : [
             {
               key,
+              regionCode: entry.regionCode || 'jabodetabek',
               fromId: String(entry.fromId),
               fromName: entry.fromName || '',
               fromMode: entry.fromMode || '',
@@ -98,6 +99,7 @@ export function useSavedRoutes() {
       const next = [
         {
           key,
+          regionCode: entry.regionCode || 'jabodetabek',
           fromId: String(entry.fromId),
           fromName: entry.fromName || '',
           fromMode: entry.fromMode || '',

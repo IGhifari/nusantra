@@ -19,6 +19,7 @@ import { useRouteLayer } from './map/useRouteLayer';
 import { useStopMarkersLayer } from './map/useStopMarkersLayer';
 
 export default function TransitMap({
+  activeRegion,
   stops,
   selectedStop,
   activeRoute,
@@ -39,6 +40,13 @@ export default function TransitMap({
   const pulseMapRef = useRef(new Map());
   const userMarkerRef = useRef(null);
   const hasFitInitialRef = useRef(false);
+  const lastRegionCodeRef = useRef(null);
+
+  const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
+  const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
+  const regionZoom = activeRegion?.default_zoom ?? JABODETABEK_ZOOM;
+  const regionCode = activeRegion?.code || 'jabodetabek';
+  const regionName = activeRegion?.name || 'Jabodetabek';
 
   // Initialize Leaflet map + MarkerClusterGroup once
   useEffect(() => {
@@ -47,8 +55,8 @@ export default function TransitMap({
     const pulseMap = pulseMapRef.current;
 
     const map = L.map(containerRef.current, {
-      center: JABODETABEK_CENTER,
-      zoom: JABODETABEK_ZOOM,
+      center: [regionCenterLat, regionCenterLng],
+      zoom: regionZoom,
       minZoom: 5,
       maxZoom: 18,
       maxBounds: INDONESIA_BOUNDS,
@@ -80,6 +88,7 @@ export default function TransitMap({
     }).addTo(map);
 
     mapRef.current = map;
+    lastRegionCodeRef.current = regionCode;
 
     return () => {
       map.remove();
@@ -92,7 +101,23 @@ export default function TransitMap({
       markerMap.clear();
       pulseMap.clear();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fly map to newly selected region center & default zoom
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !regionCode) return;
+    if (lastRegionCodeRef.current === regionCode) return;
+    lastRegionCodeRef.current = regionCode;
+    hasFitInitialRef.current = true;
+    map.closePopup();
+    if (prefersReducedMotion()) {
+      map.setView([regionCenterLat, regionCenterLng], regionZoom, { animate: false });
+    } else {
+      map.flyTo([regionCenterLat, regionCenterLng], regionZoom, { duration: 0.6 });
+    }
+  }, [regionCode, regionCenterLat, regionCenterLng, regionZoom]);
 
   useRouteLayer({ mapRef, routeLayerRef, activeRoute });
 
@@ -191,18 +216,18 @@ export default function TransitMap({
       }
     }
     if (prefersReducedMotion()) {
-      map.setView(JABODETABEK_CENTER, JABODETABEK_ZOOM, { animate: false });
+      map.setView([regionCenterLat, regionCenterLng], regionZoom, { animate: false });
     } else {
-      map.flyTo(JABODETABEK_CENTER, JABODETABEK_ZOOM, { duration: 0.55 });
+      map.flyTo([regionCenterLat, regionCenterLng], regionZoom, { duration: 0.55 });
     }
-  }, [activeRoute]);
+  }, [activeRoute, regionCenterLat, regionCenterLng, regionZoom]);
 
   return (
     <div className="relative h-full w-full">
       <div
         ref={containerRef}
         className="h-full w-full"
-        aria-label="Peta stasiun KRL, MRT, LRT, dan halte TransJakarta"
+        aria-label={`Peta jaringan transportasi umum ${regionName}`}
       />
       <MapControls
         onOpenSearch={onOpenSearch}

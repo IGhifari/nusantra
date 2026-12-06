@@ -1,6 +1,70 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
 
+export const MODE_UI_META = Object.freeze({
+  krl: {
+    id: 'krl',
+    label: 'KRL',
+    exploreLabel: 'KRL',
+    activeClass: 'bg-transit-krl text-white border-transparent',
+  },
+  mrt: {
+    id: 'mrt',
+    label: 'MRT',
+    exploreLabel: 'MRT',
+    activeClass: 'bg-transit-mrt text-white border-transparent',
+  },
+  lrt: {
+    id: 'lrt',
+    label: 'LRT',
+    exploreLabel: 'LRT',
+    activeClass: 'bg-transit-lrt text-white border-transparent',
+  },
+  transjakarta: {
+    id: 'transjakarta',
+    label: 'TJ',
+    exploreLabel: 'TransJakarta',
+    activeClass: 'bg-transit-tj text-white border-transparent',
+  },
+  ka_lokal: {
+    id: 'ka_lokal',
+    label: 'KA Lokal',
+    exploreLabel: 'KA Lokal',
+    activeClass: 'bg-transit-ka-lokal text-white border-transparent',
+  },
+  mjt: {
+    id: 'mjt',
+    label: 'MJT',
+    exploreLabel: 'MJT',
+    activeClass: 'bg-transit-mjt text-white border-transparent',
+  },
+});
+
+const ROUTE_MODE_DISPLAY_ORDER = ['krl', 'mrt', 'lrt', 'transjakarta', 'ka_lokal', 'mjt'];
+
+export function getRouteModeOptions(availableModes) {
+  const source =
+    Array.isArray(availableModes) && availableModes.length > 0
+      ? availableModes
+      : ['krl', 'mrt', 'lrt', 'transjakarta'];
+  const allowed = new Set(source);
+  const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
+  for (const m of source) {
+    if (!ordered.includes(m) && MODE_UI_META[m]) ordered.push(m);
+  }
+  return ordered.map((m) => MODE_UI_META[m]);
+}
+
+export function getExploreModeFilters(availableModes) {
+  return [
+    { id: 'all', label: 'Semua' },
+    ...getRouteModeOptions(availableModes).map((m) => ({
+      id: m.id,
+      label: m.exploreLabel,
+    })),
+  ];
+}
+
 export const MODE_FILTERS = Object.freeze([
   { id: 'all', label: 'Semua' },
   { id: 'krl', label: 'KRL' },
@@ -23,7 +87,7 @@ export const MODE_COLORS = Object.freeze({
   lrt_jakarta: '#B45309',
   transjakarta: '#0055A5',
   ka_lokal: '#1D4ED8',
-  mjt: '#0D9488',
+  mjt: '#047857',
 });
 
 export const RAIL_CORRIDORS = Object.freeze([
@@ -130,10 +194,25 @@ export const RAIL_CORRIDORS = Object.freeze([
     opacity: 0.82,
     codes: ['LJ01', 'LJ02', 'LJ03', 'LJ04', 'LJ05', 'LJ06', 'LJ07', 'LJ08', 'LJ11'],
   },
+  {
+    id: 'ka-lokal-bandung-raya',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.5,
+    opacity: 0.82,
+    codes: ['PDL', 'GK', 'CMI', 'CMD', 'CIR', 'BD', 'CTH', 'KAC', 'GDB', 'CMK', 'RCK', 'HRP', 'CCL'],
+  },
 ]);
 
 export function formatRupiah(amount) {
-  return `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
+  if (amount === null || amount === undefined || amount === '') {
+    return 'Tarif belum tersedia';
+  }
+  const num = Number(amount);
+  if (!Number.isFinite(num)) {
+    return 'Tarif belum tersedia';
+  }
+  return `Rp${num.toLocaleString('id-ID')}`;
 }
 
 export function formatTimeAgo(iso, nowMs = Date.now()) {

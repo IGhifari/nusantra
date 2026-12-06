@@ -3,23 +3,19 @@
 import StopAutocomplete from './StopAutocomplete';
 import { ErrorState } from './StateFeedback';
 import { ROUTE_SORT_OPTIONS } from '../hooks/useRoutePlan';
-import { formatRupiah } from '../lib/transitMeta';
+import { formatRupiah, getRouteModeOptions, getShortModeBadge } from '../lib/transitMeta';
 
 const PRESET_BADGE_CLASSES = {
   lime: 'bg-accent-lime text-on-accent-lime',
   mrt: 'bg-transit-mrt text-white',
   'lrt-bekasi': 'bg-transit-lrt-bekasi text-white',
   'lrt-jakarta': 'bg-transit-lrt-jakarta text-white',
+  'ka-lokal': 'bg-transit-ka-lokal text-white',
+  mjt: 'bg-transit-mjt text-white',
 };
 
-const ROUTE_MODE_OPTIONS = [
-  { id: 'krl', label: 'KRL', activeClass: 'bg-transit-krl text-white border-transparent' },
-  { id: 'mrt', label: 'MRT', activeClass: 'bg-transit-mrt text-white border-transparent' },
-  { id: 'lrt', label: 'LRT', activeClass: 'bg-transit-lrt text-white border-transparent' },
-  { id: 'transjakarta', label: 'TJ', activeClass: 'bg-transit-tj text-white border-transparent' },
-];
-
 export default function RoutePlanner({
+  availableModes,
   allStops,
   fromId,
   toId,
@@ -56,6 +52,14 @@ export default function RoutePlanner({
   onClearHistory,
   children,
 }) {
+  const modeOptions = getRouteModeOptions(availableModes);
+  const modeGridClass =
+    modeOptions.length <= 2
+      ? 'grid-cols-2'
+      : modeOptions.length === 3
+        ? 'grid-cols-3'
+        : 'grid-cols-4';
+
   return (
     <div className="space-y-3.5">
       <form onSubmit={onSubmit} className="space-y-2.5">
@@ -132,8 +136,12 @@ export default function RoutePlanner({
         {/* Mode filters */}
         <div className="space-y-1.5">
           <div className="text-[11px] font-semibold text-label">Filter moda</div>
-          <div role="group" aria-label="Filter moda transportasi rute" className="grid grid-cols-4 gap-1.5">
-            {ROUTE_MODE_OPTIONS.map((opt) => {
+          <div
+            role="group"
+            aria-label="Filter moda transportasi rute"
+            className={`grid ${modeGridClass} gap-1.5`}
+          >
+            {modeOptions.map((opt) => {
               const active = selectedModes.includes(opt.id);
               return (
                 <button
@@ -284,7 +292,9 @@ export default function RoutePlanner({
                       </div>
                       <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
                         Rute tersimpan
-                        {fav.modes && fav.modes.length < 4 ? ` · ${fav.modes.map((m) => m.toUpperCase()).join(', ')}` : ''}
+                        {fav.modes && fav.modes.length < modeOptions.length
+                          ? ` · ${fav.modes.map((m) => getShortModeBadge(m)).join(', ')}`
+                          : ''}
                       </div>
                     </div>
                     <span className="shrink-0 rounded-pill bg-accent-lime px-2 py-0.5 text-[11px] font-bold text-on-accent-lime">
