@@ -70,7 +70,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 8 moda & 1200 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Bandung & Yogyakarta–Solo), menggabungkan 8 moda & 1445 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
@@ -106,8 +106,8 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat seluruh 1200 titik gabungan termasuk filter MJT & Whoosh
-    await page.getByRole('tab', { name: /Halte \(1200\)/ }).click();
+    // Tab Halte memuat seluruh 1445 titik gabungan termasuk filter MJT & Whoosh
+    await page.getByRole('tab', { name: /Halte \(1445\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
@@ -122,7 +122,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(1200\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1445\)/ })).toBeVisible();
   });
 
   test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
@@ -261,7 +261,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     request,
   }) => {
     const stopsRes = await request.get(
-      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500`
     );
     expect(stopsRes.ok()).toBe(true);
     const bodetabekStops = (await stopsRes.json()).stops || [];
@@ -277,10 +277,10 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(1200\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1445\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
-    await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
+    await expect(page.locator('main')).toContainText('317 perhentian ditemukan');
 
     // Rute langsung BisKita Trans Depok K1: Rp0 (gratis), bukan "Tarif belum tersedia", tanpa JakLingko
     await page.goto(
@@ -302,7 +302,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
       request,
     }) => {
       const stopsRes = await request.get(
-        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500`
       );
       expect(stopsRes.ok()).toBe(true);
       const bodetabekStops = (await stopsRes.json()).stops || [];
@@ -425,7 +425,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
     request,
   }) => {
     const combinedRes = await request.get(
-      `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=1500`
+      `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`
     );
     expect(combinedRes.ok()).toBe(true);
     const allJabarStops = (await combinedRes.json()).stops || [];
@@ -468,7 +468,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Bandung & Yogyakarta–S
       request,
     }) => {
       const combinedRes = await request.get(
-        `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=1500`
+        `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`
       );
       expect(combinedRes.ok()).toBe(true);
       const allJabarStops = (await combinedRes.json()).stops || [];

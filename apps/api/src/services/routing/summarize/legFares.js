@@ -1,4 +1,8 @@
-import { computeFare, isTransJakartaBrtRoute } from '../../fare.service.js';
+import {
+  computeFare,
+  isTransJakartaBrtRoute,
+  MJT_INTEGRATION_WINDOW_MINUTES,
+} from '../../fare.service.js';
 import { DEFAULT_REGION_CODE } from '../../region.service.js';
 
 const AIRPORT_CITY_CODES = new Set(['B09', 'C11', 'C09']);
@@ -217,6 +221,49 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
   if (hasEstimatedStopDistance(leg, state.stopsById)) {
     state.fareEstimated = true;
   }
+
+  // Official Dishub Jabar / Metro Jabar Trans 120-minute free transfer integration
+  // across MJT corridors (K1-K6) and Feeders (FD1/FD2) in bandung_raya.
+  if (regionCode === 'bandung_raya' && leg.mode === 'mjt') {
+    const legDuration =
+      (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
+    if (state.mjt.active && state.mjt.elapsedMin <= MJT_INTEGRATION_WINDOW_MINUTES) {
+      leg.est_fare_idr = 0;
+      state.mjt.elapsedMin += legDuration;
+    } else {
+      const fareResult = computeFare('mjt', leg.distance_km, fareRules, {
+        ...fareOptsBase,
+        regionCode,
+        routeCode: leg.route_code,
+        fromCode: leg.from_stop?.code,
+        toCode: leg.to_stop?.code,
+      });
+      if (fareResult.unavailable || fareResult.fareIdr === null) {
+        leg.est_fare_idr = null;
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+        state.mjt.active = false;
+        state.mjt.elapsedMin = 0;
+      } else {
+        leg.est_fare_idr = fareResult.fareIdr;
+        if (fareResult.estimated) state.fareEstimated = true;
+        state.mjt.active = true;
+        state.mjt.elapsedMin = legDuration;
+      }
+    }
+    state.prevOperator = 'mjt';
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    state.krl.distanceKm = 0;
+    state.krl.paidSoFar = 0;
+    state.lrtJb.distanceKm = 0;
+    state.lrtJb.paidSoFar = 0;
+    return;
+  }
+
+  state.mjt.active = false;
+  state.mjt.elapsedMin = 0;
+
   const fareResult = computeFare(leg.mode, leg.distance_km, fareRules, {
     ...fareOptsBase,
     regionCode,
@@ -263,6 +310,7 @@ export function priceRouteLegs(
     prevTjWalkTransfer: false,
     krl: { distanceKm: 0, paidSoFar: 0 },
     lrtJb: { distanceKm: 0, paidSoFar: 0 },
+    mjt: { active: false, elapsedMin: 0 },
     fareEstimated: false,
     fareUnavailable: false,
     tjTransitFareUncertain: false,
@@ -285,6 +333,8 @@ export function priceRouteLegs(
         (f) => !f?.region_code || f.region_code === legRegion
       );
       if (legRegion === DEFAULT_REGION_CODE) {
+        state.mjt.active = false;
+        state.mjt.elapsedMin = 0;
         priceJabodetabekRideLeg(leg, legFareRules, fareOptsBase, state);
       } else {
         priceGenericRegionRideLeg(leg, legFareRules, fareOptsBase, legRegion, state);
@@ -296,6 +346,9 @@ export function priceRouteLegs(
       totalDistanceKm += leg.distance_km;
     } else {
       totalMinutes += leg.est_minutes;
+      if (state.mjt.active) {
+        state.mjt.elapsedMin += Number(leg.est_minutes) || 0;
+      }
       const isInternalBrtTransfer =
         state.prevOperator === 'transjakarta' &&
         typeof leg.walk_distance_m === 'number' &&

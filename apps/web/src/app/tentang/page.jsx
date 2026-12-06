@@ -47,7 +47,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       unit: 'halte',
       badgeClass: 'bg-transit-bus-bodetabek text-white',
       details:
-        'Bus perkotaan Bodetabek non-JakLingko dengan tarif terpisah per operator: Bus Tayo Tangerang K1–K4 (Rp2.000), BisKita Trans Depok K1 Terminal Depok–LRT Harjamukti (Rp0 per Des 2026; rencana Rp6.000 Jan 2027), BisKita Trans Bekasi Patriot K1 Summarecon–Pasar Alam Vida (Rp6.000), Trans Beken Bekasi K1 Terminal Bekasi–Harapan Indah (Rp4.500), dan BisKita Trans Pakuan Bogor K1/K2/K5/K6 (Rp4.000; rencana Rp5.000 Jan 2027).',
+        'Bus perkotaan Bodetabek non-JakLingko dengan tarif terpisah per operator: Bus Tayo Tangerang K1–K4 (Rp2.000), BisKita Trans Depok K1 Terminal Depok–LRT Harjamukti (Rp0 per Des 2026; rencana Rp6.000 Jan 2027), BisKita Trans Bekasi Patriot K1 Summarecon–Pasar Alam Vida (Rp6.000), Trans Beken Bekasi K1 Terminal Bekasi–Harapan Indah (Rp4.500), BisKita Trans Wibawa Mukti Kab. Bekasi WB-K1 Stasiun Cikarang–LRT Jatimulya (Rp4.300 per Nov 2026), dan BisKita Trans Pakuan Bogor K1/K2/K5/K6 (Rp4.000; rencana Rp5.000 Jan 2027).',
     },
     {
       key: 'ka_lokal',
@@ -81,7 +81,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       unit: 'halte',
       badgeClass: 'bg-transit-mjt text-white',
       details:
-        '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya), tarif flat umum Rp4.900.',
+        '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya) serta 2 koridor Feeder MJT FD1 (Simpang Soetta Kiaracondong–Pasar Baru ABC) & FD2 (Cicadas–Elang/Plaza Telkom Rajawali), tarif flat umum Rp4.900 dengan integrasi gratis Rp0 antar-MJT selama 120 menit.',
     },
     {
       key: 'whoosh',
@@ -261,7 +261,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>

@@ -13,6 +13,10 @@ const MIGRATION_019_PATH = path.resolve(
   __dirname,
   '../../../db/migrations/019_add_bus_bodetabek.sql'
 );
+const MIGRATION_026_PATH = path.resolve(
+  __dirname,
+  '../../../db/migrations/026_add_wb1_and_mjt_feeders.sql'
+);
 
 describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests', () => {
   let pool;
@@ -49,6 +53,10 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
           'bodetabek:tb:node:3469731328',  // Stasiun Bekasi (Trans Beken)
           'bodetabek:tb:node:12594368782', // Stasiun LRT Jatimulya (Trans Beken)
           'bodetabek:tb:way:518507175',    // Pasar Modern Harapan Indah
+          // BisKita Trans Wibawa Mukti Kab. Bekasi (WB-K1)
+          'bodetabek:wb:node:12594368782', // Stasiun LRT Jatimulya (Trans Wibawa Mukti)
+          'bodetabek:wb:node:12644146559', // Hitachi 2 (eksklusif WB-K1)
+          'bodetabek:wb:node:12644146570', // Stasiun Cikarang 2 (Trans Wibawa Mukti)
           // BisKita Trans Pakuan Bogor (K1, K2, K5, K6)
           'bodetabek:tp:node:14051283379', // Terminal Bubulak (K1/K2)
           'bodetabek:tp:node:14051283390', // Transmart (eksklusif K1)
@@ -64,6 +72,8 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
           'krl:B26',                       // Stasiun Bogor
           'krl:C19',                       // Stasiun Cakung
           'krl:C21',                       // Stasiun Bekasi
+          'krl:C25',                       // Stasiun Metland Telaga Murni
+          'krl:C26',                       // Stasiun Cikarang
           'lrt:CB12',                      // LRT Harjamukti
           'lrt:BK13',                      // LRT Bekasi Barat
           'lrt:BK14',                      // LRT Jatimulya
@@ -106,24 +116,25 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 60,
-      active_stops_count: 961,
+      active_routes_count: 61,
+      active_stops_count: 1012,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
 
     const stopsRes = await request(app).get('/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500');
     expect(stopsRes.status).toBe(200);
-    expect(stopsRes.body.count).toBe(266);
+    expect(stopsRes.body.count).toBe(317);
     expect(stopsRes.body.stops.every((s) => s.mode === 'bus_bodetabek')).toBe(true);
 
     const metaRes = await request(app).get('/api/meta/sources');
     expect(metaRes.status).toBe(200);
-    expect(metaRes.body.coverage.by_mode.bus_bodetabek).toEqual({ routes: 11, stops: 266 });
+    expect(metaRes.body.coverage.by_mode.bus_bodetabek).toEqual({ routes: 12, stops: 317 });
     const bodetabekSourceCodes = metaRes.body.sources
       .filter((s) => s.mode === 'bus_bodetabek')
       .map((s) => s.code)
       .sort();
     expect(bodetabekSourceCodes).toEqual([
+      'bodetabek-bekasi-wb',
       'bodetabek-bus-tayo',
       'bodetabek-trans-bekasi',
       'bodetabek-trans-beken',
@@ -335,8 +346,51 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
     expect(bogorRoute.jaklingko.applied).toBe(false);
   });
 
-  it('re-running migration 019 is idempotent (no duplicate stops, routes, fares, or transfers)', async () => {
-    const sql = fs.readFileSync(MIGRATION_019_PATH, 'utf8');
+  it('plans BisKita Trans Wibawa Mukti (WB-K1) at flat Rp4.300 and multimodal KRL + WB-K1 + LRT without JakLingko', async () => {
+    // 1. Direct WB-K1: Stasiun Cikarang -> LRT Jatimulya (Rp4.300 flat, non-JakLingko)
+    const wbRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['bodetabek:wb:node:12644146570']}&to=${stopIds['bodetabek:wb:node:12594368782']}&modes=bus_bodetabek&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(wbRes.status).toBe(200);
+    expect(wbRes.body.routes.length).toBeGreaterThanOrEqual(1);
+    const wbBest = wbRes.body.routes[0];
+    const wbRides = wbBest.legs.filter((l) => l.type === 'ride');
+    expect(wbRides).toHaveLength(1);
+    expect(wbRides[0].route_code).toBe('WB-K1');
+    expect(wbRides[0].est_fare_idr).toBe(4300);
+    expect(wbBest.total_est_fare_idr).toBe(4300);
+    expect(wbBest.jaklingko.applied).toBe(false);
+
+    // 2. Multimodal KRL + WB-K1: Metland Telaga Murni (KRL C25) -> Hitachi 2 (WB-K1)
+    const krlWbRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['krl:C25']}&to=${stopIds['bodetabek:wb:node:12644146559']}&modes=krl,bus_bodetabek&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(krlWbRes.status).toBe(200);
+    const krlWbRides = krlWbRes.body.routes[0].legs.filter((l) => l.type === 'ride');
+    expect(krlWbRides.some((l) => l.mode === 'krl')).toBe(true);
+    const wbLeg1 = krlWbRides.find((l) => l.route_code === 'WB-K1');
+    expect(wbLeg1).toBeTruthy();
+    expect(wbLeg1.est_fare_idr).toBe(4300);
+    expect(krlWbRes.body.routes[0].jaklingko.applied).toBe(false);
+
+    // 3. Multimodal WB-K1 + LRT: Hitachi 2 (WB-K1) -> LRT Bekasi Barat (BK13)
+    const wbLrtRes = await request(app).get(
+      `/api/routes/plan?from=${stopIds['bodetabek:wb:node:12644146559']}&to=${stopIds['lrt:BK13']}&modes=bus_bodetabek,lrt&depart_at=${DAYTIME_DEPART}`
+    );
+    expect(wbLrtRes.status).toBe(200);
+    const wbLrtRides = wbLrtRes.body.routes[0].legs.filter((l) => l.type === 'ride');
+    const wbLeg2 = wbLrtRides.find((l) => l.route_code === 'WB-K1');
+    const lrtLeg = wbLrtRides.find((l) => l.mode === 'lrt');
+    expect(wbLeg2).toBeTruthy();
+    expect(lrtLeg).toBeTruthy();
+    expect(wbLeg2.est_fare_idr).toBe(4300);
+    expect(lrtLeg.est_fare_idr).toBeGreaterThanOrEqual(5000);
+    expect(wbLrtRes.body.routes[0].jaklingko.applied).toBe(false);
+  });
+
+  it('re-running migrations 019 & 026 is idempotent (no duplicate stops, routes, fares, or transfers)', async () => {
+    const sql019 = fs.readFileSync(MIGRATION_019_PATH, 'utf8');
+    const sql026 = fs.readFileSync(MIGRATION_026_PATH, 'utf8');
     const before = await pool.query(`
       SELECT
         (SELECT COUNT(*)::int FROM stops WHERE mode = 'bus_bodetabek') AS stops,
@@ -345,7 +399,8 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
         (SELECT COUNT(*)::int FROM data_sources WHERE mode = 'bus_bodetabek') AS sources
     `);
 
-    await pool.query(sql);
+    await pool.query(sql019);
+    await pool.query(sql026);
 
     const after = await pool.query(`
       SELECT
@@ -357,10 +412,10 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
 
     expect(after.rows[0]).toEqual(before.rows[0]);
     expect(after.rows[0]).toEqual({
-      stops: 266,
-      routes: 11,
-      fares: 5,
-      sources: 5,
+      stops: 317,
+      routes: 12,
+      fares: 6,
+      sources: 6,
     });
   });
 });

@@ -432,6 +432,9 @@ export function getStopLineLabel(stop) {
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'BisKita Trans Depok';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'BisKita Trans Bekasi Patriot';
     if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'Trans Beken (Bekasi)';
+    if (op === 'trans_wibawa_mukti' || /^WB\d+/i.test(code)) {
+      return 'BisKita Trans Wibawa Mukti (Kab. Bekasi)';
+    }
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
     return 'Bus Bodetabek';
   }
@@ -457,6 +460,9 @@ export function getStopLineLabel(stop) {
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
+    if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) {
+      return 'Feeder Metro Jabar Trans';
+    }
     return 'Metro Jabar Trans';
   }
   if (stop.mode === 'whoosh') {
@@ -527,6 +533,7 @@ export function getStopPopupModeLabel(stop) {
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'TRANS DEPOK';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'TRANS BEKASI';
     if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'TRANS BEKEN';
+    if (op === 'trans_wibawa_mukti' || /^WB\d+/i.test(code)) return 'TRANS WIBAWA MUKTI';
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
     return 'BUS BODETABEK';
   }
@@ -539,7 +546,10 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     return 'KA LOKAL';
   }
-  if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
+  if (stop.mode === 'mjt') {
+    if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) return 'FEEDER MJT';
+    return 'METRO JABAR TRANS';
+  }
   if (stop.mode === 'whoosh') {
     if (stop.metadata?.service === 'whoosh_feeder' || /^WF\d+/i.test(code)) {
       return 'KA FEEDER WHOOSH';
@@ -578,6 +588,7 @@ export function formatLegModeName(leg) {
     if (code.startsWith('TD-')) return `Trans Depok ${code.slice(3)}`;
     if (code.startsWith('BK-')) return `Trans Bekasi ${code.slice(3)}`;
     if (code.startsWith('TB-')) return `Trans Beken ${code.slice(3)}`;
+    if (code.startsWith('WB-')) return `Trans Wibawa Mukti ${code.slice(3)}`;
     if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
     return `Bus Bodetabek ${code}`.trim();
   }
@@ -591,7 +602,11 @@ export function formatLegModeName(leg) {
     if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
     return 'Commuter Line';
   }
-  if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
+  if (leg.mode === 'mjt') {
+    const code = String(leg.route_code || '').trim().toUpperCase();
+    if (/^FD\d+/i.test(code)) return `Feeder MJT ${code}`;
+    return `MJT ${leg.route_code || ''}`.trim();
+  }
   if (leg.mode === 'whoosh') {
     const code = String(leg.route_code || '').trim().toUpperCase();
     return code === 'WF' ? 'KA Feeder Whoosh' : 'Whoosh';

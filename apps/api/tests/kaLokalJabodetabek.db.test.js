@@ -86,8 +86,8 @@ describeDb(
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 60,
-      active_stops_count: 961,
+      active_routes_count: 61,
+      active_stops_count: 1012,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
 

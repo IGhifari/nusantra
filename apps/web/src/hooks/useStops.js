@@ -35,8 +35,8 @@ export function useStops({
     let active = true;
     const params = new URLSearchParams(
       isMultiRegion
-        ? { regions: regionsKey, limit: '1500' }
-        : { region: regionsKey, limit: '1000' }
+        ? { regions: regionsKey, limit: '2000' }
+        : { region: regionsKey, limit: '2000' }
     );
 
     fetch(`${API_URL}/api/stops?${params.toString()}`)
@@ -75,8 +75,8 @@ export function useStops({
       if (!enabled) return;
       const params = new URLSearchParams(
         isMultiRegion
-          ? { regions: regionsKey, limit: '1500' }
-          : { region: regionsKey, limit: '1000' }
+          ? { regions: regionsKey, limit: '2000' }
+          : { region: regionsKey, limit: '2000' }
       );
       if (query.trim()) params.set('q', query.trim());
       if (modeFilter !== 'all') params.set('mode', modeFilter);

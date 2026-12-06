@@ -95,6 +95,7 @@ function resolveBusBodetabekFareCode(routeCode) {
   if (normalized.startsWith('TD-')) return 'BODETABEK-DEPOK';
   if (normalized.startsWith('BK-')) return 'BODETABEK-BEKASI';
   if (normalized.startsWith('TB-')) return 'BODETABEK-BEKASI-TB';
+  if (normalized.startsWith('WB-')) return 'BODETABEK-BEKASI-WB';
   if (normalized.startsWith('TY-')) return 'BODETABEK-TANGERANG';
   return null;
 }
@@ -560,6 +561,7 @@ export const JAKLINGKO_BASE_FARE_IDR = 2500;
 export const JAKLINGKO_PER_KM_IDR = 250;
 export const JAKLINGKO_MAX_FARE_IDR = 10000;
 export const JAKLINGKO_MAX_DURATION_MINUTES = 180;
+export const MJT_INTEGRATION_WINDOW_MINUTES = 120;
 
 // TransJakarta BRT corridors & cross-corridor/express BRT (1..14 with optional letter suffix or L prefix, e.g. 1, 6B, 13E, L13E).
 // Excludes non-BRT / TransJabodetabek / feeder / Mikrotrans codes such as P11, B*, D*, S*, T*, JAK*.

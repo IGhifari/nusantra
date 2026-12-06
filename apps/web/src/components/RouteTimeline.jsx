@@ -416,7 +416,9 @@ export default function RouteTimeline({
                                   ? 'Rp0 (gratis)'
                                   : leg.mode === 'whoosh'
                                     ? 'Rp0 (gratis pemegang tiket Whoosh)'
-                                    : 'Gratis (transit BRT)'
+                                    : leg.mode === 'mjt'
+                                      ? 'Rp0 (integrasi MJT 120 mnt)'
+                                      : 'Gratis (transit BRT)'
                             : formatRupiah(leg.est_fare_idr)}
                       </span>
                       {leg.hours_assumed && (
