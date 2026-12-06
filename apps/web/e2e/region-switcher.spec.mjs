@@ -272,7 +272,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(940\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(950\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
@@ -333,7 +333,9 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     const serang = kaStops.find((s) => s.code === 'LM06');
     const paledang = kaStops.find((s) => s.code === 'PG01');
     const sukabumi = kaStops.find((s) => s.code === 'PG10');
-    expect(rangkas && serang && paledang && sukabumi).toBeTruthy();
+    const cikarangKa = kaStops.find((s) => s.code === 'LW01');
+    const purwakarta = kaStops.find((s) => s.code === 'LW10');
+    expect(rangkas && serang && paledang && sukabumi && cikarangKa && purwakarta).toBeTruthy();
 
     await page.goto('/');
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
@@ -360,6 +362,14 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(page.locator('main')).toContainText('KA Pangrango');
     await expect(page.locator('main')).toContainText('Rp45.000');
     await expect(page.locator('main')).toContainText('perkiraan');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // Commuter Line Walahar (LW): Rp4.000, bukan perkiraan, ada peringatan Access by KAI, non-JakLingko
+    await page.goto(`/?from=${cikarangKa.id}&to=${purwakarta.id}&modes=ka_lokal&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Commuter Line Walahar');
+    await expect(page.locator('main')).toContainText('Rp4.000');
     await expect(page.locator('main')).toContainText('Access by KAI');
     await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
   });

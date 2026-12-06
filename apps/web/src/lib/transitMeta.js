@@ -252,6 +252,14 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['PG01', 'PG02', 'PG03', 'PG04', 'PG05', 'PG06', 'PG07', 'PG08', 'PG09', 'PG10'],
   },
   {
+    id: 'ka-lokal-walahar',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['LW01', 'LW02', 'LW03', 'LW04', 'LW05', 'LW06', 'LW07', 'LW08', 'LW09', 'LW10'],
+  },
+  {
     id: 'ka-lokal-bandung-raya',
     mode: 'ka_lokal',
     color: MODE_COLORS.ka_lokal,
@@ -381,6 +389,9 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) {
       return 'KA Pangrango';
     }
+    if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) {
+      return 'Commuter Line Walahar';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -454,6 +465,7 @@ export function getStopPopupModeLabel(stop) {
   if (stop.mode === 'ka_lokal') {
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) return 'COMMUTER LINE MERAK';
     if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) return 'KA PANGRANGO';
+    if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) return 'COMMUTER LINE WALAHAR';
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
@@ -496,6 +508,7 @@ export function formatLegModeName(leg) {
     const code = String(leg.route_code || '').trim().toUpperCase();
     if (code === 'LM') return 'Commuter Line Merak';
     if (code === 'PG') return 'KA Pangrango';
+    if (code === 'LW') return 'Commuter Line Walahar';
     return 'Commuter Line';
   }
   if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();

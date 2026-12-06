@@ -107,6 +107,9 @@ function resolveJabodetabekKaLokalFareSpec(routeCode) {
   if (normalized === 'PG') {
     return { code: 'JKT-KA-PANGRANGO', forceEstimated: true };
   }
+  if (normalized === 'LW') {
+    return { code: 'JKT-KA-WALAHAR', forceEstimated: false };
+  }
   return null;
 }
 
