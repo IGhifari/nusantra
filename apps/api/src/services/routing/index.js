@@ -1,4 +1,5 @@
 import { pool } from '../../config/db.js';
+import { DEFAULT_ROUTING, env } from '../../config/env.js';
 import { parseDepartAt } from '../../utils/wibTime.js';
 import { DEFAULT_REGION_CODE, SUPPORTED_ROUTING_TIMEZONE } from '../region.service.js';
 import {
@@ -24,6 +25,107 @@ function resolveDepartInfo(departAt) {
     return parseDepartAt(departAt.toISOString());
   }
   return parseDepartAt(departAt);
+}
+
+function collectPathModes(pathEdges, routesById) {
+  const modes = new Set();
+  if (!Array.isArray(pathEdges)) return modes;
+  for (const step of pathEdges) {
+    if (step?.edge?.kind !== 'ride') continue;
+    const route = routesById.get(step.edge.routeId);
+    if (route?.mode) modes.add(route.mode);
+  }
+  return modes;
+}
+
+function getEffectiveAllowedModes(network, allowedModes) {
+  if (allowedModes) return new Set(allowedModes);
+  const modes = new Set();
+  for (const route of network.routesById.values()) {
+    if (route?.mode) modes.add(route.mode);
+  }
+  return modes;
+}
+
+/**
+ * Generates single-mode exclusion candidates for sort="cheapest" so combinations
+ * (e.g., JakLingko TJ BRT + MRT/LRT without KRL, or KRL-only without MRT) are
+ * always evaluated alongside biased and unbiased passes.
+ */
+function runCheapestModeExclusionPasses(
+  fromStopId,
+  toStopId,
+  network,
+  allowedModes,
+  departInfo,
+  seedPaths,
+  tryPush
+) {
+  const effectiveModes = getEffectiveAllowedModes(network, allowedModes);
+  if (effectiveModes.size < 2) return;
+
+  const modesToExclude = new Set();
+  for (const pathEdges of seedPaths) {
+    for (const mode of collectPathModes(pathEdges, network.routesById)) {
+      if (effectiveModes.has(mode)) modesToExclude.add(mode);
+    }
+  }
+  // Always try excluding KRL when JakLingko-eligible modes are available alongside KRL
+  if (
+    effectiveModes.has('krl') &&
+    effectiveModes.has('transjakarta') &&
+    (effectiveModes.has('mrt') || effectiveModes.has('lrt'))
+  ) {
+    modesToExclude.add('krl');
+  }
+
+  let withoutKrlUsedLrt = false;
+  for (const excludedMode of modesToExclude) {
+    const subModes = new Set([...effectiveModes].filter((m) => m !== excludedMode));
+    if (subModes.size === 0) continue;
+    const candidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes: subModes,
+      departInfo,
+      enforceServiceHours: true,
+    });
+    if (
+      excludedMode === 'krl' &&
+      candidate &&
+      collectPathModes(candidate, network.routesById).has('lrt')
+    ) {
+      withoutKrlUsedLrt = true;
+    }
+    tryPush(candidate, false);
+  }
+
+  // If excluding KRL still routed via LRT (e.g. expensive LRT Jabodebek), also try TJ + MRT for JakLingko
+  if (withoutKrlUsedLrt && effectiveModes.has('transjakarta') && effectiveModes.has('mrt')) {
+    const tjMrtCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes: new Set(['transjakarta', 'mrt']),
+      departInfo,
+      enforceServiceHours: true,
+    });
+    tryPush(tjMrtCandidate, false);
+  }
+
+  // Always check low-fare single-mode networks (flat-fare TransJakarta & subsidized KRL) when available
+  if (effectiveModes.has('transjakarta')) {
+    const tjOnly = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes: new Set(['transjakarta']),
+      departInfo,
+      enforceServiceHours: true,
+    });
+    tryPush(tjOnly, false);
+  }
+  if (effectiveModes.has('krl')) {
+    const krlOnly = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes: new Set(['krl']),
+      preferCheapModes: true,
+      departInfo,
+      enforceServiceHours: true,
+    });
+    tryPush(krlOnly, false);
+  }
 }
 
 /**
@@ -96,6 +198,7 @@ async function resolveRegionForStops(fromStopId, toStopId) {
  * - modes?: string[] | null
  * - sort?: 'fastest' | 'cheapest' | 'fewest_transfers'
  * - departAt?: string | Date | parsed departInfo (defaults to now WIB)
+ * - cheapestMaxTimeRatio?: number (overrides CHEAPEST_MAX_TIME_RATIO; 0 = disabled)
  */
 export async function planRoutes(fromStopId, toStopId, options = {}) {
   const resolved = await resolveRegionForStops(fromStopId, toStopId);
@@ -138,7 +241,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     return true;
   };
 
-  // Extra specialized candidate passes for fewest_transfers / cheapest
+  let cheapBiasedPath = null;
   if (sort === 'fewest_transfers') {
     const directCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
       allowedModes,
@@ -148,15 +251,16 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     });
     tryPush(directCandidate, false);
   } else if (sort === 'cheapest') {
-    const cheapCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
+    cheapBiasedPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
       allowedModes,
       preferCheapModes: true,
       departInfo,
       enforceServiceHours: true,
     });
-    tryPush(cheapCandidate, false);
+    tryPush(cheapBiasedPath, false);
   }
 
+  let unbiasedPath = null;
   const maxAttempts = sort === 'fastest' ? 3 : 5;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const pathEdges = runDijkstra(fromStopId, toStopId, network, penaltyEdgeCounts, {
@@ -164,14 +268,44 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       departInfo,
       enforceServiceHours: true,
     });
+    if (attempt === 0) unbiasedPath = pathEdges;
     if (!tryPush(pathEdges, true)) break;
   }
 
-  results.sort((a, b) => compareRoutes(a, b, sort));
+  if (sort === 'cheapest') {
+    runCheapestModeExclusionPasses(
+      fromStopId,
+      toStopId,
+      network,
+      allowedModes,
+      departInfo,
+      [unbiasedPath, cheapBiasedPath],
+      tryPush
+    );
+  }
+
+  let rankedResults = results;
+  if (sort === 'cheapest' && results.length > 0) {
+    const maxTimeRatio =
+      options?.cheapestMaxTimeRatio !== undefined
+        ? Number(options.cheapestMaxTimeRatio)
+        : (env.routing?.cheapestMaxTimeRatio ?? DEFAULT_ROUTING.cheapestMaxTimeRatio);
+    if (Number.isFinite(maxTimeRatio) && maxTimeRatio > 0) {
+      const fastestMinutes = Math.min(...results.map((r) => r.total_est_minutes));
+      const withinRatio = results.filter(
+        (r) => r.total_est_minutes <= fastestMinutes * maxTimeRatio
+      );
+      if (withinRatio.length > 0) {
+        rankedResults = withinRatio;
+      }
+    }
+  }
+
+  rankedResults.sort((a, b) => compareRoutes(a, b, sort));
 
   let serviceNotice = null;
   let nextServiceAt = null;
-  if (results.length === 0) {
+  if (rankedResults.length === 0) {
     const nextInfo = findNextServiceInfo(fromStopId, toStopId, network, allowedModes, departInfo);
     serviceNotice = nextInfo.service_notice;
     nextServiceAt = nextInfo.next_service_at;
@@ -186,6 +320,6 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     service_notice: serviceNotice,
     next_service_at: nextServiceAt,
     assumptions: ROUTING_ASSUMPTIONS_TEXT,
-    routes: results.slice(0, 3),
+    routes: rankedResults.slice(0, 3),
   };
 }

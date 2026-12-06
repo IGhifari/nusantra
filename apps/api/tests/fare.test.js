@@ -278,7 +278,7 @@ describe('Part 2: JakLingko integrated fare calculation', () => {
       savings_idr: 7500,
       modes: ['transjakarta_brt', 'mrt'],
       distance_km: 14,
-      duration_minutes: 45,
+      duration_minutes: 29,
       max_duration_minutes: 180,
     });
 
@@ -349,26 +349,27 @@ describe('Part 2: JakLingko integrated fare calculation', () => {
     expect(res.fare_idr).toBe(5500);
     expect(res.normal_eligible_fare_idr).toBe(12500);
     expect(res.savings_idr).toBe(7000);
-    // Walk before TJ BRT is NOT counted in eligible duration: (4+12) + 4 + (4+16) = 40 min
-    expect(res.duration_minutes).toBe(40);
+    // Window starts at first tap-out (end of TJ BRT leg): walk 4 + MRT (4+16) = 24 min
+    expect(res.duration_minutes).toBe(24);
     expect(res.modes).toEqual(['transjakarta_brt', 'mrt']);
   });
 
   it('rejects integration when eligible duration exceeds 180 minutes or when JakLingko is not cheaper than normal fare', () => {
     const tooLong = calculateJakLingkoIntegration([
-      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 90 }),
+      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 20 }),
       mkWalk(10),
-      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 66 }), // total = 181 min > 180
+      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 166 }), // 10 + 5 + 166 = 181 min since first tap-out > 180
     ]);
     expect(tooLong.applied).toBe(false);
     expect(tooLong.savings_idr).toBe(0);
 
     const exact180 = calculateJakLingkoIntegration([
-      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 90 }),
+      mkRide('transjakarta', '1', 12, 3500, { wait: 10, ride: 20 }),
       mkWalk(10),
-      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 65 }), // total = 180 min
+      mkRide('mrt', 'M', 14.1, 14000, { wait: 5, ride: 165 }), // 10 + 5 + 165 = 180 min since first tap-out
     ]);
     expect(exact180.applied).toBe(true);
+    expect(exact180.duration_minutes).toBe(180);
 
     // Morning TJ Rp2.000 + short MRT Rp3.000 = Rp5.000 normal; 12 km -> 2500 + 3000 = Rp5.500 (more expensive -> do NOT apply)
     const notCheaper = calculateJakLingkoIntegration([
@@ -378,6 +379,79 @@ describe('Part 2: JakLingko integrated fare calculation', () => {
     ]);
     expect(notCheaper.applied).toBe(false);
     expect(notCheaper.savings_idr).toBe(0);
+  });
+
+  it('measures the 180-minute JakLingko window strictly from first tap-out to last tap-out and evaluates broken chains independently', () => {
+    // Total trip = 20 (leg1) + 10 (walk) + 160 (leg2) = 190 min,
+    // but time since first tap-out = 10 + 160 = 170 min <= 180 -> MUST apply!
+    const total190Post170 = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 6, 3500, { wait: 5, ride: 15 }),
+      mkWalk(10),
+      mkRide('mrt', 'M', 10, 10000, { wait: 5, ride: 155 }),
+    ]);
+    expect(total190Post170.applied).toBe(true);
+    expect(total190Post170.duration_minutes).toBe(170);
+    expect(total190Post170.fare_idr).toBe(6500);
+    expect(total190Post170.savings_idr).toBe(7000);
+
+    // Exactly 180 min since first tap-out (total 215 min) -> applied
+    const post180 = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '6A', 6, 3500, { wait: 5, ride: 30 }),
+      mkWalk(15),
+      mkRide('lrt', 'LJ', 8, 5000, { wait: 5, ride: 160 }),
+    ]);
+    expect(post180.applied).toBe(true);
+    expect(post180.duration_minutes).toBe(180);
+
+    // 181 min since first tap-out -> NOT applied
+    const post181 = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '6A', 6, 3500, { wait: 5, ride: 15 }),
+      mkWalk(15),
+      mkRide('lrt', 'LJ', 8, 5000, { wait: 5, ride: 161 }),
+    ]);
+    expect(post181.applied).toBe(false);
+    expect(post181.savings_idr).toBe(0);
+
+    // Non-eligible KRL in the middle splits into two independent chains:
+    // Chain 1: TJ BRT (4km, Rp3.500) + walk 5m + MRT (6km, Rp8.000, 15m) -> post-tap-out 20m <= 180 -> integrated Rp5.000 (save Rp6.500)
+    // KRL (non-eligible) breaks the chain
+    // Chain 2: TJ BRT (5km, Rp3.500) + walk 10m + LRT LJ (7km, Rp5.000, 175m) -> post-tap-out 185m > 180 -> NOT integrated
+    const brokenHalfValid = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 4, 3500, { wait: 5, ride: 15 }),
+      mkWalk(5),
+      mkRide('mrt', 'M', 6, 8000, { wait: 3, ride: 12 }),
+      mkWalk(4),
+      mkRide('krl', 'B', 15, 3000, { wait: 5, ride: 25 }),
+      mkWalk(4),
+      mkRide('transjakarta', '4', 5, 3500, { wait: 5, ride: 15 }),
+      mkWalk(10),
+      mkRide('lrt', 'LJ', 7, 5000, { wait: 5, ride: 170 }),
+    ]);
+    expect(brokenHalfValid.applied).toBe(true);
+    expect(brokenHalfValid.fare_idr).toBe(5000);
+    expect(brokenHalfValid.normal_eligible_fare_idr).toBe(11500);
+    expect(brokenHalfValid.savings_idr).toBe(6500);
+    expect(brokenHalfValid.duration_minutes).toBe(20);
+    expect(brokenHalfValid.modes).toEqual(['transjakarta_brt', 'mrt']);
+
+    // Both independent chains valid (<= 180m each): both integrated independently
+    const brokenBothValid = calculateJakLingkoIntegration([
+      mkRide('transjakarta', '1', 4, 3500, { wait: 5, ride: 15 }),
+      mkWalk(5),
+      mkRide('mrt', 'M', 6, 8000, { wait: 3, ride: 12 }), // Chain 1: 10km -> Rp5.000 (normal Rp11.500, save Rp6.500)
+      mkWalk(4),
+      mkRide('krl', 'B', 15, 3000, { wait: 5, ride: 25 }),
+      mkWalk(4),
+      mkRide('transjakarta', '4', 5, 3500, { wait: 5, ride: 15 }),
+      mkWalk(5),
+      mkRide('lrt', 'LJ', 7, 5000, { wait: 5, ride: 20 }), // Chain 2: 12km -> Rp5.500 (normal Rp8.500, save Rp3.000)
+    ]);
+    expect(brokenBothValid.applied).toBe(true);
+    expect(brokenBothValid.fare_idr).toBe(10500);
+    expect(brokenBothValid.normal_eligible_fare_idr).toBe(20000);
+    expect(brokenBothValid.savings_idr).toBe(9500);
+    expect(brokenBothValid.duration_minutes).toBe(50); // 20 + 30
+    expect(brokenBothValid.modes).toEqual(['transjakarta_brt', 'mrt', 'lrt_jakarta']);
   });
 
   it('falls back to stop coordinate haversine distance when leg.distance_km is missing', () => {
