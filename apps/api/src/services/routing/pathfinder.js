@@ -84,6 +84,7 @@ export function runDijkstra(
     preferCheapModes = false,
     departInfo = null,
     enforceServiceHours = true,
+    stopPenalties = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
   const startKey = `${fromStopId}:none`;
@@ -167,6 +168,18 @@ export function runDijkstra(
       const hitCount = penaltyEdgeCounts.get(edgeSig) || 0;
       if (hitCount > 0) {
         stepCost *= Math.pow(1.8, hitCount);
+      }
+
+      if (
+        stopPenalties &&
+        stopPenalties.size > 0 &&
+        edge.toStopId !== fromStopId &&
+        edge.toStopId !== toStopId
+      ) {
+        const stopPenalty = stopPenalties.get(edge.toStopId);
+        if (stopPenalty && stopPenalty.penaltyMinutes > 0) {
+          stepCost += stopPenalty.penaltyMinutes;
+        }
       }
 
       const nextCost = curr.cost + stepCost;

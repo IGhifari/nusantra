@@ -3,6 +3,124 @@
 import RouteTimeline from './RouteTimeline';
 import { EmptyState, SkeletonCardList } from './StateFeedback';
 
+function formatStopNameList(stops) {
+  if (!Array.isArray(stops) || stops.length === 0) return '';
+  return stops.map((s) => s.stop_name).filter(Boolean).join(', ');
+}
+
+function getDisruptionCategoryPhrase(stops) {
+  if (!Array.isArray(stops) || stops.length === 0) return 'gangguan';
+  const hasDisruption = stops.some((s) => s.category === 'disruption');
+  const hasCrowding = stops.some((s) => s.category === 'crowding');
+  if (hasDisruption && hasCrowding) return 'gangguan/kepadatan';
+  if (hasCrowding) return 'kepadatan';
+  return 'gangguan';
+}
+
+function DisruptionAvoidanceBanner({ planResult, selectedRouteIdx }) {
+  const topDa = planResult?.disruption_avoidance;
+  if (!topDa?.enabled) return null;
+
+  const activeRoute = planResult.routes?.[selectedRouteIdx];
+  const routeDa = activeRoute?.disruption_avoidance;
+  const avoidedStops = routeDa?.avoided_stops ?? topDa.avoided_stops ?? [];
+  const affectedStops = routeDa?.affected_stops ?? topDa.affected_stops_on_route ?? [];
+
+  if (affectedStops.length > 0) {
+    const affectedNames = formatStopNameList(affectedStops);
+    const avoidedNames = formatStopNameList(avoidedStops);
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="disruption-avoidance-banner"
+        className="space-y-1 rounded-control border border-border bg-status-warning-bg px-3 py-2 text-[11.5px] font-medium text-status-warning-fg"
+      >
+        <div className="flex items-start gap-1.5">
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="mt-0.5 shrink-0"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>Tetap melewati {affectedNames} (tidak ada jalur alternatif)</span>
+        </div>
+        {avoidedNames && (
+          <p className="pl-5 text-[11px]">
+            Menghindari {getDisruptionCategoryPhrase(avoidedStops)} di {avoidedNames}.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (avoidedStops.length > 0) {
+    const avoidedNames = formatStopNameList(avoidedStops);
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="disruption-avoidance-banner"
+        className="flex items-start gap-1.5 rounded-control border border-border bg-status-success-bg px-3 py-2 text-[11.5px] font-semibold text-status-success-fg"
+      >
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mt-0.5 shrink-0"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <span>
+          Menghindari {getDisruptionCategoryPhrase(avoidedStops)} di {avoidedNames}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="disruption-avoidance-banner"
+      className="flex items-start gap-1.5 rounded-control border border-border bg-subtle px-3 py-2 text-[11.5px] font-medium text-foreground"
+    >
+      <svg
+        aria-hidden="true"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="mt-0.5 shrink-0"
+      >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <polyline points="9 12 11 14 15 10" />
+      </svg>
+      <span>Mode hindari gangguan aktif · Jalur ini bebas gangguan terlaporkan</span>
+    </div>
+  );
+}
+
 export default function RouteResults({
   planning,
   planResult,
@@ -105,6 +223,13 @@ export default function RouteResults({
         >
           {shareFeedback}
         </p>
+      )}
+
+      {planResult.routes.length > 0 && (
+        <DisruptionAvoidanceBanner
+          planResult={planResult}
+          selectedRouteIdx={selectedRouteIdx}
+        />
       )}
 
       {planResult.routes.length === 0 ? (

@@ -8,7 +8,7 @@ export function createRoutesRouter(routePlanLimiter) {
   const router = Router();
   const middlewares = routePlanLimiter ? [routePlanLimiter] : [];
 
-  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers][&depart_at=HH:MM|ISO]
+  // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers][&depart_at=HH:MM|ISO][&avoid_disruptions=true|1]
   router.get('/plan', ...middlewares, async (req, res, next) => {
     try {
       const fromId = parsePositiveIntId(req.query.from);
@@ -48,7 +48,26 @@ export function createRoutesRouter(routePlanLimiter) {
         return res.status(400).json({ error: departAt.error });
       }
 
-      const result = await planRoutes(fromId, toId, { modes, sort, departAt });
+      let avoidDisruptions = false;
+      if (req.query.avoid_disruptions != null && String(req.query.avoid_disruptions).trim() !== '') {
+        const rawAvoid = String(req.query.avoid_disruptions).trim().toLowerCase();
+        if (rawAvoid === 'true' || rawAvoid === '1') {
+          avoidDisruptions = true;
+        } else if (rawAvoid === 'false' || rawAvoid === '0') {
+          avoidDisruptions = false;
+        } else {
+          return res.status(400).json({
+            error: 'Query parameter "avoid_disruptions" must be a boolean (true, false, 1, or 0)',
+          });
+        }
+      }
+
+      const result = await planRoutes(fromId, toId, {
+        modes,
+        sort,
+        departAt,
+        avoidDisruptions,
+      });
       if (result.error) {
         return res.status(result.status || 400).json({ error: result.error });
       }

@@ -120,6 +120,7 @@ export default function HomePage() {
     setSortBy,
     setDepartMode,
     setDepartTime,
+    setAvoidDisruptions,
     executePlan,
     resetForRegion,
     selectedModes,
@@ -137,6 +138,7 @@ export default function HomePage() {
         setToId(urlParams.to);
         setSelectedModes(urlParams.modes);
         setSortBy(urlParams.sortBy);
+        setAvoidDisruptions(Boolean(urlParams.avoidDisruptions));
         if (urlParams.departAt) {
           setDepartMode('custom');
           setDepartTime(urlParams.departAt);
@@ -146,6 +148,7 @@ export default function HomePage() {
           sortBy: urlParams.sortBy,
           routeIdx: urlParams.routeIdx,
           departAt: urlParams.departAt,
+          avoidDisruptions: Boolean(urlParams.avoidDisruptions),
         });
         return;
       }
@@ -161,6 +164,7 @@ export default function HomePage() {
       setSortBy,
       setDepartMode,
       setDepartTime,
+      setAvoidDisruptions,
       executePlan,
     ]
   );
@@ -656,6 +660,7 @@ export default function HomePage() {
               sortBy={routePlan.sortBy}
               departMode={routePlan.departMode}
               departTime={routePlan.departTime}
+              avoidDisruptions={routePlan.avoidDisruptions}
               planning={routePlan.planning}
               planError={routePlan.planError}
               locatingOrigin={locatingOrigin}
@@ -676,6 +681,7 @@ export default function HomePage() {
               onToggleMode={routePlan.handleToggleMode}
               onResetModes={routePlan.handleResetModes}
               onChangeSort={routePlan.handleChangeSort}
+              onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
               onChangeDepartMode={routePlan.handleChangeDepartMode}
               onChangeDepartTime={routePlan.handleChangeDepartTime}
               onSubmit={handlePlanSubmit}

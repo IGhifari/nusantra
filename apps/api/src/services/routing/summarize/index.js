@@ -7,6 +7,7 @@ import { formatMinuteOfDayWib } from '../../../utils/wibTime.js';
 import { buildRouteLegs } from './buildLegs.js';
 import { priceRouteLegs } from './legFares.js';
 import { collectRouteWarnings } from './warnings.js';
+import { evaluateRouteDisruptions } from '../disruptionPenalties.js';
 
 function emptyJakLingkoResult() {
   return {
@@ -24,7 +25,7 @@ function emptyJakLingkoResult() {
 /**
  * Transforms raw Dijkstra path edges into the full public route summary object.
  */
-export function summarizePath(pathEdges, network, departInfo) {
+export function summarizePath(pathEdges, network, departInfo, disruptionContext = null) {
   const { stopsById, routesById, fareRules } = network;
   const regionCode = network.regionCode || DEFAULT_REGION_CODE;
   const legs = buildRouteLegs(pathEdges, stopsById, routesById);
@@ -63,6 +64,10 @@ export function summarizePath(pathEdges, network, departInfo) {
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
     : null;
 
+  const disruptionAvoidance = disruptionContext?.enabled
+    ? evaluateRouteDisruptions(legs, disruptionContext)
+    : null;
+
   return {
     label: 'estimasi',
     total_est_minutes: roundedMinutes,
@@ -76,6 +81,7 @@ export function summarizePath(pathEdges, network, departInfo) {
     est_arrival_wib: estArrivalWib,
     total_distance_km: Number(totalDistanceKm.toFixed(1)),
     transfer_count: legs.filter((l) => l.type === 'transfer').length + sameStopTransfers,
+    ...(disruptionAvoidance ? { disruption_avoidance: disruptionAvoidance } : {}),
     legs,
   };
 }
