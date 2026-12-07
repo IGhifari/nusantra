@@ -53,9 +53,10 @@ function isAppShellNavigation(request, url) {
 }
 
 function isBasicStopsListApi(url) {
-  // Exact /api/stops list only (never /api/stops/:id, never /api/reports, never ?has_reports=true)
+  // Exact /api/stops list only (never /api/stops/:id, never /api/reports, never ?has_reports=true, never dynamic ?q= searches)
   if (url.pathname !== '/api/stops') return false;
   if (url.searchParams.has('has_reports')) return false;
+  if (url.searchParams.has('q')) return false;
   return true;
 }
 

@@ -1,13 +1,31 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { getShortModeBadge, getStopColor } from '../lib/transitMeta';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { API_URL, getShortModeBadge, getStopColor } from '../lib/transitMeta';
 
 const REGION_SHORT_LABELS = Object.freeze({
   jabodetabek: 'Jabodetabek',
   bandung_raya: 'Bandung Raya',
   diy_solo: 'Yogyakarta–Solo',
 });
+
+const REMOTE_SEARCH_MIN_CHARS = 2;
+const REMOTE_SEARCH_DEBOUNCE_MS = 200;
+const REMOTE_SEARCH_LIMIT = 25;
+const LOCAL_DISPLAY_LIMIT = 12;
+
+function getLocalMatchRank(stop, queryLower) {
+  const nameLower = (stop.name || '').toLowerCase();
+  const codeLower = (stop.code || '').toLowerCase();
+  if (codeLower === queryLower || nameLower === queryLower) return 0;
+  if (nameLower.startsWith(queryLower) || (codeLower && codeLower.startsWith(queryLower))) {
+    return 1;
+  }
+  if (nameLower.includes(queryLower) || (codeLower && codeLower.includes(queryLower))) {
+    return 2;
+  }
+  return 3;
+}
 
 export default function StopAutocomplete({
   label,
@@ -16,17 +34,63 @@ export default function StopAutocomplete({
   valueId,
   onSelect,
   activeRegionCode = null,
+  regionCodes = null,
+  mode = null,
   showRegionLabels = false,
   markerVariant = 'solid', // 'solid' | 'ring'
 }) {
-  const selected = stops.find((s) => String(s.id) === String(valueId)) || null;
+  const [selectedFallback, setSelectedFallback] = useState(null);
+  const selected = useMemo(() => {
+    if (!valueId) return null;
+    const fromLocal = stops.find((s) => String(s.id) === String(valueId));
+    if (fromLocal) return fromLocal;
+    if (selectedFallback && String(selectedFallback.id) === String(valueId)) {
+      return selectedFallback;
+    }
+    return null;
+  }, [stops, valueId, selectedFallback]);
+
   const selectedName = selected ? selected.name : '';
   const [text, setText] = useState(selectedName);
   const [open, setOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [isSearching, setIsSearching] = useState(false);
+  const [remoteState, setRemoteState] = useState({
+    query: '',
+    regions: '',
+    mode: '',
+    stops: null,
+  });
+
   const wrapperRef = useRef(null);
   const isTypingRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
+  const pendingEnterQueryRef = useRef('');
   const listboxId = useId();
+
+  const orderedRegions = useMemo(() => {
+    const base =
+      Array.isArray(regionCodes) && regionCodes.length > 0
+        ? regionCodes
+        : activeRegionCode
+          ? [activeRegionCode]
+          : [];
+    const ordered = [];
+    if (activeRegionCode && base.includes(activeRegionCode)) {
+      ordered.push(activeRegionCode);
+    }
+    for (const code of base) {
+      if (code && !ordered.includes(code)) {
+        ordered.push(code);
+      }
+    }
+    return ordered;
+  }, [regionCodes, activeRegionCode]);
+
+  const regionsParam = useMemo(() => orderedRegions.join(','), [orderedRegions]);
+  const modeParam = mode || '';
 
   useEffect(() => {
     if (!isTypingRef.current) {
@@ -38,6 +102,8 @@ export default function StopAutocomplete({
     function handleOutside(e) {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         isTypingRef.current = false;
+        pendingEnterQueryRef.current = '';
+        setIsFocused(false);
         setOpen(false);
         setActiveIndex(-1);
         setText(selected ? selected.name : '');
@@ -47,25 +113,181 @@ export default function StopAutocomplete({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [selected]);
 
-  const query = text.trim().toLowerCase();
-  const filtered = stops
-    .filter((s) => {
-      if (!query || (selected && text === selected.name)) return true;
-      return (
-        s.name.toLowerCase().includes(query) ||
-        (s.code && s.code.toLowerCase().includes(query)) ||
-        s.mode.toLowerCase().includes(query)
-      );
-    })
-    .slice(0, 12);
+  const trimmedText = text.trim();
+  const query = trimmedText.toLowerCase();
+  const isShowingSelectedText = Boolean(selected && text === selected.name);
+
+  useEffect(() => {
+    const canSearchRemote =
+      open &&
+      isFocused &&
+      !isShowingSelectedText &&
+      trimmedText.length >= REMOTE_SEARCH_MIN_CHARS;
+
+    if (!canSearchRemote) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      setIsSearching(false);
+      return undefined;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      setRemoteState({ query: '', regions: '', mode: '', stops: null });
+      setIsSearching(false);
+      return undefined;
+    }
+
+    const seq = ++requestSeqRef.current;
+    const timerId = setTimeout(async () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      setIsSearching(true);
+
+      const params = new URLSearchParams({
+        q: trimmedText,
+        limit: String(REMOTE_SEARCH_LIMIT),
+      });
+      if (regionsParam) {
+        params.set('regions', regionsParam);
+      }
+      if (modeParam) {
+        params.set('mode', modeParam);
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/api/stops?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (controller.signal.aborted || seq !== requestSeqRef.current) {
+          return;
+        }
+        const isStaleCache =
+          Boolean(data?.cached) || res.headers.get('X-Transit-Cache') === 'stale';
+        if (isStaleCache || !Array.isArray(data?.stops)) {
+          setRemoteState({ query: '', regions: '', mode: '', stops: null });
+          return;
+        }
+        setRemoteState({
+          query: trimmedText,
+          regions: regionsParam,
+          mode: modeParam,
+          stops: data.stops,
+        });
+      } catch (err) {
+        if (err?.name !== 'AbortError' && seq === requestSeqRef.current) {
+          setRemoteState({ query: '', regions: '', mode: '', stops: null });
+        }
+      } finally {
+        if (!controller.signal.aborted && seq === requestSeqRef.current) {
+          setIsSearching(false);
+        }
+      }
+    }, REMOTE_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      clearTimeout(timerId);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
+  }, [open, isFocused, isShowingSelectedText, trimmedText, regionsParam, modeParam]);
+
+  const localFiltered = useMemo(() => {
+    if (!query || isShowingSelectedText) {
+      return stops.slice(0, LOCAL_DISPLAY_LIMIT);
+    }
+    const matches = [];
+    for (const s of stops) {
+      const nameLower = (s.name || '').toLowerCase();
+      const codeLower = (s.code || '').toLowerCase();
+      const modeLower = (s.mode || '').toLowerCase();
+      if (
+        nameLower.includes(query) ||
+        (codeLower && codeLower.includes(query)) ||
+        modeLower.includes(query)
+      ) {
+        matches.push(s);
+      }
+    }
+    matches.sort((a, b) => {
+      const rankDiff = getLocalMatchRank(a, query) - getLocalMatchRank(b, query);
+      if (rankDiff !== 0) return rankDiff;
+      if (orderedRegions.length > 1) {
+        const regA = orderedRegions.indexOf(a.region_code);
+        const regB = orderedRegions.indexOf(b.region_code);
+        const idxA = regA === -1 ? orderedRegions.length : regA;
+        const idxB = regB === -1 ? orderedRegions.length : regB;
+        if (idxA !== idxB) return idxA - idxB;
+      }
+      const lenDiff = (a.name || '').length - (b.name || '').length;
+      if (lenDiff !== 0) return lenDiff;
+      return (a.name || '').localeCompare(b.name || '', 'id');
+    });
+    return matches.slice(0, LOCAL_DISPLAY_LIMIT);
+  }, [stops, query, isShowingSelectedText, orderedRegions]);
+
+  const hasFreshRemote =
+    !isShowingSelectedText &&
+    trimmedText.length >= REMOTE_SEARCH_MIN_CHARS &&
+    remoteState.stops !== null &&
+    remoteState.query === trimmedText &&
+    remoteState.regions === regionsParam &&
+    remoteState.mode === modeParam;
+
+  const filtered = useMemo(() => {
+    if (hasFreshRemote && remoteState.stops.length > 0) {
+      return remoteState.stops.slice(0, REMOTE_SEARCH_LIMIT);
+    }
+    return localFiltered;
+  }, [hasFreshRemote, remoteState.stops, localFiltered]);
+
+  const safeActiveIndex =
+    activeIndex >= 0 && activeIndex < filtered.length
+      ? activeIndex
+      : filtered.length > 0 && activeIndex >= filtered.length
+        ? 0
+        : -1;
 
   function selectStop(stop) {
     isTypingRef.current = false;
+    pendingEnterQueryRef.current = '';
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setSelectedFallback(stop);
     onSelect(String(stop.id));
     setText(stop.name);
     setOpen(false);
     setActiveIndex(-1);
   }
+
+  useEffect(() => {
+    if (
+      open &&
+      pendingEnterQueryRef.current &&
+      pendingEnterQueryRef.current === trimmedText &&
+      filtered.length > 0
+    ) {
+      pendingEnterQueryRef.current = '';
+      selectStop(filtered[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, trimmedText, filtered]);
 
   function handleKeyDown(e) {
     if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -78,24 +300,43 @@ export default function StopAutocomplete({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((prev) => (filtered.length === 0 ? -1 : (prev + 1) % filtered.length));
+      setActiveIndex((prev) => {
+        if (filtered.length === 0) return -1;
+        const base = prev >= 0 && prev < filtered.length ? prev : -1;
+        return (base + 1) % filtered.length;
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex((prev) =>
-        filtered.length === 0 ? -1 : (prev - 1 + filtered.length) % filtered.length
-      );
+      setActiveIndex((prev) => {
+        if (filtered.length === 0) return -1;
+        const base = prev >= 0 && prev < filtered.length ? prev : 0;
+        return (base - 1 + filtered.length) % filtered.length;
+      });
     } else if (e.key === 'Home') {
       e.preventDefault();
       setActiveIndex(filtered.length > 0 ? 0 : -1);
     } else if (e.key === 'End') {
       e.preventDefault();
       setActiveIndex(filtered.length > 0 ? filtered.length - 1 : -1);
-    } else if (e.key === 'Enter' && activeIndex >= 0 && filtered[activeIndex]) {
-      e.preventDefault();
-      selectStop(filtered[activeIndex]);
+    } else if (e.key === 'Enter') {
+      if (safeActiveIndex >= 0 && filtered[safeActiveIndex]) {
+        e.preventDefault();
+        selectStop(filtered[safeActiveIndex]);
+      } else if (
+        trimmedText.length >= REMOTE_SEARCH_MIN_CHARS &&
+        (isSearching || stops.length === 0)
+      ) {
+        e.preventDefault();
+        pendingEnterQueryRef.current = trimmedText;
+      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       isTypingRef.current = false;
+      pendingEnterQueryRef.current = '';
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
       setOpen(false);
       setActiveIndex(-1);
       setText(selected ? selected.name : '');
@@ -118,10 +359,11 @@ export default function StopAutocomplete({
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}
+          aria-busy={isSearching || undefined}
           aria-controls={listboxId}
           aria-activedescendant={
-            open && activeIndex >= 0 && filtered[activeIndex]
-              ? `${listboxId}-opt-${filtered[activeIndex].id}`
+            open && safeActiveIndex >= 0 && filtered[safeActiveIndex]
+              ? `${listboxId}-opt-${filtered[safeActiveIndex].id}`
               : undefined
           }
           aria-label={label}
@@ -129,15 +371,19 @@ export default function StopAutocomplete({
           placeholder={placeholder}
           onFocus={() => {
             isTypingRef.current = true;
+            setIsFocused(true);
             setOpen(true);
             setActiveIndex(-1);
             if (selected && text === selected.name) setText('');
           }}
           onBlur={() => {
             isTypingRef.current = false;
+            setIsFocused(false);
           }}
           onChange={(e) => {
             isTypingRef.current = true;
+            pendingEnterQueryRef.current = '';
+            setIsFocused(true);
             setText(e.target.value);
             setOpen(true);
             setActiveIndex(0);
@@ -169,7 +415,7 @@ export default function StopAutocomplete({
             </li>
           ) : (
             filtered.map((stop, idx) => {
-              const isHighlighted = idx === activeIndex;
+              const isHighlighted = idx === safeActiveIndex;
               const isSelected = selected && Number(selected.id) === Number(stop.id);
               const badgeColor = getStopColor(stop);
               const regionLabel =
@@ -184,34 +430,29 @@ export default function StopAutocomplete({
                   id={`${listboxId}-opt-${stop.id}`}
                   role="option"
                   aria-selected={Boolean(isSelected)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    selectStop(stop);
+                  }}
+                  className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                    isHighlighted ? 'bg-muted ring-1 ring-brand' : 'hover:bg-muted'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      selectStop(stop);
-                    }}
-                    className={`flex min-h-[44px] w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors ${
-                      isHighlighted ? 'bg-muted ring-1 ring-brand' : 'hover:bg-muted'
-                    }`}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-foreground">{stop.name}</span>
+                    {regionLabel && (
+                      <span className="block truncate text-[11px] font-medium text-label">
+                        {regionLabel}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className="ml-2 shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-white"
+                    style={{ backgroundColor: badgeColor }}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-foreground">{stop.name}</span>
-                      {regionLabel && (
-                        <span className="block truncate text-[11px] font-medium text-label">
-                          {regionLabel}
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className="ml-2 shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-white"
-                      style={{ backgroundColor: badgeColor }}
-                    >
-                      {getShortModeBadge(stop.mode)} {stop.code || ''}
-                    </span>
-                  </button>
+                    {getShortModeBadge(stop.mode)} {stop.code || ''}
+                  </span>
                 </li>
               );
             })

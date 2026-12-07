@@ -34,6 +34,10 @@ const LIVE_STATUS_SELECT = `
   END AS live_status
 `;
 
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 export async function listStops({
   q,
   mode,
@@ -51,12 +55,38 @@ export async function listStops({
     params.push(mode);
     where.push(`s.mode = $${params.length}`);
   }
-  if (typeof q === 'string' && q.trim().length > 0) {
-    params.push(`%${q.trim().toLowerCase()}%`);
-    where.push(`LOWER(s.name) LIKE $${params.length}`);
-  }
   if (hasReports) {
     where.push('sl.stop_id IS NOT NULL');
+  }
+
+  const trimmedQ = typeof q === 'string' ? q.trim() : '';
+  let orderBy = '(sl.stop_id IS NOT NULL) DESC, s.mode, s.name, s.id';
+
+  if (trimmedQ.length > 0) {
+    const exactLower = trimmedQ.toLowerCase();
+    const escaped = escapeLikePattern(trimmedQ);
+    params.push(exactLower);
+    const exactParam = `$${params.length}`;
+    params.push(`${escaped}%`);
+    const prefixParam = `$${params.length}`;
+    params.push(`%${escaped}%`);
+    const containsParam = `$${params.length}`;
+
+    where.push(
+      `(s.name ILIKE ${containsParam} ESCAPE '\\' OR COALESCE(s.code, '') ILIKE ${containsParam} ESCAPE '\\')`
+    );
+    orderBy = `
+      CASE
+        WHEN LOWER(COALESCE(s.code, '')) = ${exactParam} OR LOWER(s.name) = ${exactParam} THEN 0
+        WHEN s.name ILIKE ${prefixParam} ESCAPE '\\' OR COALESCE(s.code, '') ILIKE ${prefixParam} ESCAPE '\\' THEN 1
+        ELSE 2
+      END ASC,
+      array_position($1::text[], s.region_code) ASC,
+      LENGTH(s.name) ASC,
+      (sl.stop_id IS NOT NULL) DESC,
+      s.name ASC,
+      s.id ASC
+    `;
   }
 
   params.push(limit);
@@ -68,7 +98,7 @@ export async function listStops({
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
     WHERE ${where.join(' AND ')}
-    ORDER BY (sl.stop_id IS NOT NULL) DESC, s.mode, s.name, s.id
+    ORDER BY ${orderBy}
     LIMIT $${params.length}
   `;
   const { rows } = await pool.query(sql, params);

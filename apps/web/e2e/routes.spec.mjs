@@ -29,7 +29,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       .filter({ hasText: /Bogor/i })
       .first();
     await expect(bogorOption).toBeVisible();
-    await bogorOption.locator('button').click();
+    await bogorOption.click();
 
     // Pilih tujuan: Bundaran HI
     await destInput.click();
@@ -40,7 +40,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       .filter({ hasText: /Bundaran HI/i })
       .first();
     await expect(bhiOption).toBeVisible();
-    await bhiOption.locator('button').click();
+    await bhiOption.click();
 
     // Pilih jam siang deterministik (08:00 WIB) agar tes stabil pada jam berapa pun (termasuk CI UTC malam)
     const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
