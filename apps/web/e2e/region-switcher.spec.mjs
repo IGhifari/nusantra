@@ -58,7 +58,7 @@ async function findBandungStops(request) {
 }
 
 async function findDiySoloStops(request) {
-  const res = await request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=500`);
+  const res = await request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=1000`);
   expect(res.ok()).toBe(true);
   const { stops } = await res.json();
   const yogyakarta = stops.find((s) => s.mode === 'krl_diy' && s.code === 'YK');
@@ -240,9 +240,10 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await expect(routeModeGroup.getByRole('button', { name: 'KRL DIY' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'KA YIA' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'Trans Jogja' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Batik Solo' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
 
-    await page.getByRole('tab', { name: /Halte \(314\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(671\)/ }).click();
     await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Solo Balapan');
     await expect(page.locator('main')).toContainText('Solo Balapan');
     await expect(page.locator('main')).not.toContainText('Manggarai');
@@ -730,14 +731,15 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(408\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(430\)/ })).toBeVisible();
 
-    // Filter moda Semarang Raya menampilkan 3 moda dinamis (KA Lokal, Trans Semarang, Trans Jateng)
+    // Filter moda Semarang Raya menampilkan 4 moda dinamis (KA Lokal, Trans Semarang, Trans Jateng, Trans Banyumas)
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(3);
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(4);
     await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'Trans Semarang' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Trans Banyumas' })).toBeVisible();
 
     // 2. Cari rute lintas Pulau Jawa: Manggarai (Jabodetabek) -> Semarang Tawang (Semarang Raya)
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
@@ -780,8 +782,8 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       request,
     }) => {
       const [smgRes, diyRes] = await Promise.all([
-        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&limit=500`),
-        request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=500`),
+        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&limit=1000`),
+        request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=1000`),
       ]);
       const smgStops = (await smgRes.json()).stops || [];
       const diyStops = (await diyRes.json()).stops || [];
@@ -851,7 +853,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       await setTheme(page, theme);
 
       const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-      await expect(routeModeGroup.getByRole('button')).toHaveCount(3);
+      await expect(routeModeGroup.getByRole('button')).toHaveCount(4);
       await expect(routeModeGroup.getByRole('button', { name: 'Trans Semarang' })).toHaveAttribute(
         'aria-pressed',
         'true'
@@ -879,10 +881,11 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       );
 
       // Buka tab Halte (ExplorePanel) & cek filter moda dinamis tanpa overflow di mobile 390px
-      await page.getByRole('tab', { name: /Halte \(408\)/ }).click();
+      await page.getByRole('tab', { name: /Halte \(430\)/ }).click();
       const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
       await expect(exploreModeGroup.getByRole('button', { name: 'Trans Semarang' })).toBeVisible();
       await expect(exploreModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
+      await expect(exploreModeGroup.getByRole('button', { name: 'Trans Banyumas' })).toBeVisible();
       const exploreNoOverflow = await exploreModeGroup.evaluate(
         (el) => el.scrollWidth <= el.clientWidth + 1
       );
@@ -892,6 +895,66 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
         page,
         `Semarang Raya ExplorePanel mobile 390px (${theme})`
       );
+    });
+
+    test(`Yogyakartaâ€“Solo 4 moda (Batik Solo Trans Rp3.700) & Semarang Raya 4 moda (Trans Banyumas Rp3.900) + Axe WCAG 2A/2AA desktop & mobile 390px (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const [bstRes, tbmRes] = await Promise.all([
+        request.get(`${API_BASE_URL}/api/stops?region=diy_solo&mode=batik_solo_trans&limit=500`),
+        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&mode=trans_banyumas&limit=100`),
+      ]);
+      expect(bstRes.ok() && tbmRes.ok()).toBe(true);
+      const bstStops = (await bstRes.json()).stops || [];
+      const tbmStops = (await tbmRes.json()).stops || [];
+      const balapanUtara = bstStops.find((s) => /balapan utara/i.test(s.name));
+      const terminalPalur = bstStops.find((s) => /^terminal palur$/i.test(s.name));
+      const bulupitu = tbmStops.find((s) => /^terminal bulupitu$/i.test(s.name));
+      const stPurwokerto = tbmStops.find((s) => /halte stasiun purwokerto/i.test(s.name));
+      expect(balapanUtara && terminalPalur && bulupitu && stPurwokerto).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      // 1. Yogyakartaâ€“Solo (4 moda) + rute Batik Solo Trans K2 (Rp3.700) â€” Desktop & Mobile 390px
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(
+        `/?region=diy_solo&from=${balapanUtara.id}&to=${terminalPalur.id}&modes=batik_solo_trans&at=08:00`
+      );
+      await setTheme(page, theme);
+      const diyModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+      await expect(diyModeGroup.getByRole('button')).toHaveCount(4);
+      await expect(page.locator('main')).toContainText('Rp3.700');
+      await expect(page.locator('main')).toContainText('BST K2');
+      await expectNoSeriousA11yViolations(page, `Batik Solo Trans K2 desktop (${theme})`);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      const diyNoOverflow = await diyModeGroup.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1
+      );
+      expect(diyNoOverflow).toBe(true);
+      await expectNoSeriousA11yViolations(page, `Batik Solo Trans K2 mobile 390px (${theme})`);
+
+      // 2. Semarang Raya (4 moda) + rute Trans Banyumas K3 (Rp3.900) â€” Desktop & Mobile 390px
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(
+        `/?region=semarang_raya&from=${bulupitu.id}&to=${stPurwokerto.id}&modes=trans_banyumas&at=08:00`
+      );
+      await setTheme(page, theme);
+      const smgModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+      await expect(smgModeGroup.getByRole('button')).toHaveCount(4);
+      await expect(page.locator('main')).toContainText('Rp3.900');
+      await expect(page.locator('main')).toContainText('Trans Banyumas K3');
+      await expectNoSeriousA11yViolations(page, `Trans Banyumas K3 desktop (${theme})`);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      const smgNoOverflow = await smgModeGroup.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1
+      );
+      expect(smgNoOverflow).toBe(true);
+      await expectNoSeriousA11yViolations(page, `Trans Banyumas K3 mobile 390px (${theme})`);
     });
   }
 });

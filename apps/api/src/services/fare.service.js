@@ -373,6 +373,10 @@ function computeGenericRegionFare(
     preferredCodes = ['SMG-TRANS-SEMARANG'];
   } else if (regionCode === 'semarang_raya' && mode === 'trans_jateng') {
     preferredCodes = ['JTG-TRANS-JATENG'];
+  } else if (regionCode === 'diy_solo' && mode === 'batik_solo_trans') {
+    preferredCodes = ['DIY-BST'];
+  } else if (regionCode === 'semarang_raya' && mode === 'trans_banyumas') {
+    preferredCodes = ['JTG-TRANS-BANYUMAS'];
   }
 
   const { rule, estimated } = pickPreferredRule(

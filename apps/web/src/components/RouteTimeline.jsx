@@ -38,6 +38,8 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
   if (leg.mode === 'trans_semarang') return MODE_COLORS.trans_semarang;
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
+  if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
+  if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
   return MODE_COLORS.transjakarta;
 }
 

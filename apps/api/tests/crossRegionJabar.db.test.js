@@ -163,7 +163,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
       '/api/stops?regions=jabodetabek,bandung_raya,diy_solo&limit=3000'
     );
     expect(allJavaStops.status).toBe(200);
-    expect(allJavaStops.body.count).toBe(2079);
+    expect(allJavaStops.body.count).toBe(2436);
 
     const badRegions = await request(app).get('/api/stops?regions=jabodetabek,unknown_city');
     expect(badRegions.status).toBe(400);
