@@ -264,6 +264,12 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   if (normalized === 'PN') {
     return { code: 'JBR-KA-PANGANDARAN', forceEstimated: true };
   }
+  if (normalized === 'LD') {
+    return { code: 'JAVA-KA-LODAYA', forceEstimated: true };
+  }
+  if (normalized === 'FU') {
+    return { code: 'JAVA-KA-FAJAR-UTAMA', forceEstimated: true };
+  }
   if (normalized === 'B') {
     return { code: 'BDG-KA-LOKAL', forceEstimated: false };
   }

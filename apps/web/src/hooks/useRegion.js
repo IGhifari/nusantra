@@ -6,6 +6,8 @@ import { API_URL } from '../lib/transitMeta';
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 const REGION_STORAGE_KEY = 'tc_region_v1';
 const JABAR_MEMBER_REGIONS = Object.freeze(['jabodetabek', 'bandung_raya']);
+const JAVA_CONNECTED_REGIONS = Object.freeze(['jabodetabek', 'bandung_raya', 'diy_solo']);
+const DIY_PLANNER_REGIONS = Object.freeze(['diy_solo', 'bandung_raya', 'jabodetabek']);
 const MODE_DISPLAY_ORDER = [
   'krl',
   'transjakarta',
@@ -31,9 +33,10 @@ export const DEFAULT_JABODETABEK_REGION = Object.freeze({
   center: { lat: -6.26, lng: 106.82 },
   default_zoom: 11,
   status: 'active',
-  active_routes_count: 88,
-  active_stops_count: 1735,
+  active_routes_count: 90,
+  active_stops_count: 1765,
   memberRegions: JABAR_MEMBER_REGIONS,
+  plannerRegionCodes: JAVA_CONNECTED_REGIONS,
   available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
 });
 
@@ -55,7 +58,11 @@ function buildUnifiedUiRegions(apiRegions, legacyFocusCode = null) {
   const bdg = active.find((r) => r.code === 'bandung_raya');
   const others = active
     .filter((r) => r.code !== 'jabodetabek' && r.code !== 'bandung_raya')
-    .map((r) => ({ ...r, memberRegions: [r.code] }))
+    .map((r) => ({
+      ...r,
+      memberRegions: [r.code],
+      plannerRegionCodes: r.code === 'diy_solo' ? DIY_PLANNER_REGIONS : [r.code],
+    }))
     .sort((a, b) => String(a.name || a.code).localeCompare(String(b.name || b.code), 'id'));
 
   const combinedJabar =
@@ -71,10 +78,11 @@ function buildUnifiedUiRegions(apiRegions, legacyFocusCode = null) {
           active_stops_count:
             Number(jabo.active_stops_count || 0) + Number(bdg.active_stops_count || 0),
           memberRegions: JABAR_MEMBER_REGIONS,
+          plannerRegionCodes: JAVA_CONNECTED_REGIONS,
           available_modes: mergeModes([jabo.available_modes, bdg.available_modes]),
         }
       : jabo
-        ? { ...jabo, memberRegions: [jabo.code] }
+        ? { ...jabo, memberRegions: [jabo.code], plannerRegionCodes: JAVA_CONNECTED_REGIONS }
         : DEFAULT_JABODETABEK_REGION;
 
   return [combinedJabar, ...others];
@@ -128,6 +136,7 @@ export function syncRegionQueryParam(code, { clearRouteParams = false } = {}) {
       url.searchParams.delete('sort');
       url.searchParams.delete('route');
       url.searchParams.delete('at');
+      url.searchParams.delete('avoid_disruptions');
     }
     window.history.replaceState({}, '', url.pathname + url.search);
   } catch {

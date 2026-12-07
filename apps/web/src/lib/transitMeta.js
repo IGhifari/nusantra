@@ -345,6 +345,28 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['PN01', 'PN02', 'PN03', 'PN04', 'PN05', 'PN06', 'PN07', 'PN08'],
   },
   {
+    id: 'ka-java-lodaya',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: [
+      'LD01', 'LD02', 'LD03', 'LD04', 'LD05', 'LD06', 'LD07', 'LD08',
+      'LD09', 'LD10', 'LD11', 'LD12', 'LD13', 'LD14', 'LD15', 'LD16',
+    ],
+  },
+  {
+    id: 'ka-java-fajar-utama',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: [
+      'FU01', 'FU02', 'FU03', 'FU04', 'FU05', 'FU06', 'FU07',
+      'FU08', 'FU09', 'FU10', 'FU11', 'FU12', 'FU13', 'FU14',
+    ],
+  },
+  {
     id: 'whoosh-main',
     mode: 'whoosh',
     color: MODE_COLORS.whoosh,
@@ -512,6 +534,12 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
       return 'KA Pangandaran (Priangan Timur)';
     }
+    if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) {
+      return 'KA Lodaya (Bandung – Yogyakarta – Solo)';
+    }
+    if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) {
+      return 'KA Fajar Utama Solo (Jakarta – Purwokerto – Solo)';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -613,6 +641,8 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) return 'KA GUNUNGJATI';
     if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return 'KA PANGANDARAN';
+    if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) return 'KA LODAYA';
+    if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) return 'KA FAJAR UTAMA';
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') {
@@ -679,6 +709,8 @@ export function formatLegModeName(leg) {
     if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
     if (code === 'GJ') return 'KA Gunungjati / Cakrabuana';
     if (code === 'PN') return 'KA Pangandaran';
+    if (code === 'LD') return 'KA Lodaya';
+    if (code === 'FU') return 'KA Fajar Utama Solo';
     return 'Commuter Line';
   }
   if (leg.mode === 'mjt') {

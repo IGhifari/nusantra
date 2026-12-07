@@ -63,6 +63,14 @@ export default function HomePage() {
     [activeRegion.memberRegions, regionCode]
   );
 
+  const plannerRegionCodes = useMemo(
+    () =>
+      Array.isArray(activeRegion.plannerRegionCodes) && activeRegion.plannerRegionCodes.length > 0
+        ? activeRegion.plannerRegionCodes
+        : activeMemberRegions,
+    [activeRegion.plannerRegionCodes, activeMemberRegions]
+  );
+
   const savedRoutes = useSavedRoutes();
   const { recordHistory, toggleFavorite } = savedRoutes;
 
@@ -498,6 +506,22 @@ export default function HomePage() {
     stopsState.retryFetchStops();
   }, [stopsState, nearby]);
 
+  const plannerAllStops = useMemo(() => {
+    const base = stopsState.allStops || [];
+    const extras = [planResult?.origin, planResult?.destination].filter(Boolean);
+    if (extras.length === 0) return base;
+    const seen = new Set(base.map((s) => Number(s.id)));
+    const merged = [...base];
+    for (const stop of extras) {
+      const id = Number(stop.id);
+      if (Number.isFinite(id) && !seen.has(id)) {
+        seen.add(id);
+        merged.push(stop);
+      }
+    }
+    return merged;
+  }, [stopsState.allStops, planResult]);
+
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
       {/* Full-bleed monochrome interactive map canvas */}
@@ -649,9 +673,9 @@ export default function HomePage() {
             <RoutePlanner
               availableModes={availableModes}
               activeRegionCode={regionCode}
-              regionCodes={activeMemberRegions}
-              showRegionLabels={activeMemberRegions.length > 1}
-              allStops={stopsState.allStops}
+              regionCodes={plannerRegionCodes}
+              showRegionLabels={plannerRegionCodes.length > 1}
+              allStops={plannerAllStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}
               selectedModes={routePlan.selectedModes}

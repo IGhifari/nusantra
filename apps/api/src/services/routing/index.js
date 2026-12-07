@@ -4,6 +4,7 @@ import { parseDepartAt } from '../../utils/wibTime.js';
 import {
   areRegionsConnected,
   DEFAULT_REGION_CODE,
+  getConnectedRegionCodes,
   SUPPORTED_ROUTING_TIMEZONE,
 } from '../region.service.js';
 import {
@@ -204,7 +205,8 @@ async function resolveRegionForStops(fromStopId, toStopId) {
       };
     }
 
-    const combinedNetwork = await getCombinedNetwork([fromRow.region_code, toRow.region_code]);
+    const connectedRegions = getConnectedRegionCodes(fromRow.region_code);
+    const combinedNetwork = await getCombinedNetwork(connectedRegions);
     return { regionCode: combinedNetwork.regionCode, network: combinedNetwork };
   }
 

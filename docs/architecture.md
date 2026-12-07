@@ -21,10 +21,13 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **28 migrasi idempoten** (`db/migrations/001`–`028`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **30 migrasi idempoten** (`db/migrations/001`–`030`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
-- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). API memiliki tiga region aktif, tetapi UI menyatukan dua jaringan: **Jabodetabek–Jawa Barat** (`jabodetabek` + `bandung_raya`: **81 rute**, **1.509 perhentian**, **944 transfer**) dan **Yogyakarta–Solo** (`diy_solo`: **12 rute**, **314 perhentian**, **133 transfer**).
-  - `diy_solo`: **12 rute**, **314 perhentian**, **133 transfer** (`krl_diy`, `ka_yia`, `trans_jogja`).
+- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Ketiga wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, dan **Yogyakarta–Solo**) kini tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek']]`, total **102 rute** & **2.079 perhentian**):
+  - `jabodetabek`: **61 rute**, **1.012 perhentian**
+  - `bandung_raya`: **29 rute**, **753 perhentian** (termasuk koridor lintas Jawa `LD` KA Lodaya & `FU` KA Fajar Utama Solo)
+  - `diy_solo`: **12 rute**, **314 perhentian** (`krl_diy`, `ka_yia`, `trans_jogja`).
+  UI `RegionSwitcher` mempertahankan dua tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas ketiga wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. wilayah uji tak terhubung) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`).
   - `routes`: lini/koridor beserta `mode` (10 moda aktif di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
@@ -38,7 +41,7 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **28 migrasi idempote
 
 ## 3. Mesin Routing (`apps/api/src/services/routing/`)
 
-Graf gabungan `bandung_raya+jabodetabek` adalah jalur lintas wilayah yang dipakai UI Jabodetabek–Jawa Barat: pencarian `Manggarai → Bandung` dapat memilih Whoosh + KA Feeder atau jalur hemat berbasis KRL, Walahar, Garut, dan Commuter Line Bandung Raya. Transfer lokal tetap dimuat dari region masing-masing, lalu edge lintas wilayah dari migrasi ekspansi menghubungkan simpul yang terverifikasi.
+Graf gabungan 3-wilayah `bandung_raya+diy_solo+jabodetabek` (dimuat otomatis lewat `getCombinedNetwork(getConnectedRegionCodes(fromRow.region_code))` saat asal dan tujuan berbeda wilayah dalam grup terhubung) menghubungkan seluruh Pulau Jawa dari Merak / Jakarta / Bandung hingga Yogyakarta / Solo melalui **KA Lodaya (`LD`, Bandung ↔ Solo Balapan, Rp270.000 `JAVA-KA-LODAYA`, ~475 mnt)** dan **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan, Rp370.000 `JAVA-KA-FAJAR-UTAMA`, ~465 mnt)**, selain koridor Jakarta–Bandung (Whoosh, Walahar + Garut, KA Gunungjati). Pencarian intra-wilayah tetap memakai fast-path cache wilayah tunggal.
 
 Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `invalidateNetworkCache`, dan `VALID_ROUTE_SORTS` dari modul terpecah:
 

@@ -5,9 +5,10 @@ export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 
 // Connected transit corridors where cross-region rail links exist in the DB graph.
-// Unconnected regions (e.g., diy_solo) remain strictly isolated and return HTTP 400.
+// Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Yogyakarta–Solo (LD/FU).
+// Any other unconnected region (e.g., dummy test regions) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
-  Object.freeze(['bandung_raya', 'jabodetabek']),
+  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek']),
 ]);
 
 export function areRegionsConnected(regionA, regionB) {

@@ -177,7 +177,7 @@ describeDb(
       expect(tmbMjtRoute.jaklingko.applied).toBe(false);
     });
 
-    it('enforces PostGIS transfer limits (<= 450m rail/DAMRI, <= 300m MJT/TMB, zero fake KAC/PND/SMD), rejects diy_solo HTTP 400, and keeps migration 029 idempotent', async () => {
+    it('enforces PostGIS transfer limits (<= 450m rail/DAMRI, <= 300m MJT/TMB, zero fake KAC/PND/SMD), connects to diy_solo, and keeps migration 029 idempotent', async () => {
       // 1. All transfers touching DM06/DM07/DM08 or TMB obey strict PostGIS limits
       const distCheck = await pool.query(`
         SELECT
@@ -194,7 +194,7 @@ describeDb(
            OR sf.external_id IN ('bdg:damri:DM06', 'bdg:damri:DM07', 'bdg:damri:DM08')
            OR st.external_id IN ('bdg:damri:DM06', 'bdg:damri:DM07', 'bdg:damri:DM08')
       `);
-      expect(distCheck.rowCount).toBe(166);
+      expect(distCheck.rowCount).toBe(168);
       for (const row of distCheck.rows) {
         const isMjtOrTmbOnly =
           (row.from_mode === 'tmb' && row.to_mode === 'mjt') ||
@@ -212,17 +212,17 @@ describeDb(
         expect(row.to_ext).not.toBe('bdg:ka:KAC');
       }
 
-      // 2. Cross-region diy_solo remains strictly rejected with HTTP 400
+      // 2. Connected Java spine: Pangandaran / Sumedang / TMB now route to Yogyakarta via KA Lodaya
       for (const originKey of [
         'bdg:damri:DM07',
         'bdg:damri:DM08',
         'bdg:tmb:node:11092796535',
       ]) {
-        const blocked = await request(app).get(
+        const linked = await request(app).get(
           `/api/routes/plan?from=${stopIds[originKey]}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
         );
-        expect(blocked.status).toBe(400);
-        expect(blocked.body.error).toMatch(/wilayah berbeda/i);
+        expect(linked.status).toBe(200);
+        expect(linked.body.routes.length).toBeGreaterThanOrEqual(1);
       }
 
       // 3. Idempotency of migration 029

@@ -83,8 +83,8 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     expect(byCode.get('bandung_raya')).toMatchObject({
       code: 'bandung_raya',
       status: 'active',
-      active_routes_count: 27,
-      active_stops_count: 723,
+      active_routes_count: 29,
+      active_stops_count: 753,
     });
     expect(byCode.get('diy_solo')).toMatchObject({
       code: 'diy_solo',
@@ -188,18 +188,18 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     expect(multimodal.jaklingko.applied).toBe(false);
   });
 
-  it('rejects cross-region routing between bandung_raya and diy_solo with HTTP 400', async () => {
+  it('supports connected cross-region routing between bandung_raya and diy_solo via KA Lodaya', async () => {
     const bdgToDiy = await request(app).get(
       `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(bdgToDiy.status).toBe(400);
-    expect(bdgToDiy.body.error).toMatch(/wilayah berbeda/i);
+    expect(bdgToDiy.status).toBe(200);
+    expect(bdgToDiy.body.routes.length).toBeGreaterThanOrEqual(1);
 
     const diyToBdg = await request(app).get(
       `/api/routes/plan?from=${stopIds['diy:krl:YK']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(diyToBdg.status).toBe(400);
-    expect(diyToBdg.body.error).toMatch(/wilayah berbeda/i);
+    expect(diyToBdg.status).toBe(200);
+    expect(diyToBdg.body.routes.length).toBeGreaterThanOrEqual(1);
   });
 
   it('GET /api/meta/sources?region=diy_solo returns DIY-Solo sources and migration 018 is idempotent', async () => {
