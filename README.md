@@ -6,54 +6,59 @@
 
 Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.
 
-> **Cakupan saat ini (per 2026-12-07):** **2 jaringan UI aktif** — **Jabodetabek – Jawa Barat** (gabungan Banten/Jabodetabek/Jawa Barat) dan **Yogyakarta–Solo** (**93 rute aktif**, **1.823 perhentian**, **1.077 tautan transfer**). Koneksi antarpulau, udara, laut, dan kota/provinsi Indonesia lainnya tetap menjadi arah pengembangan (*akan datang*).
+> **Cakupan saat ini (per 2026-12-07):** **Jaringan terhubung lintas Pulau Jawa** (**Merak → Jakarta → Bandung → Cirebon/Banjar → Pangandaran → Purwokerto/Kroya → Yogyakarta → Solo/Palur**) dalam **satu pencarian** — menyatukan **3 wilayah teknis aktif** (`jabodetabek`, `bandung_raya`, `diy_solo`) dengan **2 tombol fokus peta UI** (**102 rute aktif**, **2.079 perhentian**, **1.295 tautan transfer**, **14 moda aktif**). Koneksi antarpulau, udara, laut, dan kota/provinsi Indonesia lainnya tetap menjadi arah pengembangan (*akan datang*).
 
-| Wilayah (`region`) | Rute Aktif | Perhentian | Transfer | Moda Aktif |
+| Wilayah Fokus UI (`region`) | Rute Aktif | Perhentian | Transfer | Moda Aktif |
 | --- | ---: | ---: | ---: | --- |
-| **Jabodetabek – Jawa Barat** (`jabodetabek` + `bandung_raya`) | **81** | **1.509** | **944** | 10 moda: KRL, TransJakarta, MRT, LRT, Bus Bodetabek, KA Lokal, Whoosh, MJT, BRT Trans Cirebon, DAMRI |
-| **Yogyakarta–Solo** (`diy_solo`) | **12** | **314** | **133** | KRL Yogyakarta–Palur (`1`/`13`), KA Bandara YIA (`1`/`3`), Trans Jogja 10 koridor utama (`10`/`298`) |
-| **Total (2 jaringan UI aktif)** | **93** | **1.823** | **1.077** | **10 moda**, **35 aturan tarif aktif**, **37 entri `data_sources`** |
+| **Jabodetabek – Jawa Barat** (`jabodetabek` + `bandung_raya`) | **90** | **1.765** | **1.146** | **11 moda:** KRL (`8`/`85`), TransJakarta (`32`/`528`), MRT (`1`/`13`), LRT (`3`/`27`), Bus Bodetabek (`12`/`317`), KA Lokal & Lintas Jawa (`11`/`117`), Whoosh & Feeder (`3`/`7`), MJT & Feeder (`8`/`396`), TMB (`5`/`223`), BRT Trans Cirebon (`1`/`44`), DAMRI Kertajati & Regional Jabar (`6`/`8`) |
+| **Yogyakarta–Solo** (`diy_solo`) | **12** | **314** | **133** | **3 moda:** KRL Yogyakarta–Palur (`1`/`13`), KA Bandara YIA (`1`/`3`), Trans Jogja 10 koridor utama (`10`/`298`) |
+| **Tautan Lintas Jawa** (`bandung_raya ↔ diy_solo`) | — | — | **16** | Transfer antar-peron & jalan kaki `<= 450 m` di Wates, Yogyakarta, Klaten, & Solo Balapan (`LD` & `FU`) |
+| **Total (Pulau Jawa Terhubung)** | **102** | **2.079** | **1.295** | **14 moda**, **40 aturan tarif aktif**, **122 jendela layanan**, **41 entri `data_sources`** |
 
 ## Tampilan Aplikasi
 
 | Desktop (1280×800) | Mobile (390×844) |
 | :---: | :---: |
-| ![Peta utama Nusantra desktop tema terang dengan dua jaringan UI dan 10 filter moda](docs/screenshots/desktop-map-light.webp) | ![Tampilan mobile Yogyakarta–Solo dengan filter moda dinamis](docs/screenshots/mobile-diy-solo.webp) |
-| ![Peta utama Nusantra desktop tema gelap dengan jaringan terpadu Banten–Jawa Barat](docs/screenshots/desktop-map-dark.webp) | ![Hasil rute Bogor ke Bundaran HI pada mobile tema gelap pukul 07:30 WIB](docs/screenshots/mobile-route-dark.webp) |
-| ![Hasil pencarian rute Bogor ke Bundaran HI Bank DKI di desktop pukul 07:30 WIB](docs/screenshots/desktop-route-bogor-hi.webp) | ![Halaman detail Stasiun Manggarai di mobile menampilkan laporan komunitas demo](docs/screenshots/mobile-stop-detail-demo.webp) |
-| ![Rute lintas wilayah Manggarai ke Bandung membandingkan Whoosh dan jalur hemat](docs/screenshots/desktop-jakarta-bandung-whoosh.webp) | ![Peta dan hasil rute Bandung Raya dengan Region Switcher aktif](docs/screenshots/desktop-bandung-raya.webp) |
-| ![Formulir lapor kondisi ReportSheet maksimal 3 ketukan di mobile](docs/screenshots/mobile-report-sheet.webp) | ![Halaman Tentang dengan cakupan dua jaringan UI](docs/screenshots/desktop-about.webp) |
+| ![Peta utama Nusantra desktop tema terang dengan jaringan terhubung lintas Pulau Jawa, 11 filter moda, dan toggle Hindari gangguan/padat](docs/screenshots/desktop-map-light.webp) | ![Tampilan mobile Yogyakarta–Solo yang terhubung ke Jabodetabek dan Jawa Barat](docs/screenshots/mobile-diy-solo.webp) |
+| ![Peta utama Nusantra desktop tema gelap dengan koridor Merak hingga Solo](docs/screenshots/desktop-map-dark.webp) | ![Hasil rute Bogor ke Bundaran HI pada mobile tema gelap pukul 07:30 WIB dengan toggle Hindari gangguan/padat](docs/screenshots/mobile-route-dark.webp) |
+| ![Rute lintas Pulau Jawa Manggarai ke Yogyakarta via KRL dan KA Fajar Utama Solo pukul 08:00 WIB](docs/screenshots/desktop-cross-java-yogya.webp) | ![Halaman detail Stasiun Manggarai di mobile menampilkan laporan komunitas demo](docs/screenshots/mobile-stop-detail-demo.webp) |
+| ![Rute lintas wilayah Manggarai ke Bandung membandingkan Whoosh dan jalur hemat](docs/screenshots/desktop-jakarta-bandung-whoosh.webp) | ![Formulir lapor kondisi ReportSheet maksimal 3 ketukan di mobile](docs/screenshots/mobile-report-sheet.webp) |
+| ![Hasil pencarian rute Bogor ke Bundaran HI Bank DKI di desktop pukul 07:30 WIB](docs/screenshots/desktop-route-bogor-hi.webp) | ![Peta dan hasil rute Bandung Raya dengan integrasi gratis 120 menit MJT](docs/screenshots/desktop-bandung-raya.webp) |
 
 <details>
-<summary>Lihat tangkapan layar halaman /tentang (atribusi & cakupan dua jaringan UI otomatis dari API)</summary>
+<summary>Lihat tangkapan layar halaman /tentang (atribusi & cakupan live otomatis dari API)</summary>
 
-![Halaman Tentang Nusantra di desktop menampilkan dua jaringan UI, cakupan, dan sumber data otomatis](docs/screenshots/desktop-about.webp)
+![Halaman Tentang Nusantra di desktop menampilkan statistik live, cakupan lini, dan sumber data otomatis](docs/screenshots/desktop-about.webp)
 
 </details>
 
 ## Fitur
 
-- **Region Switcher dua jaringan UI:** satu tombol **Jabodetabek – Jawa Barat** tanpa tembok switch (Banten/Jabodetabek/Jawa Barat tetap satu graf), satu tombol **Yogyakarta–Solo**, 10 filter moda `flex-wrap`, sinkronisasi URL, persistensi lokal, dan peta terpadu.
-- **Perencana rute multimoda lintas wilayah:** hingga 3 alternatif dengan filter 10 moda, termasuk Whoosh + KA Feeder dari Manggarai ke Bandung, baseline non-Whoosh pada **Termurah**, Walahar, Purwakarta–Padalarang, Garut–Banjar, Pantura Cirebon, BRT Trans Cirebon, Trans Wibawa Mukti, MJT, dan DAMRI BIJB Kertajati.
-- **Estimasi tarif per operator, Rp0 gratis, & Tarif Integrasi JakLingko:** menghitung tarif akurat per operator di tiap wilayah — termasuk 5 operator terpisah di dalam mode `bus_bodetabek` (**Bus Tayo** Rp2.000, **BisKita Trans Depok** Rp0 gratis valid per Des 2026, **BisKita Trans Bekasi Patriot** Rp6.000, **Trans Beken** Rp4.500, **BisKita Trans Pakuan** Rp4.000 — semuanya non-JakLingko), penanganan aman tarif `null` (`"Tarif belum tersedia"`), serta **Tarif Integrasi JakLingko** (`Rp2.500 + Rp250/km`, maks `Rp10.000`, jendela `180 mnt` tap-out pertama → terakhir untuk kombinasi `>= 2` moda TJ BRT/MRT/LRT Jakarta).
-- **Jam operasional & pilih jam berangkat (WIB):** mengevaluasi `113` jendela untuk `93/93` rute; `42` rute memakai jam/headway asumsi, dengan toleransi 30 menit khusus KRL dan estimasi jam buka pertama saat layanan tutup.
+- **Terhubung Lintas Pulau Jawa (`030`):** satu graf konektivitas 3 wilayah (`jabodetabek` + `bandung_raya` + `diy_solo`) menghubungkan **Merak → Jakarta → Bandung → Cirebon/Banjar → Pangandaran → Purwokerto/Kroya → Yogyakarta → Solo/Palur** melalui **KA Lodaya (`LD`, Bandung ↔ Solo Balapan, mulai Rp270.000)** dan **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan, mulai Rp370.000)**. `RegionSwitcher` mempertahankan 2 tombol fokus peta (*Jabodetabek – Jawa Barat* 1.765 titik & *Yogyakarta–Solo* 314 titik) agar peta Leaflet tetap ringan sementara autocomplete & routing terbuka lintas Pulau Jawa.
+- ***Congestion-Aware Routing* (`avoid_disruptions`):** toggle aksesibel **"Hindari gangguan/padat"** di `RoutePlanner` (tersinkronisasi `?avoid_disruptions=1` dan `&avoid_disruptions=true`) memuat penalti prioritas virtual segar dari `active_reports` di luar cache graf 5 menit, memprioritaskan jalur alternatif menghindari stasiun transit yang terdampak gangguan/kepadatan **tanpa mengubah estimasi waktu tempuh nyata (`total_est_minutes`)**, lengkap dengan banner info stasiun yang berhasil dihindari.
+- **Pencarian *Server-Side* 3-Tier (`GET /api/stops?q=`):** `StopAutocomplete` memakai pencarian *server-side* ter-debounce (200 ms) dengan peringkat 3-tier (*exact* → *prefix* → *contains*, termasuk kode stasiun), pengaman *race-condition* (`AbortController` + sequence ID), pencarian lintas 3 wilayah Pulau Jawa, serta fallback mulus ke cache lokal saat offline.
+- **Perencana rute multimoda lintas wilayah:** hingga 3 alternatif dengan 14 moda aktif, termasuk Whoosh + KA Feeder, baseline non-Whoosh pada **Termurah**, **Trans Metro Bandung (`TMB-K1`–`K5`, Rp3.000 QRIS)**, **DAMRI Regional Jabar (`DM-PND` Banjar–Pangandaran Rp80.000 & `DM-SMD` Bandung–Sumedang Rp40.000)**, **DAMRI BIJB Kertajati**, **BRT Trans Cirebon**, **MJT K1–K6 + Feeder `FD1`/`FD2`**, **Bus Bodetabek** (termasuk **BisKita Trans Wibawa Mukti `WB-K1`** Rp4.300), serta **KA Lokal & Lintas Jawa**.
+- **Estimasi tarif per operator, Rp0 gratis, & Tarif Integrasi JakLingko:** menghitung tarif akurat per operator di tiap wilayah — termasuk 6 operator terpisah di dalam mode `bus_bodetabek` (**Bus Tayo** Rp2.000, **BisKita Trans Depok** Rp0 gratis valid per Des 2026, **BisKita Trans Bekasi Patriot** Rp6.000, **Trans Beken** Rp4.500, **BisKita Trans Wibawa Mukti** Rp4.300, **BisKita Trans Pakuan** Rp4.000 — semuanya non-JakLingko), isolasi **TMB** & **DAMRI** dari integrasi gratis 120 menit MJT, isolasi tarif estimasi **KA Lodaya** (`JAVA-KA-LODAYA`) & **KA Fajar Utama Solo** (`JAVA-KA-FAJAR-UTAMA`), penanganan aman tarif `null` (`"Tarif belum tersedia"`), serta **Tarif Integrasi JakLingko** (`Rp2.500 + Rp250/km`, maks `Rp10.000`, jendela `180 mnt` tap-out pertama → terakhir untuk kombinasi `>= 2` moda TJ BRT/MRT/LRT Jakarta).
+- **Jam operasional & pilih jam berangkat (WIB):** mengevaluasi `122` jendela untuk `102/102` rute; `49` rute memakai jam/headway asumsi, dengan toleransi 30 menit khusus KRL dan estimasi jam buka pertama saat layanan tutup.
 - **Laporan komunitas real-time:** kirim status kepadatan/gangguan tanpa login (`<= 3` ketukan), siaran langsung via WebSocket `/ws`, kedaluwarsa otomatis (60 mnt / 180 mnt), upvote, konfirmasi `"Sudah normal"`, batal 30 detik, auto-hide flag, dan panel moderasi `/admin` dengan audit log.
 - **PWA offline-aware & mode gelap:** banner status offline tanpa menyajikan status kepadatan basi, Service Worker terikat ID build dengan toast pembaruan ramah (`"Versi baru tersedia"`), serta tema terang/gelap/sistem tanpa FOUC.
-- **Aksesibilitas & pengujian otomatis:** `170` tes API Vitest/Supertest, `77` tes E2E Playwright + Axe WCAG 2A/2AA, dan pipeline GitHub Actions CI.
+- **Aksesibilitas & pengujian otomatis:** **`189` tes API** (29 file Vitest/Supertest terhadap PostgreSQL/PostGIS nyata), **`96` tes E2E Playwright + Axe WCAG 2A/2AA** (desktop & mobile `390px`), dan pipeline GitHub Actions CI.
 
 ## Arsitektur Singkat
 
 ```mermaid
 flowchart LR
-  Web["@transit/web (Next.js 15 PWA + Leaflet + RegionSwitcher)"] -->|"REST /api/* (?region=)"| API["@transit/api (Express 4)"]
+  Web["@transit/web (Next.js 15 PWA + Leaflet + StopAutocomplete)"] -->|"REST /api/* (?regions=, ?q=, avoid_disruptions)"| API["@transit/api (Express 4)"]
   Web <-->|"WebSocket /ws"| WS["Live Report Hub"]
-  API --> NetCache["Cache Graf per Wilayah"]
+  API --> NetCache["Cache Graf 3 Wilayah Jawa (TTL 5 mnt)"]
+  API -->|"Segar saat avoid_disruptions=true"| LiveReports["active_reports (Penalti Virtual)"]
   NetCache --> DB[("PostgreSQL 16 + PostGIS 3.4")]
+  LiveReports --> DB
   API --> DB
   API --> WS
 ```
 
-Penjelasan rinci mengenai graf gabungan Jabodetabek–Jawa Barat, Yogyakarta–Solo, mesin routing Dijkstra, mesin tarif, alur `useRegion`/`RegionSwitcher`, WebSocket laporan komunitas, dan Service Worker tersedia di [docs/architecture.md](docs/architecture.md).
+Penjelasan rinci mengenai grup konektivitas 3 wilayah Pulau Jawa (`bandung_raya+diy_solo+jabodetabek`), *Congestion-Aware Routing* (`disruptionPenalties.js`), pencarian *server-side* (`GET /api/stops?q=`), mesin routing Dijkstra, mesin tarif, WebSocket laporan komunitas, dan Service Worker tersedia di [docs/architecture.md](docs/architecture.md).
 
 ## Mulai Cepat
 
@@ -88,15 +93,15 @@ npm run db:up
 npm run dev
 ```
 
-Saat volume masih kosong, container `transit-db` otomatis menjalankan `db/scripts/load-all.sh` (skema, seed dasar, dan seluruh migrasi `001`–`028`). Buka **http://localhost:3000** (API di **http://localhost:4000**, health check: `GET /api/health`).
+Saat volume masih kosong, container `transit-db` otomatis menjalankan `db/scripts/load-all.sh` (skema, seed dasar, dan seluruh migrasi `001`–`030`). Buka **http://localhost:3000** (API di **http://localhost:4000**, health check: `GET /api/health`).
 
 ---
 
 ## Cakupan Jaringan Saat Ini
 
-Angka jaringan aktif dari database `transit_companion` melalui `GET /api/regions` dan `GET /api/meta/sources`, diverifikasi **per 2026-12-07**, dengan `db/schema.sql`, seed dasar, dan migrasi **`001`–`028`**: **2 jaringan UI aktif**, **93 rute**, **1.823 perhentian**, **1.077 transfer**, **35 aturan tarif aktif**, **113 jendela layanan** (`93/93` rute; **42** rute memakai jam/headway asumsi), dan **37 entri `data_sources`**. API tetap menyimpan tiga kode region teknis; UI menyatukan `jabodetabek` + `bandung_raya` sebagai Jabodetabek–Jawa Barat.
+Angka jaringan aktif dari database `transit_companion` melalui `GET /api/regions` dan `GET /api/meta/sources`, diverifikasi **per 2026-12-07**, dengan `db/schema.sql`, seed dasar, dan migrasi **`001`–`030`**: **3 wilayah teknis aktif yang terhubung lintas Pulau Jawa** (**2 tombol fokus peta UI**), **102 rute**, **2.079 perhentian**, **1.295 transfer** (`1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, `16` lintas `bandung_raya ↔ diy_solo`), **14 moda aktif**, **40 aturan tarif aktif**, **122 jendela layanan** (`102/102` rute; **49** rute memakai jam/headway asumsi), dan **41 entri `data_sources`**.
 
-### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 81 rute, 1.509 perhentian, 944 transfer
+### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 90 rute, 1.765 perhentian, 1.146 transfer
 
 - **KRL Commuter Line & KA Bandara (`mode: krl`) — 8 rute, 85 stasiun:**
   - KRL Bogor Line (`B`, Jakarta Kota – Bogor) + Cabang Nambo (`B`, Jakarta Kota – Nambo)
@@ -113,23 +118,28 @@ Angka jaringan aktif dari database `transit_companion` melalui `GET /api/regions
 - **LRT (`mode: lrt`) — 3 rute, 27 stasiun:**
   - LRT Jabodebek Cibubur Line (`CB`, Dukuh Atas – Harjamukti, 12 stasiun) & Bekasi Line (`BK`, Dukuh Atas – Jatimulya, 14 stasiun; berbagi 8 stasiun trunk Dukuh Atas – Cawang, total 18 stasiun unik)
   - LRT Jakarta (`LJ`, Pegangsaan Dua – Manggarai, 9 stasiun aktif Fase 1A + 1B; Matraman & Proklamasi sementara melintas langsung)
-- **Bus Bodetabek (`mode: bus_bodetabek`) — 12 rute, 317 perhentian (tarif terpisah per operator, non-JakLingko):**
+- **Bus Bodetabek (`mode: bus_bodetabek`) — 12 rute, 317 perhentian (6 operator terpisah, non-JakLingko):**
   - **Bus Tayo / Trans Tangerang Ayo (`TY-K1`–`TY-K4`):** 4 koridor, 100 halte, Rp2.000 (`05:00–19:00 WIB`), terhubung ke KRL Batu Ceper, Tanah Tinggi, Tangerang, & TJ CBD Ciledug
   - **BisKita Trans Depok (`TD-K1`):** Terminal Depok – LRT Harjamukti, 45 halte, Rp0 per Des 2026 *(rencana Rp6.000 mulai Jan 2027)*, terhubung ke KRL Depok Baru, LRT Harjamukti, & TJ Buperta Cibubur
   - **BisKita Trans Bekasi Patriot (`BK-K1`):** Summarecon Bekasi – Pasar Alam Vida, 50 halte, Rp6.000, terhubung ke LRT Bekasi Barat
   - **Trans Beken / Trans Bekasi Keren (`TB-K1`):** Terminal Bekasi – Harapan Indah, 22 perhentian (20 halte unik baru + 2 berbagi titik dengan `BK-K1`), Rp4.500, terhubung ke KRL Kranji, Bekasi, Bekasi Timur, LRT Jatimulya, & LRT Bekasi Barat
+  - **BisKita Trans Wibawa Mukti (`WB-K1`, Kab. Bekasi):** Stasiun Cikarang – LRT Jatimulya, 51 halte unik, Rp4.300 (`05:00–21:00 WIB`)
   - **BisKita Trans Pakuan Bogor (`TP-K1`, `TP-K2`, `TP-K5`, `TP-K6`):** 4 koridor (Bubulak–Cidangiang, Bubulak–Ciawi via SSA Kebun Raya, Ciparigi–Stasiun Bogor, Parung Banteng–Stasiun Bogor), 51 halte unik, Rp4.000 *(rencana Rp5.000 Jan 2027)*, terhubung ke KRL Stasiun Bogor & TJ P11 Botani Square
 
-#### Jawa Barat dan Banten yang menyatu di graf
+#### Jawa Barat, Banten, dan Koridor Penghubung Lintas Pulau Jawa
 
-- **KA Lokal Jabodetabek — 4 rute, 40 perhentian:** Merak (`11` stasiun, Rp3.000), Pangrango Sukabumi (`10`, mulai Rp45.000), Siliwangi Sukabumi–Cianjur–Cipatat (`9`, tarif 3 zona Rp2.000/Rp3.000/Rp5.000), dan Walahar Cikarang–Purwakarta (`10`, Rp4.000).
-- **Whoosh + KA Feeder — 2 rute teknis lintas region, 5 perhentian:** Halim–Karawang–Padalarang–Tegalluar, dengan Feeder Padalarang–Bandung; operasional `06:00–21:00 WIB`, tarif dinamis Premium Economy mulai Rp125.000–Rp250.000.
-- **Jalur Priangan Timur:** Commuter Line Bandung Raya, Garut–Banjar, serta simpul Purwakarta–Padalarang terhubung ke graf Bandung Raya.
-- **Metro Jabar Trans (`mode: mjt`) — 8 rute, 396 halte:** mencakup K1–K6 serta feeder; tarif umum Rp4.900 dan integrasi feeder MJT berlaku 120 menit dengan tarif Rp0 sesuai aturan data.
-- **Pantura Cirebon + BRT Trans Cirebon — 1 rute, 44 halte**, serta **DAMRI BIJB Kertajati — 4 rute, 5 perhentian**.
-- **Bus Bodetabek — 12 rute, 317 perhentian:** 12 koridor dari Bus Tayo, BisKita Depok/Bekasi/Pakuan, Trans Beken, dan Trans Wibawa Mukti; Trans Wibawa Mukti (`WB-K1`) beroperasi `05:00–21:00 WIB` dengan tarif Rp4.300.
+- **KA Lokal Jabodetabek (`jabodetabek`) — 4 rute, 40 stasiun:** Merak `LM` (`11` stasiun, Rp3.000), Pangrango `PG` Bogor–Sukabumi (`10`, mulai Rp45.000), Siliwangi `SL` Sukabumi–Cianjur–Cipatat (`9`, tarif 3 zona Rp2.000/Rp3.000/Rp5.000), dan Walahar `LW` Cikarang–Purwakarta (`10`, Rp4.000).
+- **KA Lokal Bandung Raya, Jawa Barat & Lintas Jawa (`bandung_raya`) — 7 rute, 77 stasiun:**
+  - **Commuter Line Bandung Raya (`B`)** Padalarang–Cicalengka (`13` stasiun aktif + Andir *pass-through*, Rp5.000), **Garut (`CG`/`GR`)** Purwakarta–Padalarang (`10`, Rp8.000) & Cicalengka–Cibatu–Garut (`9`, Rp6.000), **KA Gunungjati / Cakrabuana (`GJ`)** Gambir–Cirebon (`7`, mulai Rp150.000), serta **KA Pangandaran (`PN`)** Bandung–Tasikmalaya–Banjar (`8`, mulai Rp100.000).
+  - **KA Lodaya (`LD`, Bandung ↔ Solo Balapan via Banjar–Kroya–Kutoarjo–Yogyakarta):** `16` stasiun, ~475 mnt (~7j 55m), tarif acuan `JAVA-KA-LODAYA` mulai **Rp270.000** (`fare_estimated: true`, Access by KAI).
+  - **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan via Cirebon–Purwokerto–Kroya–Yogyakarta):** `14` stasiun, ~465 mnt (~7j 45m), tarif acuan Ekonomi `JAVA-KA-FAJAR-UTAMA` mulai **Rp370.000** (`fare_estimated: true`, Access by KAI).
+- **Whoosh + KA Feeder (`mode: whoosh`) — 3 rute teknis lintas region (`1` Jabodetabek + `2` Bandung Raya), 7 perhentian:** Halim–Karawang–Padalarang–Tegalluar + KA Feeder Padalarang–Cimahi–Bandung (`Rp0` gratis pemegang tiket Whoosh); operasional `06:00–21:00 WIB`, tarif dinamis Premium Economy Rp125.000–Rp250.000.
+- **Metro Jabar Trans (`mode: mjt`) — 8 rute, 396 halte:** K1–K6 + Feeder `FD1` & `FD2`; tarif umum Rp4.900 dengan integrasi gratis 120 menit (`Rp0`) antar-MJT.
+- **Trans Metro Bandung (`mode: tmb`) — 5 rute (`TMB-K1`–`TMB-K5`), 223 halte unik OSM:** tarif resmi Rp3.000 non-tunai QRIS / Rp4.000 tunai (`05:30–17:30 WIB`, non-JakLingko & tidak termasuk integrasi gratis 120 menit MJT).
+- **BRT Trans Cirebon (`mode: trans_cirebon`) — 1 rute (`TC-K2`), 44 halte** (tarif flat Rp5.000).
+- **DAMRI Bandara Kertajati & Regional Jawa Barat (`mode: damri`) — 6 rute, 8 terminal/perhentian:** 4 rute BIJB Kertajati (`DM-BDG`, `DM-CRB`, `DM-KNG`, `DM-IDM`) + 2 rute regional Jawa Barat (`DM-PND` Stasiun Banjar–Terminal Pangandaran Rp80.000 & `DM-SMD` Leuwipanjang Bandung–Ciakar Sumedang via Tol Cisumdawu Rp40.000).
 
-### 2. Yogyakarta–Solo (`diy_solo`) — 12 rute, 314 perhentian, 133 transfer
+### 2. Yogyakarta–Solo (`diy_solo`) — 12 rute, 314 perhentian, 133 transfer (+ 16 transfer lintas Jawa)
 
 - **KRL Commuter Line Yogyakarta–Palur (`mode: krl_diy`) — 1 rute, 13 stasiun**, tarif flat Rp8.000 (`04:55–22:55 WIB`).
 - **KA Bandara YIA (`mode: ka_yia`) — 1 rute, 3 stasiun** *(Yogyakarta – Wates – Bandara YIA)*, tarif reguler Rp20.000 (`04:20–21:30 WIB`).
@@ -146,17 +156,17 @@ nusantra/
 │   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
 │   └── web/                                  # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                               # @transit/shared — Konstanta bersama (10 mode, kategori/severity, TTL)
+│   └── shared/                               # @transit/shared — Konstanta bersama (14 moda, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 28 migrasi SQL idempoten (001–028, termasuk ekspansi Jawa Barat)
+│   ├── migrations/                           # 30 migrasi SQL idempoten (001–030, termasuk konektivitas lintas Pulau Jawa)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
-├── data/                                     # 13 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
+├── data/                                     # 19 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
 ├── docs/
-│   ├── architecture.md                       # Arsitektur teknis backend, routing, tarif, multi-wilayah, WebSocket, & PWA
+│   ├── architecture.md                       # Arsitektur teknis backend, routing, congestion-aware, tarif, multi-wilayah, WS, & PWA
 │   ├── prd.md                                # Spesifikasi produk (v0.4)
-│   ├── screenshots/                          # 10 tangkapan layar aplikasi otomatis (WebP teroptimasi)
+│   ├── screenshots/                          # 11 tangkapan layar aplikasi otomatis (WebP teroptimasi)
 │   └── social-preview.png                    # Gambar social preview GitHub (1280x640)
 ├── scripts/
 │   ├── capture-screenshots.mjs               # Skrip Playwright untuk mengambil ulang screenshot & social preview
@@ -238,7 +248,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Data dan Atribusi
 
-Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada 13 dokumen sumber berikut (status verifikasi mayoritas **`partial`** karena jadwal/jarak/transit sebagian bersifat estimasi):
+Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada 19 dokumen sumber berikut (status verifikasi mayoritas **`partial`** karena jadwal/jarak/transit sebagian bersifat estimasi):
 
 | Lini / Layanan | Ringkasan Sumber | Tanggal Verifikasi | Dokumen Sumber |
 | --- | --- | --- | --- |
@@ -261,6 +271,8 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 | **Whoosh & KA Feeder** | PT KCIC & OpenStreetMap | 6 Desember 2026 | [data/whoosh_sources.md](data/whoosh_sources.md) |
 | **Pantura Cirebon, Priangan Timur, BRT Trans Cirebon** | Dishub Jawa Barat/Cirebon, operator layanan, & OpenStreetMap | 7 Desember 2026 | [data/jabar_pantura_priangan_sources.md](data/jabar_pantura_priangan_sources.md) |
 | **DAMRI BIJB Kertajati** | DAMRI, BIJB Kertajati, Dishub Jawa Barat, & OpenStreetMap | 7 Desember 2026 | [data/damri_kertajati_sources.md](data/damri_kertajati_sources.md) |
+| **DAMRI Regional Jabar (Pangandaran & Sumedang) & Trans Metro Bandung (`TMB-K1`–`K5`)** | Perum DAMRI (DAMRI Apps), Dishub Kota Bandung (UPT Angkutan / TMB, Rp3.000 QRIS non-MJT 120 mnt), & OpenStreetMap Overpass/Nominatim (ODbL 1.0) | 7 Desember 2026 | [data/jabar_expansion_sources.md](data/jabar_expansion_sources.md) |
+| **Penghubung Lintas Pulau Jawa (KA Lodaya `LD` & KA Fajar Utama Solo `FU`)** | PT KAI (Gapeka 2025 / Access by KAI; tarif acuan `LD` Rp270.000 & `FU` Rp370.000, `fare_estimated: true`) & OpenStreetMap Nominatim/Overpass (ODbL 1.0) | 7 Desember 2026 | [data/java_intercity_sources.md](data/java_intercity_sources.md) |
 
 **Catatan & disclaimer:**
 - **Cakupan TransJakarta & Bus Bodetabek bersifat sebagian:** TransJakarta mencakup **31 rute BRT** + **1 rute `P11`**, sedangkan Bus Bodetabek hanya memuat halte/koridor yang memiliki koordinat nyata di OSM (beberapa halte mikro & koridor yang belum di OSM dicatat jujur di [data/bodetabek_bus_sources.md](data/bodetabek_bus_sources.md)).
@@ -268,18 +280,18 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 - **Disclaimer estimasi:** seluruh tarif, jam operasional, dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/Haversine koordinat OSM, headway per periode, dan durasi rata-rata segmen; bukan jadwal atau penagihan resmi operator. Hari libur nasional mengikuti pola akhir pekan.
 - **Atribusi:** data GTFS TransJakarta bersumber dari **PT Transportasi Jakarta** dengan lisensi **CC BY 4.0** (`https://gtfs.transjakarta.co.id/files/file_gtfs.zip`) dan arsip dasar TUMI Data Hub (proyek portofolio non-komersial); peta & koordinat memanfaatkan **OpenStreetMap** (`© OpenStreetMap contributors`, ODbL 1.0) serta **Wikidata** (`P625`, CC0).
 
-## Arsitektur Multi-Wilayah dan Graf Jawa Barat
+## Arsitektur Multi-Wilayah & Konektivitas Lintas Pulau Jawa
 
-Mulai migrasi `014_add_regions.sql` hingga `028_add_damri_kertajati.sql`, Nusantra memiliki tiga kode region teknis tetapi dua jaringan UI aktif: `jabodetabek` + `bandung_raya` disatukan sebagai Jabodetabek–Jawa Barat, sementara `diy_solo` tetap terpisah.
+Mulai migrasi `014_add_regions.sql` hingga `030_connect_java_diy_solo.sql`, ketiga wilayah aktif Nusantra (`jabodetabek`, `bandung_raya`, dan `diy_solo`) kini terhubung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek']]`), sementara wilayah di luar grup terhubung tetap ditolak HTTP `400`.
 
 - **Model data:** tabel `regions` (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`) menjadi induk bagi kolom `region_code` (default `'jabodetabek'`) di tabel `stops`, `routes`, `fares`, dan `data_sources`. Tabel relasional (`transfers`, `route_stops`, `route_service_windows`, `reports`) menurunkan wilayahnya lewat relasi ke `stops`/`routes`.
-- **Konvensi kode tarif (`fares.code`):** unik secara global sehingga setiap wilayah/operator wajib memakai prefiks unik (mis. `BDG-KA-LOKAL`, `BDG-MJT`, `DIY-KRL-PALUR`, `BODETABEK-BOGOR`, `BODETABEK-DEPOK`, `BODETABEK-BEKASI`, `BODETABEK-BEKASI-TB`, `BODETABEK-TANGERANG`).
-- **Region Switcher UI (Fase B):** `useRegion` + `RegionSwitcher` menyinkronkan wilayah aktif dengan query `?region=` dan `localStorage`, memuat filter moda dinamis per wilayah, memindahkan peta Leaflet (`flyTo`), serta menangani tarif `null` (`"Tarif belum tersedia"`) terpisah dari tarif gratis valid `Rp0` (`"Rp0 (gratis)"`).
-- **Utang teknis yang sengaja ditunda:** generalisasi `wibTime.js` per zona waktu region (`Asia/Makassar`, `Asia/Jayapura`), filter wilayah WebSocket `subscribe_all`, dan mesin rute antarkota/antarpulau berbasis jadwal tetap.
+- **Konvensi kode tarif (`fares.code`):** unik secara global sehingga setiap wilayah/operator wajib memakai prefiks unik (mis. `BDG-KA-LOKAL`, `BDG-MJT`, `BDG-TMB`, `DIY-KRL-PALUR`, `BODETABEK-BOGOR`, `BODETABEK-DEPOK`, `BODETABEK-BEKASI`, `BODETABEK-BEKASI-TB`, `BODETABEK-BEKASI-WB`, `BODETABEK-TANGERANG`, `JBR-DAMRI-*`, `JAVA-KA-LODAYA`, `JAVA-KA-FAJAR-UTAMA`).
+- **Region Switcher UI & Autocomplete Lintas Jawa:** `useRegion` + `RegionSwitcher` mempertahankan 2 tombol *quick-jump* fokus peta (`Jabodetabek – Jawa Barat` 1.765 titik & `Yogyakarta–Solo` 314 titik) tersinkronisasi dengan `?region=` dan `localStorage`, sementara `StopAutocomplete` membuka pencarian *server-side* (`?q=&regions=jabodetabek,bandung_raya,diy_solo`) serta routing lintas seluruh Pulau Jawa sekaligus.
+- **Utang teknis yang sengaja ditunda:** generalisasi `wibTime.js` per zona waktu region (`Asia/Makassar`, `Asia/Jayapura`), filter wilayah WebSocket `subscribe_all`, dan mesin rute antarpulau berbasis jadwal keberangkatan tetap.
 
 ## Pengujian
 
-Suite otomatis saat ini mencakup **`170` tes API** (Vitest + Supertest terhadap PostgreSQL/PostGIS nyata) dan **`77` tes E2E Playwright + Axe WCAG 2A/2AA** (desktop & mobile):
+Suite otomatis saat ini mencakup **`189` tes API** (29 file Vitest + Supertest terhadap PostgreSQL/PostGIS nyata) dan **`96` tes E2E Playwright + Axe WCAG 2A/2AA** (desktop & mobile `390px`):
 
 ```powershell
 # 1. Lint seluruh workspace
@@ -308,7 +320,7 @@ npm run screenshots
 ## Menambah Lini atau Rute Baru
 
 1. **Verifikasi & catat sumber:** kumpulkan daftar stasiun/halte, urutan per arah, koordinat terverifikasi (OSM/Wikidata/GTFS resmi), serta tarif/headway, lalu dokumentasikan pada file baru `data/<nama_lini>_sources.md` dan entri terkait di `data_sources` (dijaga oleh tes anti-drift).
-2. **Buat migrasi SQL idempoten:** tambahkan file baru di `db/migrations/` dengan nomor urut berikutnya (mis. `020_add_<nama>.sql`) dengan guard superset `DO $$` bila menambah nilai `mode`. Jangan mengubah file di `db/seeds/` atau migrasi lama.
+2. **Buat migrasi SQL idempoten:** tambahkan file baru di `db/migrations/` dengan nomor urut berikutnya (mis. `031_add_<nama>.sql`) dengan guard superset `DO $$` bila menambah nilai `mode`. Jangan mengubah file di `db/seeds/` atau migrasi lama.
 3. **Jalankan & uji migrasi:** `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs` memuat seluruh `db/migrations/*.sql` secara otomatis. Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi, lalu jalankan `npm run db:test:setup` dan tes API.
 
 ## Service Worker & Pembaruan Cache PWA
@@ -321,10 +333,11 @@ npm run screenshots
 
 Arah pengembangan berdasarkan [docs/prd.md](docs/prd.md):
 
-- ~~**Ekspansi penuh Jabodetabek–Jawa Barat + Yogyakarta–Solo:**~~ **Selesai** (`020`–`028`: Merak, Sukabumi/Cianjur/Cipatat, Whoosh + Feeder, Walahar, Purwakarta–Padalarang, Garut–Banjar, Pantura Cirebon, Trans Wibawa Mukti, feeder MJT 120 menit, BRT Trans Cirebon, dan DAMRI Kertajati).
-- **Koneksi antarkota/antarpulau:** jadwal tetap untuk kereta jarak jauh, kapal/ferry, pesawat, serta kota/provinsi Indonesia lain menggunakan mesin terpisah dari routing berbasis headway.
+- ~~**Ekspansi penuh Jabodetabek–Jawa Barat + Yogyakarta–Solo & konektivitas lintas Pulau Jawa:**~~ **Selesai** (`020`–`030`: Merak, Sukabumi/Cianjur/Cipatat, Whoosh + Feeder, Walahar, Purwakarta–Padalarang, Garut–Banjar, Pantura Cirebon, Trans Wibawa Mukti, feeder MJT 120 menit, BRT Trans Cirebon, DAMRI Kertajati/Pangandaran/Sumedang, Trans Metro Bandung K1–K5, serta koridor penghubung Pulau Jawa KA Lodaya `LD` & KA Fajar Utama Solo `FU`).
+- ~~**Pencarian *server-side* & *Congestion-Aware Routing*:**~~ **Selesai** (`GET /api/stops?q=` 3-tier + offline fallback dan `avoid_disruptions` dari `active_reports` di luar cache graf 5 menit).
+- **Ekspansi Jawa Timur & antarpulau:** Semarang/Surabaya Raya, jadwal tetap antarpulau (kapal/ferry & pesawat), serta kota/provinsi Indonesia lain.
 - **Perluasan koridor & cakupan lokal:** tambahan rute TransJakarta dari GTFS resmi (dengan paginasi/bbox server-side untuk `GET /api/stops`), Koridor 2 Trans Depok saat beroperasi, serta aktivasi LRT Jakarta Matraman/Proklamasi dan MRT Jakarta Fase 2A.
-- **Multi-zona waktu & WebSocket per wilayah:** generalisasi `wibTime.js` untuk WITA/WIT (persiapan Surabaya, Makassar, Bali) serta filter wilayah pada WebSocket `subscribe_all`.
+- **Multi-zona waktu & WebSocket per wilayah:** generalisasi `wibTime.js` untuk WITA/WIT (persiapan Makassar, Bali, Balikpapan) serta filter wilayah pada WebSocket `subscribe_all`.
 - **Deploy production publik:** hosting API + PostgreSQL/PostGIS + frontend PWA dengan TLS, monitoring, dan rate limiter terpusat.
 
 ## Troubleshooting

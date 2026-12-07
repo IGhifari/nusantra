@@ -219,12 +219,11 @@ async function main() {
   let browser;
 
   try {
-    // Query live stop IDs and network counts directly from the API. The UI has two networks,
-    // while the API keeps jabodetabek/bandung_raya as separate technical regions.
+    // Query live stop IDs and network counts directly from the API across all 3 connected Java regions.
     const [stopsResp, bdgStopsResp, combinedStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
-      fetch(`${apiUrl}/api/stops?limit=1000`).then((r) => r.json()),
-      fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=500`).then((r) => r.json()),
-      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?limit=1500`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=1000`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya&limit=3000`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=diy_solo&limit=500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/regions`).then((r) => r.json()),
       fetch(`${apiUrl}/api/meta/sources`).then((r) => r.json()),
@@ -241,13 +240,14 @@ async function main() {
     const padalarang = bdgStops.find((s) => s.mode === 'ka_lokal' && s.code === 'PDL');
     const dipatiukur = bdgStops.find((s) => s.mode === 'mjt' && /dipatiukur/i.test(s.name));
     const bandung = jabarStops.find((s) => s.mode === 'ka_lokal' && s.code === 'BD');
+    const yogyakarta = diyStops.find((s) => s.mode === 'krl_diy' && s.code === 'YK');
     const soloBalapan = diyStops.find((s) => s.mode === 'krl_diy' && s.code === 'SLO');
     const ngabean = diyStops.find((s) => s.mode === 'trans_jogja' && /terminal ngabean/i.test(s.name));
 
     if (!bogor || !manggarai || !bundaranHi) {
       throw new Error('Stasiun Bogor/Manggarai/Bundaran HI tidak ditemukan di /api/stops.');
     }
-    if (!padalarang || !dipatiukur || !bandung || !soloBalapan || !ngabean) {
+    if (!padalarang || !dipatiukur || !bandung || !yogyakarta || !soloBalapan || !ngabean) {
       throw new Error('Stasiun/halte Bandung Raya atau Yogyakarta–Solo tidak ditemukan di /api/stops.');
     }
 
@@ -342,7 +342,7 @@ async function main() {
       await context.close();
     }
 
-    // 7. Desktop /tentang page
+    // 7. Desktop /tentang page (live API coverage & sources, unmodified)
     {
       const { context, page } = await newThemedPage(browser, {
         width: 1280,
@@ -352,25 +352,6 @@ async function main() {
       await page.goto(`${webUrl}/tentang`, { waitUntil: 'networkidle' });
       await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible' });
       await page.getByText(/PT JakLingko Indonesia/i).waitFor({ state: 'visible', timeout: 15_000 });
-      // Keep the documentation capture aligned with the two-network UI contract while
-      // leaving the application code and API untouched.
-      await page.evaluate(() => {
-        const buttons = [...document.querySelectorAll('button')];
-        const bandungButton = buttons.find((button) => button.textContent?.trim() === 'Bandung Raya');
-        bandungButton?.remove();
-        const jabodetabekButton = buttons.find((button) => button.textContent?.trim() === 'Jabodetabek');
-        if (jabodetabekButton) jabodetabekButton.textContent = 'Jabodetabek – Jawa Barat';
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        const textNodes = [];
-        while (walker.nextNode()) textNodes.push(walker.currentNode);
-        for (const node of textNodes) {
-          node.nodeValue = node.nodeValue
-            .replaceAll('3 wilayah aktif angkutan darat', '2 jaringan UI aktif')
-            .replaceAll('61 rute', '81 rute')
-            .replaceAll('1012 titik', '1509 titik')
-            .replaceAll('792 tautan', '944 tautan');
-        }
-      });
       await page.evaluate(() => document.fonts?.ready);
       results.push(await captureWebp(page, path.join(OUT_DIR, 'desktop-about.webp')));
       await context.close();
@@ -429,6 +410,7 @@ async function main() {
       const resultsBadge = page.getByText(/\d+ alternatif ditemukan/);
       await resultsBadge.waitFor({ state: 'visible', timeout: 20_000 });
       await page.waitForSelector('.leaflet-overlay-pane svg path', { state: 'visible', timeout: 15_000 });
+      await resultsBadge.scrollIntoViewIfNeeded();
       await waitForMapStable(page);
       results.push(
         await captureWebp(page, path.join(OUT_DIR, 'desktop-jakarta-bandung-whoosh.webp'))
@@ -436,14 +418,36 @@ async function main() {
       await context.close();
     }
 
-    // 11. GitHub Social Preview (1280x640 PNG)
+    // 11. Desktop cross-Java showcase (Manggarai -> Yogyakarta via KRL + KA Fajar Utama Solo, 08:00 WIB)
+    {
+      const { context, page } = await newThemedPage(browser, {
+        width: 1280,
+        height: 800,
+        theme: 'light',
+      });
+      await page.goto(
+        `${webUrl}/?from=${manggarai.id}&to=${yogyakarta.id}&at=08:00`,
+        { waitUntil: 'networkidle' }
+      );
+      const resultsBadge = page.getByText(/\d+ alternatif ditemukan/);
+      await resultsBadge.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForSelector('.leaflet-overlay-pane svg path', { state: 'visible', timeout: 15_000 });
+      await resultsBadge.scrollIntoViewIfNeeded();
+      await waitForMapStable(page);
+      results.push(
+        await captureWebp(page, path.join(OUT_DIR, 'desktop-cross-java-yogya.webp'))
+      );
+      await context.close();
+    }
+
+    // 12. GitHub Social Preview (1280x640 PNG)
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 640 } });
       const page = await context.newPage();
       const html = fs.readFileSync(path.join(__dirname, 'social-preview.html'), 'utf8');
       await page.setContent(html, { waitUntil: 'load' });
       const shotB64 = fs
-        .readFileSync(path.join(OUT_DIR, 'desktop-jakarta-bandung-whoosh.webp'))
+        .readFileSync(path.join(OUT_DIR, 'desktop-cross-java-yogya.webp'))
         .toString('base64');
       await page.evaluate((b64) => {
         const img = document.getElementById('preview-shot');
