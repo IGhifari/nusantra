@@ -5,26 +5,77 @@ import { API_URL } from '../lib/transitMeta';
 
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 const REGION_STORAGE_KEY = 'tc_region_v1';
+const JABAR_MEMBER_REGIONS = Object.freeze(['jabodetabek', 'bandung_raya']);
+const MODE_DISPLAY_ORDER = [
+  'krl',
+  'transjakarta',
+  'mrt',
+  'lrt',
+  'bus_bodetabek',
+  'ka_lokal',
+  'mjt',
+  'whoosh',
+  'trans_cirebon',
+  'krl_diy',
+  'ka_yia',
+  'trans_jogja',
+];
 
 export const DEFAULT_JABODETABEK_REGION = Object.freeze({
   code: 'jabodetabek',
-  name: 'Jabodetabek',
+  name: 'Jabodetabek – Jawa Barat',
   island: 'Jawa',
   timezone: 'Asia/Jakarta',
   center: { lat: -6.26, lng: 106.82 },
   default_zoom: 11,
   status: 'active',
-  active_routes_count: 58,
-  active_stops_count: 950,
-  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal'],
+  active_routes_count: 77,
+  active_stops_count: 1504,
+  memberRegions: JABAR_MEMBER_REGIONS,
+  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon'],
 });
 
-function sortRegionsForUi(list) {
-  return [...list].sort((a, b) => {
-    if (a.code === DEFAULT_REGION_CODE) return -1;
-    if (b.code === DEFAULT_REGION_CODE) return 1;
-    return String(a.name || a.code).localeCompare(String(b.name || b.code), 'id');
-  });
+function mergeModes(modeLists) {
+  const set = new Set();
+  for (const list of modeLists) {
+    for (const m of list || []) set.add(m);
+  }
+  const ordered = MODE_DISPLAY_ORDER.filter((m) => set.has(m));
+  for (const m of set) {
+    if (!ordered.includes(m)) ordered.push(m);
+  }
+  return ordered;
+}
+
+function buildUnifiedUiRegions(apiRegions, legacyFocusCode = null) {
+  const active = (apiRegions || []).filter((r) => r && r.status === 'active');
+  const jabo = active.find((r) => r.code === 'jabodetabek');
+  const bdg = active.find((r) => r.code === 'bandung_raya');
+  const others = active
+    .filter((r) => r.code !== 'jabodetabek' && r.code !== 'bandung_raya')
+    .map((r) => ({ ...r, memberRegions: [r.code] }))
+    .sort((a, b) => String(a.name || a.code).localeCompare(String(b.name || b.code), 'id'));
+
+  const combinedJabar =
+    jabo && bdg
+      ? {
+          ...jabo,
+          code: 'jabodetabek',
+          name: 'Jabodetabek – Jawa Barat',
+          center: legacyFocusCode === 'bandung_raya' ? bdg.center : jabo.center,
+          default_zoom: legacyFocusCode === 'bandung_raya' ? bdg.default_zoom : jabo.default_zoom,
+          active_routes_count:
+            Number(jabo.active_routes_count || 0) + Number(bdg.active_routes_count || 0),
+          active_stops_count:
+            Number(jabo.active_stops_count || 0) + Number(bdg.active_stops_count || 0),
+          memberRegions: JABAR_MEMBER_REGIONS,
+          available_modes: mergeModes([jabo.available_modes, bdg.available_modes]),
+        }
+      : jabo
+        ? { ...jabo, memberRegions: [jabo.code] }
+        : DEFAULT_JABODETABEK_REGION;
+
+  return [combinedJabar, ...others];
 }
 
 function readRegionFromUrl() {
@@ -99,26 +150,34 @@ export function useRegion({ onRegionChange } = {}) {
       })
       .then((data) => {
         if (!active) return;
-        const activeList = sortRegionsForUi(
-          (data?.regions || []).filter((r) => r && r.status === 'active')
-        );
-        const list = activeList.length > 0 ? activeList : [DEFAULT_JABODETABEK_REGION];
+        const legacyFocusCode = urlRegion === 'bandung_raya' ? 'bandung_raya' : null;
+        const normalizedUrlRegion =
+          urlRegion === 'bandung_raya' ? DEFAULT_REGION_CODE : urlRegion;
+        const normalizedStoredRegion =
+          storedRegion === 'bandung_raya' ? DEFAULT_REGION_CODE : storedRegion;
+
+        const unifiedList = buildUnifiedUiRegions(data?.regions || [], legacyFocusCode);
+        const list = unifiedList.length > 0 ? unifiedList : [DEFAULT_JABODETABEK_REGION];
         setRegions(list);
 
         const validCodes = new Set(list.map((r) => r.code));
         let resolved = DEFAULT_REGION_CODE;
 
-        if (urlRegion && validCodes.has(urlRegion)) {
-          resolved = urlRegion;
+        if (normalizedUrlRegion && validCodes.has(normalizedUrlRegion)) {
+          resolved = normalizedUrlRegion;
           writeStoredRegion(resolved);
         } else if (hasLegacyRouteParams) {
           resolved = DEFAULT_REGION_CODE;
-        } else if (!urlRegion && storedRegion && validCodes.has(storedRegion)) {
-          resolved = storedRegion;
+        } else if (
+          !normalizedUrlRegion &&
+          normalizedStoredRegion &&
+          validCodes.has(normalizedStoredRegion)
+        ) {
+          resolved = normalizedStoredRegion;
           if (resolved !== DEFAULT_REGION_CODE) {
             syncRegionQueryParam(resolved);
           }
-        } else if (urlRegion && !validCodes.has(urlRegion)) {
+        } else if (normalizedUrlRegion && !validCodes.has(normalizedUrlRegion)) {
           syncRegionQueryParam(DEFAULT_REGION_CODE);
         }
 

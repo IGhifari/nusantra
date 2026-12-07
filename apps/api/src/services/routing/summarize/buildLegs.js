@@ -60,6 +60,7 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
   legs.push({
     type: 'ride',
     mode: route.mode,
+    region_code: route.region_code || null,
     route_id: Number(route.id),
     route_code: route.code,
     route_name: route.name,

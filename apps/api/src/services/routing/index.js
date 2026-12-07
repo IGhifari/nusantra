@@ -1,9 +1,14 @@
 import { pool } from '../../config/db.js';
 import { DEFAULT_ROUTING, env } from '../../config/env.js';
 import { parseDepartAt } from '../../utils/wibTime.js';
-import { DEFAULT_REGION_CODE, SUPPORTED_ROUTING_TIMEZONE } from '../region.service.js';
+import {
+  areRegionsConnected,
+  DEFAULT_REGION_CODE,
+  SUPPORTED_ROUTING_TIMEZONE,
+} from '../region.service.js';
 import {
   findCachedRegionForStops,
+  getCombinedNetwork,
   getNetwork,
   invalidateNetworkCache,
 } from './networkLoader.js';
@@ -170,11 +175,28 @@ async function resolveRegionForStops(fromStopId, toStopId) {
   }
 
   if (fromRow.region_code !== toRow.region_code) {
-    return {
-      error:
-        'Stasiun asal dan tujuan berada di wilayah berbeda. Perjalanan antarwilayah belum didukung.',
-      status: 400,
-    };
+    if (!areRegionsConnected(fromRow.region_code, toRow.region_code)) {
+      return {
+        error:
+          'Stasiun asal dan tujuan berada di wilayah berbeda. Perjalanan antarwilayah belum didukung.',
+        status: 400,
+      };
+    }
+
+    if (
+      fromRow.region_status === 'coming_soon' ||
+      toRow.region_status === 'coming_soon' ||
+      fromRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE ||
+      toRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE
+    ) {
+      return {
+        error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
+        status: 422,
+      };
+    }
+
+    const combinedNetwork = await getCombinedNetwork([fromRow.region_code, toRow.region_code]);
+    return { regionCode: combinedNetwork.regionCode, network: combinedNetwork };
   }
 
   if (
@@ -291,10 +313,18 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
         ? Number(options.cheapestMaxTimeRatio)
         : (env.routing?.cheapestMaxTimeRatio ?? DEFAULT_ROUTING.cheapestMaxTimeRatio);
     if (Number.isFinite(maxTimeRatio) && maxTimeRatio > 0) {
+      const routeUsesWhoosh = (r) =>
+        Array.isArray(r?.legs) && r.legs.some((l) => l.type === 'ride' && l.mode === 'whoosh');
       const fastestMinutes = Math.min(...results.map((r) => r.total_est_minutes));
-      const withinRatio = results.filter(
-        (r) => r.total_est_minutes <= fastestMinutes * maxTimeRatio
-      );
+      const nonWhooshRoutes = results.filter((r) => !routeUsesWhoosh(r));
+      const fastestNonWhooshMinutes =
+        nonWhooshRoutes.length > 0
+          ? Math.min(...nonWhooshRoutes.map((r) => r.total_est_minutes))
+          : fastestMinutes;
+      const withinRatio = results.filter((r) => {
+        const baseline = routeUsesWhoosh(r) ? fastestMinutes : fastestNonWhooshMinutes;
+        return r.total_est_minutes <= baseline * maxTimeRatio;
+      });
       const hasAnyPriced = results.some((r) => typeof r.total_est_fare_idr === 'number');
       const withinHasPriced = withinRatio.some((r) => typeof r.total_est_fare_idr === 'number');
       if (withinRatio.length > 0 && (!hasAnyPriced || withinHasPriced)) {

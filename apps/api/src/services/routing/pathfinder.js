@@ -2,6 +2,14 @@ import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
 import { evaluateRouteService } from '../../utils/wibTime.js';
 
+function isWhooshMainRoute(route) {
+  return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WH';
+}
+
+function isWhooshFeederRoute(route) {
+  return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WF';
+}
+
 function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, options) {
   const { transferPenalty, preferCheapModes, departInfo, enforceServiceHours } = options;
   const windows = serviceWindowsByRouteId?.get(edge.routeId) || [];
@@ -37,7 +45,8 @@ function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, op
   }
   if (preferCheapModes && edgeRoute) {
     // Bias graph exploration toward lower-fare commuter modes when searching cheapest candidates
-    if (edgeRoute.mode === 'krl' && edgeRoute.code === 'A') extraCost += 90;
+    if (edgeRoute.mode === 'whoosh') extraCost += 450;
+    else if (edgeRoute.mode === 'krl' && edgeRoute.code === 'A') extraCost += 90;
     else if (edgeRoute.mode === 'mrt' || edgeRoute.mode === 'lrt') extraCost += 25;
   }
 
@@ -89,6 +98,7 @@ export function runDijkstra(
     key: startKey,
     stopId: fromStopId,
     routeId: null,
+    whooshState: 0, // 0 = neutral, 1 = rode WH (satisfied), 2 = rode WF before WH (must ride WH next)
     cost: 0,
     elapsedMin: 0,
     seq: seq++,
@@ -102,7 +112,7 @@ export function runDijkstra(
     if (visited.has(curr.key)) continue;
     visited.add(curr.key);
 
-    if (curr.stopId === toStopId) {
+    if (curr.stopId === toStopId && curr.whooshState !== 2) {
       bestEndKey = curr.key;
       bestEndCost = curr.cost;
       break;
@@ -111,13 +121,26 @@ export function runDijkstra(
     const edges = adj.get(curr.stopId) || [];
     for (const edge of edges) {
       let edgeRoute = null;
+      let nextWhooshState = curr.whooshState;
       if (edge.kind === 'ride') {
         edgeRoute = routesById.get(edge.routeId);
         if (allowedModes && (!edgeRoute || !allowedModes.has(edgeRoute.mode))) continue;
+
+        if (isWhooshMainRoute(edgeRoute)) {
+          nextWhooshState = 1;
+        } else if (isWhooshFeederRoute(edgeRoute)) {
+          nextWhooshState = curr.whooshState === 1 ? 1 : 2;
+        } else if (curr.whooshState === 2) {
+          // Once KA Feeder Whoosh (WF) is boarded prior to WH, passengers may only transfer to WH
+          continue;
+        }
       }
 
       const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
-      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}`;
+      const nextKey =
+        nextWhooshState === 0
+          ? `${edge.toStopId}:${nextRouteId ?? 'none'}`
+          : `${edge.toStopId}:${nextRouteId ?? 'none'}:w${nextWhooshState}`;
       if (visited.has(nextKey)) continue;
 
       let stepCost = edge.minutes;
@@ -162,6 +185,7 @@ export function runDijkstra(
           key: nextKey,
           stopId: edge.toStopId,
           routeId: nextRouteId,
+          whooshState: nextWhooshState,
           cost: nextCost,
           elapsedMin: nextElapsedMin,
           seq: seq++,

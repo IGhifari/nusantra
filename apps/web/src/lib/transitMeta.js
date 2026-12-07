@@ -44,6 +44,18 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'MJT',
     activeClass: 'bg-transit-mjt text-white border-transparent',
   },
+  whoosh: {
+    id: 'whoosh',
+    label: 'Whoosh',
+    exploreLabel: 'Whoosh',
+    activeClass: 'bg-transit-whoosh text-white border-transparent',
+  },
+  trans_cirebon: {
+    id: 'trans_cirebon',
+    label: 'Trans Cirebon',
+    exploreLabel: 'Trans Cirebon',
+    activeClass: 'bg-transit-trans-cirebon text-white border-transparent',
+  },
   krl_diy: {
     id: 'krl_diy',
     label: 'KRL DIY',
@@ -72,6 +84,8 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'whoosh',
+  'trans_cirebon',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
@@ -81,7 +95,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -108,6 +122,9 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'transjakarta', label: 'TransJakarta' },
   { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
   { id: 'ka_lokal', label: 'KA Lokal' },
+  { id: 'mjt', label: 'MJT' },
+  { id: 'whoosh', label: 'Whoosh' },
+  { id: 'trans_cirebon', label: 'Trans Cirebon' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -126,6 +143,8 @@ export const MODE_COLORS = Object.freeze({
   bus_bodetabek: '#A21CAF',
   ka_lokal: '#1D4ED8',
   mjt: '#047857',
+  whoosh: '#9F1239',
+  trans_cirebon: '#92400E',
   krl_diy: '#B91C1C',
   ka_yia: '#4338CA',
   trans_jogja: '#15803D',
@@ -260,12 +279,69 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['LW01', 'LW02', 'LW03', 'LW04', 'LW05', 'LW06', 'LW07', 'LW08', 'LW09', 'LW10'],
   },
   {
+    id: 'ka-lokal-siliwangi',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['SL01', 'SL02', 'SL03', 'SL04', 'SL05', 'SL06', 'SL07', 'SL08', 'SL09'],
+  },
+  {
+    id: 'ka-lokal-garut',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['CG01', 'CG02', 'CG03', 'CG04', 'CG05', 'CG06', 'CG07', 'CG08', 'CG09', 'CG10'],
+  },
+  {
     id: 'ka-lokal-bandung-raya',
     mode: 'ka_lokal',
     color: MODE_COLORS.ka_lokal,
     weight: 3.5,
     opacity: 0.82,
     codes: ['PDL', 'GK', 'CMI', 'CMD', 'CIR', 'BD', 'CTH', 'KAC', 'GDB', 'CMK', 'RCK', 'HRP', 'CCL'],
+  },
+  {
+    id: 'ka-lokal-garut-east',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09'],
+  },
+  {
+    id: 'ka-pantura-gunungjati',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['GJ01', 'GJ02', 'GJ03', 'GJ04', 'GJ05', 'GJ06', 'GJ07'],
+  },
+  {
+    id: 'ka-priangan-pangandaran',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['PN01', 'PN02', 'PN03', 'PN04', 'PN05', 'PN06', 'PN07', 'PN08'],
+  },
+  {
+    id: 'whoosh-main',
+    mode: 'whoosh',
+    color: MODE_COLORS.whoosh,
+    weight: 4,
+    opacity: 0.88,
+    codes: ['WH01', 'WH02', 'WH03', 'WH04'],
+  },
+  {
+    id: 'whoosh-feeder',
+    mode: 'whoosh',
+    color: MODE_COLORS.whoosh,
+    weight: 3,
+    opacity: 0.82,
+    dashArray: '6 5',
+    codes: ['WF01', 'WF02', 'WF03'],
   },
   {
     id: 'krl-diy-jogja-palur',
@@ -334,6 +410,8 @@ export function getShortModeBadge(mode) {
   if (mode === 'bus_bodetabek') return 'Bus Bodetabek';
   if (mode === 'ka_lokal') return 'KA Lokal';
   if (mode === 'mjt') return 'MJT';
+  if (mode === 'whoosh') return 'Whoosh';
+  if (mode === 'trans_cirebon') return 'Trans Cirebon';
   if (mode === 'krl_diy') return 'KRL DIY';
   if (mode === 'ka_yia') return 'KA YIA';
   if (mode === 'trans_jogja') return 'Trans Jogja';
@@ -346,6 +424,8 @@ export function getStopColor(stop) {
   if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
+  if (stop.mode === 'whoosh') return MODE_COLORS.whoosh;
+  if (stop.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
   if (stop.mode === 'krl_diy') return MODE_COLORS.krl_diy;
   if (stop.mode === 'ka_yia') return MODE_COLORS.ka_yia;
   if (stop.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
@@ -379,6 +459,9 @@ export function getStopLineLabel(stop) {
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'BisKita Trans Depok';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'BisKita Trans Bekasi Patriot';
     if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'Trans Beken (Bekasi)';
+    if (op === 'trans_wibawa_mukti' || /^WB\d+/i.test(code)) {
+      return 'BisKita Trans Wibawa Mukti (Kab. Bekasi)';
+    }
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
     return 'Bus Bodetabek';
   }
@@ -392,10 +475,37 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) {
       return 'Commuter Line Walahar';
     }
+    if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) {
+      return 'KA Siliwangi';
+    }
+    if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) {
+      return 'Commuter Line Garut (Purwakarta–Padalarang)';
+    }
+    if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) {
+      return 'Commuter Line Garut (Cicalengka–Garut)';
+    }
+    if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) {
+      return 'KA Gunungjati / Cakrabuana (Pantura)';
+    }
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
+      return 'KA Pangandaran (Priangan Timur)';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
+    if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) {
+      return 'Feeder Metro Jabar Trans';
+    }
     return 'Metro Jabar Trans';
+  }
+  if (stop.mode === 'whoosh') {
+    if (stop.metadata?.service === 'whoosh_feeder' || /^WF\d+/i.test(code)) {
+      return 'KA Feeder Whoosh';
+    }
+    return 'Kereta Cepat Whoosh';
+  }
+  if (stop.mode === 'trans_cirebon') {
+    return 'BRT Trans Cirebon';
   }
   if (stop.mode === 'krl_diy') {
     return 'KRL Yogyakarta–Palur';
@@ -459,6 +569,7 @@ export function getStopPopupModeLabel(stop) {
     if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'TRANS DEPOK';
     if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'TRANS BEKASI';
     if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'TRANS BEKEN';
+    if (op === 'trans_wibawa_mukti' || /^WB\d+/i.test(code)) return 'TRANS WIBAWA MUKTI';
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
     return 'BUS BODETABEK';
   }
@@ -466,9 +577,24 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) return 'COMMUTER LINE MERAK';
     if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) return 'KA PANGRANGO';
     if (stop.metadata?.line === 'walahar' || /^LW\d+/i.test(code)) return 'COMMUTER LINE WALAHAR';
+    if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) return 'KA SILIWANGI';
+    if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
+    if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
+    if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) return 'KA GUNUNGJATI';
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return 'KA PANGANDARAN';
     return 'KA LOKAL';
   }
-  if (stop.mode === 'mjt') return 'METRO JABAR TRANS';
+  if (stop.mode === 'mjt') {
+    if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) return 'FEEDER MJT';
+    return 'METRO JABAR TRANS';
+  }
+  if (stop.mode === 'whoosh') {
+    if (stop.metadata?.service === 'whoosh_feeder' || /^WF\d+/i.test(code)) {
+      return 'KA FEEDER WHOOSH';
+    }
+    return 'WHOOSH';
+  }
+  if (stop.mode === 'trans_cirebon') return 'TRANS CIREBON';
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
   if (stop.mode === 'trans_jogja') return 'TRANS JOGJA';
@@ -501,6 +627,7 @@ export function formatLegModeName(leg) {
     if (code.startsWith('TD-')) return `Trans Depok ${code.slice(3)}`;
     if (code.startsWith('BK-')) return `Trans Bekasi ${code.slice(3)}`;
     if (code.startsWith('TB-')) return `Trans Beken ${code.slice(3)}`;
+    if (code.startsWith('WB-')) return `Trans Wibawa Mukti ${code.slice(3)}`;
     if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
     return `Bus Bodetabek ${code}`.trim();
   }
@@ -509,9 +636,23 @@ export function formatLegModeName(leg) {
     if (code === 'LM') return 'Commuter Line Merak';
     if (code === 'PG') return 'KA Pangrango';
     if (code === 'LW') return 'Commuter Line Walahar';
+    if (code === 'SL') return 'KA Siliwangi';
+    if (code === 'CG') return 'Commuter Line Garut (Purwakarta–Padalarang)';
+    if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
+    if (code === 'GJ') return 'KA Gunungjati / Cakrabuana';
+    if (code === 'PN') return 'KA Pangandaran';
     return 'Commuter Line';
   }
-  if (leg.mode === 'mjt') return `MJT ${leg.route_code || ''}`.trim();
+  if (leg.mode === 'mjt') {
+    const code = String(leg.route_code || '').trim().toUpperCase();
+    if (/^FD\d+/i.test(code)) return `Feeder MJT ${code}`;
+    return `MJT ${leg.route_code || ''}`.trim();
+  }
+  if (leg.mode === 'whoosh') {
+    const code = String(leg.route_code || '').trim().toUpperCase();
+    return code === 'WF' ? 'KA Feeder Whoosh' : 'Whoosh';
+  }
+  if (leg.mode === 'trans_cirebon') return `Trans Cirebon ${leg.route_code || ''}`.trim();
   if (leg.mode === 'krl_diy') return 'KRL Jogja–Palur';
   if (leg.mode === 'ka_yia') return 'KA Bandara YIA';
   if (leg.mode === 'trans_jogja') return `Trans Jogja ${leg.route_code || ''}`.trim();

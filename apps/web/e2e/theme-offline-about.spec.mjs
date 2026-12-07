@@ -121,8 +121,8 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
       )
     ).toBeVisible();
     await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();
-    await expect(page.getByText('58 rute')).toBeVisible();
-    await expect(page.getByText('950 titik')).toBeVisible();
+    await expect(page.getByText('61 rute')).toBeVisible();
+    await expect(page.getByText('1012 titik')).toBeVisible();
     await expect(page.getByText(/KRL Commuter Line/i).first()).toBeVisible();
     await expect(page.getByText(/TransJakarta/i).first()).toBeVisible();
     await expect(page.getByText(/MRT Jakarta/i).first()).toBeVisible();

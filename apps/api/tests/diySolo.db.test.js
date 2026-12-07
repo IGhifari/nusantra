@@ -77,14 +77,14 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     expect(byCode.get('jabodetabek')).toMatchObject({
       code: 'jabodetabek',
       status: 'active',
-      active_routes_count: 58,
-      active_stops_count: 950,
+      active_routes_count: 61,
+      active_stops_count: 1012,
     });
     expect(byCode.get('bandung_raya')).toMatchObject({
       code: 'bandung_raya',
       status: 'active',
-      active_routes_count: 7,
-      active_stops_count: 215,
+      active_routes_count: 16,
+      active_stops_count: 492,
     });
     expect(byCode.get('diy_solo')).toMatchObject({
       code: 'diy_solo',

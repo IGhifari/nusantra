@@ -11,6 +11,18 @@ async function setTheme(page, mode) {
 }
 
 async function expectNoSeriousA11yViolations(page, label) {
+  // Tunggu animasi zoom/fade MarkerCluster Leaflet selesai agar kontras terbaca pada opacity penuh
+  await page
+    .waitForFunction(
+      () =>
+        !document.querySelector('.leaflet-zoom-anim') &&
+        [...document.querySelectorAll('.leaflet-marker-icon')].every(
+          (el) => Number(getComputedStyle(el).opacity) >= 0.99
+        ),
+      { timeout: 3000 }
+    )
+    .catch(() => {});
+
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
     .exclude('.leaflet-tile-pane')
@@ -53,86 +65,90 @@ async function findDiySoloStops(request) {
   return { yogyakarta, soloBalapan, ngabean };
 }
 
-test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () => {
+test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta–Solo)', () => {
   test.beforeEach(async () => {
     await resetTestCommunityData();
   });
 
-  test('berpindah Jabodetabek -> Bandung Raya menyinkronkan URL, filter moda dinamis, reset form, dan daftar halte', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Jawa Barat & Yogyakarta–Solo), menggabungkan 9 moda & 1504 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
 
     const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
     await expect(switcher).toBeVisible();
-    await expect(switcher.getByRole('button', { name: 'Jabodetabek' })).toHaveAttribute(
+    await expect(switcher.getByRole('button')).toHaveCount(2);
+    await expect(switcher.getByRole('button', { name: 'Jabodetabek – Jawa Barat' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+    await expect(switcher.getByRole('button', { name: 'Yogyakarta–Solo' })).toBeVisible();
+    await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/[?&]region=/);
 
-    // Filter moda Jabodetabek tampil lengkap
+    // Filter moda terpadu memuat 9 moda (KRL, MRT, LRT, TJ, Bus Bodetabek, KA Lokal, MJT, Whoosh, Trans Cirebon) dalam grid 3x3 tanpa overflow
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button', { name: 'KRL' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toBeVisible();
-
-    // Pindah ke Bandung Raya
-    await switcher.getByRole('button', { name: 'Bandung Raya' }).click();
-    await expect(page).toHaveURL(/[?&]region=bandung_raya/);
-    await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(9);
+    for (const label of [
+      'KRL',
+      'MRT',
+      'LRT',
+      'TJ',
+      'Bus Bodetabek',
+      'KA Lokal',
+      'MJT',
+      'Whoosh',
+      'Trans Cirebon',
+    ]) {
+      await expect(routeModeGroup.getByRole('button', { name: label })).toBeVisible();
+    }
+    const noOverflow = await routeModeGroup.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1
     );
+    expect(noOverflow).toBe(true);
 
-    // Form asal & tujuan ter-reset (tidak membawa perhentian Jabodetabek)
+    // Tanpa pindah jaringan, autocomplete langsung menemukan perhentian Bandung Raya (Padalarang)
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
-    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
-    await expect(originInput).toHaveValue('');
-    await expect(destInput).toHaveValue('');
-
-    // Filter moda berganti ke KA Lokal & MJT (MRT / TJ tidak tampil)
-    await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
-    await expect(routeModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
-    await expect(routeModeGroup.getByRole('button', { name: 'TJ' })).toHaveCount(0);
-
-    // Autocomplete memuat perhentian Bandung Raya
     await originInput.focus();
     await originInput.fill('Padalarang');
-    await expect(page.getByRole('listbox', { name: /Stasiun atau halte asal/i })).toContainText(
-      'Padalarang'
-    );
+    const originListbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
+    await expect(originListbox).toContainText('Padalarang');
+    await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat filter moda Bandung Raya & daftar halte Bandung Raya
-    await page.getByRole('tab', { name: /Halte \(215\)/ }).click();
+    // Tab Halte memuat seluruh 1504 titik gabungan termasuk filter MJT, Whoosh & Trans Cirebon
+    await page.getByRole('tab', { name: /Halte \(1504\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
-    await expect(exploreModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
-    await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toHaveCount(0);
-    await expect(exploreModeGroup.getByRole('button', { name: 'MRT' })).toHaveCount(0);
+    await expect(exploreModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
+    await expect(exploreModeGroup.getByRole('button', { name: 'Trans Cirebon' })).toBeVisible();
+    await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toBeVisible();
 
     await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Padalarang');
     await expect(page.locator('main')).toContainText('Padalarang');
-    await expect(page.locator('main')).not.toContainText('Manggarai');
+
+    // URL lama ?region=bandung_raya tetap bekerja anggun pada jaringan Jabodetabek – Jawa Barat
+    await page.goto('/?region=bandung_raya');
+    await expect(switcher.getByRole('button', { name: 'Jabodetabek – Jawa Barat' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByRole('tab', { name: /Halte \(1504\)/ })).toBeVisible();
   });
 
-  test('pencarian rute Bandung Raya (KA Lokal + MJT) menampilkan tarif benar tanpa JakLingko dan menangani tarif null secara aman', async ({
+  test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
     page,
     request,
   }) => {
     const { padalarang, bandung, dipatiukur } = await findBandungStops(request);
 
-    // 1. Rute tunggal KA Lokal: Padalarang -> Bandung (Rp5.000 flat, tanpa JakLingko)
-    await page.goto(
-      `/?region=bandung_raya&from=${padalarang.id}&to=${bandung.id}&at=09:00`
-    );
+    // 1. Langsung dari / default (tanpa ?region=): Padalarang -> Bandung (Rp5.000 flat, tanpa JakLingko)
+    await page.goto(`/?from=${padalarang.id}&to=${bandung.id}&at=09:00`);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
     await expect(page.locator('main')).toContainText('Rp5.000');
     await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
 
-    // 2. Rute multimoda KA Lokal + MJT: Padalarang -> Dipatiukur (Rp9.900, tanpa JakLingko)
+    // 2. Link lama ?region=bandung_raya: Padalarang -> Dipatiukur (Rp9.900, tanpa JakLingko)
     await page.goto(
       `/?region=bandung_raya&from=${padalarang.id}&to=${dipatiukur.id}&sort=cheapest&at=09:00`
     );
@@ -256,7 +272,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     request,
   }) => {
     const stopsRes = await request.get(
-      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+      `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500`
     );
     expect(stopsRes.ok()).toBe(true);
     const bodetabekStops = (await stopsRes.json()).stops || [];
@@ -272,10 +288,10 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(950\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1504\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
-    await expect(page.locator('main')).toContainText('266 perhentian ditemukan');
+    await expect(page.locator('main')).toContainText('317 perhentian ditemukan');
 
     // Rute langsung BisKita Trans Depok K1: Rp0 (gratis), bukan "Tarif belum tersedia", tanpa JakLingko
     await page.goto(
@@ -297,7 +313,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       request,
     }) => {
       const stopsRes = await request.get(
-        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=300`
+        `${API_BASE_URL}/api/stops?region=jabodetabek&mode=bus_bodetabek&limit=500`
       );
       expect(stopsRes.ok()).toBe(true);
       const bodetabekStops = (await stopsRes.json()).stops || [];
@@ -320,7 +336,7 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     });
   }
 
-  test('Jabodetabek menampilkan 6 tombol filter moda rapi (termasuk KA Lokal) serta rute Commuter Line Merak & KA Pangrango', async ({
+  test('Jabodetabek – Jawa Barat menampilkan 9 tombol filter moda rapi 3x3 (termasuk Trans Cirebon) tanpa overflow mobile/desktop serta rute Pantura, Priangan Timur & Trans Cirebon', async ({
     page,
     request,
   }) => {
@@ -335,18 +351,33 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     const sukabumi = kaStops.find((s) => s.code === 'PG10');
     const cikarangKa = kaStops.find((s) => s.code === 'LW01');
     const purwakarta = kaStops.find((s) => s.code === 'LW10');
-    expect(rangkas && serang && paledang && sukabumi && cikarangKa && purwakarta).toBeTruthy();
+    const sukabumiSl = kaStops.find((s) => s.code === 'SL01');
+    const cianjur = kaStops.find((s) => s.code === 'SL06');
+    expect(
+      rangkas && serang && paledang && sukabumi && cikarangKa && purwakarta && sukabumiSl && cianjur
+    ).toBeTruthy();
 
     await page.goto('/');
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
     const modeButtons = routeModeGroup.getByRole('button');
-    await expect(modeButtons).toHaveCount(6);
+    await expect(modeButtons).toHaveCount(9);
     await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Trans Cirebon' })).toBeVisible();
 
     const noOverflow = await routeModeGroup.evaluate(
       (el) => el.scrollWidth <= el.clientWidth + 1
     );
     expect(noOverflow).toBe(true);
+
+    // Cek juga lebar mobile 390px: 9 tombol filter moda 3x3 tidak overflow horizontal
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileNoOverflow = await routeModeGroup.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1
+    );
+    expect(mobileNoOverflow).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     // Commuter Line Merak (LM): Rp3.000, bukan perkiraan, ada peringatan Access by KAI, non-JakLingko
     await page.goto(`/?from=${rangkas.id}&to=${serang.id}&modes=ka_lokal&at=09:00`);
@@ -370,6 +401,14 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
     await expect(page.locator('main')).toContainText('Commuter Line Walahar');
     await expect(page.locator('main')).toContainText('Rp4.000');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+    // KA Siliwangi (SL): Zona Barat Sukabumi -> Cianjur Rp3.000, bukan perkiraan, Access by KAI, non-JakLingko
+    await page.goto(`/?from=${sukabumiSl.id}&to=${cianjur.id}&modes=ka_lokal&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('KA Siliwangi');
+    await expect(page.locator('main')).toContainText('Rp3.000');
     await expect(page.locator('main')).toContainText('Access by KAI');
     await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
   });
@@ -398,6 +437,107 @@ test.describe('Region Switcher Multi-Wilayah (Jabodetabek & Bandung Raya)', () =
       await expect(page.locator('main')).toContainText('KA Pangrango');
 
       await expectNoSeriousA11yViolations(page, `KA Lokal Jabodetabek (${theme})`);
+    });
+  }
+
+  test('pencarian lintas wilayah Jabodetabek <-> Bandung Raya (Manggarai -> Bandung) berfungsi via autocomplete tanpa pindah wilayah', async ({
+    page,
+    request,
+  }) => {
+    const combinedRes = await request.get(
+      `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`
+    );
+    expect(combinedRes.ok()).toBe(true);
+    const allJabarStops = (await combinedRes.json()).stops || [];
+    const manggarai = allJabarStops.find((s) => s.code === 'B09' && s.mode === 'krl');
+    const bandung = allJabarStops.find((s) => s.code === 'BD' && s.mode === 'ka_lokal');
+    expect(manggarai && bandung).toBeTruthy();
+
+    await page.goto('/');
+    // Autocomplete di Jabodetabek langsung menemukan Stasiun Bandung (Bandung Raya)
+    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
+    await destInput.focus();
+    await destInput.fill('Bandung');
+    const destListbox = page.getByRole('listbox', { name: /Stasiun atau halte tujuan/i });
+    await expect(destListbox).toContainText('Bandung');
+    await expect(destListbox).toContainText('Bandung Raya');
+    await page.keyboard.press('Escape');
+
+    // 1. Tercepat (fastest): Manggarai -> Bandung via LRT + Kereta Cepat Whoosh + KA Feeder Whoosh (Rp0 gratis pemegang tiket Whoosh)
+    await page.goto(`/?from=${manggarai.id}&to=${bandung.id}&sort=fastest&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Whoosh');
+    await expect(page.locator('main')).toContainText('KA Feeder Whoosh');
+    await expect(page.locator('main')).toContainText('ticket.kcic.co.id');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+    await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+    await expect(page.locator('main')).toContainText('Rp0 (gratis pemegang tiket Whoosh)');
+
+    // 2. Termurah (cheapest): Manggarai -> Bandung via KRL Cikarang + Walahar + Garut + Commuter Line Bandung Raya
+    await page.goto(`/?from=${manggarai.id}&to=${bandung.id}&sort=cheapest&at=09:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Commuter Line Walahar');
+    await expect(page.locator('main')).toContainText('Commuter Line Garut');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada rute lintas wilayah Whoosh (Manggarai -> Bandung) & hemat (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const combinedRes = await request.get(
+        `${API_BASE_URL}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`
+      );
+      expect(combinedRes.ok()).toBe(true);
+      const allJabarStops = (await combinedRes.json()).stops || [];
+      const manggarai = allJabarStops.find((s) => s.code === 'B09' && s.mode === 'krl');
+      const bandung = allJabarStops.find((s) => s.code === 'BD' && s.mode === 'ka_lokal');
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(`/?from=${manggarai.id}&to=${bandung.id}&sort=fastest&at=09:00`);
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('KA Feeder Whoosh');
+      await expect(page.locator('main')).toContainText('Rp0 (gratis pemegang tiket Whoosh)');
+
+      await expectNoSeriousA11yViolations(page, `Cross-region Whoosh Jabodetabek-Bandung (${theme})`);
+    });
+  }
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada BRT Trans Cirebon Koridor 2 (#92400E) (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const tcRes = await request.get(
+        `${API_BASE_URL}/api/stops?region=bandung_raya&mode=trans_cirebon&limit=100`
+      );
+      expect(tcRes.ok()).toBe(true);
+      const tcStops = (await tcRes.json()).stops || [];
+      const harjamukti = tcStops.find((s) => /terminal harjamukti/i.test(s.name));
+      const keraton = tcStops.find((s) => /keraton kacirebonan/i.test(s.name));
+      expect(harjamukti && keraton).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(
+        `/?from=${harjamukti.id}&to=${keraton.id}&modes=trans_cirebon&at=10:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp5.000');
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('Trans Cirebon TC-K2');
+
+      await expectNoSeriousA11yViolations(page, `BRT Trans Cirebon (${theme})`);
     });
   }
 });

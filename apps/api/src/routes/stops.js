@@ -1,20 +1,30 @@
 import { Router } from 'express';
-import { resolveRegionParam } from '../services/region.service.js';
+import { resolveRegionParam, resolveRegionsParam } from '../services/region.service.js';
 import { findNearbyStops, getStopDetail, listStops } from '../services/stop.service.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 const router = Router();
 
-// FR-1 & FR-2: List or search stops by name, mode, optional has_reports=true, and optional region
+// FR-1 & FR-2: List or search stops by name, mode, optional has_reports=true, and optional region or regions
 router.get('/', async (req, res, next) => {
   try {
-    const { q, mode, has_reports, limit = 100 } = req.query;
-    const regionRes = await resolveRegionParam(req.query.region);
-    if (regionRes.error) {
-      return res.status(regionRes.status || 400).json({ error: regionRes.error });
+    const { q, mode, has_reports, limit = 100, regions } = req.query;
+    let regionCodes = null;
+    if (regions !== undefined && String(regions).trim() !== '') {
+      const regionsRes = await resolveRegionsParam(regions);
+      if (regionsRes.error) {
+        return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
+      }
+      regionCodes = regionsRes.regionCodes;
+    } else {
+      const regionRes = await resolveRegionParam(req.query.region);
+      if (regionRes.error) {
+        return res.status(regionRes.status || 400).json({ error: regionRes.error });
+      }
+      regionCodes = [regionRes.regionCode];
     }
 
-    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 1000);
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 2000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
     const rows = await listStops({
@@ -22,7 +32,7 @@ router.get('/', async (req, res, next) => {
       mode,
       hasReports,
       limit: safeLimit,
-      regionCode: regionRes.regionCode,
+      regionCodes,
     });
     res.json({ count: rows.length, stops: rows });
   } catch (err) {

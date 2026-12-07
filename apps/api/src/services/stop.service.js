@@ -34,9 +34,18 @@ const LIVE_STATUS_SELECT = `
   END AS live_status
 `;
 
-export async function listStops({ q, mode, hasReports, limit, regionCode = DEFAULT_REGION_CODE }) {
-  const params = [regionCode];
-  const where = ['s.is_active = TRUE', 's.region_code = $1'];
+export async function listStops({
+  q,
+  mode,
+  hasReports,
+  limit,
+  regionCode = DEFAULT_REGION_CODE,
+  regionCodes = null,
+}) {
+  const effectiveRegions =
+    Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
+  const params = [effectiveRegions];
+  const where = ['s.is_active = TRUE', 's.region_code = ANY($1::text[])'];
 
   if (VALID_MODES.has(mode)) {
     params.push(mode);
@@ -54,7 +63,7 @@ export async function listStops({ q, mode, hasReports, limit, regionCode = DEFAU
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
-      s.id, s.external_id, s.code, s.name, s.mode, s.latitude, s.longitude, s.metadata,
+      s.id, s.external_id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata,
       ${LIVE_STATUS_SELECT}
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
@@ -70,7 +79,7 @@ export async function findNearbyStops({ lat, lng, radius, limit, regionCode = DE
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
-      s.id, s.external_id, s.code, s.name, s.mode, s.latitude, s.longitude, s.metadata,
+      s.id, s.external_id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata,
       ROUND(ST_Distance(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography))::int AS distance_m,
       ${LIVE_STATUS_SELECT}
     FROM stops s
@@ -87,7 +96,7 @@ export async function findNearbyStops({ lat, lng, radius, limit, regionCode = DE
 
 export async function getStopDetail(id) {
   const stopRes = await pool.query(
-    'SELECT id, external_id, code, name, mode, latitude, longitude, metadata FROM stops WHERE id = $1 AND is_active = TRUE',
+    'SELECT id, external_id, code, name, mode, region_code, latitude, longitude, metadata FROM stops WHERE id = $1 AND is_active = TRUE',
     [id]
   );
   if (stopRes.rows.length === 0) {

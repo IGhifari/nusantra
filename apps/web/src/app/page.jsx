@@ -55,18 +55,26 @@ export default function HomePage() {
   const { regions, activeRegion, regionCode, regionReady, selectRegion } = regionState;
   const availableModes = activeRegion.available_modes;
 
+  const activeMemberRegions = useMemo(
+    () =>
+      Array.isArray(activeRegion.memberRegions) && activeRegion.memberRegions.length > 0
+        ? activeRegion.memberRegions
+        : [regionCode],
+    [activeRegion.memberRegions, regionCode]
+  );
+
   const savedRoutes = useSavedRoutes();
   const { recordHistory, toggleFavorite } = savedRoutes;
 
-  const regionFavorites = useMemo(
-    () => savedRoutes.favorites.filter((f) => (f.regionCode || 'jabodetabek') === regionCode),
-    [savedRoutes.favorites, regionCode]
-  );
+  const regionFavorites = useMemo(() => {
+    const allowed = new Set(activeMemberRegions);
+    return savedRoutes.favorites.filter((f) => allowed.has(f.regionCode || 'jabodetabek'));
+  }, [savedRoutes.favorites, activeMemberRegions]);
 
-  const regionHistory = useMemo(
-    () => savedRoutes.history.filter((h) => (h.regionCode || 'jabodetabek') === regionCode),
-    [savedRoutes.history, regionCode]
-  );
+  const regionHistory = useMemo(() => {
+    const allowed = new Set(activeMemberRegions);
+    return savedRoutes.history.filter((h) => allowed.has(h.regionCode || 'jabodetabek'));
+  }, [savedRoutes.history, activeMemberRegions]);
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -159,6 +167,7 @@ export default function HomePage() {
 
   const stopsState = useStops({
     regionCode,
+    memberRegions: activeMemberRegions,
     enabled: regionReady,
     onInitialDefaults: handleInitialDefaults,
   });
@@ -201,8 +210,8 @@ export default function HomePage() {
   }, [routePlan.activeRoute, savedRoutes.favorites]);
 
   const stopNameById = useMemo(
-    () => new Map(stopsState.allStops.map((s) => [Number(s.id), s.name])),
-    [stopsState.allStops]
+    () => new Map(stopsState.plannerStops.map((s) => [Number(s.id), s.name])),
+    [stopsState.plannerStops]
   );
 
   const watchedStopIdsRef = useRef(watchedStopIds);
@@ -260,6 +269,7 @@ export default function HomePage() {
   const { requestLocation } = geo;
   const nearby = useNearbyStops({
     regionCode,
+    memberRegions: activeMemberRegions,
     requestLocation,
     onBeforeLocate: useCallback(() => {
       setActiveTab('explore');
@@ -630,6 +640,8 @@ export default function HomePage() {
           {activeTab === 'route' ? (
             <RoutePlanner
               availableModes={availableModes}
+              activeRegionCode={regionCode}
+              showRegionLabels={activeMemberRegions.length > 1}
               allStops={stopsState.allStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}

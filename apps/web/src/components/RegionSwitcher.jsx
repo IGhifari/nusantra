@@ -37,7 +37,9 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
         })}
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-label">
-        Pencarian berlaku dalam wilayah terpilih · rute antarkota menyusul
+        {activeRegionCode === 'jabodetabek'
+          ? 'Jabodetabek & Bandung Raya terhubung dalam satu jaringan · koneksi ke Yogyakarta–Solo menyusul'
+          : 'Pencarian berlaku dalam wilayah Yogyakarta–Solo · koneksi antarkota menyusul'}
       </p>
     </div>
   );

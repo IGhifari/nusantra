@@ -40,13 +40,14 @@ export default function TransitMap({
   const pulseMapRef = useRef(new Map());
   const userMarkerRef = useRef(null);
   const hasFitInitialRef = useRef(false);
-  const lastRegionCodeRef = useRef(null);
+  const lastViewportKeyRef = useRef(null);
 
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
   const regionZoom = activeRegion?.default_zoom ?? JABODETABEK_ZOOM;
   const regionCode = activeRegion?.code || 'jabodetabek';
-  const regionName = activeRegion?.name || 'Jabodetabek';
+  const regionName = activeRegion?.name || 'Jabodetabek – Jawa Barat';
+  const viewportKey = `${regionCode}:${regionCenterLat}:${regionCenterLng}:${regionZoom}`;
 
   // Initialize Leaflet map + MarkerClusterGroup once
   useEffect(() => {
@@ -88,7 +89,7 @@ export default function TransitMap({
     }).addTo(map);
 
     mapRef.current = map;
-    lastRegionCodeRef.current = regionCode;
+    lastViewportKeyRef.current = viewportKey;
 
     return () => {
       map.remove();
@@ -104,12 +105,13 @@ export default function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fly map to newly selected region center & default zoom
+  // Fly map to newly selected network center & default zoom (also handles legacy ?region=bandung_raya initial focus)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !regionCode) return;
-    if (lastRegionCodeRef.current === regionCode) return;
-    lastRegionCodeRef.current = regionCode;
+    if (lastViewportKeyRef.current === viewportKey) return;
+    lastViewportKeyRef.current = viewportKey;
+    if (activeRoute) return;
     hasFitInitialRef.current = true;
     map.closePopup();
     if (prefersReducedMotion()) {
@@ -117,7 +119,7 @@ export default function TransitMap({
     } else {
       map.flyTo([regionCenterLat, regionCenterLng], regionZoom, { duration: 0.6 });
     }
-  }, [regionCode, regionCenterLat, regionCenterLng, regionZoom]);
+  }, [viewportKey, regionCode, regionCenterLat, regionCenterLng, regionZoom, activeRoute]);
 
   useRouteLayer({ mapRef, routeLayerRef, activeRoute });
 
