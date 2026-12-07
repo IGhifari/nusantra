@@ -183,7 +183,7 @@ describeDb('Kereta Cepat Whoosh (WH) & KA Feeder Whoosh (WF) DB integration test
     }
   });
 
-  it('enforces no fake walk transfers (>450m) for Karawang/Tegalluar, keeps diy_solo rejected with HTTP 400, and keeps migration 024 idempotent', async () => {
+  it('enforces no fake walk transfers (>450m) for Karawang/Tegalluar, connects Whoosh -> diy_solo via Java spine, and keeps migration 024 idempotent', async () => {
     // WH02 Karawang (11.1km) & WH04 Tegalluar (1.66km) must have 0 walking transfers
     const fakeTransfers = await pool.query(
       `SELECT COUNT(*)::int AS cnt
@@ -195,12 +195,12 @@ describeDb('Kereta Cepat Whoosh (WH) & KA Feeder Whoosh (WF) DB integration test
     );
     expect(fakeTransfers.rows[0].cnt).toBe(0);
 
-    // Unconnected cross-region (Jabodetabek/Whoosh <-> DIY-Solo) still HTTP 400
-    const blocked = await request(app).get(
+    // Connected Java spine: Whoosh Halim -> Yogyakarta now succeeds (Whoosh -> Bandung -> KA Lodaya)
+    const connected = await request(app).get(
       `/api/routes/plan?from=${stopIds['jkt:whoosh:WH01']}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(blocked.status).toBe(400);
-    expect(blocked.body.error).toMatch(/wilayah berbeda/i);
+    expect(connected.status).toBe(200);
+    expect(connected.body.routes.length).toBeGreaterThanOrEqual(1);
 
     const queryCounts = () =>
       pool.query(`

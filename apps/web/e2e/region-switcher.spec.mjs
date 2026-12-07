@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
+import {
+  API_BASE_URL,
+  findStopsByHelper,
+  resetTestCommunityData,
+} from './helpers/testEnv.mjs';
 
 async function setTheme(page, mode) {
   await page.evaluate((nextMode) => {
@@ -16,6 +20,7 @@ async function expectNoSeriousA11yViolations(page, label) {
     .waitForFunction(
       () =>
         !document.querySelector('.leaflet-zoom-anim') &&
+        !document.querySelector('.leaflet-cluster-anim') &&
         [...document.querySelectorAll('.leaflet-marker-icon')].every(
           (el) => Number(getComputedStyle(el).opacity) >= 0.99
         ),
@@ -70,7 +75,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Jawa Barat & Yogyakarta–Solo), menggabungkan 11 moda & 1735 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Jawa Barat & Yogyakarta–Solo), menggabungkan 11 moda & 1765 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
@@ -118,8 +123,8 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
     await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat seluruh 1735 titik gabungan termasuk filter MJT, TMB, Whoosh, Trans Cirebon & DAMRI
-    await page.getByRole('tab', { name: /Halte \(1735\)/ }).click();
+    // Tab Halte memuat seluruh 1765 titik gabungan termasuk filter MJT, TMB, Whoosh, Trans Cirebon & DAMRI
+    await page.getByRole('tab', { name: /Halte \(1765\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'TMB' })).toBeVisible();
@@ -137,7 +142,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(1735\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1765\)/ })).toBeVisible();
   });
 
   test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
@@ -292,7 +297,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(1735\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1765\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('317 perhentian ditemukan');
@@ -624,6 +629,86 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
       await expect(page.locator('main')).toContainText('DAMRI DM-SMD');
 
       await expectNoSeriousA11yViolations(page, `DAMRI Bandung-Sumedang (${theme})`);
+    });
+  }
+
+  test('lintas Pulau Jawa via autocomplete: Bandung -> Solo Balapan (KA Lodaya Rp270.000) tanpa pindah fokus peta', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
+    await originInput.focus();
+    await originInput.fill('Bandung');
+    const originOpt = page
+      .getByRole('listbox', { name: /Stasiun atau halte asal/i })
+      .getByRole('option')
+      .filter({ hasText: /^Bandung/i })
+      .first();
+    await expect(originOpt).toBeVisible();
+    await originOpt.click();
+
+    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
+    await destInput.focus();
+    await destInput.fill('Solo Balapan');
+    const destListbox = page.getByRole('listbox', { name: /Stasiun atau halte tujuan/i });
+    await expect(destListbox).toContainText('Solo Balapan');
+    await expect(destListbox).toContainText('Yogyakarta–Solo');
+    const destOpt = destListbox
+      .getByRole('option')
+      .filter({ hasText: /Solo Balapan/i })
+      .first();
+    await destOpt.click();
+
+    const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+    await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+
+    await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Rp270.000');
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+    await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+    await expect(page.locator('main')).toContainText('KA Lodaya');
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada rute lintas Pulau Jawa Manggarai -> Yogyakarta (FU) & Bandung -> Ngabean (LD + Trans Jogja) (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const [{ manggarai }, { bandung }, { yogyakarta, ngabean }] = await Promise.all([
+        findStopsByHelper(request),
+        findBandungStops(request),
+        findDiySoloStops(request),
+      ]);
+      expect(manggarai && bandung && yogyakarta && ngabean).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      // 1. Manggarai -> Yogyakarta (KRL + KA Fajar Utama Solo)
+      await page.goto(`/?from=${manggarai.id}&to=${yogyakarta.id}&at=08:00`);
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Access by KAI');
+      await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('KA Fajar Utama Solo');
+
+      await expectNoSeriousA11yViolations(page, `Manggarai -> Yogyakarta FU (${theme})`);
+
+      // 2. Bandung -> Terminal Ngabean (KA Lodaya + Trans Jogja Rp272.700)
+      await page.goto(`/?from=${bandung.id}&to=${ngabean.id}&at=08:00`);
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp272.700');
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('KA Lodaya');
+
+      await expectNoSeriousA11yViolations(page, `Bandung -> Ngabean LD+TJ (${theme})`);
     });
   }
 });

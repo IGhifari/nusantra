@@ -94,8 +94,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 27,
-      active_stops_count: 723,
+      active_routes_count: 29,
+      active_stops_count: 753,
       available_modes: ['ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
     });
   });
@@ -103,7 +103,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
   it('GET /api/stops?region=bandung_raya returns only active Bandung Raya stops (excluding Andir pass-through and Jabodetabek)', async () => {
     const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=1000');
     expect(bdgRes.status).toBe(200);
-    expect(bdgRes.body.count).toBe(723);
+    expect(bdgRes.body.count).toBe(753);
 
     const modes = new Set(bdgRes.body.stops.map((s) => s.mode));
     expect([...modes].sort()).toEqual(['damri', 'ka_lokal', 'mjt', 'tmb', 'trans_cirebon', 'whoosh']);
@@ -184,18 +184,18 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     expect(multimodal.jaklingko.applied).toBe(false);
   });
 
-  it('rejects cross-region routing between Bandung Raya and unconnected Yogyakarta–Solo with HTTP 400', async () => {
+  it('supports cross-region routing between Bandung Raya and connected Yogyakarta–Solo via KA Lodaya', async () => {
     const bdgToDiy = await request(app).get(
       `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(bdgToDiy.status).toBe(400);
-    expect(bdgToDiy.body.error).toMatch(/wilayah berbeda/i);
+    expect(bdgToDiy.status).toBe(200);
+    expect(bdgToDiy.body.routes.length).toBeGreaterThanOrEqual(1);
 
     const diyToBdg = await request(app).get(
       `/api/routes/plan?from=${stopIds['diy:krl:YK']}&to=${stopIds['bdg:ka:BD']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(diyToBdg.status).toBe(400);
-    expect(diyToBdg.body.error).toMatch(/wilayah berbeda/i);
+    expect(diyToBdg.status).toBe(200);
+    expect(diyToBdg.body.routes.length).toBeGreaterThanOrEqual(1);
   });
 
   it('plans Feeder MJT FD1/FD2 single rides at Rp4.900 and applies 120-min Rp0 integration across MJT K1-K6 <-> FD1/FD2', async () => {
@@ -246,6 +246,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'bdg-mjt-feeder',
       'bdg-tmb',
       'bdg-whoosh',
+      'java-ka-fajar-utama',
+      'java-ka-lodaya',
       'jbr-damri-jabar',
       'jbr-damri-kertajati',
       'jbr-ka-pangandaran',
@@ -253,11 +255,11 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'jbr-trans-cirebon',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 27,
-      total_stops: 723,
-      total_transfers: 318,
+      total_routes: 29,
+      total_stops: 753,
+      total_transfers: 344,
       by_mode: {
-        ka_lokal: { routes: 5, stops: 47 },
+        ka_lokal: { routes: 7, stops: 77 },
         mjt: { routes: 8, stops: 396 },
         tmb: { routes: 5, stops: 223 },
         whoosh: { routes: 2, stops: 5 },

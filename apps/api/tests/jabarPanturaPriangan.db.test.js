@@ -157,7 +157,7 @@ describeDb('Paket B Jawa Barat — Pantura (GJ + TC-K2) & Priangan Timur (PN) DB
     expect(loopRes.body.routes[0].jaklingko.applied).toBe(false);
   });
 
-  it('enforces strict <= 450m PostGIS transfers (no fake walk transfer GJ07 Cirebon <-> TC-K2) and rejects diy_solo cross-region with HTTP 400', async () => {
+  it('enforces strict <= 450m PostGIS transfers (no fake walk transfer GJ07 Cirebon <-> TC-K2) and connects Pantura/Priangan to diy_solo', async () => {
     // 1. All transfers touching GJ/PN/TC stops must be <= 450m in PostGIS
     const distCheck = await pool.query(`
       SELECT
@@ -175,7 +175,7 @@ describeDb('Paket B Jawa Barat — Pantura (GJ + TC-K2) & Priangan Timur (PN) DB
          OR st.external_id LIKE 'bdg:ka:PN%'
          OR st.external_id LIKE 'bdg:tc:%'
     `);
-    expect(distCheck.rowCount).toBe(15);
+    expect(distCheck.rowCount).toBe(26);
     for (const row of distCheck.rows) {
       expect(row.actual_m).toBeLessThanOrEqual(450);
       expect(row.walk_distance_m).toBeLessThanOrEqual(450);
@@ -189,13 +189,13 @@ describeDb('Paket B Jawa Barat — Pantura (GJ + TC-K2) & Priangan Timur (PN) DB
     );
     expect(fakeCirebonTx).toHaveLength(0);
 
-    // 3. Cross-region diy_solo remains HTTP 400 from both Pantura & Priangan Timur
-    for (const jabarKey of ['bdg:ka:GJ07', 'bdg:ka:PN08', 'bdg:tc:node:13098046327']) {
-      const blocked = await request(app).get(
+    // 3. Connected Java spine: Pantura (Cirebon) & Priangan (Banjar) now route to Yogyakarta via FU / LD
+    for (const jabarKey of ['bdg:ka:GJ07', 'bdg:ka:PN08']) {
+      const linked = await request(app).get(
         `/api/routes/plan?from=${stopIds[jabarKey]}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
       );
-      expect(blocked.status).toBe(400);
-      expect(blocked.body.error).toMatch(/wilayah berbeda/i);
+      expect(linked.status).toBe(200);
+      expect(linked.body.routes.length).toBeGreaterThanOrEqual(1);
     }
   });
 

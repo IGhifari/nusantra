@@ -69,11 +69,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   bandung_raya: [
     {
       key: 'ka_lokal',
-      label: 'Commuter Line Bandung Raya, Garut, Pantura & Priangan Timur',
+      label: 'Commuter Line Bandung Raya, Garut, Pantura, Priangan Timur & Lintas Jawa',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), Commuter Line Garut Purwakarta – Padalarang (10 stasiun, acuan Rp8.000) & Cicalengka – Cibatu – Garut (9 stasiun, acuan Rp6.000), KA Gunungjati / Cakrabuana Pantura Gambir – Bekasi – Cikampek – Pegadenbaru – Haurgeulis – Jatibarang – Cirebon (7 stasiun, Ekonomi acuan mulai Rp150.000), serta KA Pangandaran Priangan Timur Bandung – Kiaracondong – Leles – Cibatu – Cipeundeuy – Tasikmalaya – Ciamis – Banjar (8 stasiun, Ekonomi acuan mulai Rp100.000; pesan tiket di Access by KAI).',
+        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), Commuter Line Garut Purwakarta – Padalarang (10 stasiun, acuan Rp8.000) & Cicalengka – Cibatu – Garut (9 stasiun, acuan Rp6.000), KA Gunungjati / Cakrabuana Pantura Gambir – Cirebon (7 stasiun, Ekonomi acuan mulai Rp150.000), KA Pangandaran Priangan Timur Bandung – Banjar (8 stasiun, Ekonomi acuan mulai Rp100.000), serta penghubung lintas Pulau Jawa menuju Yogyakarta–Solo: KA Lodaya LD Bandung – Banjar – Kroya – Yogyakarta – Solo Balapan (16 stasiun, ~475 mnt, Ekonomi acuan mulai Rp270.000) dan KA Fajar Utama Solo FU Pasar Senen – Cirebon – Purwokerto – Kroya – Yogyakarta – Solo Balapan (14 stasiun, ~465 mnt, Ekonomi acuan mulai Rp370.000; pesan tiket di Access by KAI).',
     },
     {
       key: 'mjt',

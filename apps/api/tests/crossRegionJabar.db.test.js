@@ -150,30 +150,36 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
     expect(best.jaklingko.applied).toBe(false);
   });
 
-  it('supports GET /api/stops?regions=jabodetabek,bandung_raya and keeps unconnected diy_solo cross-region rejected with HTTP 400', async () => {
+  it('supports GET /api/stops?regions=jabodetabek,bandung_raya and connects Java spine with diy_solo', async () => {
     const combinedStops = await request(app).get(
       '/api/stops?regions=jabodetabek,bandung_raya&limit=2000'
     );
     expect(combinedStops.status).toBe(200);
-    expect(combinedStops.body.count).toBe(1735);
+    expect(combinedStops.body.count).toBe(1765);
     const regionsPresent = new Set(combinedStops.body.stops.map((s) => s.region_code));
     expect([...regionsPresent].sort()).toEqual(['bandung_raya', 'jabodetabek']);
+
+    const allJavaStops = await request(app).get(
+      '/api/stops?regions=jabodetabek,bandung_raya,diy_solo&limit=3000'
+    );
+    expect(allJavaStops.status).toBe(200);
+    expect(allJavaStops.body.count).toBe(2079);
 
     const badRegions = await request(app).get('/api/stops?regions=jabodetabek,unknown_city');
     expect(badRegions.status).toBe(400);
 
-    // Unconnected cross-region pairs still return HTTP 400
+    // Connected Java spine pairs now route cleanly across Jabodetabek, Bandung Raya, and DIY-Solo
     for (const [fromId, toId] of [
       [stopIds['krl:B09'], stopIds['diy:krl:YK']],
       [stopIds['diy:krl:YK'], stopIds['krl:B09']],
       [stopIds['bdg:ka:BD'], stopIds['diy:krl:YK']],
       [stopIds['diy:krl:YK'], stopIds['bdg:ka:BD']],
     ]) {
-      const blocked = await request(app).get(
+      const linked = await request(app).get(
         `/api/routes/plan?from=${fromId}&to=${toId}&depart_at=${DAYTIME_DEPART}`
       );
-      expect(blocked.status).toBe(400);
-      expect(blocked.body.error).toMatch(/wilayah berbeda/i);
+      expect(linked.status).toBe(200);
+      expect(linked.body.routes.length).toBeGreaterThanOrEqual(1);
     }
   });
 
@@ -237,6 +243,6 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 47, routes: 5, fares: 5, sources: 5 });
+    expect(after.rows[0]).toEqual({ stops: 77, routes: 7, fares: 7, sources: 7 });
   });
 });

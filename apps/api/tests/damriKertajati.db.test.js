@@ -144,7 +144,7 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
     expect(crbBest.jaklingko.applied).toBe(false);
   });
 
-  it('enforces strict <= 450m PostGIS transfers (no artificial transfers at BIJB/Kuningan/Indramayu), blocks diy_solo with HTTP 400, and keeps migration 028 idempotent', async () => {
+  it('enforces strict <= 450m PostGIS transfers (no artificial transfers at BIJB/Kuningan/Indramayu), routes to diy_solo via Java spine, and keeps migration 028 idempotent', async () => {
     const distCheck = await pool.query(`
       SELECT
         sf.external_id AS from_ext,
@@ -156,7 +156,7 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
       JOIN stops st ON st.id = t.to_stop_id
       WHERE sf.mode = 'damri' OR st.mode = 'damri'
     `);
-    expect(distCheck.rowCount).toBe(7);
+    expect(distCheck.rowCount).toBe(8);
     for (const row of distCheck.rows) {
       expect(row.actual_m).toBeLessThanOrEqual(450);
       expect(row.walk_distance_m).toBeLessThanOrEqual(450);
@@ -165,12 +165,12 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
       );
     }
 
-    // Cross-region diy_solo remains strictly rejected with HTTP 400
-    const blocked = await request(app).get(
+    // Connected Java spine: BIJB Kertajati -> Yogyakarta now routes via Bandung + KA Lodaya
+    const linked = await request(app).get(
       `/api/routes/plan?from=${stopIds['bdg:damri:DM01']}&to=${stopIds['diy:krl:YK']}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(blocked.status).toBe(400);
-    expect(blocked.body.error).toMatch(/wilayah berbeda/i);
+    expect(linked.status).toBe(200);
+    expect(linked.body.routes.length).toBeGreaterThanOrEqual(1);
 
     // Idempotency of migration 028
     const queryCounts = () =>

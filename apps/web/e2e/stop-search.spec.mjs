@@ -79,7 +79,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     const reqUrl = new URL(searchResp.url());
     expect(reqUrl.searchParams.get('q')).toBe('Padalarang');
     expect(reqUrl.searchParams.get('limit')).toBe('25');
-    expect(reqUrl.searchParams.get('regions')).toBe('jabodetabek,bandung_raya');
+    expect(reqUrl.searchParams.get('regions')).toBe('jabodetabek,bandung_raya,diy_solo');
 
     const listbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
     await expect(listbox).toBeVisible();
@@ -188,7 +188,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     context,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('tab', { name: /Halte \(1735\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1765\)/ })).toBeVisible();
 
     // 1. Simulasi error 500 khusus request pencarian ?q=
     await page.route('**/api/stops**', async (route) => {
