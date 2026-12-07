@@ -117,8 +117,8 @@ export default function ReportCard({
           }
           className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border px-3 text-xs font-semibold transition-colors lg:min-h-[34px] ${
             hasVoted
-              ? 'border-primary bg-accent-lime text-on-accent-lime'
-              : 'border-border bg-card text-foreground hover:border-primary'
+              ? 'border-brand bg-brand text-brand-ink'
+              : 'border-border bg-card text-foreground hover:border-brand'
           }`}
         >
           <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill={hasVoted ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
