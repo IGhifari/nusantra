@@ -645,6 +645,7 @@ export default function HomePage() {
             <RoutePlanner
               availableModes={availableModes}
               activeRegionCode={regionCode}
+              regionCodes={activeMemberRegions}
               showRegionLabels={activeMemberRegions.length > 1}
               allStops={stopsState.allStops}
               fromId={routePlan.fromId}
