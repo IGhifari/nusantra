@@ -142,6 +142,16 @@ body {
   background: var(--bg);
 }
 
+/* OpenStreetMap is intentionally keyless; keep the basemap quiet behind the
+   route and stop markers while preserving a readable dark-mode map. */
+.leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.08) contrast(0.87);
+}
+
+.dark .leaflet-tile-pane {
+  filter: grayscale(1) invert(0.88) brightness(0.72) contrast(1.05);
+}
+
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius-card) !important;
   padding: 0 !important;

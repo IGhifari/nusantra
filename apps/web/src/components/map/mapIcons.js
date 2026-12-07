@@ -12,15 +12,17 @@ export const INDONESIA_BOUNDS = [
   [6.5, 141.5],
 ];
 
-export const CARTO_LIGHT_TILE_URL =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-export const CARTO_DARK_TILE_URL =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-export const CARTO_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Public, keyless basemap. Keep the map usable without a Google/Mapbox/CARTO key.
+// The monochrome and dark presentation is applied in globals.css.
+export const OSM_TILE_URL =
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-// Kept as alias for any external imports
-export const OSM_TILE_URL = CARTO_LIGHT_TILE_URL;
+// Kept as aliases for older imports.
+export const CARTO_LIGHT_TILE_URL = OSM_TILE_URL;
+export const CARTO_DARK_TILE_URL = OSM_TILE_URL;
+export const CARTO_ATTRIBUTION = OSM_ATTRIBUTION;
 
 export function prefersReducedMotion() {
   return (

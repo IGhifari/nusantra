@@ -56,16 +56,13 @@ export default function TransitMap({
   const regionName = activeRegion?.name || 'Jabodetabek – Jawa Barat';
   const viewportKey = `${regionCode}:${regionCenterLat}:${regionCenterLng}:${regionZoom}`;
 
-  // Sync CartoDB muted light_all / dark_all tiles whenever html.dark class toggles
+  // Keep the keyless OSM layer in sync with the app theme.
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const htmlEl = document.documentElement;
     const syncDark = () => {
       const nextDark = htmlEl.classList.contains('dark');
       setIsDarkMap(nextDark);
-      if (tileLayerRef.current) {
-        tileLayerRef.current.setUrl(nextDark ? CARTO_DARK_TILE_URL : CARTO_LIGHT_TILE_URL);
-      }
     };
     syncDark();
     const observer = new MutationObserver(syncDark);
@@ -97,7 +94,7 @@ export default function TransitMap({
     tileLayerRef.current = L.tileLayer(
       initialDark ? CARTO_DARK_TILE_URL : CARTO_LIGHT_TILE_URL,
       {
-        subdomains: 'abcd',
+        subdomains: 'abc',
         maxZoom: 20,
         attribution: CARTO_ATTRIBUTION,
       }
