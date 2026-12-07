@@ -34,6 +34,7 @@ const MODE_ORDER = [
   'mjt',
   'whoosh',
   'trans_cirebon',
+  'damri',
   'krl_diy',
   'ka_yia',
   'trans_jogja',

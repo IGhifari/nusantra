@@ -48,6 +48,7 @@
   --color-transit-mjt: #047857;
   --color-transit-whoosh: #9f1239;
   --color-transit-trans-cirebon: #92400e;
+  --color-transit-damri: #1e3a8a;
   --color-transit-krl-diy: #b91c1c;
   --color-transit-ka-yia: #4338ca;
   --color-transit-trans-jogja: #15803d;
@@ -227,6 +228,11 @@ body {
 .tc-cluster-badge--reported {
   background: var(--color-destructive);
   color: var(--color-on-destructive);
+}
+
+.dark .tc-cluster-badge--reported {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 /* Mode-distinct map stop markers */

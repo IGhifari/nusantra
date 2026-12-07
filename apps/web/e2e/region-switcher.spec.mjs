@@ -70,7 +70,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek â€“ Jawa Barat & Yogyakartaâ€“Solo), menggabungkan 9 moda & 1504 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek â€“ Jawa Barat & Yogyakartaâ€“Solo), menggabungkan 10 moda & 1509 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
@@ -86,9 +86,9 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/[?&]region=/);
 
-    // Filter moda terpadu memuat 9 moda (KRL, MRT, LRT, TJ, Bus Bodetabek, KA Lokal, MJT, Whoosh, Trans Cirebon) dalam grid 3x3 tanpa overflow
+    // Filter moda terpadu memuat 10 moda (termasuk Trans Cirebon & DAMRI) tanpa overflow
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(9);
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(10);
     for (const label of [
       'KRL',
       'MRT',
@@ -99,6 +99,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       'MJT',
       'Whoosh',
       'Trans Cirebon',
+      'DAMRI',
     ]) {
       await expect(routeModeGroup.getByRole('button', { name: label })).toBeVisible();
     }
@@ -116,12 +117,13 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await expect(originListbox).toContainText('Bandung Raya');
     await page.keyboard.press('Escape');
 
-    // Tab Halte memuat seluruh 1504 titik gabungan termasuk filter MJT, Whoosh & Trans Cirebon
-    await page.getByRole('tab', { name: /Halte \(1504\)/ }).click();
+    // Tab Halte memuat seluruh 1509 titik gabungan termasuk filter MJT, Whoosh, Trans Cirebon & DAMRI
+    await page.getByRole('tab', { name: /Halte \(1509\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await expect(exploreModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Cirebon' })).toBeVisible();
+    await expect(exploreModeGroup.getByRole('button', { name: 'DAMRI' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'TransJakarta' })).toBeVisible();
 
     await page.getByPlaceholder(/Cari stasiun atau halte/i).fill('Padalarang');
@@ -133,7 +135,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(1504\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(1509\)/ })).toBeVisible();
   });
 
   test('pencarian rute dalam Bandung Raya (KA Lokal + MJT) langsung dari / dan lewat ?region=bandung_raya menampilkan tarif benar tanpa JakLingko', async ({
@@ -288,7 +290,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await expect(busBodetabekBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Tab Halte mendukung filter Bus Bodetabek
-    await page.getByRole('tab', { name: /Halte \(1504\)/ }).click();
+    await page.getByRole('tab', { name: /Halte \(1509\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     await exploreModeGroup.getByRole('button', { name: 'Bus Bodetabek' }).click();
     await expect(page.locator('main')).toContainText('317 perhentian ditemukan');
@@ -336,7 +338,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     });
   }
 
-  test('Jabodetabek â€“ Jawa Barat menampilkan 9 tombol filter moda rapi 3x3 (termasuk Trans Cirebon) tanpa overflow mobile/desktop serta rute Pantura, Priangan Timur & Trans Cirebon', async ({
+  test('Jabodetabek â€“ Jawa Barat menampilkan 10 tombol filter moda rapi tanpa overflow mobile/desktop serta rute Pantura, Priangan Timur, Trans Cirebon & DAMRI', async ({
     page,
     request,
   }) => {
@@ -360,18 +362,19 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
     await page.goto('/');
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
     const modeButtons = routeModeGroup.getByRole('button');
-    await expect(modeButtons).toHaveCount(9);
+    await expect(modeButtons).toHaveCount(10);
     await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'MJT' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'Whoosh' })).toBeVisible();
     await expect(routeModeGroup.getByRole('button', { name: 'Trans Cirebon' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'DAMRI' })).toBeVisible();
 
     const noOverflow = await routeModeGroup.evaluate(
       (el) => el.scrollWidth <= el.clientWidth + 1
     );
     expect(noOverflow).toBe(true);
 
-    // Cek juga lebar mobile 390px: 9 tombol filter moda 3x3 tidak overflow horizontal
+    // Cek juga lebar mobile 390px: 10 tombol filter moda tidak overflow horizontal
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileNoOverflow = await routeModeGroup.evaluate(
       (el) => el.scrollWidth <= el.clientWidth + 1
@@ -538,6 +541,38 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       await expect(page.locator('main')).toContainText('Trans Cirebon TC-K2');
 
       await expectNoSeriousA11yViolations(page, `BRT Trans Cirebon (${theme})`);
+    });
+  }
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada DAMRI Bandara Kertajati (#1E3A8A) (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const dmRes = await request.get(
+        `${API_BASE_URL}/api/stops?region=bandung_raya&mode=damri&limit=100`
+      );
+      expect(dmRes.ok()).toBe(true);
+      const dmStops = (await dmRes.json()).stops || [];
+      const leuwipanjang = dmStops.find((s) => s.code === 'DM02');
+      const bijb = dmStops.find((s) => s.code === 'DM01');
+      expect(leuwipanjang && bijb).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      await page.goto(
+        `/?from=${leuwipanjang.id}&to=${bijb.id}&modes=damri&at=09:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp80.000');
+      await expect(page.locator('main')).toContainText('DAMRI Apps');
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('DAMRI DM-BDG');
+
+      await expectNoSeriousA11yViolations(page, `DAMRI Bandara Kertajati (${theme})`);
     });
   }
 });

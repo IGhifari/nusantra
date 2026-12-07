@@ -99,6 +99,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       details:
         'Koridor 2 (loop Terminal Harjamukti – Pasar Harjamukti – CSB Mall – Grage Mall – PGC – Keraton Kacirebonan, 44 halte OSM rel/19526732), tarif flat umum Rp5.000 (non-JakLingko & non-integrasi MJT 120 mnt), 06:00–18:00 WIB. Catatan: operasional sempat dihentikan sementara oleh Dishub Kota Cirebon sejak Jan 2026 untuk penataan BLUD.',
     },
+    {
+      key: 'damri',
+      label: 'DAMRI Bandara Kertajati (BIJB)',
+      unit: 'terminal',
+      badgeClass: 'bg-transit-damri text-white',
+      details:
+        '4 rute bandara dari BIJB Kertajati (Majalengka) ke Terminal Leuwipanjang Bandung (Rp80.000 via Tol Cisumdawu), Terminal Harjamukti Cirebon (Rp80.000), Terminal Kertawangunan Kuningan (Rp100.000), dan Terminal Sindang Indramayu (Rp60.000); estimasi tarif & jam layanan 03:00–21:00 WIB (cek jadwal & pesan tiket di DAMRI Apps; non-JakLingko & non-integrasi MJT 120 mnt).',
+    },
   ],
   diy_solo: [
     {
@@ -269,7 +277,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, KA Gunungjati / Cakrabuana Pantura hingga Subang–Indramayu–Cirebon, BRT Trans Cirebon Koridor 2, serta KA Pangandaran Priangan Timur hingga Tasikmalaya–Ciamis–Banjar yang <strong>terhubung langsung dengan Jabodetabek</strong>), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, KA Gunungjati / Cakrabuana Pantura hingga Subang–Indramayu–Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran Priangan Timur hingga Tasikmalaya–Ciamis–Banjar, serta DAMRI Bandara Kertajati BIJB ke Bandung, Cirebon, Kuningan &amp; Indramayu yang <strong>terhubung langsung dengan Jabodetabek</strong>), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
@@ -435,7 +443,7 @@ export default function TentangPage() {
           </h2>
           <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
             <li>
-              Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, Whoosh / ticket.kcic.co.id, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
+              Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, Whoosh / ticket.kcic.co.id, DAMRI Apps, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
             </li>
             <li>
               Jam operasional memakai pola hari kerja (Senin–Jumat) dan akhir pekan (Sabtu–Minggu) dalam waktu <strong>WIB (UTC+7)</strong>; hari libur nasional mengikuti pola akhir pekan. Lini dengan tanda <strong>jam perkiraan</strong> tetap ditampilkan agar tidak memblokir rute secara keliru.

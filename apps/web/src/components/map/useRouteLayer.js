@@ -57,9 +57,11 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
               ? MODE_COLORS.mjt
               : leg.mode === 'trans_cirebon'
                 ? MODE_COLORS.trans_cirebon
-                : leg.mode === 'trans_jogja'
-                  ? MODE_COLORS.trans_jogja
-                  : MODE_COLORS.transjakarta;
+                : leg.mode === 'damri'
+                  ? MODE_COLORS.damri
+                  : leg.mode === 'trans_jogja'
+                    ? MODE_COLORS.trans_jogja
+                    : MODE_COLORS.transjakarta;
 
         L.polyline(coords, {
           color: '#ffffff',

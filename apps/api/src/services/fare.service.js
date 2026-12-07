@@ -270,6 +270,23 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
+function resolveDamriFareSpec(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'DM-BDG') {
+    return { code: 'JBR-DAMRI-BDG', forceEstimated: true };
+  }
+  if (normalized === 'DM-CRB') {
+    return { code: 'JBR-DAMRI-CRB', forceEstimated: true };
+  }
+  if (normalized === 'DM-KNG') {
+    return { code: 'JBR-DAMRI-KNG', forceEstimated: true };
+  }
+  if (normalized === 'DM-IDM') {
+    return { code: 'JBR-DAMRI-IDM', forceEstimated: true };
+  }
+  return { code: null, forceEstimated: true };
+}
+
 function computeGenericRegionFare(
   mode,
   distanceKm,
@@ -307,6 +324,16 @@ function computeGenericRegionFare(
       }
       forceEstimated = Boolean(spec.forceEstimated);
     }
+  } else if (mode === 'damri') {
+    const spec = resolveDamriFareSpec(routeCode);
+    if (spec.code) {
+      const matched = paidForMode.filter((f) => f.code === spec.code);
+      if (matched.length > 0) {
+        candidatePool = matched;
+        preferredCodes = [spec.code];
+      }
+    }
+    forceEstimated = Boolean(spec.forceEstimated);
   }
 
   const { rule, estimated } = pickPreferredRule(
