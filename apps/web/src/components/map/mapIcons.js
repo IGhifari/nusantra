@@ -98,6 +98,9 @@ export function createStopMarkerIcon(stop, statusMeta, { isSelected = false, dim
   } else if (stop.mode === 'trans_cirebon') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="system-ui,sans-serif">TC</text>`;
+  } else if (stop.mode === 'damri') {
+    shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="system-ui,sans-serif">D</text>`;
   } else if (stop.mode === 'trans_jogja') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="system-ui,sans-serif">TJ</text>`;

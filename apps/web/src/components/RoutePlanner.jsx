@@ -15,6 +15,7 @@ const PRESET_BADGE_CLASSES = {
   mjt: 'bg-transit-mjt text-white',
   whoosh: 'bg-transit-whoosh text-white',
   'trans-cirebon': 'bg-transit-trans-cirebon text-white',
+  damri: 'bg-transit-damri text-white',
   'krl-diy': 'bg-transit-krl-diy text-white',
   'ka-yia': 'bg-transit-ka-yia text-white',
   'trans-jogja': 'bg-transit-trans-jogja text-white',
@@ -173,7 +174,9 @@ export default function RoutePlanner({
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
                   className={`min-h-[44px] rounded-control border font-bold transition-colors lg:min-h-[34px] ${
-                    modeOptions.length >= 8 ? 'px-1.5 text-[11px] leading-tight' : 'px-2.5 text-[11.5px]'
+                    modeOptions.length === 8 || modeOptions.length === 9
+                      ? 'px-1.5 text-[11px] leading-tight'
+                      : 'px-2.5 text-[11.5px]'
                   } ${
                     useFlexModes ? 'flex-1 whitespace-nowrap' : ''
                   } ${

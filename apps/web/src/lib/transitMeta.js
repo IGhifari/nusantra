@@ -56,6 +56,12 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'Trans Cirebon',
     activeClass: 'bg-transit-trans-cirebon text-white border-transparent',
   },
+  damri: {
+    id: 'damri',
+    label: 'DAMRI',
+    exploreLabel: 'DAMRI',
+    activeClass: 'bg-transit-damri text-white border-transparent',
+  },
   krl_diy: {
     id: 'krl_diy',
     label: 'KRL DIY',
@@ -86,6 +92,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'mjt',
   'whoosh',
   'trans_cirebon',
+  'damri',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
@@ -95,7 +102,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon', 'damri'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -125,6 +132,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'mjt', label: 'MJT' },
   { id: 'whoosh', label: 'Whoosh' },
   { id: 'trans_cirebon', label: 'Trans Cirebon' },
+  { id: 'damri', label: 'DAMRI' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -145,6 +153,7 @@ export const MODE_COLORS = Object.freeze({
   mjt: '#047857',
   whoosh: '#9F1239',
   trans_cirebon: '#92400E',
+  damri: '#1E3A8A',
   krl_diy: '#B91C1C',
   ka_yia: '#4338CA',
   trans_jogja: '#15803D',
@@ -412,6 +421,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'mjt') return 'MJT';
   if (mode === 'whoosh') return 'Whoosh';
   if (mode === 'trans_cirebon') return 'Trans Cirebon';
+  if (mode === 'damri') return 'DAMRI';
   if (mode === 'krl_diy') return 'KRL DIY';
   if (mode === 'ka_yia') return 'KA YIA';
   if (mode === 'trans_jogja') return 'Trans Jogja';
@@ -426,6 +436,7 @@ export function getStopColor(stop) {
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
   if (stop.mode === 'whoosh') return MODE_COLORS.whoosh;
   if (stop.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
+  if (stop.mode === 'damri') return MODE_COLORS.damri;
   if (stop.mode === 'krl_diy') return MODE_COLORS.krl_diy;
   if (stop.mode === 'ka_yia') return MODE_COLORS.ka_yia;
   if (stop.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
@@ -506,6 +517,9 @@ export function getStopLineLabel(stop) {
   }
   if (stop.mode === 'trans_cirebon') {
     return 'BRT Trans Cirebon';
+  }
+  if (stop.mode === 'damri') {
+    return 'DAMRI Bandara Kertajati';
   }
   if (stop.mode === 'krl_diy') {
     return 'KRL Yogyakarta–Palur';
@@ -595,6 +609,7 @@ export function getStopPopupModeLabel(stop) {
     return 'WHOOSH';
   }
   if (stop.mode === 'trans_cirebon') return 'TRANS CIREBON';
+  if (stop.mode === 'damri') return 'DAMRI BANDARA';
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
   if (stop.mode === 'trans_jogja') return 'TRANS JOGJA';
@@ -653,6 +668,7 @@ export function formatLegModeName(leg) {
     return code === 'WF' ? 'KA Feeder Whoosh' : 'Whoosh';
   }
   if (leg.mode === 'trans_cirebon') return `Trans Cirebon ${leg.route_code || ''}`.trim();
+  if (leg.mode === 'damri') return `DAMRI ${leg.route_code || ''}`.trim();
   if (leg.mode === 'krl_diy') return 'KRL Jogja–Palur';
   if (leg.mode === 'ka_yia') return 'KA Bandara YIA';
   if (leg.mode === 'trans_jogja') return `Trans Jogja ${leg.route_code || ''}`.trim();
