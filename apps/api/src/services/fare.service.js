@@ -284,6 +284,12 @@ function resolveDamriFareSpec(routeCode) {
   if (normalized === 'DM-IDM') {
     return { code: 'JBR-DAMRI-IDM', forceEstimated: true };
   }
+  if (normalized === 'DM-PND') {
+    return { code: 'JBR-DAMRI-PND', forceEstimated: true };
+  }
+  if (normalized === 'DM-SMD') {
+    return { code: 'JBR-DAMRI-SMD', forceEstimated: true };
+  }
   return { code: null, forceEstimated: true };
 }
 
@@ -334,6 +340,8 @@ function computeGenericRegionFare(
       }
     }
     forceEstimated = Boolean(spec.forceEstimated);
+  } else if (regionCode === 'bandung_raya' && mode === 'tmb') {
+    preferredCodes = ['BDG-TMB'];
   }
 
   const { rule, estimated } = pickPreferredRule(

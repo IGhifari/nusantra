@@ -32,6 +32,7 @@ function resolveLegColor(leg) {
   if (leg.mode === 'ka_yia') return MODE_COLORS.ka_yia;
   if (leg.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
   if (leg.mode === 'mjt') return MODE_COLORS.mjt;
+  if (leg.mode === 'tmb') return MODE_COLORS.tmb;
   if (leg.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
   if (leg.mode === 'damri') return MODE_COLORS.damri;
   if (leg.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;

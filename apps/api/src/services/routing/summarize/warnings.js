@@ -20,8 +20,15 @@ const WHOOSH_WARNINGS = Object.freeze({
   WF: 'Gratis (Rp0) khusus pemegang tiket Kereta Cepat Whoosh relasi Padalarang — sesuaikan jadwal keberangkatan KA Feeder di aplikasi Whoosh / Access by KAI.',
 });
 
-const DAMRI_WARNING =
+const DAMRI_DEFAULT_WARNING =
   'Layanan DAMRI Bandara Kertajati (03:00–21:00 WIB; tarif estimasi per rute) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.';
+
+const DAMRI_WARNINGS = Object.freeze({
+  'DM-PND':
+    'Layanan DAMRI Stasiun Banjar – Pangandaran (05:00–19:00 WIB; tarif acuan Rp80.000) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.',
+  'DM-SMD':
+    'Layanan DAMRI Bandung (Leuwipanjang) – Sumedang (Ciakar) via Tol Cisumdawu (05:00–20:00 WIB; tarif acuan Rp40.000) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.',
+});
 
 /**
  * Collects deduplicated service-hour warnings, assumed-hours status, scheduled local-rail
@@ -47,7 +54,7 @@ export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = 
         : leg.mode === 'whoosh'
           ? WHOOSH_WARNINGS[routeCode] || null
           : leg.mode === 'damri'
-            ? DAMRI_WARNING
+            ? DAMRI_WARNINGS[routeCode] || DAMRI_DEFAULT_WARNING
             : null;
     if (scheduledNotice && !leg.service_warning) {
       leg.service_warning = scheduledNotice;

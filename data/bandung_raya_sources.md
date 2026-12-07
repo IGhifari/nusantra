@@ -2,12 +2,13 @@
 
 Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tanggal verifikasi, serta status kelengkapan untuk jaringan transportasi publik wilayah **Bandung Raya** (`region_code = 'bandung_raya'`).
 
-- **Tanggal verifikasi:** 6 Desember 2026
+- **Tanggal verifikasi:** 7 Desember 2026
 - **Cakupan moda:**
   - **Commuter Line Bandung Raya** (`mode = 'ka_lokal'`, rute `B` dua arah, 14 stasiun — 13 aktif penumpang + 1 *pass-through* Stasiun Andir)
   - **Commuter Line Garut / Ruas Purwakarta–Padalarang** (`mode = 'ka_lokal'`, rute `CG` dua arah, 10 stasiun — penghubung lintas wilayah **Jabodetabek ↔ Bandung Raya** via Stasiun Purwakarta & Stasiun Padalarang, migrasi `022`)
   - **Commuter Line Garut / Sisi Timur Cicalengka–Garut** (`mode = 'ka_lokal'`, rute `GR` dua arah, 9 stasiun — lanjutan Priangan Timur Cicalengka–Cibatu–Garut via Stasiun Cicalengka, migrasi `025`)
   - **Metro Jabar Trans / MJT & Feeder** (`mode = 'mjt'`, 6 koridor utama `K1`–`K6` dua arah + 2 koridor pengumpan `FD1` & `FD2` via migrasi `026`, total **396 halte unik**, tarif Rp4.900 dengan **integrasi gratis Rp0 antar-MJT selama 120 menit**)
+  - **Trans Metro Bandung / TMB** (`mode = 'tmb'`, 5 koridor utama Dishub Kota Bandung `TMB-K1`–`TMB-K5` dua arah via migrasi `029`, total **223 halte unik OSM**, tarif resmi **Rp3.000** non-tunai QRIS / Rp4.000 tunai, `05:30–17:30 WIB`, non-JakLingko & **tidak** termasuk integrasi gratis 120 menit MJT)
 - **Status metadata (`data_sources`):** `partial` (koordinat seluruh stasiun & halte bersumber dari OpenStreetMap tanpa titik rekaan, dan tarif bersumber dari informasi resmi operator, sedangkan waktu tempuh antar-perhentian, headway rata-rata, dan kelengkapan sebagian halte K6 arah pulang bersifat estimasi/parsial).
 
 ---
@@ -21,6 +22,7 @@ Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tangga
 | **Commuter Line Garut — Sisi Timur Cicalengka–Garut** (`ka_lokal`, `GR`) | PT Kereta Commuter Indonesia (KAI Commuter Wilayah 2 Bandung, Gapeka 2026) — Cicalengka–Cibatu–Garut, frekuensi terbatas 2–3 perjalanan PP/hari (`05:35–22:15 WIB`), tarif acuan Rp6.000 (kisaran resmi Rp6.000–Rp14.000 tergantung relasi) via Access by KAI ([commuterline.id](https://commuterline.id)) | OpenStreetMap Nominatim & Overpass (`node/8022755448`..`node/7069851670`), lisensi **ODbL 1.0** | 2026-12-06 |
 | **Metro Jabar Trans (MJT)** (`mjt`, K1–K6) | Dinas Perhubungan Provinsi Jawa Barat / PT Jasa Sarana / Metro Jabar Trans — daftar 6 koridor utama, tarif umum Rp4.900 (non-tunai KUE/QRIS; tarif khusus Rp2.000 pelajar/lansia/disabilitas belum dimodelkan terpisah), dan jam operasional per koridor WIB | OpenStreetMap API v0.6 / Overpass (`overpass.openstreetmap.fr`), 12 relasi rute `network="Metro Jabar Trans"`, lisensi **ODbL 1.0** | 2026-12-06 |
 | **Feeder Metro Jabar Trans** (`mjt`, `FD1` & `FD2`) | Dinas Perhubungan Provinsi Jawa Barat / Metro Jabar Trans (operator Kobanter Baru) — 2 koridor pengumpan (`FD1` Simpang Soetta Kiaracondong–Pasar Baru ABC & `FD2` Cicadas–Elang/Plaza Telkom Rajawali), `04:30–20:00 WIB`, tarif Rp4.900 dengan **integrasi gratis Rp0 selama 120 menit** antar-MJT `K1–K6` & `FD1`/`FD2` | OpenStreetMap Overpass (`rel/19664371`, `rel/19664372`, `rel/19757705`, `rel/19757704`), lisensi **ODbL 1.0** | 2026-12-07 |
+| **Trans Metro Bandung (TMB)** (`tmb`, `TMB-K1`–`TMB-K5`) | Dinas Perhubungan Kota Bandung (UPT Angkutan) — 5 koridor utama (`K1` Cibiru–Cibeureum, `K2` Cicaheum–Cibeureum, `K3` Cicaheum–Sarijadi, `K4` Antapani–Leuwipanjang, `K5` Antapani–Stasiun Hall), tarif resmi **Rp3.000** QRIS (Rp4.000 tunai), `05:30–17:30 WIB`, non-JakLingko & **tidak** ikut integrasi gratis 120 menit MJT | OpenStreetMap Overpass (`overpass.openstreetmap.fr`), 10 relasi rute 2 arah `network="Trans Metro Bandung"`, lisensi **ODbL 1.0** | 2026-12-07 |
 
 > **Atribusi OSM:** Data geografis perhentian © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright) di bawah lisensi Open Database License (ODbL 1.0).
 
@@ -118,6 +120,27 @@ Dokumen ini mencatat sumber resmi, atribusi lisensi OpenStreetMap (ODbL), tangga
 | **K6** | Terminal Leuwipanjang – Terminal Majalaya | `rel/18771078` / `rel/18771079` | 12 / 8 | `06:00–14:00` | `partial` | Jam operasi terbatas pagi–siang; arah pulang OSM baru memetakan 8 halte antara (tidak ada titik yang dikarang); headway estimasi (`20` mnt) |
 | **FD1** | Simpang Soetta Kiaracondong – Pasar Baru ABC | `rel/19664371` / `rel/19664372` | 51 / 54 | `04:30–20:00` | `partial` | Feeder MJT via Buah Batu, Kosambi, Gedung Sate, Braga; 14 halte berbagi 0 m dengan `K1–K6` + transfer `<= 300 m`; headway estimasi (`15` mnt) |
 | **FD2** | Simpang Cicadas Kiaracondong – Elang / Plaza Telkom Rajawali | `rel/19757705` / `rel/19757704` | 56 / 63 | `04:30–20:00` | `partial` | Feeder MJT melewati Stasiun Bandung, Stasiun Timur, & Ciroyom; terintegrasi gratis 120 mnt dengan `K1–K6` & `FD1`; headway estimasi (`15` mnt) |
+
+---
+
+## 3B. Trans Metro Bandung (`tmb`, Koridor K1–K5, Migrasi `029`)
+
+- **Operator & isolasi tarif:** Dikelola Dinas Perhubungan Kota Bandung (UPT Angkutan) dengan mode tersendiri **`tmb`** (warna UI `#075985` Sky 800, rasio kontras 7,56:1 terhadap teks putih — WCAG AAA). Tarif resmi **Rp3.000** non-tunai QRIS (`BDG-TMB`, `fare_estimated: false`; pembayaran tunai Rp4.000). **Non-JakLingko dan tidak ikut integrasi gratis 120 menit MJT** (transit `TMB ↔ MJT` dikenakan tarif terpisah Rp3.000 + Rp4.900 = Rp7.900).
+- **Kelengkapan OSM:** Seluruh 5 koridor utama (`K1`–`K5`) terpetakan penuh dua arah di OSM (10 relasi, **223 halte unik**, 0 halte tanpa nama; 48 halte berbagi 0 m lintas koridor TMB).
+
+| Koridor | Relasi | Relasi OSM (Pergi / Pulang) | Halte (Pergi / Pulang) | Halte Unik | Jam Operasional (WIB) | Status |
+|---|---|---|---:|---:|---|---|
+| **TMB-K1** | Cibiru – Cibeureum (Bundaran Cibiru ↔ Terminal Elang) | `rel/18768805` / `rel/18768804` | 43 / 37 | 78 | `05:30–17:30` | `partial` |
+| **TMB-K2** | Cicaheum – Cibeureum (Terminal Cicaheum ↔ Terminal Elang) | `rel/15520324` / `rel/17329177` | 42 / 35 | 75 | `05:30–17:30` | `partial` |
+| **TMB-K3** | Cicaheum – Sarijadi (Terminal Cicaheum ↔ Sarijadi) | `rel/17564612` / `rel/17564831` | 14 / 17 | 29 | `05:30–17:30` | `partial` |
+| **TMB-K4** | Antapani – Leuwipanjang (Flyover Antapani ↔ Terminal Leuwipanjang) | `rel/15555901` / `rel/17770945` | 20 / 22 | 41 | `05:30–17:30` | `partial` |
+| **TMB-K5** | Antapani – Stasiun Hall | `rel/15555900` / `rel/17350725` | 38 / 27 | 63 | `05:30–17:30` | `partial` |
+
+- **Transfer PostGIS terverifikasi (migrasi `029`):**
+  - **TMB ↔ Stasiun Rel Bandung (`<= 450 m`, 17 tautan):** Stasiun Bandung `BD` (6 halte, 200–422 m: `Stasiun Hall`, `RS Santosa`, `Stasiun Timur`, `SMA Pasundan`, `Stasiun Timur Baru`, `GKI Kebonjati`), Stasiun Ciroyom `CIR` (2 halte, 315–434 m: `SMA Trinitas`, `Kebon Jati Kelenteng`), Stasiun Cikudapateuh `CTH` (8 halte, 105–446 m: `Segitiga Mas`, `Cikudapateuh`, `Jaya Plaza`, `Kantor Pos Kosambi`, dsb.), dan Stasiun Gedebage `GDB` (`Simpang Gedebage`, 439 m). Stasiun Kiaracondong `KAC` memiliki halte TMB terdekat `Flyover Antapani` pada jarak **1.249 m** (`> 450 m`) sehingga tidak dibuat transfer buatan.
+  - **TMB ↔ MJT (`<= 300 m` 1-ke-1):** 138 tautan dua arah (75 di antaranya halte bersama 0 m) untuk memudahkan transit dengan tarif tetap terpisah.
+  - **TMB ↔ DAMRI (`<= 250 m`):** 3 tautan di Terminal Leuwipanjang (`DM02`, 108–204 m).
+  - **TMB ↔ TMB antar-koridor berbeda (`<= 300 m`):** 7 tautan tambahan selain 48 halte bersama 0 m.
 
 ---
 

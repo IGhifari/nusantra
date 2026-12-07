@@ -13,6 +13,7 @@ const PRESET_BADGE_CLASSES = {
   'bus-bodetabek': 'bg-transit-bus-bodetabek text-white',
   'ka-lokal': 'bg-transit-ka-lokal text-white',
   mjt: 'bg-transit-mjt text-white',
+  tmb: 'bg-transit-tmb text-white',
   whoosh: 'bg-transit-whoosh text-white',
   'trans-cirebon': 'bg-transit-trans-cirebon text-white',
   damri: 'bg-transit-damri text-white',
