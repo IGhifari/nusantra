@@ -4,7 +4,7 @@ export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4 py-10">
       <section className="w-full rounded-card border border-border bg-card p-6 text-center shadow-float">
-        <span className="inline-flex rounded-pill bg-accent-lavender px-3 py-1 text-xs font-bold tracking-wider text-on-accent-lavender">
+        <span className="inline-flex rounded-pill border border-border bg-subtle px-3 py-1 font-mono text-xs font-bold tracking-wider text-foreground">
           404 · HALAMAN TIDAK DITEMUKAN
         </span>
         <h1 className="mt-3 text-xl font-bold tracking-tight text-foreground">

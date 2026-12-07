@@ -1,5 +1,20 @@
 import './globals.css';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import PwaRegister from '../components/PwaRegister';
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const jetBrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-mono',
+  display: 'swap',
+});
 
 const SITE_TITLE = 'Nusantra — Panduan Transportasi Umum Indonesia';
 const SITE_DESCRIPTION =
@@ -20,8 +35,8 @@ export const metadata = {
 
 export const viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ececec' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f0f12' },
+    { media: '(prefers-color-scheme: light)', color: '#F7F7F5' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B1116' },
   ],
 };
 
@@ -30,11 +45,15 @@ const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('tc_theme'
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html
+      lang="id"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased selection:bg-accent-lime selection:text-on-accent-lime">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-brand selection:text-brand-ink">
         <PwaRegister />
         {children}
       </body>

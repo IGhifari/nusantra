@@ -104,13 +104,13 @@ export default function StopAutocomplete({
 
   return (
     <div ref={wrapperRef} className="relative">
-      <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-transparent bg-muted px-3 transition-colors focus-within:border-primary focus-within:bg-card">
+      <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-transparent bg-muted px-3 transition-colors focus-within:border-brand focus-within:bg-card">
         <span
           aria-hidden="true"
           className={
             markerVariant === 'ring'
-              ? 'h-2.5 w-2.5 shrink-0 rounded-pill border-2 border-primary bg-card'
-              : 'h-2.5 w-2.5 shrink-0 rounded-pill bg-primary'
+              ? 'h-2.5 w-2.5 shrink-0 rounded-pill border-2 border-brand bg-card'
+              : 'h-2.5 w-2.5 shrink-0 rounded-pill bg-brand'
           }
         />
         <input
@@ -147,10 +147,11 @@ export default function StopAutocomplete({
         />
         {selected && (
           <span
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white"
+            className="shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide tabular-nums text-white"
             style={{ backgroundColor: getStopColor(selected) }}
           >
             {getShortModeBadge(selected.mode)}
+            {selected.code ? ` ${selected.code}` : ''}
           </span>
         )}
       </div>
@@ -193,7 +194,7 @@ export default function StopAutocomplete({
                       selectStop(stop);
                     }}
                     className={`flex min-h-[44px] w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors ${
-                      isHighlighted ? 'bg-muted ring-1 ring-primary' : 'hover:bg-muted'
+                      isHighlighted ? 'bg-muted ring-1 ring-brand' : 'hover:bg-muted'
                     }`}
                   >
                     <span className="min-w-0 flex-1">
@@ -205,7 +206,7 @@ export default function StopAutocomplete({
                       )}
                     </span>
                     <span
-                      className="ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase text-white"
+                      className="ml-2 shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-white"
                       style={{ backgroundColor: badgeColor }}
                     >
                       {getShortModeBadge(stop.mode)} {stop.code || ''}

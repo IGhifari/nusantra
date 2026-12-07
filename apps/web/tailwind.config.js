@@ -5,7 +5,17 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        bg: 'var(--bg)',
+        surface: 'var(--surface)',
+        'surface-subtle': 'var(--surface-subtle)',
+        ink: 'var(--ink)',
+        'ink-muted': 'var(--ink-muted)',
+        brand: 'var(--brand)',
+        'brand-hover': 'var(--brand-hover)',
+        'brand-ink': 'var(--brand-ink)',
+
         primary: 'var(--color-primary)',
+        'primary-hover': 'var(--color-primary-hover)',
         'on-primary': 'var(--color-on-primary)',
         background: 'var(--color-background)',
         foreground: 'var(--color-foreground)',
@@ -16,10 +26,7 @@ module.exports = {
         'muted-foreground': 'var(--color-muted-foreground)',
         label: 'var(--color-label)',
         border: 'var(--color-border)',
-        'accent-lime': 'var(--color-accent-lime)',
-        'on-accent-lime': 'var(--color-on-accent-lime)',
-        'accent-lavender': 'var(--color-accent-lavender)',
-        'on-accent-lavender': 'var(--color-on-accent-lavender)',
+
         'status-success-bg': 'var(--color-status-success-bg)',
         'status-success-fg': 'var(--color-status-success-fg)',
         'status-warning-bg': 'var(--color-status-warning-bg)',
@@ -29,6 +36,7 @@ module.exports = {
         destructive: 'var(--color-destructive)',
         'on-destructive': 'var(--color-on-destructive)',
         ring: 'var(--color-ring)',
+
         'transit-krl': 'var(--color-transit-krl)',
         'transit-krl-cikarang': 'var(--color-transit-krl-cikarang)',
         'transit-krl-rangkas': 'var(--color-transit-krl-rangkas)',
@@ -51,7 +59,8 @@ module.exports = {
         'transit-trans-jogja': 'var(--color-transit-trans-jogja)',
       },
       fontFamily: {
-        sans: ['var(--font-sans)'],
+        sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       spacing: {
         'ds-xs': 'var(--space-xs)',

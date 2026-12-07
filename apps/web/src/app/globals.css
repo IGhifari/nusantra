@@ -2,36 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Transit Companion Design System Tokens (synchronized with design-system/transit-companion/tokens.css) */
+/* Nusantra — Wayfinding Signage Design System Tokens (synchronized with design-system/transit-companion/tokens.css) */
 :root {
   color-scheme: light;
 
-  --color-primary: #18181b;
-  --color-on-primary: #ffffff;
-  --color-background: #ececec;
-  --color-foreground: #18181b;
-  --color-card: #ffffff;
-  --color-card-foreground: #18181b;
-  --color-muted: #f6f6f7;
-  --color-subtle: #f4f4f5;
-  --color-muted-foreground: #52525b;
-  --color-label: #63636e;
-  --color-border: #e4e4e7;
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-subtle: #F0F2F0;
+  --ink: #0F172A;
+  --ink-muted: #52606D;
+  --border: #DFE3E0;
+  --brand: #0F2937;
+  --brand-hover: #163A4D;
+  --brand-ink: #FFFFFF;
 
-  --color-accent-lime: #c8f53b;
-  --color-on-accent-lime: #18181b;
-  --color-accent-lavender: #e9d5ff;
-  --color-on-accent-lavender: #3b0764;
-  --color-status-success-bg: #ecfccb;
-  --color-status-success-fg: #365314;
-  --color-status-warning-bg: #fef3c7;
-  --color-status-warning-fg: #78350f;
-  --color-status-danger-bg: #fee2e2;
-  --color-status-danger-fg: #991b1b;
-  --color-destructive: #dc2626;
-  --color-on-destructive: #ffffff;
-  --color-ring: #18181b;
+  --color-primary: var(--brand);
+  --color-primary-hover: var(--brand-hover);
+  --color-on-primary: var(--brand-ink);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--surface-subtle);
+  --color-subtle: var(--surface-subtle);
+  --color-muted-foreground: var(--ink-muted);
+  --color-label: var(--ink-muted);
+  --color-border: var(--border);
+  --color-ring: var(--brand);
 
+  --color-status-success-bg: #DCFCE7;
+  --color-status-success-fg: #14532D;
+  --color-status-warning-bg: #FEF3C7;
+  --color-status-warning-fg: #78350F;
+  --color-status-danger-bg: #FEE2E2;
+  --color-status-danger-fg: #991B1B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+
+  /* 18 Transit mode & line tokens (sole source of vivid color) */
   --color-transit-krl: #d62828;
   --color-transit-krl-cikarang: #006bb3;
   --color-transit-krl-rangkas: #15803d;
@@ -53,8 +61,6 @@
   --color-transit-ka-yia: #4338ca;
   --color-transit-trans-jogja: #15803d;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -62,56 +68,67 @@
   --space-xl: 32px;
 
   --radius-card: 16px;
-  --radius-control: 12px;
+  --radius-control: 11px;
   --radius-pill: 9999px;
 
-  --shadow-float: 0 12px 36px -10px rgba(0, 0, 0, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.05);
-  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.14);
+  --shadow-float: 0 10px 30px -10px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+  --shadow-control: 0 4px 14px -4px rgba(15, 23, 42, 0.10), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
 }
 
 .dark {
   color-scheme: dark;
 
-  --color-primary: #fafafa;
-  --color-on-primary: #18181b;
-  --color-background: #0f0f12;
-  --color-foreground: #fafafa;
-  --color-card: #18181b;
-  --color-card-foreground: #fafafa;
-  --color-muted: #27272a;
-  --color-subtle: #222226;
-  --color-muted-foreground: #b4b4bc;
-  --color-label: #a1a1aa;
-  --color-border: #32323a;
+  --bg: #0B1116;
+  --surface: #121B22;
+  --surface-subtle: #19252F;
+  --ink: #F1F5F9;
+  --ink-muted: #94A3B8;
+  --border: #253442;
+  --brand: #E6F0F5;
+  --brand-hover: #FFFFFF;
+  --brand-ink: #0B1922;
 
-  --color-accent-lime: #c8f53b;
-  --color-on-accent-lime: #18181b;
-  --color-accent-lavender: #3b1d5e;
-  --color-on-accent-lavender: #f3e8ff;
-  --color-status-success-bg: #1f330d;
-  --color-status-success-fg: #d9f99d;
-  --color-status-warning-bg: #422006;
-  --color-status-warning-fg: #fde68a;
-  --color-status-danger-bg: #451418;
-  --color-status-danger-fg: #fecaca;
-  --color-destructive: #ef4444;
-  --color-on-destructive: #ffffff;
-  --color-ring: #c8f53b;
+  --color-primary: var(--brand);
+  --color-primary-hover: var(--brand-hover);
+  --color-on-primary: var(--brand-ink);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--surface-subtle);
+  --color-subtle: var(--surface-subtle);
+  --color-muted-foreground: var(--ink-muted);
+  --color-label: var(--ink-muted);
+  --color-border: var(--border);
+  --color-ring: var(--brand);
+
+  --color-status-success-bg: #132A1C;
+  --color-status-success-fg: #BBF7D0;
+  --color-status-warning-bg: #3B2308;
+  --color-status-warning-fg: #FDE68A;
+  --color-status-danger-bg: #3F1519;
+  --color-status-danger-fg: #FECACA;
+  --color-destructive: #F87171;
+  --color-on-destructive: #FFFFFF;
 
   --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
-  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.5);
+  --shadow-control: 0 6px 18px -6px rgba(0, 0, 0, 0.48);
 }
 
 html {
   scroll-behavior: smooth;
-  font-family: var(--font-sans);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background: var(--bg);
+  color: var(--ink);
   overflow-x: hidden;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums,
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Consistent accessible keyboard focus ring across all interactive controls */
@@ -122,25 +139,26 @@ body {
 
 .leaflet-container {
   font-family: inherit;
-  background: var(--color-background);
+  background: var(--bg);
 }
 
-/* Basemap styling strictly on .leaflet-tile-pane (never markers or route polylines) */
+/* OpenStreetMap is intentionally keyless; keep the basemap quiet behind the
+   route and stop markers while preserving a readable dark-mode map. */
 .leaflet-tile-pane {
   filter: grayscale(1) brightness(1.08) contrast(0.87);
 }
 
 .dark .leaflet-tile-pane {
-  filter: grayscale(1) invert(1) brightness(0.88) contrast(0.92);
+  filter: grayscale(1) invert(0.88) brightness(0.72) contrast(1.05);
 }
 
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius-card) !important;
   padding: 0 !important;
   box-shadow: var(--shadow-float) !important;
-  border: 1px solid var(--color-border);
-  background: var(--color-card) !important;
-  color: var(--color-card-foreground) !important;
+  border: 1px solid var(--border);
+  background: var(--surface) !important;
+  color: var(--ink) !important;
   overflow: hidden;
 }
 
@@ -150,7 +168,7 @@ body {
 }
 
 .leaflet-popup-tip {
-  background: var(--color-card) !important;
+  background: var(--surface) !important;
   box-shadow: none !important;
 }
 
@@ -163,26 +181,28 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-pill);
-  color: var(--color-label) !important;
+  color: var(--ink-muted) !important;
   font-size: 16px !important;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
 .leaflet-popup-close-button:hover {
-  background-color: var(--color-muted);
-  color: var(--color-foreground) !important;
+  background-color: var(--surface-subtle);
+  color: var(--ink) !important;
 }
 
 .leaflet-tooltip.tc-pin-label {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+  background: var(--surface);
+  opacity: 1 !important;
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-control);
-  color: var(--color-foreground);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: -0.01em;
   border-radius: 8px;
-  padding: 2px 7px;
+  padding: 2.5px 8px;
 }
 
 .leaflet-tooltip.tc-pin-label::before {
@@ -191,23 +211,24 @@ body {
 
 /* Minimal unobtrusive attribution */
 .leaflet-control-attribution {
-  background: var(--color-card) !important;
-  opacity: 0.88;
-  border-top: 1px solid var(--color-border);
-  border-left: 1px solid var(--color-border);
+  background: var(--surface) !important;
+  opacity: 1 !important;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   border-radius: 8px 0 0 0;
   padding: 2px 7px !important;
   font-size: 10px !important;
-  color: var(--color-label) !important;
+  color: var(--ink-muted) !important;
 }
+
 
 .leaflet-container .leaflet-control-attribution a {
   color: var(--color-muted-foreground) !important;
   text-decoration: underline;
   text-underline-offset: 2px;
-}
 
-/* MarkerCluster custom design-system badges */
+
+/* MarkerCluster custom wayfinding badges */
 .tc-cluster-icon {
   background: transparent;
   border: none;
@@ -218,22 +239,19 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-pill);
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 12px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border: 2.5px solid var(--color-card);
+  background: var(--brand);
+  color: var(--brand-ink);
+  border: 2.5px solid var(--surface);
   box-shadow: var(--shadow-control);
 }
 
 .tc-cluster-badge--reported {
-  background: var(--color-destructive);
-  color: var(--color-on-destructive);
-}
-
-.dark .tc-cluster-badge--reported {
-  background: #dc2626;
-  color: #ffffff;
+  background: #DC2626;
+  color: #FFFFFF;
 }
 
 /* Mode-distinct map stop markers */
@@ -246,14 +264,14 @@ body {
 @keyframes tc-pulse-ring {
   0% {
     transform: translate(-50%, -50%) scale(0.75);
-    opacity: 0.65;
+    opacity: 0.6;
   }
   70% {
-    transform: translate(-50%, -50%) scale(1.9);
+    transform: translate(-50%, -50%) scale(1.85);
     opacity: 0;
   }
   100% {
-    transform: translate(-50%, -50%) scale(1.9);
+    transform: translate(-50%, -50%) scale(1.85);
     opacity: 0;
   }
 }
@@ -276,7 +294,7 @@ body {
 }
 
 .tc-dot-shadow {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  filter: drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.28));
 }
 
 /* Respect user reduced-motion preference (WCAG) */
@@ -286,7 +304,7 @@ body {
   }
   .tc-pulse-ring {
     animation: none !important;
-    opacity: 0.35;
+    opacity: 0.32;
     transform: translate(-50%, -50%) scale(1.1);
   }
   *, *::before, *::after {
@@ -306,10 +324,10 @@ body {
 }
 
 .tc-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--border);
   border-radius: 9999px;
 }
 
 .tc-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--color-label);
+  background: var(--ink-muted);
 }

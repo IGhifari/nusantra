@@ -5,7 +5,34 @@ import L from 'leaflet';
 import { MODE_COLORS } from '../../lib/transitMeta';
 import { createHubIcon, createPinIcon, getDesktopPadding } from './mapIcons';
 
-export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
+function getLegStrokeColor(leg) {
+  const isRailLeg =
+    leg.mode === 'krl' ||
+    leg.mode === 'mrt' ||
+    leg.mode === 'lrt' ||
+    leg.mode === 'ka_lokal' ||
+    leg.mode === 'whoosh' ||
+    leg.mode === 'krl_diy' ||
+    leg.mode === 'ka_yia';
+
+  if (isRailLeg) {
+    return { isRailLeg, color: leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl };
+  }
+  if (leg.mode === 'bus_bodetabek') return { isRailLeg, color: MODE_COLORS.bus_bodetabek };
+  if (leg.mode === 'mjt') return { isRailLeg, color: MODE_COLORS.mjt };
+  if (leg.mode === 'trans_cirebon') return { isRailLeg, color: MODE_COLORS.trans_cirebon };
+  if (leg.mode === 'damri') return { isRailLeg, color: MODE_COLORS.damri };
+  if (leg.mode === 'trans_jogja') return { isRailLeg, color: MODE_COLORS.trans_jogja };
+  return { isRailLeg, color: MODE_COLORS.transjakarta };
+}
+
+function formatEndpointLabel(stop) {
+  if (!stop) return '';
+  const code = stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;color:var(--ink-muted);margin-right:5px;">${stop.code}</span>` : '';
+  return `${code}${stop.name}`;
+}
+
+export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = false }) {
   useEffect(() => {
     const map = mapRef.current;
     const layer = routeLayerRef.current;
@@ -14,6 +41,8 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
     layer.clearLayers();
     if (!activeRoute?.legs?.length) return;
 
+    const casingColor = isDark ? '#0B1116' : '#FFFFFF';
+    const walkStrokeColor = isDark ? '#94A3B8' : '#0F2937';
     const routeBounds = [];
 
     for (let i = 0; i < activeRoute.legs.length; i++) {
@@ -24,68 +53,51 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
       const isWalk = leg.type === 'transfer';
 
       if (isWalk) {
+        // Outer casing for walking segment
         L.polyline(coords, {
-          color: '#ffffff',
-          weight: 6,
-          opacity: 0.85,
-          lineCap: 'round',
-          lineJoin: 'round',
-        }).addTo(layer);
-
-        L.polyline(coords, {
-          color: '#18181b',
-          weight: 2.5,
-          opacity: 0.95,
-          dashArray: '3 7',
-          lineCap: 'round',
-          lineJoin: 'round',
-        }).addTo(layer);
-      } else {
-        const isRailLeg =
-          leg.mode === 'krl' ||
-          leg.mode === 'mrt' ||
-          leg.mode === 'lrt' ||
-          leg.mode === 'ka_lokal' ||
-          leg.mode === 'whoosh' ||
-          leg.mode === 'krl_diy' ||
-          leg.mode === 'ka_yia';
-        const strokeColor = isRailLeg
-          ? leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl
-          : leg.mode === 'bus_bodetabek'
-            ? MODE_COLORS.bus_bodetabek
-            : leg.mode === 'mjt'
-              ? MODE_COLORS.mjt
-              : leg.mode === 'trans_cirebon'
-                ? MODE_COLORS.trans_cirebon
-                : leg.mode === 'damri'
-                  ? MODE_COLORS.damri
-                  : leg.mode === 'trans_jogja'
-                    ? MODE_COLORS.trans_jogja
-                    : MODE_COLORS.transjakarta;
-
-        L.polyline(coords, {
-          color: '#ffffff',
-          weight: 7.5,
+          color: casingColor,
+          weight: 6.5,
           opacity: 0.92,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
 
+        // Dashed walking wayfinding line
+        L.polyline(coords, {
+          color: walkStrokeColor,
+          weight: 2.6,
+          opacity: 0.95,
+          dashArray: '4 7',
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(layer);
+      } else {
+        const { isRailLeg, color: strokeColor } = getLegStrokeColor(leg);
+
+        // High-contrast outer casing (#FFFFFF light / #0B1116 dark)
+        L.polyline(coords, {
+          color: casingColor,
+          weight: isRailLeg ? 8.5 : 7.5,
+          opacity: 0.96,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(layer);
+
+        // Mode-colored inner wayfinding polyline
         L.polyline(coords, {
           color: strokeColor,
-          weight: isRailLeg ? 4 : 3.4,
-          opacity: 0.98,
-          dashArray: !isRailLeg && i > 0 ? '4 6' : undefined,
+          weight: isRailLeg ? 4.6 : 3.9,
+          opacity: 1,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
 
         for (const st of leg.stops.slice(1, -1)) {
           L.circleMarker([st.latitude, st.longitude], {
-            radius: 3.4,
+            radius: 3.6,
             color: strokeColor,
-            weight: 1.8,
-            fillColor: '#ffffff',
+            weight: 2,
+            fillColor: casingColor,
             fillOpacity: 1,
             interactive: false,
           }).addTo(layer);
@@ -93,8 +105,9 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
       }
 
       if (i > 0 && leg.from_stop) {
+        const transferAccent = leg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(leg).color;
         L.marker([leg.from_stop.latitude, leg.from_stop.longitude], {
-          icon: createHubIcon(),
+          icon: createHubIcon(transferAccent),
           interactive: false,
           keyboard: false,
         }).addTo(layer);
@@ -107,13 +120,15 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
     const lastLeg = activeRoute.legs[activeRoute.legs.length - 1];
 
     if (firstLeg?.from_stop) {
-      const { latitude, longitude, name } = firstLeg.from_stop;
+      const firstColor =
+        firstLeg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(firstLeg).color;
+      const { latitude, longitude } = firstLeg.from_stop;
       L.marker([latitude, longitude], {
-        icon: createHubIcon(),
+        icon: createHubIcon(firstColor),
         interactive: false,
         keyboard: false,
       })
-        .bindTooltip(name, {
+        .bindTooltip(formatEndpointLabel(firstLeg.from_stop), {
           permanent: true,
           direction: 'right',
           offset: [12, 0],
@@ -123,13 +138,15 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
     }
 
     if (lastLeg?.to_stop) {
-      const { latitude, longitude, name } = lastLeg.to_stop;
+      const lastColor =
+        lastLeg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(lastLeg).color;
+      const { latitude, longitude } = lastLeg.to_stop;
       L.marker([latitude, longitude], {
-        icon: createPinIcon(),
+        icon: createPinIcon(lastColor),
         interactive: false,
         keyboard: false,
       })
-        .bindTooltip(name, {
+        .bindTooltip(formatEndpointLabel(lastLeg.to_stop), {
           permanent: true,
           direction: 'right',
           offset: [10, -14],
@@ -141,5 +158,5 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute }) {
     if (routeBounds.length > 0) {
       map.fitBounds(routeBounds, { ...getDesktopPadding(), maxZoom: 14 });
     }
-  }, [mapRef, routeLayerRef, activeRoute]);
+  }, [mapRef, routeLayerRef, activeRoute, isDark]);
 }

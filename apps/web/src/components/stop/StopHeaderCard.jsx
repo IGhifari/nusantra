@@ -29,12 +29,12 @@ export default function StopHeaderCard({
               {stop.mode === 'transjakarta' ? 'TRANSJAKARTA' : stop.mode.toUpperCase()}
             </span>
             {stop.code && (
-              <span className="text-xs font-semibold text-label">{stop.code}</span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-label">{stop.code}</span>
             )}
             <span className="text-xs text-muted-foreground">· {getStopLineLabel(stop)}</span>
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">{stop.name}</h1>
-          <p className="mt-1 text-xs text-label">
+          <p className="mt-1 font-mono text-xs tabular-nums text-label">
             Koordinat: {Number(stop.latitude).toFixed(6)}, {Number(stop.longitude).toFixed(6)}
           </p>
         </div>
