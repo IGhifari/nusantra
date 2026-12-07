@@ -6,6 +6,11 @@
 :root {
   color-scheme: light;
 
+  /* Deterministic local stack: avoids CI-time Google Fonts fetching while
+     retaining the same compact sans/monospace roles in supported platforms. */
+  --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
   --bg: #F7F7F5;
   --surface: #FFFFFF;
   --surface-subtle: #F0F2F0;
