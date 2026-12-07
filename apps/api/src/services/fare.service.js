@@ -369,6 +369,10 @@ function computeGenericRegionFare(
     forceEstimated = Boolean(spec.forceEstimated);
   } else if (regionCode === 'bandung_raya' && mode === 'tmb') {
     preferredCodes = ['BDG-TMB'];
+  } else if (regionCode === 'semarang_raya' && mode === 'trans_semarang') {
+    preferredCodes = ['SMG-TRANS-SEMARANG'];
+  } else if (regionCode === 'semarang_raya' && mode === 'trans_jateng') {
+    preferredCodes = ['JTG-TRANS-JATENG'];
   }
 
   const { rule, estimated } = pickPreferredRule(

@@ -36,6 +36,8 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
   if (leg.mode === 'damri') return MODE_COLORS.damri;
   if (leg.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
+  if (leg.mode === 'trans_semarang') return MODE_COLORS.trans_semarang;
+  if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   return MODE_COLORS.transjakarta;
 }
 

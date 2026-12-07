@@ -23,23 +23,23 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **31 migrasi idempoten** (`db/migrations/001`–`031`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **32 migrasi idempoten** (`db/migrations/001`–`032`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
-- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Keempat wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, dan **Yogyakarta–Solo**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya']]`, total **104 rute** & **2.101 perhentian**):
+- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Keempat wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, dan **Yogyakarta–Solo**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya']]`, total **109 rute** & **2.487 perhentian**):
   - `jabodetabek`: **61 rute**, **1.012 perhentian**
   - `bandung_raya`: **29 rute**, **753 perhentian** (termasuk koridor lintas Jawa `LD` KA Lodaya & `FU` KA Fajar Utama Solo)
-  - `semarang_raya`: **2 rute**, **22 perhentian** (`ka_lokal`: **KA Joglosemarkerto `JM`** & **KA Kaligung `KG`**)
+  - `semarang_raya`: **7 rute**, **408 perhentian** (`ka_lokal`: **KA Joglosemarkerto `JM`** & **KA Kaligung `KG`** 22 stasiun; `trans_semarang`: **Trans Semarang `TS-K1` & `TS-K2`** 175 halte unik OSM; `trans_jateng`: **BRT Trans Jateng Kedungsepur `TJG-K1`–`K3`** 211 halte unik OSM)
   - `diy_solo`: **12 rute**, **314 perhentian** (`krl_diy`, `ka_yia`, `trans_jogja`).
-  UI `RegionSwitcher` menyediakan tiga tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik, **Semarang Raya** 22 titik, dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas keempat wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  UI `RegionSwitcher` menyediakan tiga tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik, **Semarang Raya** 408 titik, dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas keempat wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
-  - `routes`: lini/koridor beserta `mode` (**14 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
-  - `fares`: **42 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`).
-  - `data_sources`: **43 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
+  - `routes`: lini/koridor beserta `mode` (**16 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`, `032`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
+  - `fares`: **44 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`, `SMG-*`).
+  - `data_sources`: **45 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen.
-  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.307** tautan: `1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, `16` lintas `bandung_raya ↔ diy_solo`, serta `12` tautan baru migrasi `031` di Purwokerto, Cirebon, Solo Balapan, dan 6 stasiun bersama `JM ↔ KG` Pantura Jateng).
-  - `route_service_windows`: **124** jendela operasional & headway per periode WIB untuk **104/104** rute (`49` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
+  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.430** tautan: `1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, `16` lintas `bandung_raya ↔ diy_solo`, `12` tautan rel migrasi `031`, serta `123` tautan terverifikasi PostGIS migrasi `032` yang menghubungkan Stasiun Semarang Tawang, Semarang Poncol, & Weleri dengan halte Trans Semarang & BRT Trans Jateng serta transfer antar-koridor bus `<= 300 m`).
+  - `route_service_windows`: **129** jendela operasional & headway per periode WIB untuk **109/109** rute (`49` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
 
 ## 3. Mesin Routing (`apps/api/src/services/routing/`)

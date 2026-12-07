@@ -40,6 +40,8 @@ const MODE_ORDER = [
   'krl_diy',
   'ka_yia',
   'trans_jogja',
+  'trans_semarang',
+  'trans_jateng',
 ];
 
 export function isValidRegionSlug(value) {

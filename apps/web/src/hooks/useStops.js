@@ -196,6 +196,8 @@ export function useStops({
     let krl_diy = 0;
     let ka_yia = 0;
     let trans_jogja = 0;
+    let trans_semarang = 0;
+    let trans_jateng = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -211,6 +213,8 @@ export function useStops({
       else if (s.mode === 'krl_diy') krl_diy++;
       else if (s.mode === 'ka_yia') ka_yia++;
       else if (s.mode === 'trans_jogja') trans_jogja++;
+      else if (s.mode === 'trans_semarang') trans_semarang++;
+      else if (s.mode === 'trans_jateng') trans_jateng++;
       else tj++;
     }
     return {
@@ -229,6 +233,8 @@ export function useStops({
       krl_diy,
       ka_yia,
       trans_jogja,
+      trans_semarang,
+      trans_jateng,
       total: allStops.length,
     };
   }, [allStops]);
@@ -236,7 +242,35 @@ export function useStops({
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
     if (regionCode === 'semarang_raya') {
+      const findTs = (kw) =>
+        allStops.find((s) => s.mode === 'trans_semarang' && s.name.toLowerCase().includes(kw));
+      const findTjg = (kw) =>
+        allStops.find((s) => s.mode === 'trans_jateng' && s.name.toLowerCase().includes(kw));
       const items = [
+        {
+          label: 'Semarang Tawang → Simpang Lima',
+          sub: 'Stasiun Semarang Tawang + Trans Jateng / Trans Semarang',
+          badge: 'GABUNGAN',
+          tone: 'lime',
+          from: byCode.get('JM10'),
+          to: findTs('simpang lima'),
+        },
+        {
+          label: 'Terminal Mangkang → Simpang Lima',
+          sub: 'Trans Semarang K1 non-tunai (Rp3.500)',
+          badge: 'TRANS SEMARANG',
+          tone: 'trans-semarang',
+          from: findTs('terminal mangkang'),
+          to: findTs('simpang lima'),
+        },
+        {
+          label: 'Stasiun Tawang → Terminal Bawen',
+          sub: 'BRT Trans Jateng Kedungsepur K1 (Rp4.000)',
+          badge: 'TRANS JATENG',
+          tone: 'trans-jateng',
+          from: findTjg('stasiun tawang'),
+          to: findTjg('terminal bawen'),
+        },
         {
           label: 'Semarang Tawang → Solo Balapan',
           sub: 'KA Joglosemarkerto Lingkar Jateng (acuan Rp130.000)',
@@ -244,22 +278,6 @@ export function useStops({
           tone: 'ka-lokal',
           from: byCode.get('JM10'),
           to: byCode.get('JM14'),
-        },
-        {
-          label: 'Cirebon → Semarang Tawang',
-          sub: 'KA Kaligung Pantura Jateng (acuan Rp110.000)',
-          badge: 'KA LOKAL',
-          tone: 'ka-lokal',
-          from: byCode.get('KG01'),
-          to: byCode.get('KG08'),
-        },
-        {
-          label: 'Purwokerto → Semarang Tawang',
-          sub: 'KA Joglosemarkerto via Tegal & Pekalongan (acuan Rp130.000)',
-          badge: 'LINGKAR JATENG',
-          tone: 'ka-lokal',
-          from: byCode.get('JM01'),
-          to: byCode.get('JM10'),
         },
       ];
       return items.filter((p) => p.from && p.to);

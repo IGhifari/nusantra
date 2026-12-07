@@ -13,6 +13,8 @@ export const TRANSIT_MODES = Object.freeze({
   KRL_DIY: 'krl_diy',
   KA_YIA: 'ka_yia',
   TRANS_JOGJA: 'trans_jogja',
+  TRANS_SEMARANG: 'trans_semarang',
+  TRANS_JATENG: 'trans_jateng',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));

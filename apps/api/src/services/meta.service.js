@@ -34,7 +34,9 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
           WHEN 'krl_diy' THEN 12
           WHEN 'ka_yia' THEN 13
           WHEN 'trans_jogja' THEN 14
-          ELSE 15
+          WHEN 'trans_semarang' THEN 15
+          WHEN 'trans_jateng' THEN 16
+          ELSE 17
         END,
         code
     `,
