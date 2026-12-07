@@ -201,9 +201,10 @@ body {
   color: var(--color-label) !important;
 }
 
-.leaflet-control-attribution a {
+.leaflet-container .leaflet-control-attribution a {
   color: var(--color-muted-foreground) !important;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* MarkerCluster custom design-system badges */
