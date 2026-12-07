@@ -7,13 +7,15 @@ Dokumen ini merangkum arsitektur aktual monorepo Nusantra (`apps/web`, `apps/api
 ```mermaid
 flowchart LR
   User["Pengguna (Desktop / Mobile PWA)"] --> Web["@transit/web (Next.js 15 + Leaflet + SW)"]
-  Web -->|"REST HTTP (/api/*?region=)"| API["@transit/api (Express 4)"]
+  Web -->|"REST (/api/stops?q=, /api/routes/plan?avoid_disruptions=)"| API["@transit/api (Express 4)"]
   Web <-->|"Real-time (/ws)"| WS["WebSocket Hub (ws)"]
-  API --> Cache["Cache Graf per Wilayah (TTL 5 mnt)"]
+  API --> Cache["Cache Graf 3 Wilayah Jawa (TTL 5 mnt)"]
+  API -->|"Segar saat avoid_disruptions=true"| Live["active_reports (Penalti Virtual)"]
   Cache --> DB[("PostgreSQL 16 + PostGIS 3.4")]
+  Live --> DB
   API --> DB
   API --> WS
-  Shared["@transit/shared (10 moda/status/TTL)"] -.-> Web
+  Shared["@transit/shared (14 moda/status/TTL)"] -.-> Web
   Shared -.-> API
 ```
 
@@ -29,14 +31,14 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **30 migrasi idempote
   - `diy_solo`: **12 rute**, **314 perhentian** (`krl_diy`, `ka_yia`, `trans_jogja`).
   UI `RegionSwitcher` mempertahankan dua tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas ketiga wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. wilayah uji tak terhubung) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
-  - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`).
-  - `routes`: lini/koridor beserta `mode` (10 moda aktif di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
-  - `fares`: aturan tarif berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`).
-  - `data_sources`: **37 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
+  - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
+  - `routes`: lini/koridor beserta `mode` (**14 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
+  - `fares`: **40 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`).
+  - `data_sources`: **41 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen.
-  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.077** tautan).
-  - `route_service_windows`: **113** jendela operasional & headway per periode WIB untuk **93/93** rute (`all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
+  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.295** tautan: `1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, dan `16` tautan lintas `bandung_raya ↔ diy_solo` di Wates, Yogyakarta, Klaten, & Solo Balapan).
+  - `route_service_windows`: **122** jendela operasional & headway per periode WIB untuk **102/102** rute (`49` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
 
 ## 3. Mesin Routing (`apps/api/src/services/routing/`)
@@ -61,22 +63,24 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
   - **KA Bandara Basoetta (`A`):** tarif parsial terpisah (`Rp10.000` / `Rp35.000` / `Rp70.000`, `fare_estimated: true`), tidak digabung dengan `KRL-REG`.
   - **MRT Jakarta (`M`):** matriks resmi 13×13 Pergub DKI 34/2019 (fallback rumus jarak jika kode di luar matriks).
   - **TransJakarta:** tarif pagi `05:00–07:00` WIB (`TJ-PAGI` Rp2.000) & reguler (`TJ-REG` Rp3.500). Leg TransJakarta berurutan (same-stop atau transfer jalan kaki `<= 150 m` berlabel `TransJakarta`) bernilai `Rp0`; bila melibatkan non-BRT (`!isTransJakartaBrtRoute`, mis. `P11`) atau segmen jalan kaki, rute ditandai `fare_estimated: true` + peringatan perkiraan.
-  - **Multi-operator dalam 1 mode (`bus_bodetabek`):** 5 operator bus perkotaan Bodetabek berbagi 1 mode UI (`Bus Bodetabek`, warna `#A21CAF`) namun dipetakan ke aturan tarif terpisah melalui prefiks `route_code` di `resolveBusBodetabekFareCode`:
+  - **Multi-operator dalam 1 mode (`bus_bodetabek`):** 6 operator bus perkotaan Bodetabek berbagi 1 mode UI (`Bus Bodetabek`, warna `#A21CAF`) namun dipetakan ke aturan tarif terpisah melalui prefiks `route_code` di `resolveBusBodetabekFareCode`:
     - `TP-` (BisKita Trans Pakuan Bogor K1/K2/K5/K6) → `BODETABEK-BOGOR` (`Rp4.000`)
     - `TD-` (BisKita Trans Depok K1) → `BODETABEK-DEPOK` (`Rp0` — diizinkan sebagai tarif gratis valid via `base_fare_idr >= 0`, berbeda dari `null`/`fare_unavailable`, dan ditampilkan `"Rp0 (gratis)"` di `RouteTimeline.jsx`)
     - `BK-` (BisKita Trans Bekasi Patriot K1) → `BODETABEK-BEKASI` (`Rp6.000`)
     - `TB-` (Trans Beken Bekasi K1) → `BODETABEK-BEKASI-TB` (`Rp4.500`)
+    - `WB-` (BisKita Trans Wibawa Mukti Kab. Bekasi WB-K1) → `BODETABEK-BEKASI-WB` (`Rp4.300`)
     - `TY-` (Bus Tayo Tangerang K1–K4) → `BODETABEK-TANGERANG` (`Rp2.000`)
     - Setiap leg `bus_bodetabek` me-reset grup rel & status transit gratis TransJakarta di `legFares.js`, serta mengembalikan `null` di `getJakLingkoEligibleMode` sehingga **tidak pernah** memicu Tarif Integrasi JakLingko maupun transit gratis TJ.
   - **Tarif Integrasi JakLingko:** `min(10.000, 2.500 + round(jarak_km * 250))` untuk rantai berurutan `>= 2` moda berbeda dari `{TransJakarta BRT, MRT Jakarta, LRT Jakarta (LJ)}` dengan jendela `<= 180` menit dihitung dari **tap-out pertama hingga tap-out terakhir**. Hanya berlaku bila lebih murah dari tarif normal.
 - **Wilayah non-Jabodetabek (`bandung_raya`, `diy_solo`):** memakai jalur tarif generik `flat`/`distance` dari `fares` wilayah tersebut tanpa aturan DKI/JakLingko/Basoetta. Bila suatu moda berbayar belum memiliki baris `fares`, leg mendapat `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true`; `compareRoutes` menempatkan `null` paling mahal secara deterministik.
 - **Integrasi MJT:** `legFares.js` mempertahankan jendela integrasi feeder MJT selama `120 menit`; perpindahan yang memenuhi aturan diberi tarif `Rp0`, sedangkan perjalanan di luar jendela kembali ke aturan tarif leg biasa.
 
-## 5. Alur State Multi-Wilayah di Frontend (`useRegion`, `RegionSwitcher`, Leaflet)
+## 5. Alur State Multi-Wilayah & Pencarian Server-Side di Frontend (`useRegion`, `RegionSwitcher`, `StopAutocomplete`, Leaflet)
 
-- **`useRegion.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, dan menentukan `regionCode` dengan prioritas: query `?region=` valid → legacy deep-link `?from=&to=` tanpa `?region=` (tetap `jabodetabek`) → `localStorage` (`tc_region_v1`) → default `'jabodetabek'`.
-- **`RegionSwitcher.jsx` & sinkronisasi komponen:** memilih wilayah memanggil `selectRegion(code)` yang memperbarui `regionCode`, `localStorage`, dan URL (`?region=` dihapus bila kembali ke `jabodetabek`, parameter rute lama dibersihkan). Perubahan `regionCode` secara reaktif:
-  1. Memicu ulang `useStops` (`GET /api/stops?limit=1000&region=<code>`) dan mereset pilihan asal/tujuan serta filter eksplorasi.
+- **`useRegion.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, dan menentukan `regionCode` dengan prioritas: query `?region=` valid → legacy deep-link `?from=&to=` tanpa `?region=` (tetap `jabodetabek`) → `localStorage` (`tc_region_v1`) → default `'jabodetabek'`. Setiap item fokus peta membawa `memberRegions` (untuk peta & Tab Halte) dan `plannerRegionCodes` (ketiga wilayah terhubung Pulau Jawa, dengan wilayah fokus aktif di urutan pertama).
+- **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,diy_solo&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
+- **`RegionSwitcher.jsx` & sinkronisasi komponen:** memilih fokus peta memanggil `selectRegion(code)` yang memperbarui `regionCode`, `localStorage`, dan URL (`?region=` dihapus bila kembali ke `jabodetabek`, parameter rute lama dibersihkan). Perubahan `regionCode` secara reaktif:
+  1. Memicu ulang `useStops` (`GET /api/stops?limit=3000&regions=...`) untuk fokus peta & daftar halte tanpa membatasi pencarian rute lintas Pulau Jawa.
   2. Memperbarui daftar filter moda dinamis (`getRouteModeOptions` / `getExploreModeFilters` dari `activeRegion.available_modes` di `transitMeta.js`) pada `RoutePlanner` dan `ExplorePanel`, serta statistik `SummaryCard`.
   3. Menyinkronkan pusat & zoom peta Leaflet (`TransitMap.jsx` memanggil `map.flyTo(activeRegion.center, activeRegion.default_zoom)` dengan hormat pada `prefers-reduced-motion`).
   4. Merender tarif `null` / `fare_unavailable` secara aman sebagai `"Tarif belum tersedia"` (membedakannya dari `0` yang ditampilkan sebagai `Rp0` / `Rp0 (gratis)`).
@@ -100,5 +104,5 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
 1. `wibTime.js` masih tetap UTC+7 (`Asia/Jakarta`), sehingga perencanaan rute untuk wilayah WITA/WIT ditolak `422` hingga digeneralisasi per zona waktu region.
 2. WebSocket `subscribe_all` belum memfilter siaran laporan berdasarkan wilayah (klien saat ini hanya menerapkan laporan ke stop yang ada pada daftar wilayah aktif).
 3. Rate limiter dan deduplikasi IP `"Sudah normal"` masih in-memory proses tunggal (belum berbagi state antar-instance seperti Redis).
-4. Cakupan TransJakarta (`32` rute: 31 BRT + `P11`), Bus Bodetabek (`11` koridor OSM), dan Trans Jogja (`10` koridor utama) bersifat sebagian (`status: partial`).
+4. Cakupan TransJakarta (`32` rute: 31 BRT + `P11`), Bus Bodetabek (`12` koridor OSM), dan Trans Jogja (`10` koridor utama) bersifat sebagian (`status: partial`).
 5. Rute antarkota / antarpulau (kereta jarak jauh, kapal/ferry, pesawat) membutuhkan mesin jadwal keberangkatan tetap terpisah dari mesin routing berbasis headway saat ini.
