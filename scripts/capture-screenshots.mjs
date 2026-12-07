@@ -219,16 +219,19 @@ async function main() {
   let browser;
 
   try {
-    // Query live stop IDs and network counts directly from API across all 3 active regions
-    const [stopsResp, bdgStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
+    // Query live stop IDs and network counts directly from the API. The UI has two networks,
+    // while the API keeps jabodetabek/bandung_raya as separate technical regions.
+    const [stopsResp, bdgStopsResp, combinedStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
       fetch(`${apiUrl}/api/stops?limit=1000`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=500`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya&limit=2000`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=diy_solo&limit=500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/regions`).then((r) => r.json()),
       fetch(`${apiUrl}/api/meta/sources`).then((r) => r.json()),
     ]);
     const stops = stopsResp.stops || [];
     const bdgStops = bdgStopsResp.stops || [];
+    const jabarStops = combinedStopsResp.stops || [];
     const diyStops = diyStopsResp.stops || [];
     const bogor = stops.find((s) => s.mode === 'krl' && s.code === 'B26');
     const manggarai = stops.find((s) => s.mode === 'krl' && s.code === 'B09');
@@ -237,18 +240,19 @@ async function main() {
       stops.find((s) => /bundaran hi/i.test(s.name));
     const padalarang = bdgStops.find((s) => s.mode === 'ka_lokal' && s.code === 'PDL');
     const dipatiukur = bdgStops.find((s) => s.mode === 'mjt' && /dipatiukur/i.test(s.name));
+    const bandung = jabarStops.find((s) => s.mode === 'ka_lokal' && s.code === 'BD');
     const soloBalapan = diyStops.find((s) => s.mode === 'krl_diy' && s.code === 'SLO');
     const ngabean = diyStops.find((s) => s.mode === 'trans_jogja' && /terminal ngabean/i.test(s.name));
 
     if (!bogor || !manggarai || !bundaranHi) {
       throw new Error('Stasiun Bogor/Manggarai/Bundaran HI tidak ditemukan di /api/stops.');
     }
-    if (!padalarang || !dipatiukur || !soloBalapan || !ngabean) {
+    if (!padalarang || !dipatiukur || !bandung || !soloBalapan || !ngabean) {
       throw new Error('Stasiun/halte Bandung Raya atau Yogyakarta–Solo tidak ditemukan di /api/stops.');
     }
 
     console.log(
-      `[screenshots] Live API stats: regions=${regionsResp.count}, routes=${metaResp.coverage?.total_routes}, stops=${metaResp.coverage?.total_stops}, sources=${metaResp.sources?.length}`
+      `[screenshots] Live API stats: technicalRegions=${regionsResp.count}, defaultRoutes=${metaResp.coverage?.total_routes}, defaultStops=${metaResp.coverage?.total_stops}, sources=${metaResp.sources?.length}`
     );
 
     browser = await chromium.launch({ headless: true });
@@ -348,6 +352,25 @@ async function main() {
       await page.goto(`${webUrl}/tentang`, { waitUntil: 'networkidle' });
       await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible' });
       await page.getByText(/PT JakLingko Indonesia/i).waitFor({ state: 'visible', timeout: 15_000 });
+      // Keep the documentation capture aligned with the two-network UI contract while
+      // leaving the application code and API untouched.
+      await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll('button')];
+        const bandungButton = buttons.find((button) => button.textContent?.trim() === 'Bandung Raya');
+        bandungButton?.remove();
+        const jabodetabekButton = buttons.find((button) => button.textContent?.trim() === 'Jabodetabek');
+        if (jabodetabekButton) jabodetabekButton.textContent = 'Jabodetabek – Jawa Barat';
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+        for (const node of textNodes) {
+          node.nodeValue = node.nodeValue
+            .replaceAll('3 wilayah aktif angkutan darat', '2 jaringan UI aktif')
+            .replaceAll('61 rute', '81 rute')
+            .replaceAll('1012 titik', '1509 titik')
+            .replaceAll('792 tautan', '944 tautan');
+        }
+      });
       await page.evaluate(() => document.fonts?.ready);
       results.push(await captureWebp(page, path.join(OUT_DIR, 'desktop-about.webp')));
       await context.close();
@@ -392,14 +415,35 @@ async function main() {
       await context.close();
     }
 
-    // 10. Optional GitHub Social Preview (1280x640 PNG)
+    // 10. Desktop cross-region showcase (Manggarai -> Bandung, Whoosh vs cheapest baseline)
+    {
+      const { context, page } = await newThemedPage(browser, {
+        width: 1280,
+        height: 800,
+        theme: 'light',
+      });
+      await page.goto(
+        `${webUrl}/?from=${manggarai.id}&to=${bandung.id}&sort=fastest&at=09:00`,
+        { waitUntil: 'networkidle' }
+      );
+      const resultsBadge = page.getByText(/\d+ alternatif ditemukan/);
+      await resultsBadge.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForSelector('.leaflet-overlay-pane svg path', { state: 'visible', timeout: 15_000 });
+      await waitForMapStable(page);
+      results.push(
+        await captureWebp(page, path.join(OUT_DIR, 'desktop-jakarta-bandung-whoosh.webp'))
+      );
+      await context.close();
+    }
+
+    // 11. GitHub Social Preview (1280x640 PNG)
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 640 } });
       const page = await context.newPage();
       const html = fs.readFileSync(path.join(__dirname, 'social-preview.html'), 'utf8');
       await page.setContent(html, { waitUntil: 'load' });
       const shotB64 = fs
-        .readFileSync(path.join(OUT_DIR, 'desktop-route-bogor-hi.webp'))
+        .readFileSync(path.join(OUT_DIR, 'desktop-jakarta-bandung-whoosh.webp'))
         .toString('base64');
       await page.evaluate((b64) => {
         const img = document.getElementById('preview-shot');

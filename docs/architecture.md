@@ -1,6 +1,6 @@
 # Arsitektur Nusantra
 
-Dokumen ini merangkum arsitektur aktual monorepo Nusantra (`apps/web`, `apps/api`, `packages/shared`, `db/`) berdasarkan kode pada branch utama per **2026-12-06**.
+Dokumen ini merangkum arsitektur aktual monorepo Nusantra (`apps/web`, `apps/api`, `packages/shared`, `db/`) berdasarkan kode pada branch utama per **2026-12-07**.
 
 ## 1. Gambaran Sistem
 
@@ -21,32 +21,32 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **19 migrasi idempoten** (`db/migrations/001`–`019`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **28 migrasi idempoten** (`db/migrations/001`–`028`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
-- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Saat ini **3 wilayah aktif** (semuanya `Asia/Jakarta` / WIB):
-  - `jabodetabek` (default): **55 rute**, **919 perhentian**, **775 transfer** (`krl`, `transjakarta`, `mrt`, `lrt`, `bus_bodetabek`).
-  - `bandung_raya`: **7 rute**, **215 perhentian**, **55 transfer** (`ka_lokal`, `mjt`).
+- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). API memiliki tiga region aktif, tetapi UI menyatukan dua jaringan: **Jabodetabek–Jawa Barat** (`jabodetabek` + `bandung_raya`: **81 rute**, **1.509 perhentian**, **944 transfer**) dan **Yogyakarta–Solo** (`diy_solo`: **12 rute**, **314 perhentian**, **133 transfer**).
   - `diy_solo`: **12 rute**, **314 perhentian**, **133 transfer** (`krl_diy`, `ka_yia`, `trans_jogja`).
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`).
   - `routes`: lini/koridor beserta `mode` (10 moda aktif di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
   - `fares`: aturan tarif berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`).
-  - `data_sources`: **23 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
+  - `data_sources`: **37 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen.
-  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **963** tautan).
-  - `route_service_windows`: **94** jendela operasional & headway per periode WIB (`all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
+  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.077** tautan).
+  - `route_service_windows`: **113** jendela operasional & headway per periode WIB untuk **93/93** rute (`all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
 
 ## 3. Mesin Routing (`apps/api/src/services/routing/`)
 
+Graf gabungan `bandung_raya+jabodetabek` adalah jalur lintas wilayah yang dipakai UI Jabodetabek–Jawa Barat: pencarian `Manggarai → Bandung` dapat memilih Whoosh + KA Feeder atau jalur hemat berbasis KRL, Walahar, Garut, dan Commuter Line Bandung Raya. Transfer lokal tetap dimuat dari region masing-masing, lalu edge lintas wilayah dari migrasi ekspansi menghubungkan simpul yang terverifikasi.
+
 Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `invalidateNetworkCache`, dan `VALID_ROUTE_SORTS` dari modul terpecah:
 
 - **`networkLoader.js`:** satu pintu akses `getNetwork(regionCode = 'jabodetabek')` dengan cache `Map<regionCode, { data, expiresAt, inFlight }>` (TTL 5 menit, deduplikasi request in-flight, `Object.freeze` di `NODE_ENV=test` untuk mencegah mutasi). `buildRideEdges` menggabung (*collapse*) stop sementara tidak aktif (`is_active = FALSE`, mis. Stasiun Karet di Jabodetabek atau Stasiun Andir di Bandung Raya) agar kereta/bus tetap melintas dengan akumulasi waktu & jarak tanpa mengizinkan naik/turun/transit di stop tersebut. `transfers` hanya dimuat antar-stop dalam satu wilayah.
-- **`pathfinder.js`:** Dijkstra sadar waktu atas graf state `(stopId, currentRouteId)` memakai `MinHeap`. Saat naik rute baru (`curr.routeId !== edge.routeId`), waktu tunggu `headway / 2` dihitung tepat sekali berdasarkan `route_service_windows` pada menit keberangkatan WIB (`apps/api/src/utils/wibTime.js`, UTC+7 eksplisit). Layanan resmi di luar jam (`is_assumed = FALSE`) diblokir, kecuali moda `krl` yang mendapat toleransi `KRL_SERVICE_TOLERANCE_MIN` (default `30` menit) dengan peringatan `"jam perkiraan"`. Window bertanda `is_assumed = TRUE` tidak memblokir rute.
+- **`pathfinder.js`:** Dijkstra sadar waktu atas graf state `(stopId, currentRouteId)` memakai `MinHeap`. Saat naik rute baru (`curr.routeId !== edge.routeId`), waktu tunggu `headway / 2` dihitung tepat sekali berdasarkan `route_service_windows` pada menit keberangkatan WIB (`apps/api/src/utils/wibTime.js`, UTC+7 eksplisit). Pembatasan KA Feeder Whoosh memakai otomata 3-state `whooshState` (`none` → `whoosh` → `feeder`); transisi feeder hanya valid setelah leg Whoosh. Layanan resmi di luar jam (`is_assumed = FALSE`) diblokir, kecuali moda `krl` yang mendapat toleransi `KRL_SERVICE_TOLERANCE_MIN` (default `30` menit) dengan peringatan `"jam perkiraan"`. Window bertanda `is_assumed = TRUE` tidak memblokir rute.
 - **`index.js`, `sorting.js`, `serviceInfo.js`:**
   - `resolveRegionForStops` menurunkan wilayah dari stop asal (mengembalikan `404` jika stop hilang, `400` jika lintas wilayah, `422` jika wilayah `coming_soon` atau zona waktu bukan `Asia/Jakarta`).
-  - Kandidat alternatif dihasilkan dengan penalti edge kumulatif (`1.8^hitCount`), lalu dideduplikasi berdasarkan signature edge dan dibatasi 3 hasil teratas (`fastest`, `fewest_transfers`, `cheapest` dengan batas rasio `CHEAPEST_MAX_TIME_RATIO`, default `2.5`).
+  - Kandidat alternatif dihasilkan dengan penalti edge kumulatif (`1.8^hitCount`), lalu dideduplikasi berdasarkan signature edge dan dibatasi 3 hasil teratas (`fastest`, `fewest_transfers`, `cheapest` dengan batas rasio `CHEAPEST_MAX_TIME_RATIO`, default `2.5`). Untuk `sort=cheapest`, baseline non-Whoosh dipertahankan agar pembanding murah (Walahar/Garut/KA Lokal) tidak hilang karena skor waktu Whoosh.
   - Jika 0 rute beroperasi pada `depart_at`, `findNextServiceInfo` menjalankan Dijkstra tanpa batas jam layanan untuk melaporkan jam buka terdekat (`next_service_at`).
 
 ## 4. Mesin Tarif & Pemodelan Multi-Operator (`fare.service.js`, `summarize/legFares.js`)
@@ -66,6 +66,7 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
     - Setiap leg `bus_bodetabek` me-reset grup rel & status transit gratis TransJakarta di `legFares.js`, serta mengembalikan `null` di `getJakLingkoEligibleMode` sehingga **tidak pernah** memicu Tarif Integrasi JakLingko maupun transit gratis TJ.
   - **Tarif Integrasi JakLingko:** `min(10.000, 2.500 + round(jarak_km * 250))` untuk rantai berurutan `>= 2` moda berbeda dari `{TransJakarta BRT, MRT Jakarta, LRT Jakarta (LJ)}` dengan jendela `<= 180` menit dihitung dari **tap-out pertama hingga tap-out terakhir**. Hanya berlaku bila lebih murah dari tarif normal.
 - **Wilayah non-Jabodetabek (`bandung_raya`, `diy_solo`):** memakai jalur tarif generik `flat`/`distance` dari `fares` wilayah tersebut tanpa aturan DKI/JakLingko/Basoetta. Bila suatu moda berbayar belum memiliki baris `fares`, leg mendapat `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true`; `compareRoutes` menempatkan `null` paling mahal secara deterministik.
+- **Integrasi MJT:** `legFares.js` mempertahankan jendela integrasi feeder MJT selama `120 menit`; perpindahan yang memenuhi aturan diberi tarif `Rp0`, sedangkan perjalanan di luar jendela kembali ke aturan tarif leg biasa.
 
 ## 5. Alur State Multi-Wilayah di Frontend (`useRegion`, `RegionSwitcher`, Leaflet)
 
