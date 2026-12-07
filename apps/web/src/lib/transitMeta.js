@@ -44,6 +44,12 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'MJT',
     activeClass: 'bg-transit-mjt text-white border-transparent',
   },
+  tmb: {
+    id: 'tmb',
+    label: 'TMB',
+    exploreLabel: 'TMB',
+    activeClass: 'bg-transit-tmb text-white border-transparent',
+  },
   whoosh: {
     id: 'whoosh',
     label: 'Whoosh',
@@ -90,6 +96,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'tmb',
   'whoosh',
   'trans_cirebon',
   'damri',
@@ -102,7 +109,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon', 'damri'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -130,6 +137,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
   { id: 'ka_lokal', label: 'KA Lokal' },
   { id: 'mjt', label: 'MJT' },
+  { id: 'tmb', label: 'TMB' },
   { id: 'whoosh', label: 'Whoosh' },
   { id: 'trans_cirebon', label: 'Trans Cirebon' },
   { id: 'damri', label: 'DAMRI' },
@@ -151,6 +159,7 @@ export const MODE_COLORS = Object.freeze({
   bus_bodetabek: '#A21CAF',
   ka_lokal: '#1D4ED8',
   mjt: '#047857',
+  tmb: '#075985',
   whoosh: '#9F1239',
   trans_cirebon: '#92400E',
   damri: '#1E3A8A',
@@ -419,6 +428,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'bus_bodetabek') return 'Bus Bodetabek';
   if (mode === 'ka_lokal') return 'KA Lokal';
   if (mode === 'mjt') return 'MJT';
+  if (mode === 'tmb') return 'TMB';
   if (mode === 'whoosh') return 'Whoosh';
   if (mode === 'trans_cirebon') return 'Trans Cirebon';
   if (mode === 'damri') return 'DAMRI';
@@ -434,6 +444,7 @@ export function getStopColor(stop) {
   if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
+  if (stop.mode === 'tmb') return MODE_COLORS.tmb;
   if (stop.mode === 'whoosh') return MODE_COLORS.whoosh;
   if (stop.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
   if (stop.mode === 'damri') return MODE_COLORS.damri;
@@ -509,6 +520,9 @@ export function getStopLineLabel(stop) {
     }
     return 'Metro Jabar Trans';
   }
+  if (stop.mode === 'tmb') {
+    return 'Trans Metro Bandung (TMB)';
+  }
   if (stop.mode === 'whoosh') {
     if (stop.metadata?.service === 'whoosh_feeder' || /^WF\d+/i.test(code)) {
       return 'KA Feeder Whoosh';
@@ -519,6 +533,9 @@ export function getStopLineLabel(stop) {
     return 'BRT Trans Cirebon';
   }
   if (stop.mode === 'damri') {
+    if (stop.metadata?.service === 'damri_regional' || /^DM0[6-9]$/i.test(code)) {
+      return 'DAMRI Regional Jawa Barat';
+    }
     return 'DAMRI Bandara Kertajati';
   }
   if (stop.mode === 'krl_diy') {
@@ -602,6 +619,7 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) return 'FEEDER MJT';
     return 'METRO JABAR TRANS';
   }
+  if (stop.mode === 'tmb') return 'TRANS METRO BANDUNG';
   if (stop.mode === 'whoosh') {
     if (stop.metadata?.service === 'whoosh_feeder' || /^WF\d+/i.test(code)) {
       return 'KA FEEDER WHOOSH';
@@ -609,7 +627,12 @@ export function getStopPopupModeLabel(stop) {
     return 'WHOOSH';
   }
   if (stop.mode === 'trans_cirebon') return 'TRANS CIREBON';
-  if (stop.mode === 'damri') return 'DAMRI BANDARA';
+  if (stop.mode === 'damri') {
+    if (stop.metadata?.service === 'damri_regional' || /^DM0[6-9]$/i.test(code)) {
+      return 'DAMRI REGIONAL';
+    }
+    return 'DAMRI BANDARA';
+  }
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
   if (stop.mode === 'trans_jogja') return 'TRANS JOGJA';
@@ -662,6 +685,10 @@ export function formatLegModeName(leg) {
     const code = String(leg.route_code || '').trim().toUpperCase();
     if (/^FD\d+/i.test(code)) return `Feeder MJT ${code}`;
     return `MJT ${leg.route_code || ''}`.trim();
+  }
+  if (leg.mode === 'tmb') {
+    const code = String(leg.route_code || '').trim().toUpperCase().replace(/^TMB-?/i, '');
+    return code ? `TMB ${code}` : 'TMB';
   }
   if (leg.mode === 'whoosh') {
     const code = String(leg.route_code || '').trim().toUpperCase();

@@ -14,6 +14,7 @@ const MODE_DISPLAY_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'tmb',
   'whoosh',
   'trans_cirebon',
   'damri',
@@ -30,10 +31,10 @@ export const DEFAULT_JABODETABEK_REGION = Object.freeze({
   center: { lat: -6.26, lng: 106.82 },
   default_zoom: 11,
   status: 'active',
-  active_routes_count: 81,
-  active_stops_count: 1509,
+  active_routes_count: 88,
+  active_stops_count: 1735,
   memberRegions: JABAR_MEMBER_REGIONS,
-  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon', 'damri'],
+  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
 });
 
 function mergeModes(modeLists) {

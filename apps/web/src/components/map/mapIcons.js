@@ -69,6 +69,7 @@ function getShortStopCode(stop) {
     bus_bodetabek: 'BUS',
     ka_lokal: 'KA',
     mjt: 'MJT',
+    tmb: 'TMB',
     whoosh: 'WH',
     trans_cirebon: 'TC',
     damri: 'DM',
@@ -94,6 +95,7 @@ export function createStopMarkerIcon(
     stop.mode === 'transjakarta' ||
     stop.mode === 'bus_bodetabek' ||
     stop.mode === 'mjt' ||
+    stop.mode === 'tmb' ||
     stop.mode === 'trans_cirebon' ||
     stop.mode === 'trans_jogja';
   const isActive = isSelected || isOnRoute;
@@ -154,6 +156,9 @@ export function createStopMarkerIcon(
   } else if (stop.mode === 'mjt') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.2" font-weight="800" font-family="var(--font-mono),monospace">M</text>`;
+  } else if (stop.mode === 'tmb') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800" font-family="var(--font-mono),monospace">TMB</text>`;
   } else if (stop.mode === 'trans_cirebon') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="var(--font-mono),monospace">TC</text>`;

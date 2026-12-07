@@ -261,6 +261,7 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
     return;
   }
 
+  // Non-MJT modes (including TMB, Trans Cirebon, DAMRI, KA Lokal) do NOT join MJT 120-min free integration.
   state.mjt.active = false;
   state.mjt.elapsedMin = 0;
 

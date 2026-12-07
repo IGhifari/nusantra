@@ -94,19 +94,19 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 20,
-      active_stops_count: 497,
-      available_modes: ['ka_lokal', 'mjt', 'whoosh', 'trans_cirebon', 'damri'],
+      active_routes_count: 27,
+      active_stops_count: 723,
+      available_modes: ['ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
     });
   });
 
   it('GET /api/stops?region=bandung_raya returns only active Bandung Raya stops (excluding Andir pass-through and Jabodetabek)', async () => {
-    const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=600');
+    const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=1000');
     expect(bdgRes.status).toBe(200);
-    expect(bdgRes.body.count).toBe(497);
+    expect(bdgRes.body.count).toBe(723);
 
     const modes = new Set(bdgRes.body.stops.map((s) => s.mode));
-    expect([...modes].sort()).toEqual(['damri', 'ka_lokal', 'mjt', 'trans_cirebon', 'whoosh']);
+    expect([...modes].sort()).toEqual(['damri', 'ka_lokal', 'mjt', 'tmb', 'trans_cirebon', 'whoosh']);
 
     const names = bdgRes.body.stops.map((s) => s.name);
     expect(names).toContain('Padalarang');
@@ -244,22 +244,25 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'bdg-ka-purwakarta',
       'bdg-mjt',
       'bdg-mjt-feeder',
+      'bdg-tmb',
       'bdg-whoosh',
+      'jbr-damri-jabar',
       'jbr-damri-kertajati',
       'jbr-ka-pangandaran',
       'jbr-ka-pantura',
       'jbr-trans-cirebon',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 20,
-      total_stops: 497,
-      total_transfers: 152,
+      total_routes: 27,
+      total_stops: 723,
+      total_transfers: 318,
       by_mode: {
         ka_lokal: { routes: 5, stops: 47 },
         mjt: { routes: 8, stops: 396 },
+        tmb: { routes: 5, stops: 223 },
         whoosh: { routes: 2, stops: 5 },
         trans_cirebon: { routes: 1, stops: 44 },
-        damri: { routes: 4, stops: 5 },
+        damri: { routes: 6, stops: 8 },
       },
     });
 

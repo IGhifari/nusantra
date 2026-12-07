@@ -32,6 +32,7 @@ const MODE_ORDER = [
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'tmb',
   'whoosh',
   'trans_cirebon',
   'damri',

@@ -84,6 +84,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
         '6 koridor utama K1–K6 dua arah (Leuwipanjang–Soreang, Alun-Alun Bandung–Kota Baru Parahyangan, BEC–Baleendah, Leuwipanjang–Dipatiukur, Dipatiukur–Jatinangor, Leuwipanjang–Majalaya) serta 2 koridor Feeder MJT FD1 (Simpang Soetta Kiaracondong–Pasar Baru ABC) & FD2 (Cicadas–Elang/Plaza Telkom Rajawali), tarif flat umum Rp4.900 dengan integrasi gratis Rp0 antar-MJT selama 120 menit.',
     },
     {
+      key: 'tmb',
+      label: 'Trans Metro Bandung (TMB)',
+      unit: 'halte',
+      badgeClass: 'bg-transit-tmb text-white',
+      details:
+        '5 koridor utama Dishub Kota Bandung (K1 Cibiru–Cibeureum, K2 Cicaheum–Cibeureum, K3 Cicaheum–Sarijadi, K4 Antapani–Leuwipanjang, K5 Antapani–Stasiun Hall; 223 halte unik OSM), tarif resmi Rp3.000 non-tunai QRIS / Rp4.000 tunai, operasional 05:30–17:30 WIB, non-JakLingko & tidak termasuk integrasi gratis 120 menit MJT.',
+    },
+    {
       key: 'whoosh',
       label: 'Whoosh & KA Feeder Whoosh',
       unit: 'stasiun',
@@ -101,11 +109,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     },
     {
       key: 'damri',
-      label: 'DAMRI Bandara Kertajati (BIJB)',
+      label: 'DAMRI Bandara Kertajati & Regional Jawa Barat',
       unit: 'terminal',
       badgeClass: 'bg-transit-damri text-white',
       details:
-        '4 rute bandara dari BIJB Kertajati (Majalengka) ke Terminal Leuwipanjang Bandung (Rp80.000 via Tol Cisumdawu), Terminal Harjamukti Cirebon (Rp80.000), Terminal Kertawangunan Kuningan (Rp100.000), dan Terminal Sindang Indramayu (Rp60.000); estimasi tarif & jam layanan 03:00–21:00 WIB (cek jadwal & pesan tiket di DAMRI Apps; non-JakLingko & non-integrasi MJT 120 mnt).',
+        '4 rute bandara dari BIJB Kertajati ke Bandung Leuwipanjang (Rp80.000), Cirebon Harjamukti (Rp80.000), Kuningan Kertawangunan (Rp100.000), dan Indramayu Sindang (Rp60.000; 03:00–21:00 WIB), serta 2 rute regional Jawa Barat: Stasiun Banjar ↔ Terminal Pangandaran (DM-PND, estimasi Rp80.000, 05:00–19:00 WIB) dan Terminal Leuwipanjang Bandung ↔ Terminal Ciakar Sumedang via Tol Cisumdawu (DM-SMD, estimasi Rp40.000, 05:00–20:00 WIB). Cek jadwal & pesan tiket di DAMRI Apps; non-JakLingko & non-integrasi MJT 120 mnt.',
     },
   ],
   diy_solo: [
