@@ -29,16 +29,16 @@ export const STATUS_META = Object.freeze({
   lengang: {
     label: 'LENGANG',
     titleCase: 'Lengang',
-    hex: '#65a30d',
+    hex: '#15803d',
     icon: 'check',
-    badgeClass: 'bg-accent-lime text-on-accent-lime',
+    badgeClass: 'bg-status-success-bg text-status-success-fg',
   },
   ramai: {
     label: 'RAMAI',
     titleCase: 'Ramai',
-    hex: '#9333ea',
+    hex: '#b45309',
     icon: 'users',
-    badgeClass: 'bg-accent-lavender text-on-accent-lavender',
+    badgeClass: 'bg-status-warning-bg text-status-warning-fg',
   },
   penuh_sesak: {
     label: 'PENUH SESAK',

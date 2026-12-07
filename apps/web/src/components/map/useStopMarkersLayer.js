@@ -11,11 +11,11 @@ import {
   getDesktopPadding,
 } from './mapIcons';
 
-function getStopSignature(stop, statusMeta, isSelected, dimmed) {
+function getStopSignature(stop, statusMeta, isSelected, isOnRoute, dimmed) {
   const statusPart = statusMeta
     ? `${stop.live_status?.severity || ''}:${stop.live_status?.report_count || 0}`
     : 'none';
-  return `${statusPart}|${isSelected ? 1 : 0}|${dimmed ? 1 : 0}|${stop.distance_m ?? ''}`;
+  return `${statusPart}|${isSelected ? 1 : 0}|${isOnRoute ? 1 : 0}|${dimmed ? 1 : 0}|${stop.distance_m ?? ''}`;
 }
 
 export function useStopMarkersLayer({
@@ -156,7 +156,7 @@ export function useStopMarkersLayer({
       const isSelected = Boolean(selectedStop && Number(selectedStop.id) === id);
       const isOnRoute = routeStopIds.has(id);
       const dimmed = hasActiveRoute && !isOnRoute && !isSelected && !statusMeta;
-      const signature = getStopSignature(stop, statusMeta, isSelected, dimmed);
+      const signature = getStopSignature(stop, statusMeta, isSelected, isOnRoute, dimmed);
 
       const existing = markerMapRef.current.get(id);
 
@@ -165,7 +165,9 @@ export function useStopMarkersLayer({
         if (existing.signature !== signature) {
           existing.signature = signature;
           existing.marker.options.tcHasReport = Boolean(statusMeta);
-          existing.marker.setIcon(createStopMarkerIcon(stop, statusMeta, { isSelected, dimmed }));
+          existing.marker.setIcon(
+            createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, dimmed })
+          );
           existing.marker.setPopupContent(buildPopupHtml(stop, statusMeta));
           refreshedMarkers.push(existing.marker);
           updatedCount++;
@@ -187,7 +189,7 @@ export function useStopMarkersLayer({
         }
       } else {
         const marker = L.marker([stop.latitude, stop.longitude], {
-          icon: createStopMarkerIcon(stop, statusMeta, { isSelected, dimmed }),
+          icon: createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, dimmed }),
           title: stop.name,
           alt: `${stop.name} (${stop.mode.toUpperCase()})`,
           tcHasReport: Boolean(statusMeta),

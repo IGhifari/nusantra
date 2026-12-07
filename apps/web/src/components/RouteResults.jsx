@@ -31,11 +31,11 @@ export default function RouteResults({
       {planResult.routes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-label">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums text-label">
               {planResult.routes.length} alternatif ditemukan
             </span>
             {planResult.depart_time_wib && (
-              <span className="rounded-pill bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+              <span className="rounded-pill border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
                 {planResult.depart_time_wib} WIB
               </span>
             )}
@@ -48,8 +48,8 @@ export default function RouteResults({
               aria-label={isCurrentFavorite ? 'Hapus dari rute favorit' : 'Simpan ke rute favorit'}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border px-3 text-[11.5px] font-semibold transition-colors lg:min-h-[34px] ${
                 isCurrentFavorite
-                  ? 'border-primary bg-accent-lime text-on-accent-lime'
-                  : 'border-border bg-card text-foreground hover:border-primary'
+                  ? 'border-brand bg-brand text-brand-ink'
+                  : 'border-border bg-card text-foreground hover:border-brand'
               }`}
             >
               <svg
@@ -72,7 +72,7 @@ export default function RouteResults({
               type="button"
               onClick={onShareRoute}
               aria-label="Salin tautan rute untuk dibagikan"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary lg:min-h-[34px]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-brand lg:min-h-[34px]"
             >
               <svg
                 aria-hidden="true"

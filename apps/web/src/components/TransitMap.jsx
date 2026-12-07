@@ -1,22 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import MapControls from './map/MapControls';
 import {
+  CARTO_ATTRIBUTION,
+  CARTO_DARK_TILE_URL,
+  CARTO_LIGHT_TILE_URL,
   INDONESIA_BOUNDS,
   JABODETABEK_CENTER,
   JABODETABEK_ZOOM,
-  OSM_TILE_URL,
   createClusterIcon,
   getDesktopPadding,
   prefersReducedMotion,
 } from './map/mapIcons';
 import { useRouteLayer } from './map/useRouteLayer';
 import { useStopMarkersLayer } from './map/useStopMarkersLayer';
+
+function readIsDarkDocument() {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+}
 
 export default function TransitMap({
   activeRegion,
@@ -41,6 +47,7 @@ export default function TransitMap({
   const userMarkerRef = useRef(null);
   const hasFitInitialRef = useRef(false);
   const lastViewportKeyRef = useRef(null);
+  const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
 
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
@@ -49,11 +56,26 @@ export default function TransitMap({
   const regionName = activeRegion?.name || 'Jabodetabek – Jawa Barat';
   const viewportKey = `${regionCode}:${regionCenterLat}:${regionCenterLng}:${regionZoom}`;
 
+  // Keep the keyless OSM layer in sync with the app theme.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const htmlEl = document.documentElement;
+    const syncDark = () => {
+      const nextDark = htmlEl.classList.contains('dark');
+      setIsDarkMap(nextDark);
+    };
+    syncDark();
+    const observer = new MutationObserver(syncDark);
+    observer.observe(htmlEl, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
   // Initialize Leaflet map + MarkerClusterGroup once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const markerMap = markerMapRef.current;
     const pulseMap = pulseMapRef.current;
+    const initialDark = readIsDarkDocument();
 
     const map = L.map(containerRef.current, {
       center: [regionCenterLat, regionCenterLng],
@@ -69,10 +91,14 @@ export default function TransitMap({
 
     L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
 
-    tileLayerRef.current = L.tileLayer(OSM_TILE_URL, {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
+    tileLayerRef.current = L.tileLayer(
+      initialDark ? CARTO_DARK_TILE_URL : CARTO_LIGHT_TILE_URL,
+      {
+        subdomains: 'abc',
+        maxZoom: 20,
+        attribution: CARTO_ATTRIBUTION,
+      }
+    ).addTo(map);
 
     corridorsLayerRef.current = L.layerGroup().addTo(map);
     pulseLayerRef.current = L.layerGroup().addTo(map);
@@ -105,7 +131,7 @@ export default function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fly map to newly selected network center & default zoom (also handles legacy ?region=bandung_raya initial focus)
+  // Fly map to newly selected network center & default zoom
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !regionCode) return;
@@ -121,7 +147,7 @@ export default function TransitMap({
     }
   }, [viewportKey, regionCode, regionCenterLat, regionCenterLng, regionZoom, activeRoute]);
 
-  useRouteLayer({ mapRef, routeLayerRef, activeRoute });
+  useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark: isDarkMap });
 
   useStopMarkersLayer({
     mapRef,
@@ -137,7 +163,7 @@ export default function TransitMap({
     onSelectStop,
   });
 
-  // Smooth flyTo when user selects a stop from the drawer (respects reduced motion & unclusters)
+  // Smooth flyTo when user selects a stop from the drawer
   useEffect(() => {
     const map = mapRef.current;
     const clusterLayer = clusterLayerRef.current;
@@ -170,16 +196,16 @@ export default function TransitMap({
     if (userLocation) {
       userMarkerRef.current = L.circleMarker([userLocation.lat, userLocation.lng], {
         radius: 7,
-        color: '#ffffff',
+        color: isDarkMap ? '#0B1116' : '#FFFFFF',
         weight: 3,
-        fillColor: '#18181b',
+        fillColor: isDarkMap ? '#E6F0F5' : '#0F2937',
         fillOpacity: 1,
         className: 'tc-dot-shadow',
       })
         .bindTooltip('Lokasi Anda', { direction: 'top' })
         .addTo(map);
     }
-  }, [userLocation]);
+  }, [userLocation, isDarkMap]);
 
   // Delegated click handler for "+ Laporkan kondisi" button inside Leaflet popups
   useEffect(() => {
@@ -211,7 +237,9 @@ export default function TransitMap({
     const map = mapRef.current;
     if (!map) return;
     if (activeRoute?.legs?.length) {
-      const coords = activeRoute.legs.flatMap((l) => (l.stops || []).map((s) => [s.latitude, s.longitude]));
+      const coords = activeRoute.legs.flatMap((l) =>
+        (l.stops || []).map((s) => [s.latitude, s.longitude])
+      );
       if (coords.length > 0) {
         map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
         return;

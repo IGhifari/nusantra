@@ -155,7 +155,7 @@ const STATUS_BADGES = {
   },
   assumed: {
     label: 'Asumsi',
-    cls: 'bg-accent-lavender text-on-accent-lavender',
+    cls: 'border border-border bg-subtle text-foreground',
     icon: 'alert',
   },
 };
@@ -258,7 +258,7 @@ export default function TentangPage() {
         {/* Ringkasan Aplikasi */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-pill bg-accent-lime px-3 py-0.5 text-[11px] font-bold tracking-wide text-on-accent-lime">
+            <span className="rounded-pill bg-brand px-3 py-0.5 text-[11px] font-bold tracking-wide text-brand-ink">
               TENTANG APLIKASI
             </span>
             {meta?.last_verified_at && (

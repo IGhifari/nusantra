@@ -1,37 +1,45 @@
-/* Transit Companion Design Tokens (synchronized with tokens.json) */
+/* Nusantra — Wayfinding Signage Design Tokens (Nusantara Sea Blue #0F2937) */
 
 :root {
   color-scheme: light;
 
-  /* Core surfaces & typography (WCAG AA/AAA verified) */
-  --color-primary: #18181b;
-  --color-on-primary: #ffffff;
-  --color-background: #ececec;
-  --color-foreground: #18181b;
-  --color-card: #ffffff;
-  --color-card-foreground: #18181b;
-  --color-muted: #f6f6f7;
-  --color-subtle: #f4f4f5;
-  --color-muted-foreground: #52525b;
-  --color-label: #63636e;
-  --color-border: #e4e4e7;
+  /* Canonical Wayfinding Signage tokens (WCAG AA/AAA verified) */
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-subtle: #F0F2F0;
+  --ink: #0F172A;
+  --ink-muted: #52606D;
+  --border: #DFE3E0;
+  --brand: #0F2937;
+  --brand-hover: #163A4D;
+  --brand-ink: #FFFFFF;
 
-  /* Editorial status & community accents */
-  --color-accent-lime: #c8f53b;
-  --color-on-accent-lime: #18181b;
-  --color-accent-lavender: #e9d5ff;
-  --color-on-accent-lavender: #3b0764;
-  --color-status-success-bg: #ecfccb;
-  --color-status-success-fg: #365314;
-  --color-status-warning-bg: #fef3c7;
-  --color-status-warning-fg: #78350f;
-  --color-status-danger-bg: #fee2e2;
-  --color-status-danger-fg: #991b1b;
-  --color-destructive: #dc2626;
-  --color-on-destructive: #ffffff;
-  --color-ring: #18181b;
+  /* Semantic aliases */
+  --color-primary: var(--brand);
+  --color-primary-hover: var(--brand-hover);
+  --color-on-primary: var(--brand-ink);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--surface-subtle);
+  --color-subtle: var(--surface-subtle);
+  --color-muted-foreground: var(--ink-muted);
+  --color-label: var(--ink-muted);
+  --color-border: var(--border);
+  --color-ring: var(--brand);
 
-  /* Transit modes & lines (all >= 5.0:1 against #ffffff badge text) */
+  /* Status & community indicators (neutral/semantic without neon lime or lavender) */
+  --color-status-success-bg: #DCFCE7;
+  --color-status-success-fg: #14532D;
+  --color-status-warning-bg: #FEF3C7;
+  --color-status-warning-fg: #78350F;
+  --color-status-danger-bg: #FEE2E2;
+  --color-status-danger-fg: #991B1B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+
+  /* Transit modes & lines (sole source of vivid chromatic identity; all >= 4.5:1 vs #FFFFFF) */
   --color-transit-krl: #d62828;
   --color-transit-krl-cikarang: #006bb3;
   --color-transit-krl-rangkas: #15803d;
@@ -43,9 +51,19 @@
   --color-transit-lrt: #c2410c;
   --color-transit-lrt-bekasi: #6d28d9;
   --color-transit-lrt-jakarta: #b45309;
+  --color-transit-bus-bodetabek: #a21caf;
+  --color-transit-ka-lokal: #1d4ed8;
+  --color-transit-mjt: #047857;
+  --color-transit-whoosh: #9f1239;
+  --color-transit-trans-cirebon: #92400e;
+  --color-transit-damri: #1e3a8a;
+  --color-transit-krl-diy: #b91c1c;
+  --color-transit-ka-yia: #4338ca;
+  --color-transit-trans-jogja: #15803d;
 
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  /* Wayfinding Typography */
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Spacing rhythm (4px/8px grid) */
   --space-xs: 4px;
@@ -56,43 +74,50 @@
 
   /* Radii */
   --radius-card: 16px;
-  --radius-control: 12px;
+  --radius-control: 11px;
   --radius-pill: 9999px;
 
-  /* Shadows */
-  --shadow-float: 0 12px 36px -10px rgba(0, 0, 0, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.05);
-  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.14);
+  /* Subtle floating wayfinding shadows */
+  --shadow-float: 0 10px 30px -10px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+  --shadow-control: 0 4px 14px -4px rgba(15, 23, 42, 0.10), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
 }
 
 .dark {
   color-scheme: dark;
 
-  --color-primary: #fafafa;
-  --color-on-primary: #18181b;
-  --color-background: #0f0f12;
-  --color-foreground: #fafafa;
-  --color-card: #18181b;
-  --color-card-foreground: #fafafa;
-  --color-muted: #27272a;
-  --color-subtle: #222226;
-  --color-muted-foreground: #b4b4bc;
-  --color-label: #a1a1aa;
-  --color-border: #32323a;
+  --bg: #0B1116;
+  --surface: #121B22;
+  --surface-subtle: #19252F;
+  --ink: #F1F5F9;
+  --ink-muted: #94A3B8;
+  --border: #253442;
+  --brand: #E6F0F5;
+  --brand-hover: #FFFFFF;
+  --brand-ink: #0B1922;
 
-  --color-accent-lime: #c8f53b;
-  --color-on-accent-lime: #18181b;
-  --color-accent-lavender: #3b1d5e;
-  --color-on-accent-lavender: #f3e8ff;
-  --color-status-success-bg: #1f330d;
-  --color-status-success-fg: #d9f99d;
-  --color-status-warning-bg: #422006;
-  --color-status-warning-fg: #fde68a;
-  --color-status-danger-bg: #451418;
-  --color-status-danger-fg: #fecaca;
-  --color-destructive: #ef4444;
-  --color-on-destructive: #ffffff;
-  --color-ring: #c8f53b;
+  --color-primary: var(--brand);
+  --color-primary-hover: var(--brand-hover);
+  --color-on-primary: var(--brand-ink);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--surface-subtle);
+  --color-subtle: var(--surface-subtle);
+  --color-muted-foreground: var(--ink-muted);
+  --color-label: var(--ink-muted);
+  --color-border: var(--border);
+  --color-ring: var(--brand);
+
+  --color-status-success-bg: #132A1C;
+  --color-status-success-fg: #BBF7D0;
+  --color-status-warning-bg: #3B2308;
+  --color-status-warning-fg: #FDE68A;
+  --color-status-danger-bg: #3F1519;
+  --color-status-danger-fg: #FECACA;
+  --color-destructive: #F87171;
+  --color-on-destructive: #FFFFFF;
 
   --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
-  --shadow-control: 0 6px 20px -6px rgba(0, 0, 0, 0.5);
+  --shadow-control: 0 6px 18px -6px rgba(0, 0, 0, 0.48);
 }
