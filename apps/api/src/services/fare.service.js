@@ -258,6 +258,12 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   if (normalized === 'GR') {
     return { code: 'BDG-KA-GARUT', forceEstimated: true };
   }
+  if (normalized === 'GJ') {
+    return { code: 'JBR-KA-PANTURA', forceEstimated: true };
+  }
+  if (normalized === 'PN') {
+    return { code: 'JBR-KA-PANGANDARAN', forceEstimated: true };
+  }
   if (normalized === 'B') {
     return { code: 'BDG-KA-LOKAL', forceEstimated: false };
   }

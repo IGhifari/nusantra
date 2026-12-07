@@ -44,6 +44,7 @@ module.exports = {
         'transit-ka-lokal': 'var(--color-transit-ka-lokal)',
         'transit-mjt': 'var(--color-transit-mjt)',
         'transit-whoosh': 'var(--color-transit-whoosh)',
+        'transit-trans-cirebon': 'var(--color-transit-trans-cirebon)',
         'transit-krl-diy': 'var(--color-transit-krl-diy)',
         'transit-ka-yia': 'var(--color-transit-ka-yia)',
         'transit-trans-jogja': 'var(--color-transit-trans-jogja)',

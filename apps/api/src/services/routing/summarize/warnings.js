@@ -11,6 +11,8 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   SL: 'Jadwal terbatas (~3 perjalanan PP/hari, 05:15–21:45 WIB; tarif zona PSO Rp2.000–Rp5.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
   CG: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 04:25–22:15 WIB; tarif acuan Rp7.000–Rp8.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
   GR: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 05:35–22:15 WIB; tarif acuan Rp6.000, kisaran Rp6.000–Rp14.000 tergantung relasi) — cek jadwal pasti & pesan tiket di Access by KAI.',
+  GJ: 'KA Gunungjati / Cakrabuana (~4–5 perjalanan PP/hari, 05:40–22:00 WIB; tarif acuan Ekonomi mulai Rp150.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
+  PN: 'KA Pangandaran (09:00–22:30 WIB; tarif acuan Ekonomi ruas Bandung–Banjar mulai Rp100.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
 });
 
 const WHOOSH_WARNINGS = Object.freeze({

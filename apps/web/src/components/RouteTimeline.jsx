@@ -335,9 +335,11 @@ export default function RouteTimeline({
                 ? MODE_COLORS.bus_bodetabek
                 : leg.mode === 'mjt'
                   ? MODE_COLORS.mjt
-                  : leg.mode === 'trans_jogja'
-                    ? MODE_COLORS.trans_jogja
-                    : MODE_COLORS.transjakarta;
+                  : leg.mode === 'trans_cirebon'
+                    ? MODE_COLORS.trans_cirebon
+                    : leg.mode === 'trans_jogja'
+                      ? MODE_COLORS.trans_jogja
+                      : MODE_COLORS.transjakarta;
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 

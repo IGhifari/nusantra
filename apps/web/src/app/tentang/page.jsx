@@ -69,11 +69,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   bandung_raya: [
     {
       key: 'ka_lokal',
-      label: 'Commuter Line Bandung Raya & Lintas Garut',
+      label: 'Commuter Line Bandung Raya, Garut, Pantura & Priangan Timur',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), ruas penghubung Commuter Line Garut Purwakarta – Padalarang (10 stasiun, tarif acuan Rp8.000 estimasi, 04:25–22:15 WIB), serta lanjutan Commuter Line Garut Sisi Timur Cicalengka – Cibatu – Garut (9 stasiun, tarif acuan Rp6.000 estimasi [Rp6.000–Rp14.000], 05:35–22:15 WIB, 2–3 perjalanan PP/hari via Access by KAI).',
+        'Commuter Line Bandung Raya relasi Padalarang – Cicalengka (13 stasiun aktif + Stasiun Andir pass-through, tarif flat Rp5.000), Commuter Line Garut Purwakarta – Padalarang (10 stasiun, acuan Rp8.000) & Cicalengka – Cibatu – Garut (9 stasiun, acuan Rp6.000), KA Gunungjati / Cakrabuana Pantura Gambir – Bekasi – Cikampek – Pegadenbaru – Haurgeulis – Jatibarang – Cirebon (7 stasiun, Ekonomi acuan mulai Rp150.000), serta KA Pangandaran Priangan Timur Bandung – Kiaracondong – Leles – Cibatu – Cipeundeuy – Tasikmalaya – Ciamis – Banjar (8 stasiun, Ekonomi acuan mulai Rp100.000; pesan tiket di Access by KAI).',
     },
     {
       key: 'mjt',
@@ -90,6 +90,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-whoosh text-white',
       details:
         'Kereta Cepat Whoosh ruas Padalarang – Tegalluar Summarecon (estimasi Rp75.000) serta KA Feeder Whoosh Padalarang – Cimahi – Bandung (~19 mnt, Rp0 gratis khusus pemegang tiket Whoosh, 06:00–21:30 WIB).',
+    },
+    {
+      key: 'trans_cirebon',
+      label: 'BRT Trans Cirebon',
+      unit: 'halte',
+      badgeClass: 'bg-transit-trans-cirebon text-white',
+      details:
+        'Koridor 2 (loop Terminal Harjamukti – Pasar Harjamukti – CSB Mall – Grage Mall – PGC – Keraton Kacirebonan, 44 halte OSM rel/19526732), tarif flat umum Rp5.000 (non-JakLingko & non-integrasi MJT 120 mnt), 06:00–18:00 WIB. Catatan: operasional sempat dihentikan sementara oleh Dishub Kota Cirebon sejak Jan 2026 untuk penataan BLUD.',
     },
   ],
   diy_solo: [
@@ -261,7 +269,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh yang <strong>terhubung langsung dengan Jabodetabek</strong>, dan Metro Jabar Trans koridor K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, KA Gunungjati / Cakrabuana Pantura hingga Subang–Indramayu–Cirebon, BRT Trans Cirebon Koridor 2, serta KA Pangandaran Priangan Timur hingga Tasikmalaya–Ciamis–Banjar yang <strong>terhubung langsung dengan Jabodetabek</strong>), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>

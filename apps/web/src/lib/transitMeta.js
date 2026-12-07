@@ -50,6 +50,12 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'Whoosh',
     activeClass: 'bg-transit-whoosh text-white border-transparent',
   },
+  trans_cirebon: {
+    id: 'trans_cirebon',
+    label: 'Trans Cirebon',
+    exploreLabel: 'Trans Cirebon',
+    activeClass: 'bg-transit-trans-cirebon text-white border-transparent',
+  },
   krl_diy: {
     id: 'krl_diy',
     label: 'KRL DIY',
@@ -79,6 +85,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'ka_lokal',
   'mjt',
   'whoosh',
+  'trans_cirebon',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
@@ -88,7 +95,7 @@ export function getRouteModeOptions(availableModes) {
   const source =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
-      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh'];
+      : ['krl', 'mrt', 'lrt', 'transjakarta', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon'];
   const allowed = new Set(source);
   const ordered = ROUTE_MODE_DISPLAY_ORDER.filter((m) => allowed.has(m));
   for (const m of source) {
@@ -117,6 +124,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'ka_lokal', label: 'KA Lokal' },
   { id: 'mjt', label: 'MJT' },
   { id: 'whoosh', label: 'Whoosh' },
+  { id: 'trans_cirebon', label: 'Trans Cirebon' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -136,6 +144,7 @@ export const MODE_COLORS = Object.freeze({
   ka_lokal: '#1D4ED8',
   mjt: '#047857',
   whoosh: '#9F1239',
+  trans_cirebon: '#92400E',
   krl_diy: '#B91C1C',
   ka_yia: '#4338CA',
   trans_jogja: '#15803D',
@@ -302,6 +311,22 @@ export const RAIL_CORRIDORS = Object.freeze([
     codes: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09'],
   },
   {
+    id: 'ka-pantura-gunungjati',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['GJ01', 'GJ02', 'GJ03', 'GJ04', 'GJ05', 'GJ06', 'GJ07'],
+  },
+  {
+    id: 'ka-priangan-pangandaran',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['PN01', 'PN02', 'PN03', 'PN04', 'PN05', 'PN06', 'PN07', 'PN08'],
+  },
+  {
     id: 'whoosh-main',
     mode: 'whoosh',
     color: MODE_COLORS.whoosh,
@@ -386,6 +411,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'ka_lokal') return 'KA Lokal';
   if (mode === 'mjt') return 'MJT';
   if (mode === 'whoosh') return 'Whoosh';
+  if (mode === 'trans_cirebon') return 'Trans Cirebon';
   if (mode === 'krl_diy') return 'KRL DIY';
   if (mode === 'ka_yia') return 'KA YIA';
   if (mode === 'trans_jogja') return 'Trans Jogja';
@@ -399,6 +425,7 @@ export function getStopColor(stop) {
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
   if (stop.mode === 'whoosh') return MODE_COLORS.whoosh;
+  if (stop.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
   if (stop.mode === 'krl_diy') return MODE_COLORS.krl_diy;
   if (stop.mode === 'ka_yia') return MODE_COLORS.ka_yia;
   if (stop.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
@@ -457,6 +484,12 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) {
       return 'Commuter Line Garut (Cicalengka–Garut)';
     }
+    if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) {
+      return 'KA Gunungjati / Cakrabuana (Pantura)';
+    }
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
+      return 'KA Pangandaran (Priangan Timur)';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -470,6 +503,9 @@ export function getStopLineLabel(stop) {
       return 'KA Feeder Whoosh';
     }
     return 'Kereta Cepat Whoosh';
+  }
+  if (stop.mode === 'trans_cirebon') {
+    return 'BRT Trans Cirebon';
   }
   if (stop.mode === 'krl_diy') {
     return 'KRL Yogyakarta–Palur';
@@ -544,6 +580,8 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'siliwangi' || /^SL\d+/i.test(code)) return 'KA SILIWANGI';
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
+    if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) return 'KA GUNUNGJATI';
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return 'KA PANGANDARAN';
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') {
@@ -556,6 +594,7 @@ export function getStopPopupModeLabel(stop) {
     }
     return 'WHOOSH';
   }
+  if (stop.mode === 'trans_cirebon') return 'TRANS CIREBON';
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
   if (stop.mode === 'trans_jogja') return 'TRANS JOGJA';
@@ -600,6 +639,8 @@ export function formatLegModeName(leg) {
     if (code === 'SL') return 'KA Siliwangi';
     if (code === 'CG') return 'Commuter Line Garut (Purwakarta–Padalarang)';
     if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
+    if (code === 'GJ') return 'KA Gunungjati / Cakrabuana';
+    if (code === 'PN') return 'KA Pangandaran';
     return 'Commuter Line';
   }
   if (leg.mode === 'mjt') {
@@ -611,6 +652,7 @@ export function formatLegModeName(leg) {
     const code = String(leg.route_code || '').trim().toUpperCase();
     return code === 'WF' ? 'KA Feeder Whoosh' : 'Whoosh';
   }
+  if (leg.mode === 'trans_cirebon') return `Trans Cirebon ${leg.route_code || ''}`.trim();
   if (leg.mode === 'krl_diy') return 'KRL Jogja–Palur';
   if (leg.mode === 'ka_yia') return 'KA Bandara YIA';
   if (leg.mode === 'trans_jogja') return `Trans Jogja ${leg.route_code || ''}`.trim();

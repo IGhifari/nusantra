@@ -46,7 +46,7 @@ export default function TransitMap({
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
   const regionZoom = activeRegion?.default_zoom ?? JABODETABEK_ZOOM;
   const regionCode = activeRegion?.code || 'jabodetabek';
-  const regionName = activeRegion?.name || 'Jabodetabek – Bandung';
+  const regionName = activeRegion?.name || 'Jabodetabek – Jawa Barat';
   const viewportKey = `${regionCode}:${regionCenterLat}:${regionCenterLng}:${regionZoom}`;
 
   // Initialize Leaflet map + MarkerClusterGroup once

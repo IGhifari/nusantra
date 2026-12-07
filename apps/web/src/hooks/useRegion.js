@@ -15,6 +15,7 @@ const MODE_DISPLAY_ORDER = [
   'ka_lokal',
   'mjt',
   'whoosh',
+  'trans_cirebon',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
@@ -22,16 +23,16 @@ const MODE_DISPLAY_ORDER = [
 
 export const DEFAULT_JABODETABEK_REGION = Object.freeze({
   code: 'jabodetabek',
-  name: 'Jabodetabek – Bandung',
+  name: 'Jabodetabek – Jawa Barat',
   island: 'Jawa',
   timezone: 'Asia/Jakarta',
   center: { lat: -6.26, lng: 106.82 },
   default_zoom: 11,
   status: 'active',
-  active_routes_count: 74,
-  active_stops_count: 1445,
+  active_routes_count: 77,
+  active_stops_count: 1504,
   memberRegions: JABAR_MEMBER_REGIONS,
-  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh'],
+  available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'mjt', 'whoosh', 'trans_cirebon'],
 });
 
 function mergeModes(modeLists) {
@@ -60,7 +61,7 @@ function buildUnifiedUiRegions(apiRegions, legacyFocusCode = null) {
       ? {
           ...jabo,
           code: 'jabodetabek',
-          name: 'Jabodetabek – Bandung',
+          name: 'Jabodetabek – Jawa Barat',
           center: legacyFocusCode === 'bandung_raya' ? bdg.center : jabo.center,
           default_zoom: legacyFocusCode === 'bandung_raya' ? bdg.default_zoom : jabo.default_zoom,
           active_routes_count:

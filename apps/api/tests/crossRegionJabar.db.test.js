@@ -152,10 +152,10 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
   it('supports GET /api/stops?regions=jabodetabek,bandung_raya and keeps unconnected diy_solo cross-region rejected with HTTP 400', async () => {
     const combinedStops = await request(app).get(
-      '/api/stops?regions=jabodetabek,bandung_raya&limit=1500'
+      '/api/stops?regions=jabodetabek,bandung_raya&limit=2000'
     );
     expect(combinedStops.status).toBe(200);
-    expect(combinedStops.body.count).toBe(1445);
+    expect(combinedStops.body.count).toBe(1504);
     const regionsPresent = new Set(combinedStops.body.stops.map((s) => s.region_code));
     expect([...regionsPresent].sort()).toEqual(['bandung_raya', 'jabodetabek']);
 
@@ -237,6 +237,6 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 32, routes: 3, fares: 3, sources: 3 });
+    expect(after.rows[0]).toEqual({ stops: 47, routes: 5, fares: 5, sources: 5 });
   });
 });

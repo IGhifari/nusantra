@@ -33,6 +33,7 @@ const MODE_ORDER = [
   'ka_lokal',
   'mjt',
   'whoosh',
+  'trans_cirebon',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
