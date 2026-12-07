@@ -226,6 +226,7 @@ body {
   color: var(--color-muted-foreground) !important;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
 
 
 /* MarkerCluster custom wayfinding badges */
