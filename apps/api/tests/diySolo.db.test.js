@@ -94,19 +94,19 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
       center: { lat: -7.7956, lng: 110.3695 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 12,
-      active_stops_count: 314,
-      available_modes: ['krl_diy', 'ka_yia', 'trans_jogja'],
+      active_routes_count: 17,
+      active_stops_count: 671,
+      available_modes: ['krl_diy', 'ka_yia', 'trans_jogja', 'batik_solo_trans'],
     });
   });
 
   it('GET /api/stops?region=diy_solo returns only Yogyakarta–Solo stops', async () => {
-    const res = await request(app).get('/api/stops?region=diy_solo&limit=500');
+    const res = await request(app).get('/api/stops?region=diy_solo&limit=1000');
     expect(res.status).toBe(200);
-    expect(res.body.count).toBe(314);
+    expect(res.body.count).toBe(671);
 
     const modes = new Set(res.body.stops.map((s) => s.mode));
-    expect([...modes].sort()).toEqual(['ka_yia', 'krl_diy', 'trans_jogja']);
+    expect([...modes].sort()).toEqual(['batik_solo_trans', 'ka_yia', 'krl_diy', 'trans_jogja']);
 
     const names = res.body.stops.map((s) => s.name);
     expect(names).toContain('Yogyakarta');
@@ -209,15 +209,17 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
       'diy-krl-palur',
       'diy-ka-yia',
       'diy-trans-jogja',
+      'diy-batik-solo-trans',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 12,
-      total_stops: 314,
-      total_transfers: 133,
+      total_routes: 17,
+      total_stops: 671,
+      total_transfers: 166,
       by_mode: {
         krl_diy: { routes: 1, stops: 13 },
         ka_yia: { routes: 1, stops: 3 },
         trans_jogja: { routes: 10, stops: 298 },
+        batik_solo_trans: { routes: 5, stops: 357 },
       },
     });
 

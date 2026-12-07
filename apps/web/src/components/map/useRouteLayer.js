@@ -26,6 +26,8 @@ function getLegStrokeColor(leg) {
   if (leg.mode === 'trans_jogja') return { isRailLeg, color: MODE_COLORS.trans_jogja };
   if (leg.mode === 'trans_semarang') return { isRailLeg, color: MODE_COLORS.trans_semarang };
   if (leg.mode === 'trans_jateng') return { isRailLeg, color: MODE_COLORS.trans_jateng };
+  if (leg.mode === 'batik_solo_trans') return { isRailLeg, color: MODE_COLORS.batik_solo_trans };
+  if (leg.mode === 'trans_banyumas') return { isRailLeg, color: MODE_COLORS.trans_banyumas };
   return { isRailLeg, color: MODE_COLORS.transjakarta };
 }
 

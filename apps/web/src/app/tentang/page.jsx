@@ -141,6 +141,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       details:
         '3 koridor aglomerasi Balai Transjateng Dishub Prov. Jawa Tengah di OSM: TJG-K1 (Stasiun Tawang / TIC Semarang – Stasiun Poncol – Ungaran – Terminal Bawen), TJG-K2 (Terminal Mangkang – Kaliwungu – Kendal – Terminal Bahurekso – Stasiun Weleri), dan TJG-K3 (Terminal Penggaron – Mranggen – Tegowanu – Terminal Gubug – Terminal Godong Grobogan; 211 halte unik OSM). Tarif resmi umum Rp4.000 (tarif khusus pelajar/buruh/veteran/disabilitas/lansia Rp2.000), operasional 05:30–17:45 WIB, terhubung langsung ke Stasiun Tawang, Poncol, & Weleri.',
     },
+    {
+      key: 'trans_banyumas',
+      label: 'Trans Banyumas (Purwokerto/Banyumas K2 & K3)',
+      unit: 'halte',
+      badgeClass: 'bg-transit-trans-banyumas text-white',
+      details:
+        '2 koridor inti Purwokerto–Baturraden dirakit dari 22 node highway=bus_stop/bus_station OSM nyata: TBM-K3 (Terminal Bulupitu – RSUD Margono – Pasar Wage – Kebondalem – Alun-Alun – Pasar Pon – Halte Stasiun Purwokerto 51 m) & TBM-K2 (Purwokerto – RS Wijayakusuma – Kampus UNSOED – Terminal Baturraden). Tarif reguler umum Rp3.900 cashless (khusus Rp2.000; promo HUT ke-5 Rp0 gratis 6–31 Des 2026 wajib tap-in e-money), 05:15–19:00 WIB, non-JakLingko & non-MJT 120 menit.',
+    },
   ],
   diy_solo: [
     {
@@ -166,6 +174,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-trans-jogja text-white',
       details:
         '10 koridor utama Dishub DIY (1A, 1B, 2A, 2B, 3A, 3B, 4A, 4B, 8, 10) terhubung ke Stasiun Yogyakarta, Lempuyangan, dan Maguwo, tarif flat non-tunai Rp2.700, operasional 05:30–20:30 WIB.',
+    },
+    {
+      key: 'batik_solo_trans',
+      label: 'Batik Solo Trans (BST K1–K5)',
+      unit: 'halte',
+      badgeClass: 'bg-transit-batik-solo-trans text-white',
+      details:
+        '5 koridor utama Dishub Kota Surakarta / Teman Bus yang terpetakan di OSM (BST-K1 Palur–Bandara Adi Soemarmo, BST-K2 Palur–Purwosari via Solo Balapan, BST-K3 Kartasura–Taman Lansia, BST-K4 Kartasura–Palur via Tirtonadi, BST-K5 Kartasura–Simpang Sidan; 357 halte unik OSM) terhubung langsung ke Stasiun Solo Balapan, Purwosari, Solo Jebres, & Palur. Tarif resmi umum Rp3.700 cashless (khusus Rp2.000, disabilitas gratis; rencana Rp4.000 Jan 2027), 05:00–21:00 WIB, non-JakLingko & non-MJT 120 menit.',
     },
   ],
 };
@@ -312,7 +328,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 4 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, serta BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 4 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>

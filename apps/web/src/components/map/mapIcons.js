@@ -78,6 +78,8 @@ function getShortStopCode(stop) {
     trans_jogja: 'TJY',
     trans_semarang: 'TS',
     trans_jateng: 'TJG',
+    batik_solo_trans: 'BST',
+    trans_banyumas: 'TBM',
   };
   return modeMap[stop?.mode] || 'ST';
 }
@@ -101,7 +103,9 @@ export function createStopMarkerIcon(
     stop.mode === 'trans_cirebon' ||
     stop.mode === 'trans_jogja' ||
     stop.mode === 'trans_semarang' ||
-    stop.mode === 'trans_jateng';
+    stop.mode === 'trans_jateng' ||
+    stop.mode === 'batik_solo_trans' ||
+    stop.mode === 'trans_banyumas';
   const isActive = isSelected || isOnRoute;
   const size = isSelected ? 28 : isOnRoute ? 24 : statusMeta ? 24 : isBus ? 18 : 22;
   const opacity = dimmed ? 0.28 : 1;
@@ -175,6 +179,12 @@ export function createStopMarkerIcon(
   } else if (stop.mode === 'trans_jateng') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">TJG</text>`;
+  } else if (stop.mode === 'batik_solo_trans') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BST</text>`;
+  } else if (stop.mode === 'trans_banyumas') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">TBM</text>`;
   } else {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">T</text>`;

@@ -22,6 +22,8 @@ const PRESET_BADGE_CLASSES = {
   'trans-jogja': 'bg-transit-trans-jogja text-white',
   'trans-semarang': 'bg-transit-trans-semarang text-white',
   'trans-jateng': 'bg-transit-trans-jateng text-white',
+  'batik-solo-trans': 'bg-transit-batik-solo-trans text-white',
+  'trans-banyumas': 'bg-transit-trans-banyumas text-white',
 };
 
 export default function RoutePlanner({
@@ -80,11 +82,9 @@ export default function RoutePlanner({
         ? 'grid grid-cols-4 gap-1.5'
         : useFlexModes
           ? 'flex flex-wrap gap-1.5'
-          : modeOptions.length <= 2
+          : modeOptions.length <= 2 || modeOptions.length === 4
             ? 'grid grid-cols-2 gap-1.5'
-            : modeOptions.length === 3
-              ? 'grid grid-cols-3 gap-1.5'
-              : 'grid grid-cols-4 gap-1.5';
+            : 'grid grid-cols-3 gap-1.5';
 
   return (
     <div className="space-y-3.5">

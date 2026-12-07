@@ -198,6 +198,8 @@ export function useStops({
     let trans_jogja = 0;
     let trans_semarang = 0;
     let trans_jateng = 0;
+    let batik_solo_trans = 0;
+    let trans_banyumas = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -215,6 +217,8 @@ export function useStops({
       else if (s.mode === 'trans_jogja') trans_jogja++;
       else if (s.mode === 'trans_semarang') trans_semarang++;
       else if (s.mode === 'trans_jateng') trans_jateng++;
+      else if (s.mode === 'batik_solo_trans') batik_solo_trans++;
+      else if (s.mode === 'trans_banyumas') trans_banyumas++;
       else tj++;
     }
     return {
@@ -235,6 +239,8 @@ export function useStops({
       trans_jogja,
       trans_semarang,
       trans_jateng,
+      batik_solo_trans,
+      trans_banyumas,
       total: allStops.length,
     };
   }, [allStops]);
@@ -246,6 +252,8 @@ export function useStops({
         allStops.find((s) => s.mode === 'trans_semarang' && s.name.toLowerCase().includes(kw));
       const findTjg = (kw) =>
         allStops.find((s) => s.mode === 'trans_jateng' && s.name.toLowerCase().includes(kw));
+      const findTbm = (kw) =>
+        allStops.find((s) => s.mode === 'trans_banyumas' && s.name.toLowerCase().includes(kw));
       const items = [
         {
           label: 'Semarang Tawang → Simpang Lima',
@@ -272,12 +280,12 @@ export function useStops({
           to: findTjg('terminal bawen'),
         },
         {
-          label: 'Semarang Tawang → Solo Balapan',
-          sub: 'KA Joglosemarkerto Lingkar Jateng (acuan Rp130.000)',
-          badge: 'KA LOKAL',
-          tone: 'ka-lokal',
-          from: byCode.get('JM10'),
-          to: byCode.get('JM14'),
+          label: 'Purwokerto → Terminal Baturraden',
+          sub: 'Stasiun Purwokerto + Trans Banyumas K3 & K2 (Rp3.900/leg)',
+          badge: 'TRANS BANYUMAS',
+          tone: 'trans-banyumas',
+          from: byCode.get('JM01'),
+          to: findTbm('terminal baturraden'),
         },
       ];
       return items.filter((p) => p.from && p.to);
@@ -285,6 +293,8 @@ export function useStops({
     if (regionCode === 'diy_solo') {
       const findTjJogja = (kw) =>
         allStops.find((s) => s.mode === 'trans_jogja' && s.name.toLowerCase().includes(kw));
+      const findBst = (kw) =>
+        allStops.find((s) => s.mode === 'batik_solo_trans' && s.name.toLowerCase().includes(kw));
       const items = [
         {
           label: 'Yogyakarta → Solo Balapan',
@@ -293,6 +303,14 @@ export function useStops({
           tone: 'krl-diy',
           from: byCode.get('YK'),
           to: byCode.get('SLO'),
+        },
+        {
+          label: 'Solo Balapan → Terminal Palur (BST)',
+          sub: 'Batik Solo Trans K2 non-tunai (Rp3.700)',
+          badge: 'BATIK SOLO',
+          tone: 'batik-solo-trans',
+          from: findBst('balapan utara'),
+          to: findBst('terminal palur'),
         },
         {
           label: 'Solo Balapan → Terminal Ngabean',

@@ -15,6 +15,8 @@ export const TRANSIT_MODES = Object.freeze({
   TRANS_JOGJA: 'trans_jogja',
   TRANS_SEMARANG: 'trans_semarang',
   TRANS_JATENG: 'trans_jateng',
+  BATIK_SOLO_TRANS: 'batik_solo_trans',
+  TRANS_BANYUMAS: 'trans_banyumas',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));

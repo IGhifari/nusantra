@@ -42,6 +42,8 @@ const MODE_ORDER = [
   'trans_jogja',
   'trans_semarang',
   'trans_jateng',
+  'batik_solo_trans',
+  'trans_banyumas',
 ];
 
 export function isValidRegionSlug(value) {
