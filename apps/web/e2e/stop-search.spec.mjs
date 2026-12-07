@@ -79,7 +79,9 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     const reqUrl = new URL(searchResp.url());
     expect(reqUrl.searchParams.get('q')).toBe('Padalarang');
     expect(reqUrl.searchParams.get('limit')).toBe('25');
-    expect(reqUrl.searchParams.get('regions')).toBe('jabodetabek,bandung_raya,diy_solo');
+    expect(reqUrl.searchParams.get('regions')).toBe(
+      'jabodetabek,bandung_raya,semarang_raya,diy_solo'
+    );
 
     const listbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
     await expect(listbox).toBeVisible();

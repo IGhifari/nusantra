@@ -15,6 +15,8 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   PN: 'KA Pangandaran (09:00–22:30 WIB; tarif acuan Ekonomi ruas Bandung–Banjar mulai Rp100.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
   LD: 'KA Lodaya (2x PP/hari, 06:30–23:30 WIB; tarif acuan Ekonomi mulai Rp270.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
   FU: 'KA Fajar / Senja Utama Solo (2x PP/hari, 05:40–23:00 WIB; tarif acuan Ekonomi mulai Rp370.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
+  JM: 'KA Joglosemarkerto (lingkar Jateng, 05:10–23:59 WIB; tarif acuan Ekonomi mulai Rp130.000) — cek relasi, kelas, jadwal pasti, & pesan tiket di Access by KAI.',
+  KG: 'KA Kaligung (Pantura Jateng, 05:00–22:00 WIB; tarif acuan Ekonomi mulai Rp110.000) — cek relasi, kelas, jadwal pasti, & pesan tiket di Access by KAI.',
 });
 
 const WHOOSH_WARNINGS = Object.freeze({

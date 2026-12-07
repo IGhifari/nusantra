@@ -116,6 +116,16 @@ const MODE_DESCRIPTIONS_BY_REGION = {
         '4 rute bandara dari BIJB Kertajati ke Bandung Leuwipanjang (Rp80.000), Cirebon Harjamukti (Rp80.000), Kuningan Kertawangunan (Rp100.000), dan Indramayu Sindang (Rp60.000; 03:00–21:00 WIB), serta 2 rute regional Jawa Barat: Stasiun Banjar ↔ Terminal Pangandaran (DM-PND, estimasi Rp80.000, 05:00–19:00 WIB) dan Terminal Leuwipanjang Bandung ↔ Terminal Ciakar Sumedang via Tol Cisumdawu (DM-SMD, estimasi Rp40.000, 05:00–20:00 WIB). Cek jadwal & pesan tiket di DAMRI Apps; non-JakLingko & non-integrasi MJT 120 mnt.',
     },
   ],
+  semarang_raya: [
+    {
+      key: 'ka_lokal',
+      label: 'Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details:
+        'KA Joglosemarkerto JM lingkar Jawa Tengah relasi Purwokerto – Bumiayu – Prupuk – Slawi – Tegal – Pemalang – Pekalongan – Weleri – Semarang Poncol – Semarang Tawang – Brumbung – Kedungjati – Gundih – Solo Balapan (14 stasiun, ~405 mnt, 05:10–23:59 WIB, tarif acuan Ekonomi mulai Rp130.000) serta KA Kaligung KG Pantura Jawa Tengah relasi Cirebon – Brebes – Tegal – Pemalang – Pekalongan – Weleri – Semarang Poncol – Semarang Tawang (8 stasiun, ~210 mnt, 05:00–22:00 WIB, tarif acuan Ekonomi mulai Rp110.000). Terhubung langsung dengan Jabodetabek, Jawa Barat, & Yogyakarta–Solo di Cirebon, Purwokerto, & Solo Balapan; pesan tiket di Access by KAI.',
+    },
+  ],
   diy_solo: [
     {
       key: 'krl_diy',
@@ -147,6 +157,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
 const TENTANG_REGIONS = [
   { code: 'jabodetabek', label: 'Jabodetabek' },
   { code: 'bandung_raya', label: 'Bandung Raya' },
+  { code: 'semarang_raya', label: 'Semarang Raya' },
   { code: 'diy_solo', label: 'Yogyakarta–Solo' },
 ];
 
@@ -285,14 +296,14 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 3 wilayah aktif angkutan darat — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, KA Gunungjati / Cakrabuana Pantura hingga Subang–Indramayu–Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran Priangan Timur hingga Tasikmalaya–Ciamis–Banjar, serta DAMRI Bandara Kertajati BIJB ke Bandung, Cirebon, Kuningan &amp; Indramayu yang <strong>terhubung langsung dengan Jabodetabek</strong>), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 4 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan &amp; KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, dan Trans Jogja 10 koridor utama). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
             <div
               role="group"
               aria-label="Pilih wilayah data pada halaman Tentang"
-              className="inline-flex rounded-pill border border-border bg-subtle p-1"
+              className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-subtle p-1 sm:rounded-pill"
             >
               {TENTANG_REGIONS.map((reg) => {
                 const active = selectedRegion === reg.code;

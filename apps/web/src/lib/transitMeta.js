@@ -367,6 +367,25 @@ export const RAIL_CORRIDORS = Object.freeze([
     ],
   },
   {
+    id: 'ka-jateng-joglosemarkerto',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: [
+      'JM01', 'JM02', 'JM03', 'JM04', 'JM05', 'JM06', 'JM07',
+      'JM08', 'JM09', 'JM10', 'JM11', 'JM12', 'JM13', 'JM14',
+    ],
+  },
+  {
+    id: 'ka-jateng-kaligung',
+    mode: 'ka_lokal',
+    color: MODE_COLORS.ka_lokal,
+    weight: 3.2,
+    opacity: 0.82,
+    codes: ['KG01', 'KG02', 'KG03', 'KG04', 'KG05', 'KG06', 'KG07', 'KG08'],
+  },
+  {
     id: 'whoosh-main',
     mode: 'whoosh',
     color: MODE_COLORS.whoosh,
@@ -540,6 +559,12 @@ export function getStopLineLabel(stop) {
     if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) {
       return 'KA Fajar Utama Solo (Jakarta – Purwokerto – Solo)';
     }
+    if (stop.metadata?.line === 'JM' || /^JM\d+/i.test(code)) {
+      return 'KA Joglosemarkerto (Lingkar Jateng)';
+    }
+    if (stop.metadata?.line === 'KG' || /^KG\d+/i.test(code)) {
+      return 'KA Kaligung (Pantura Jateng)';
+    }
     return 'Commuter Line Bandung Raya';
   }
   if (stop.mode === 'mjt') {
@@ -643,6 +668,8 @@ export function getStopPopupModeLabel(stop) {
     if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return 'KA PANGANDARAN';
     if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) return 'KA LODAYA';
     if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) return 'KA FAJAR UTAMA';
+    if (stop.metadata?.line === 'JM' || /^JM\d+/i.test(code)) return 'KA JOGLOSEMARKERTO';
+    if (stop.metadata?.line === 'KG' || /^KG\d+/i.test(code)) return 'KA KALIGUNG';
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') {
@@ -711,6 +738,8 @@ export function formatLegModeName(leg) {
     if (code === 'PN') return 'KA Pangandaran';
     if (code === 'LD') return 'KA Lodaya';
     if (code === 'FU') return 'KA Fajar Utama Solo';
+    if (code === 'JM') return 'KA Joglosemarkerto';
+    if (code === 'KG') return 'KA Kaligung';
     return 'Commuter Line';
   }
   if (leg.mode === 'mjt') {

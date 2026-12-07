@@ -628,7 +628,7 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Region Switcher (Jabodetabek / Bandung Raya) */}
+        {/* Region Switcher (Jabodetabek – Jawa Barat / Semarang Raya / Yogyakarta–Solo) */}
         <RegionSwitcher
           regions={regions}
           activeRegionCode={regionCode}

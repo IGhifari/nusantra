@@ -75,20 +75,25 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
     await resetTestCommunityData();
   });
 
-  test('RegionSwitcher hanya menampilkan 2 jaringan (Jabodetabek – Jawa Barat & Yogyakarta–Solo), menggabungkan 11 moda & 1765 halte, dan menangani ?region=bandung_raya secara anggun', async ({
+  test('RegionSwitcher menampilkan 3 jaringan quick-jump (Jabodetabek – Jawa Barat, Semarang Raya, & Yogyakarta–Solo), menggabungkan 11 moda & 1765 halte, dan menangani ?region=bandung_raya secara anggun', async ({
     page,
   }) => {
     await page.goto('/');
 
     const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
     await expect(switcher).toBeVisible();
-    await expect(switcher.getByRole('button')).toHaveCount(2);
+    await expect(switcher.getByRole('button')).toHaveCount(3);
     await expect(switcher.getByRole('button', { name: 'Jabodetabek – Jawa Barat' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+    await expect(switcher.getByRole('button', { name: 'Semarang Raya' })).toBeVisible();
     await expect(switcher.getByRole('button', { name: 'Yogyakarta–Solo' })).toBeVisible();
     await expect(switcher.getByRole('button', { name: 'Bandung Raya' })).toHaveCount(0);
+    const switcherNoOverflow = await switcher.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1
+    );
+    expect(switcherNoOverflow).toBe(true);
     await expect(page).not.toHaveURL(/[?&]region=/);
 
     // Filter moda terpadu memuat 11 moda (termasuk TMB, Trans Cirebon & DAMRI) tanpa overflow
@@ -709,6 +714,114 @@ test.describe('Region Switcher Terpadu (Jabodetabek – Jawa Barat & Yogyakarta�
       await expect(page.locator('main')).toContainText('KA Lodaya');
 
       await expectNoSeriousA11yViolations(page, `Bandung -> Ngabean LD+TJ (${theme})`);
+    });
+  }
+
+  test('quick-jump Semarang Raya + rute lintas Pulau Jawa Manggarai -> Semarang Tawang via autocomplete', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // 1. Klik quick-jump Semarang Raya pada RegionSwitcher (3 tombol)
+    const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
+    await switcher.getByRole('button', { name: 'Semarang Raya' }).click();
+    await expect(page).toHaveURL(/[?&]region=semarang_raya/);
+    await expect(switcher.getByRole('button', { name: 'Semarang Raya' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByRole('tab', { name: /Halte \(22\)/ })).toBeVisible();
+
+    // Filter moda Semarang Raya memakai ulang KA Lokal (nol tombol moda baru)
+    const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(1);
+    await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+
+    // 2. Cari rute lintas Pulau Jawa: Manggarai (Jabodetabek) -> Semarang Tawang (Semarang Raya)
+    const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
+    await originInput.focus();
+    await originInput.fill('Manggarai');
+    const originListbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
+    await expect(originListbox).toContainText('Manggarai');
+    await originListbox
+      .getByRole('option')
+      .filter({ hasText: /Manggarai/i })
+      .first()
+      .click();
+
+    const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
+    await destInput.focus();
+    await destInput.fill('Semarang Tawang');
+    const destListbox = page.getByRole('listbox', { name: /Stasiun atau halte tujuan/i });
+    await expect(destListbox).toContainText('Semarang Tawang');
+    await destListbox
+      .getByRole('option')
+      .filter({ hasText: /Semarang Tawang/i })
+      .first()
+      .click();
+
+    const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+    await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+
+    await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main')).toContainText('Access by KAI');
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+    await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+    await expect(page.locator('main')).toContainText(/KA Kaligung|KA Joglosemarkerto/);
+  });
+
+  for (const theme of ['light', 'dark']) {
+    test(`audit Axe WCAG 2A/2AA pada Semarang Raya (desktop & mobile 390px) + rute Semarang Tawang -> Solo Balapan (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const [smgRes, diyRes] = await Promise.all([
+        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&limit=100`),
+        request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=500`),
+      ]);
+      const smgStops = (await smgRes.json()).stops || [];
+      const diyStops = (await diyRes.json()).stops || [];
+      const semarangTawang = smgStops.find((s) => s.code === 'JM10');
+      const soloBalapan = diyStops.find((s) => s.code === 'SLO');
+      expect(semarangTawang && soloBalapan).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      // 1. Desktop (1280x800): Semarang Raya + rute Semarang Tawang -> Solo Balapan (JM Rp130.000)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(
+        `/?region=semarang_raya&from=${semarangTawang.id}&to=${soloBalapan.id}&at=08:00`
+      );
+      await setTheme(page, theme);
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp130.000');
+      await expect(page.locator('main')).toContainText('Access by KAI');
+      await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+      await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+      await expect(page.locator('main')).toContainText('KA Joglosemarkerto');
+
+      await expectNoSeriousA11yViolations(
+        page,
+        `Semarang Tawang -> Solo Balapan desktop (${theme})`
+      );
+
+      // 2. Mobile 390px: 3-button RegionSwitcher tanpa overflow + Axe WCAG 2A/2AA
+      await page.setViewportSize({ width: 390, height: 844 });
+      const switcher = page.getByRole('group', { name: 'Pilih wilayah layanan' });
+      await expect(switcher.getByRole('button')).toHaveCount(3);
+      const mobileNoOverflow = await switcher.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1
+      );
+      expect(mobileNoOverflow).toBe(true);
+
+      await expectNoSeriousA11yViolations(
+        page,
+        `Semarang Tawang -> Solo Balapan mobile 390px (${theme})`
+      );
     });
   }
 });

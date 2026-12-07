@@ -69,7 +69,7 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     if (pool) await pool.end();
   });
 
-  it('GET /api/regions returns 3 active regions (jabodetabek, bandung_raya, diy_solo) with accurate counts', async () => {
+  it('GET /api/regions returns 4 active regions (jabodetabek, bandung_raya, semarang_raya, diy_solo) with accurate counts', async () => {
     const res = await request(app).get('/api/regions');
     expect(res.status).toBe(200);
 
