@@ -39,6 +39,8 @@ const MODE_DISPLAY_ORDER = [
   'krl_diy',
   'ka_yia',
   'trans_jogja',
+  'trans_semarang',
+  'trans_jateng',
 ];
 
 export const DEFAULT_JABODETABEK_REGION = Object.freeze({

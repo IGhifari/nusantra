@@ -20,6 +20,8 @@ const PRESET_BADGE_CLASSES = {
   'krl-diy': 'bg-transit-krl-diy text-white',
   'ka-yia': 'bg-transit-ka-yia text-white',
   'trans-jogja': 'bg-transit-trans-jogja text-white',
+  'trans-semarang': 'bg-transit-trans-semarang text-white',
+  'trans-jateng': 'bg-transit-trans-jateng text-white',
 };
 
 export default function RoutePlanner({
@@ -180,7 +182,7 @@ export default function RoutePlanner({
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
                   className={`min-h-[44px] rounded-control border font-bold transition-colors lg:min-h-[34px] ${
-                    modeOptions.length === 8 || modeOptions.length === 9
+                    modeOptions.length === 3 || modeOptions.length === 8 || modeOptions.length === 9
                       ? 'px-1.5 text-[11px] leading-tight'
                       : 'px-2.5 text-[11.5px]'
                   } ${

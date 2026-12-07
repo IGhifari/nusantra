@@ -20,9 +20,15 @@ const KNOWN_TRANSIT_MODES = Object.freeze([
   'bus_bodetabek',
   'ka_lokal',
   'mjt',
+  'tmb',
+  'whoosh',
+  'trans_cirebon',
+  'damri',
   'krl_diy',
   'ka_yia',
   'trans_jogja',
+  'trans_semarang',
+  'trans_jateng',
 ]);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([

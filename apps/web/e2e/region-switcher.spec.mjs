@@ -730,12 +730,14 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       'aria-pressed',
       'true'
     );
-    await expect(page.getByRole('tab', { name: /Halte \(22\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(408\)/ })).toBeVisible();
 
-    // Filter moda Semarang Raya memakai ulang KA Lokal (nol tombol moda baru)
+    // Filter moda Semarang Raya menampilkan 3 moda dinamis (KA Lokal, Trans Semarang, Trans Jateng)
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(1);
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(3);
     await expect(routeModeGroup.getByRole('button', { name: 'KA Lokal' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Trans Semarang' })).toBeVisible();
+    await expect(routeModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
 
     // 2. Cari rute lintas Pulau Jawa: Manggarai (Jabodetabek) -> Semarang Tawang (Semarang Raya)
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
@@ -778,7 +780,7 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       request,
     }) => {
       const [smgRes, diyRes] = await Promise.all([
-        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&limit=100`),
+        request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&limit=500`),
         request.get(`${API_BASE_URL}/api/stops?region=diy_solo&limit=500`),
       ]);
       const smgStops = (await smgRes.json()).stops || [];
@@ -821,6 +823,74 @@ test.describe('Region Switcher Terpadu (Jabodetabek â€“ Jawa Barat & Yogyakartaâ
       await expectNoSeriousA11yViolations(
         page,
         `Semarang Tawang -> Solo Balapan mobile 390px (${theme})`
+      );
+    });
+
+    test(`Semarang Raya filter moda dinamis + rute Trans Semarang (Rp3.500) + Axe WCAG 2A/2AA desktop & mobile 390px (tema ${theme})`, async ({
+      page,
+      request,
+    }) => {
+      const tsRes = await request.get(
+        `${API_BASE_URL}/api/stops?region=semarang_raya&mode=trans_semarang&limit=300`
+      );
+      expect(tsRes.ok()).toBe(true);
+      const tsStops = (await tsRes.json()).stops || [];
+      const mangkang = tsStops.find((s) => /^terminal mangkang$/i.test(s.name));
+      const simpangLima = tsStops.find((s) => /^simpang lima$/i.test(s.name));
+      expect(mangkang && simpangLima).toBeTruthy();
+
+      await page.addInitScript((nextMode) => {
+        localStorage.setItem('tc_theme', nextMode);
+      }, theme);
+
+      // 1. Desktop (1280x800): Semarang Raya + rute Trans Semarang K1 (Rp3.500 resmi)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(
+        `/?region=semarang_raya&from=${mangkang.id}&to=${simpangLima.id}&modes=trans_semarang&at=08:00`
+      );
+      await setTheme(page, theme);
+
+      const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+      await expect(routeModeGroup.getByRole('button')).toHaveCount(3);
+      await expect(routeModeGroup.getByRole('button', { name: 'Trans Semarang' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+      await expect(page.locator('main')).toContainText('Rp3.500');
+      await expect(page.locator('main')).toContainText('Trans Semarang K1');
+      await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+
+      await expectNoSeriousA11yViolations(
+        page,
+        `Semarang Raya Trans Semarang K1 desktop (${theme})`
+      );
+
+      // 2. Mobile 390px: RoutePlanner & ExplorePanel tanpa horizontal overflow + Axe WCAG 2A/2AA
+      await page.setViewportSize({ width: 390, height: 844 });
+      const routeModesNoOverflow = await routeModeGroup.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1
+      );
+      expect(routeModesNoOverflow).toBe(true);
+
+      await expectNoSeriousA11yViolations(
+        page,
+        `Semarang Raya Trans Semarang K1 mobile 390px (${theme})`
+      );
+
+      // Buka tab Halte (ExplorePanel) & cek filter moda dinamis tanpa overflow di mobile 390px
+      await page.getByRole('tab', { name: /Halte \(408\)/ }).click();
+      const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
+      await expect(exploreModeGroup.getByRole('button', { name: 'Trans Semarang' })).toBeVisible();
+      await expect(exploreModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
+      const exploreNoOverflow = await exploreModeGroup.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1
+      );
+      expect(exploreNoOverflow).toBe(true);
+
+      await expectNoSeriousA11yViolations(
+        page,
+        `Semarang Raya ExplorePanel mobile 390px (${theme})`
       );
     });
   }

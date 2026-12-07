@@ -58,6 +58,8 @@ module.exports = {
         'transit-krl-diy': 'var(--color-transit-krl-diy)',
         'transit-ka-yia': 'var(--color-transit-ka-yia)',
         'transit-trans-jogja': 'var(--color-transit-trans-jogja)',
+        'transit-trans-semarang': 'var(--color-transit-trans-semarang)',
+        'transit-trans-jateng': 'var(--color-transit-trans-jateng)',
       },
       fontFamily: {
         sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
