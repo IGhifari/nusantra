@@ -6,6 +6,7 @@ import { API_URL, getShortModeBadge, getStopColor } from '../lib/transitMeta';
 const REGION_SHORT_LABELS = Object.freeze({
   jabodetabek: 'Jabodetabek',
   bandung_raya: 'Bandung Raya',
+  semarang_raya: 'Semarang Raya',
   diy_solo: 'Yogyakarta–Solo',
 });
 

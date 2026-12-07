@@ -235,6 +235,35 @@ export function useStops({
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
+    if (regionCode === 'semarang_raya') {
+      const items = [
+        {
+          label: 'Semarang Tawang → Solo Balapan',
+          sub: 'KA Joglosemarkerto Lingkar Jateng (acuan Rp130.000)',
+          badge: 'KA LOKAL',
+          tone: 'ka-lokal',
+          from: byCode.get('JM10'),
+          to: byCode.get('JM14'),
+        },
+        {
+          label: 'Cirebon → Semarang Tawang',
+          sub: 'KA Kaligung Pantura Jateng (acuan Rp110.000)',
+          badge: 'KA LOKAL',
+          tone: 'ka-lokal',
+          from: byCode.get('KG01'),
+          to: byCode.get('KG08'),
+        },
+        {
+          label: 'Purwokerto → Semarang Tawang',
+          sub: 'KA Joglosemarkerto via Tegal & Pekalongan (acuan Rp130.000)',
+          badge: 'LINGKAR JATENG',
+          tone: 'ka-lokal',
+          from: byCode.get('JM01'),
+          to: byCode.get('JM10'),
+        },
+      ];
+      return items.filter((p) => p.from && p.to);
+    }
     if (regionCode === 'diy_solo') {
       const findTjJogja = (kw) =>
         allStops.find((s) => s.mode === 'trans_jogja' && s.name.toLowerCase().includes(kw));

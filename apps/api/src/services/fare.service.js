@@ -276,6 +276,17 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
+function resolveSemarangRayaKaLokalFareSpec(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'JM') {
+    return { code: 'JTG-KA-JOGLOSEMARKERTO', forceEstimated: true };
+  }
+  if (normalized === 'KG') {
+    return { code: 'JTG-KA-KALIGUNG', forceEstimated: true };
+  }
+  return null;
+}
+
 function resolveDamriFareSpec(routeCode) {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'DM-BDG') {
@@ -328,6 +339,16 @@ function computeGenericRegionFare(
 
   if (regionCode === 'bandung_raya' && mode === 'ka_lokal') {
     const spec = resolveBandungRayaKaLokalFareSpec(routeCode);
+    if (spec) {
+      const matched = paidForMode.filter((f) => f.code === spec.code);
+      if (matched.length > 0) {
+        candidatePool = matched;
+        preferredCodes = [spec.code];
+      }
+      forceEstimated = Boolean(spec.forceEstimated);
+    }
+  } else if (regionCode === 'semarang_raya' && mode === 'ka_lokal') {
+    const spec = resolveSemarangRayaKaLokalFareSpec(routeCode);
     if (spec) {
       const matched = paidForMode.filter((f) => f.code === spec.code);
       if (matched.length > 0) {

@@ -21,6 +21,7 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
             <button
               key={region.code}
               type="button"
+              title={region.name}
               aria-pressed={active}
               onClick={() => onSelectRegion(region.code)}
               className={`min-h-[44px] truncate rounded-pill font-semibold transition-colors lg:min-h-[34px] ${
@@ -38,8 +39,10 @@ export default function RegionSwitcher({ regions = [], activeRegionCode, onSelec
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-label">
         {activeRegionCode === 'jabodetabek'
-          ? 'Jabodetabek, Jawa Barat, & Yogyakarta–Solo terhubung lintas Pulau Jawa · tombol di atas memfokuskan peta & daftar halte'
-          : 'Yogyakarta–Solo terhubung dengan Jabodetabek & Jawa Barat via KA Lodaya & KA Fajar Utama · tombol di atas memfokuskan peta'}
+          ? 'Jabodetabek, Jawa Barat, Semarang Raya, & Yogyakarta–Solo terhubung lintas Pulau Jawa · tombol di atas memfokuskan peta & daftar halte'
+          : activeRegionCode === 'semarang_raya'
+            ? 'Semarang Raya terhubung lintas Pulau Jawa via KA Joglosemarkerto & KA Kaligung · tombol di atas memfokuskan peta'
+            : 'Yogyakarta–Solo terhubung dengan Semarang Raya, Jawa Barat, & Jabodetabek via KA Lodaya, KA Fajar Utama, & KA Joglosemarkerto · tombol di atas memfokuskan peta'}
       </p>
     </div>
   );

@@ -175,7 +175,7 @@ describeDb('Paket B Jawa Barat — Pantura (GJ + TC-K2) & Priangan Timur (PN) DB
          OR st.external_id LIKE 'bdg:ka:PN%'
          OR st.external_id LIKE 'bdg:tc:%'
     `);
-    expect(distCheck.rowCount).toBe(26);
+    expect(distCheck.rowCount).toBe(27);
     for (const row of distCheck.rows) {
       expect(row.actual_m).toBeLessThanOrEqual(450);
       expect(row.walk_distance_m).toBeLessThanOrEqual(450);

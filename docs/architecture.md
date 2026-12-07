@@ -9,7 +9,7 @@ flowchart LR
   User["Pengguna (Desktop / Mobile PWA)"] --> Web["@transit/web (Next.js 15 + Leaflet + SW)"]
   Web -->|"REST (/api/stops?q=, /api/routes/plan?avoid_disruptions=)"| API["@transit/api (Express 4)"]
   Web <-->|"Real-time (/ws)"| WS["WebSocket Hub (ws)"]
-  API --> Cache["Cache Graf 3 Wilayah Jawa (TTL 5 mnt)"]
+  API --> Cache["Cache Graf 4 Wilayah Jawa (TTL 5 mnt)"]
   API -->|"Segar saat avoid_disruptions=true"| Live["active_reports (Penalti Virtual)"]
   Cache --> DB[("PostgreSQL 16 + PostGIS 3.4")]
   Live --> DB
@@ -23,27 +23,28 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **30 migrasi idempoten** (`db/migrations/001`–`030`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **31 migrasi idempoten** (`db/migrations/001`–`031`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
-- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Ketiga wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, dan **Yogyakarta–Solo**) kini tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek']]`, total **102 rute** & **2.079 perhentian**):
+- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Keempat wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, dan **Yogyakarta–Solo**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya']]`, total **104 rute** & **2.101 perhentian**):
   - `jabodetabek`: **61 rute**, **1.012 perhentian**
   - `bandung_raya`: **29 rute**, **753 perhentian** (termasuk koridor lintas Jawa `LD` KA Lodaya & `FU` KA Fajar Utama Solo)
+  - `semarang_raya`: **2 rute**, **22 perhentian** (`ka_lokal`: **KA Joglosemarkerto `JM`** & **KA Kaligung `KG`**)
   - `diy_solo`: **12 rute**, **314 perhentian** (`krl_diy`, `ka_yia`, `trans_jogja`).
-  UI `RegionSwitcher` mempertahankan dua tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas ketiga wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. wilayah uji tak terhubung) tetap ditolak HTTP `400`.
+  UI `RegionSwitcher` menyediakan tiga tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik, **Semarang Raya** 22 titik, dan **Yogyakarta–Solo** 314 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas keempat wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
   - `routes`: lini/koridor beserta `mode` (**14 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
-  - `fares`: **40 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`).
-  - `data_sources`: **41 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
+  - `fares`: **42 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`).
+  - `data_sources`: **43 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen.
-  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.295** tautan: `1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, dan `16` tautan lintas `bandung_raya ↔ diy_solo` di Wates, Yogyakarta, Klaten, & Solo Balapan).
-  - `route_service_windows`: **122** jendela operasional & headway per periode WIB untuk **102/102** rute (`49` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
+  - `transfers`: tautan jalan kaki antarmoda atau antar-koridor (jarak meter, menit, arah; total **1.307** tautan: `1.146` Jabodetabek–Jabar, `133` Yogyakarta–Solo, `16` lintas `bandung_raya ↔ diy_solo`, serta `12` tautan baru migrasi `031` di Purwokerto, Cirebon, Solo Balapan, dan 6 stasiun bersama `JM ↔ KG` Pantura Jateng).
+  - `route_service_windows`: **124** jendela operasional & headway per periode WIB untuk **104/104** rute (`49` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
 
 ## 3. Mesin Routing (`apps/api/src/services/routing/`)
 
-Graf gabungan 3-wilayah `bandung_raya+diy_solo+jabodetabek` (dimuat otomatis lewat `getCombinedNetwork(getConnectedRegionCodes(fromRow.region_code))` saat asal dan tujuan berbeda wilayah dalam grup terhubung) menghubungkan seluruh Pulau Jawa dari Merak / Jakarta / Bandung hingga Yogyakarta / Solo melalui **KA Lodaya (`LD`, Bandung ↔ Solo Balapan, Rp270.000 `JAVA-KA-LODAYA`, ~475 mnt)** dan **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan, Rp370.000 `JAVA-KA-FAJAR-UTAMA`, ~465 mnt)**, selain koridor Jakarta–Bandung (Whoosh, Walahar + Garut, KA Gunungjati). Pencarian intra-wilayah tetap memakai fast-path cache wilayah tunggal.
+Graf gabungan 4-wilayah `bandung_raya+diy_solo+jabodetabek+semarang_raya` (dimuat otomatis lewat `getCombinedNetwork(getConnectedRegionCodes(fromRow.region_code))` saat asal dan tujuan berbeda wilayah dalam grup terhubung) menghubungkan seluruh Pulau Jawa dari Merak / Jakarta / Bandung hingga Cirebon / Purwokerto / Tegal / Semarang / Yogyakarta / Solo melalui **KA Lodaya (`LD`, Bandung ↔ Solo Balapan, Rp270.000 `JAVA-KA-LODAYA`, ~475 mnt)**, **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan, Rp370.000 `JAVA-KA-FAJAR-UTAMA`, ~465 mnt)**, **KA Joglosemarkerto (`JM`, Purwokerto ↔ Tegal ↔ Semarang ↔ Solo Balapan, Rp130.000 `JTG-KA-JOGLOSEMARKERTO`, ~405 mnt)**, dan **KA Kaligung (`KG`, Cirebon ↔ Brebes ↔ Tegal ↔ Semarang Tawang, Rp110.000 `JTG-KA-KALIGUNG`, ~210 mnt)**, selain koridor Jakarta–Bandung (Whoosh, Walahar + Garut, KA Gunungjati). Pencarian intra-wilayah tetap memakai fast-path cache wilayah tunggal.
 
 Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `invalidateNetworkCache`, dan `VALID_ROUTE_SORTS` dari modul terpecah:
 
@@ -72,13 +73,13 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
     - `TY-` (Bus Tayo Tangerang K1–K4) → `BODETABEK-TANGERANG` (`Rp2.000`)
     - Setiap leg `bus_bodetabek` me-reset grup rel & status transit gratis TransJakarta di `legFares.js`, serta mengembalikan `null` di `getJakLingkoEligibleMode` sehingga **tidak pernah** memicu Tarif Integrasi JakLingko maupun transit gratis TJ.
   - **Tarif Integrasi JakLingko:** `min(10.000, 2.500 + round(jarak_km * 250))` untuk rantai berurutan `>= 2` moda berbeda dari `{TransJakarta BRT, MRT Jakarta, LRT Jakarta (LJ)}` dengan jendela `<= 180` menit dihitung dari **tap-out pertama hingga tap-out terakhir**. Hanya berlaku bila lebih murah dari tarif normal.
-- **Wilayah non-Jabodetabek (`bandung_raya`, `diy_solo`):** memakai jalur tarif generik `flat`/`distance` dari `fares` wilayah tersebut tanpa aturan DKI/JakLingko/Basoetta. Bila suatu moda berbayar belum memiliki baris `fares`, leg mendapat `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true`; `compareRoutes` menempatkan `null` paling mahal secara deterministik.
+- **Wilayah non-Jabodetabek (`bandung_raya`, `semarang_raya`, `diy_solo`):** memakai jalur tarif generik `flat`/`distance` dari `fares` wilayah tersebut tanpa aturan DKI/JakLingko/Basoetta. Bila suatu moda berbayar belum memiliki baris `fares`, leg mendapat `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true`; `compareRoutes` menempatkan `null` paling mahal secara deterministik.
 - **Integrasi MJT:** `legFares.js` mempertahankan jendela integrasi feeder MJT selama `120 menit`; perpindahan yang memenuhi aturan diberi tarif `Rp0`, sedangkan perjalanan di luar jendela kembali ke aturan tarif leg biasa.
 
 ## 5. Alur State Multi-Wilayah & Pencarian Server-Side di Frontend (`useRegion`, `RegionSwitcher`, `StopAutocomplete`, Leaflet)
 
-- **`useRegion.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, dan menentukan `regionCode` dengan prioritas: query `?region=` valid → legacy deep-link `?from=&to=` tanpa `?region=` (tetap `jabodetabek`) → `localStorage` (`tc_region_v1`) → default `'jabodetabek'`. Setiap item fokus peta membawa `memberRegions` (untuk peta & Tab Halte) dan `plannerRegionCodes` (ketiga wilayah terhubung Pulau Jawa, dengan wilayah fokus aktif di urutan pertama).
-- **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,diy_solo&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
+- **`useRegion.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, dan menentukan `regionCode` dengan prioritas: query `?region=` valid → legacy deep-link `?from=&to=` tanpa `?region=` (tetap `jabodetabek`) → `localStorage` (`tc_region_v1`) → default `'jabodetabek'`. Setiap item fokus peta membawa `memberRegions` (untuk peta & Tab Halte) dan `plannerRegionCodes` (keempat wilayah terhubung Pulau Jawa, dengan wilayah fokus aktif di urutan pertama).
+- **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,semarang_raya,diy_solo&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
 - **`RegionSwitcher.jsx` & sinkronisasi komponen:** memilih fokus peta memanggil `selectRegion(code)` yang memperbarui `regionCode`, `localStorage`, dan URL (`?region=` dihapus bila kembali ke `jabodetabek`, parameter rute lama dibersihkan). Perubahan `regionCode` secara reaktif:
   1. Memicu ulang `useStops` (`GET /api/stops?limit=3000&regions=...`) untuk fokus peta & daftar halte tanpa membatasi pencarian rute lintas Pulau Jawa.
   2. Memperbarui daftar filter moda dinamis (`getRouteModeOptions` / `getExploreModeFilters` dari `activeRegion.available_modes` di `transitMeta.js`) pada `RoutePlanner` dan `ExplorePanel`, serta statistik `SummaryCard`.

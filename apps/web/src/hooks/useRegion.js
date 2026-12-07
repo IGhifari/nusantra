@@ -6,8 +6,24 @@ import { API_URL } from '../lib/transitMeta';
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 const REGION_STORAGE_KEY = 'tc_region_v1';
 const JABAR_MEMBER_REGIONS = Object.freeze(['jabodetabek', 'bandung_raya']);
-const JAVA_CONNECTED_REGIONS = Object.freeze(['jabodetabek', 'bandung_raya', 'diy_solo']);
-const DIY_PLANNER_REGIONS = Object.freeze(['diy_solo', 'bandung_raya', 'jabodetabek']);
+const JAVA_CONNECTED_REGIONS = Object.freeze([
+  'jabodetabek',
+  'bandung_raya',
+  'semarang_raya',
+  'diy_solo',
+]);
+const SEMARANG_PLANNER_REGIONS = Object.freeze([
+  'semarang_raya',
+  'jabodetabek',
+  'bandung_raya',
+  'diy_solo',
+]);
+const DIY_PLANNER_REGIONS = Object.freeze([
+  'diy_solo',
+  'semarang_raya',
+  'bandung_raya',
+  'jabodetabek',
+]);
 const MODE_DISPLAY_ORDER = [
   'krl',
   'transjakarta',
@@ -61,7 +77,12 @@ function buildUnifiedUiRegions(apiRegions, legacyFocusCode = null) {
     .map((r) => ({
       ...r,
       memberRegions: [r.code],
-      plannerRegionCodes: r.code === 'diy_solo' ? DIY_PLANNER_REGIONS : [r.code],
+      plannerRegionCodes:
+        r.code === 'semarang_raya'
+          ? SEMARANG_PLANNER_REGIONS
+          : r.code === 'diy_solo'
+            ? DIY_PLANNER_REGIONS
+            : [r.code],
     }))
     .sort((a, b) => String(a.name || a.code).localeCompare(String(b.name || b.code), 'id'));
 
