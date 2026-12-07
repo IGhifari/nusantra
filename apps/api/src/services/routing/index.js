@@ -12,6 +12,10 @@ import {
   getNetwork,
   invalidateNetworkCache,
 } from './networkLoader.js';
+import {
+  extractIntermediateStopIdsFromPath,
+  loadActiveStopPenalties,
+} from './disruptionPenalties.js';
 import { runDijkstra } from './pathfinder.js';
 import { findNextServiceInfo } from './serviceInfo.js';
 import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
@@ -64,7 +68,8 @@ function runCheapestModeExclusionPasses(
   allowedModes,
   departInfo,
   seedPaths,
-  tryPush
+  tryPush,
+  stopPenalties = null
 ) {
   const effectiveModes = getEffectiveAllowedModes(network, allowedModes);
   if (effectiveModes.size < 2) return;
@@ -92,6 +97,7 @@ function runCheapestModeExclusionPasses(
       allowedModes: subModes,
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     if (
       excludedMode === 'krl' &&
@@ -109,6 +115,7 @@ function runCheapestModeExclusionPasses(
       allowedModes: new Set(['transjakarta', 'mrt']),
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     tryPush(tjMrtCandidate, false);
   }
@@ -119,6 +126,7 @@ function runCheapestModeExclusionPasses(
       allowedModes: new Set(['transjakarta']),
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     tryPush(tjOnly, false);
   }
@@ -128,6 +136,7 @@ function runCheapestModeExclusionPasses(
       preferCheapModes: true,
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     tryPush(krlOnly, false);
   }
@@ -220,6 +229,7 @@ async function resolveRegionForStops(fromStopId, toStopId) {
  * - modes?: string[] | null
  * - sort?: 'fastest' | 'cheapest' | 'fewest_transfers'
  * - departAt?: string | Date | parsed departInfo (defaults to now WIB)
+ * - avoidDisruptions?: boolean (defaults to false; loads fresh active_reports penalties)
  * - cheapestMaxTimeRatio?: number (overrides CHEAPEST_MAX_TIME_RATIO; 0 = disabled)
  */
 export async function planRoutes(fromStopId, toStopId, options = {}) {
@@ -243,6 +253,35 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       ? new Set(options.modes)
       : null;
   const sort = VALID_ROUTE_SORTS.has(options?.sort) ? options.sort : 'fastest';
+  const avoidDisruptions = Boolean(options?.avoidDisruptions);
+
+  let stopPenalties = null;
+  let disruptionContext = null;
+  if (avoidDisruptions) {
+    stopPenalties = await loadActiveStopPenalties(network.stopsById);
+    let baselineAffectedIds = [];
+    if (stopPenalties.size > 0) {
+      const baselinePath = runDijkstra(fromStopId, toStopId, network, new Map(), {
+        allowedModes,
+        transferPenalty: sort === 'fewest_transfers' ? 25 : 0,
+        preferCheapModes: sort === 'cheapest',
+        departInfo,
+        enforceServiceHours: true,
+      });
+      baselineAffectedIds = extractIntermediateStopIdsFromPath(
+        baselinePath,
+        fromStopId,
+        toStopId
+      ).filter((id) => stopPenalties.has(id));
+    }
+    disruptionContext = {
+      enabled: true,
+      fromStopId,
+      toStopId,
+      stopPenalties,
+      baselineAffectedIds,
+    };
+  }
 
   const results = [];
   const seenSignatures = new Set();
@@ -253,7 +292,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     const sig = pathEdges.map((p) => p.edgeSig).join('|');
     if (!seenSignatures.has(sig)) {
       seenSignatures.add(sig);
-      results.push(summarizePath(pathEdges, network, departInfo));
+      results.push(summarizePath(pathEdges, network, departInfo, disruptionContext));
     }
     if (penalize) {
       for (const p of pathEdges) {
@@ -270,6 +309,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       transferPenalty: 25,
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     tryPush(directCandidate, false);
   } else if (sort === 'cheapest') {
@@ -278,6 +318,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       preferCheapModes: true,
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     tryPush(cheapBiasedPath, false);
   }
@@ -289,6 +330,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       allowedModes,
       departInfo,
       enforceServiceHours: true,
+      stopPenalties,
     });
     if (attempt === 0) unbiasedPath = pathEdges;
     if (!tryPush(pathEdges, true)) break;
@@ -302,7 +344,8 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
       allowedModes,
       departInfo,
       [unbiasedPath, cheapBiasedPath],
-      tryPush
+      tryPush,
+      stopPenalties
     );
   }
 
@@ -343,6 +386,22 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     nextServiceAt = nextInfo.next_service_at;
   }
 
+  const topRoutes = rankedResults.slice(0, 3);
+  const primaryDisruptionAvoidance = topRoutes[0]?.disruption_avoidance;
+  const disruptionAvoidanceSummary = avoidDisruptions
+    ? {
+        enabled: true,
+        active_disrupted_stops_count: stopPenalties?.size || 0,
+        avoided_stops: primaryDisruptionAvoidance?.avoided_stops || [],
+        affected_stops_on_route: primaryDisruptionAvoidance?.affected_stops || [],
+      }
+    : {
+        enabled: false,
+        active_disrupted_stops_count: 0,
+        avoided_stops: [],
+        affected_stops_on_route: [],
+      };
+
   return {
     origin: network.stopsById.get(fromStopId),
     destination: network.stopsById.get(toStopId),
@@ -352,6 +411,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     service_notice: serviceNotice,
     next_service_at: nextServiceAt,
     assumptions: ROUTING_ASSUMPTIONS_TEXT,
-    routes: rankedResults.slice(0, 3),
+    disruption_avoidance: disruptionAvoidanceSummary,
+    routes: topRoutes,
   };
 }

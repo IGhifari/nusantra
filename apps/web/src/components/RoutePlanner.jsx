@@ -36,6 +36,7 @@ export default function RoutePlanner({
   sortBy,
   departMode = 'now',
   departTime = '08:00',
+  avoidDisruptions = false,
   planning,
   planError,
   locatingOrigin,
@@ -52,6 +53,7 @@ export default function RoutePlanner({
   onToggleMode,
   onResetModes,
   onChangeSort,
+  onToggleAvoidDisruptions,
   onChangeDepartMode,
   onChangeDepartTime,
   onSubmit,
@@ -280,6 +282,50 @@ export default function RoutePlanner({
               />
             </div>
           )}
+        </div>
+
+        {/* Congestion-aware routing switch */}
+        <div className="flex items-center justify-between gap-3 rounded-control border border-border bg-subtle px-3 py-2">
+          <div className="min-w-0">
+            <div
+              id="avoid-disruptions-label"
+              className="text-[12px] font-semibold leading-tight text-foreground"
+            >
+              Hindari gangguan/padat
+            </div>
+            <div
+              id="avoid-disruptions-desc"
+              className="mt-0.5 text-[11px] leading-snug text-muted-foreground"
+            >
+              Prioritaskan jalur alternatif dari laporan live
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={avoidDisruptions}
+            aria-labelledby="avoid-disruptions-label"
+            aria-describedby="avoid-disruptions-desc"
+            onClick={() => onToggleAvoidDisruptions?.()}
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-end rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-subtle"
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-6 w-11 items-center rounded-pill border transition-colors ${
+                avoidDisruptions
+                  ? 'border-brand bg-brand'
+                  : 'border-border bg-card'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-pill transition-transform motion-reduce:transition-none ${
+                  avoidDisruptions
+                    ? 'translate-x-5 bg-brand-ink'
+                    : 'translate-x-1 bg-muted-foreground'
+                }`}
+              />
+            </span>
+          </button>
         </div>
 
         <button

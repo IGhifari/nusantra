@@ -170,6 +170,9 @@ export default function RouteTimeline({
 
   if (!isSelected) {
     const jkApplied = Boolean(route.jaklingko?.applied);
+    const routeDa = route.disruption_avoidance;
+    const daAffected = routeDa?.affected_stops || [];
+    const daAvoided = routeDa?.avoided_stops || [];
     return (
       <button
         type="button"
@@ -206,17 +209,29 @@ export default function RouteTimeline({
           {routeTitle} · {modeChain}
         </div>
 
-        {jkApplied && (
+        {(jkApplied || daAffected.length > 0 || daAvoided.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[10.5px] font-bold text-status-success-fg">
-              <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span>Tarif Integrasi JakLingko</span>
-            </span>
-            {route.jaklingko.savings_idr > 0 && (
+            {jkApplied && (
+              <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[10.5px] font-bold text-status-success-fg">
+                <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Tarif Integrasi JakLingko</span>
+              </span>
+            )}
+            {jkApplied && route.jaklingko.savings_idr > 0 && (
               <span className="font-mono text-[11px] font-semibold tabular-nums text-status-success-fg">
                 Hemat {formatRupiah(route.jaklingko.savings_idr)}
+              </span>
+            )}
+            {daAffected.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-pill bg-status-warning-bg px-2 py-0.5 text-[10.5px] font-bold text-status-warning-fg">
+                Melewati gangguan ({daAffected.map((s) => s.stop_name).join(', ')})
+              </span>
+            )}
+            {daAffected.length === 0 && daAvoided.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[10.5px] font-bold text-status-success-fg">
+                Menghindari gangguan
               </span>
             )}
           </div>

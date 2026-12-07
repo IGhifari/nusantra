@@ -74,7 +74,7 @@ Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operat
 
 - **FR-4:** Pengguna memilih asal dan tujuan (stasiun/halte).
 - **FR-5:** Sistem mencari rute berdasarkan graf jaringan: node = stasiun/halte, edge = perjalanan antar perhentian berurutan, ditambah edge transit antarmoda (jarak PostGIS & skybridge integrasi resmi).
-- **FR-6:** Menampilkan hingga 3 alternatif rute, diurutkan menurut waktu tempuh, lengkap dengan langkah per langkah (naik di mana, turun di mana, pindah ke mana).
+- **FR-6:** Menampilkan hingga 3 alternatif rute, diurutkan menurut waktu tempuh, lengkap dengan langkah per langkah (naik di mana, turun di mana, pindah ke mana), termasuk opsi **Congestion-Aware Routing** (`avoid_disruptions`) untuk menghindari stasiun/halte transit yang sedang dilaporkan terganggu atau padat dari laporan komunitas live tanpa mengubah estimasi waktu tempuh nyata.
 - **FR-7:** Estimasi waktu tempuh dihitung dari durasi antar perhentian (atau rata-rata per perhentian), ditambah waktu jalan kaki transit dan estimasi tunggu berbasis headway rata-rata. Label hasil sebagai "estimasi".
 - **FR-8:** Estimasi tarif per operator: KRL progresif berbasis jarak (`KRL-REG`, terintegrasi antar lini KRL; KA Bandara tarif parsial terpisah), TransJakarta tarif flat (`TJ-REG` / `TJ-PAGI`), MRT Jakarta matriks antar-stasiun Pergub DKI 34/2019 (`MRT-REG`), LRT Jabodebek progresif dengan batas peak/off-peak (`LRT-JB-PEAK` / `LRT-JB-OFFPEAK`, terintegrasi di Cawang), dan LRT Jakarta tarif flat (`LRT-JKT`).
 
@@ -167,7 +167,7 @@ Hasil pemeriksaan kode per **3 Desember 2026**:
 - **Backend:** Express 4 REST API, WebSocket (`ws`) untuk pembaruan laporan langsung, Vitest + Supertest.
 - **Shared Package:** `packages/shared` (`@transit/shared`) untuk konstanta mode, kategori, severity, dan TTL kedaluwarsa.
 - **Database:** PostgreSQL 16 + PostGIS 3.4 (container `transit-db`), diinisialisasi oleh `db/scripts/load-all.sh`.
-- **Routing:** algoritma Dijkstra atas graf `(stopId, routeId)` di backend (`apps/api/src/services/routing.js`) dengan biaya tunggu berbasis headway rata-rata dan penalti edge untuk menghasilkan hingga 3 rute alternatif.
+- **Routing:** algoritma Dijkstra atas graf `(stopId, routeId)` di backend (`apps/api/src/services/routing/`) dengan biaya tunggu berbasis headway rata-rata, penalti edge untuk menghasilkan hingga 3 rute alternatif, serta opsi *Congestion-Aware Routing* (`avoid_disruptions=true`) yang memuat penalti prioritas virtual segar dari `active_reports` untuk menghindari stasiun transit yang terdampak gangguan/kepadatan.
 
 Tabel inti: `stops`, `routes`, `route_stops`, `transfers`, `fares`, `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports`.
 
