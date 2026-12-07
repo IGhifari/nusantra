@@ -269,7 +269,7 @@ export default function AdminModerationPage() {
                           </span>
                         )}
                         {rep.is_hidden && (
-                          <span className="rounded-pill bg-accent-lavender px-2 py-0.5 text-[11px] font-bold text-on-accent-lavender">
+                          <span className="rounded-pill border border-border bg-subtle px-2 py-0.5 text-[11px] font-bold text-foreground">
                             Disembunyikan{rep.hidden_reason ? ` (${rep.hidden_reason})` : ''}
                           </span>
                         )}

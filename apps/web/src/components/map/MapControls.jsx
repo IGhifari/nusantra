@@ -68,13 +68,13 @@ export default function MapControls({
       </div>
 
       {/* Thumb-friendly "Lokasi saya" button: bottom-right on mobile map canvas, safely above SummaryCard on desktop */}
-      <div className="absolute bottom-4 right-4 z-[400] lg:bottom-[168px]">
+      <div className="absolute bottom-4 right-4 z-[400] lg:bottom-[156px]">
         <button
           type="button"
           onClick={onNearby || onRecenter}
           aria-label="Lokasi saya — cari stasiun atau halte terdekat"
           title="Lokasi saya"
-          className="flex min-h-[44px] items-center gap-2 rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground shadow-control transition-colors hover:border-primary"
+          className="flex min-h-[44px] items-center gap-2 rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground shadow-control transition-colors hover:border-brand"
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />

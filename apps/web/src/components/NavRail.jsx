@@ -23,7 +23,7 @@ export default function NavRail({
         onClick={onSelectRouteTab}
         title="Nusantra"
         aria-label="Nusantra — Beranda"
-        className="flex h-10 w-10 items-center justify-center rounded-pill border-2 border-primary bg-card text-[14px] font-extrabold tracking-tight text-foreground transition hover:bg-primary hover:text-on-primary"
+        className="flex h-10 w-10 items-center justify-center rounded-control bg-brand font-mono text-[14px] font-extrabold tracking-tight text-brand-ink shadow-sm transition-colors hover:bg-brand-hover"
       >
         N
       </button>
@@ -38,7 +38,7 @@ export default function NavRail({
           aria-pressed={activeTab === 'route'}
           className={`flex h-10 w-10 items-center justify-center rounded-control transition-colors ${
             activeTab === 'route'
-              ? 'bg-primary text-on-primary shadow-sm'
+              ? 'bg-brand text-brand-ink shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
         >
@@ -57,7 +57,7 @@ export default function NavRail({
           aria-pressed={activeTab === 'explore' && !onlyReported}
           className={`flex h-10 w-10 items-center justify-center rounded-control transition-colors ${
             activeTab === 'explore' && !onlyReported
-              ? 'bg-primary text-on-primary shadow-sm'
+              ? 'bg-brand text-brand-ink shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
         >
@@ -77,7 +77,7 @@ export default function NavRail({
           aria-pressed={activeTab === 'explore' && onlyReported}
           className={`relative flex h-10 w-10 items-center justify-center rounded-control transition-colors ${
             activeTab === 'explore' && onlyReported
-              ? 'bg-primary text-on-primary shadow-sm'
+              ? 'bg-brand text-brand-ink shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
         >
@@ -86,7 +86,7 @@ export default function NavRail({
             <path d="M12 8v4l2.5 2.5" />
           </svg>
           {reportedCount > 0 && (
-            <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-pill bg-accent-lime ring-2 ring-card" />
+            <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-pill bg-destructive ring-2 ring-card" />
           )}
         </button>
 

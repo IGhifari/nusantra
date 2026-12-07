@@ -6,7 +6,7 @@ import { ROUTE_SORT_OPTIONS } from '../hooks/useRoutePlan';
 import { formatRupiah, getRouteModeOptions, getShortModeBadge } from '../lib/transitMeta';
 
 const PRESET_BADGE_CLASSES = {
-  lime: 'bg-accent-lime text-on-accent-lime',
+  lime: 'bg-brand text-brand-ink',
   mrt: 'bg-transit-mrt text-white',
   'lrt-bekasi': 'bg-transit-lrt-bekasi text-white',
   'lrt-jakarta': 'bg-transit-lrt-jakarta text-white',
@@ -203,7 +203,7 @@ export default function RoutePlanner({
           <div
             role="radiogroup"
             aria-label="Urutan alternatif rute"
-            className="grid grid-cols-3 rounded-pill bg-subtle p-1"
+            className="grid grid-cols-3 rounded-pill border border-border bg-subtle p-1"
           >
             {ROUTE_SORT_OPTIONS.map((opt) => {
               const active = sortBy === opt.id;
@@ -216,7 +216,7 @@ export default function RoutePlanner({
                   onClick={() => onChangeSort(opt.id)}
                   className={`min-h-[44px] rounded-pill px-2 text-[11.5px] font-semibold transition-colors lg:min-h-[34px] ${
                     active
-                      ? 'bg-primary text-on-primary shadow-sm'
+                      ? 'bg-brand text-brand-ink shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -233,7 +233,7 @@ export default function RoutePlanner({
           <div
             role="radiogroup"
             aria-label="Waktu keberangkatan"
-            className="grid grid-cols-2 rounded-pill bg-subtle p-1"
+            className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1"
           >
             {[
               { id: 'now', label: 'Berangkat sekarang' },
@@ -249,7 +249,7 @@ export default function RoutePlanner({
                   onClick={() => onChangeDepartMode?.(opt.id)}
                   className={`min-h-[44px] rounded-pill px-2.5 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
                     active
-                      ? 'bg-primary text-on-primary shadow-sm'
+                      ? 'bg-brand text-brand-ink shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -272,7 +272,7 @@ export default function RoutePlanner({
                 aria-label="Jam keberangkatan (WIB)"
                 value={departTime}
                 onChange={(e) => onChangeDepartTime?.(e.target.value)}
-                className="min-h-[44px] flex-1 bg-transparent text-sm font-semibold text-foreground outline-none lg:min-h-[36px]"
+                className="min-h-[44px] flex-1 bg-transparent font-mono text-sm font-semibold tabular-nums text-foreground outline-none lg:min-h-[36px]"
               />
             </div>
           )}
@@ -281,7 +281,7 @@ export default function RoutePlanner({
         <button
           type="submit"
           disabled={planning}
-          className="min-h-[44px] w-full rounded-control bg-primary px-4 text-[13.5px] font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="min-h-[44px] w-full rounded-control bg-brand px-4 text-[13.5px] font-semibold text-brand-ink transition-colors hover:bg-brand-hover disabled:opacity-60"
         >
           {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
         </button>
@@ -304,7 +304,7 @@ export default function RoutePlanner({
           {favorites.length > 0 && (
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-label">
-                Rute favorit ({favorites.length})
+                Rute favorit (<span className="font-mono tabular-nums">{favorites.length}</span>)
               </div>
               {favorites.map((fav) => (
                 <div
@@ -327,7 +327,7 @@ export default function RoutePlanner({
                           : ''}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-pill bg-accent-lime px-2 py-0.5 text-[11px] font-bold text-on-accent-lime">
+                    <span className="shrink-0 rounded-pill bg-brand px-2 py-0.5 font-mono text-[10.5px] font-bold tracking-wider text-brand-ink">
                       FAVORIT
                     </span>
                   </button>
@@ -376,7 +376,7 @@ export default function RoutePlanner({
                       <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
                         {item.fromName} &rarr; {item.toName}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted-foreground">
                         {item.estMinutes != null
                           ? `~${item.estMinutes} mnt · ${formatRupiah(item.estFareIdr)}`
                           : 'Pencarian terakhir'}
@@ -419,7 +419,7 @@ export default function RoutePlanner({
                     <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{p.sub}</div>
                   </div>
                   <span
-                    className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                    className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wide tabular-nums ${
                       PRESET_BADGE_CLASSES[p.tone] || PRESET_BADGE_CLASSES.lime
                     }`}
                   >

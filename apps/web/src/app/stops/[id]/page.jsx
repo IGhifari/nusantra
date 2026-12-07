@@ -80,7 +80,7 @@ export default function StopDetailPage() {
             role="status"
             className={`rounded-pill px-2.5 py-1 text-[11px] font-bold tracking-wider ${
               wsConnected
-                ? 'bg-accent-lime text-on-accent-lime'
+                ? 'bg-status-success-bg text-status-success-fg'
                 : 'bg-muted text-muted-foreground'
             }`}
           >

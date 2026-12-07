@@ -532,13 +532,17 @@ export default function HomePage() {
         onNearby={nearby.findNearby}
       />
 
-      {/* Floating main drawer card (left on desktop, bottom panel on mobile) */}
-      <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden bg-card lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border lg:border-border lg:shadow-float">
+      {/* Floating main drawer card (left on desktop, bottom sheet on mobile) */}
+      <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-card shadow-float lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border">
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-pill bg-border lg:hidden"
+        />
         <OfflineBanner isStaleData={stopsState.isStaleCache} />
         <RouteAlertStrip alert={routeAlert} onDismiss={() => setRouteAlert(null)} />
 
         {/* Drawer Header */}
-        <header className="flex items-center justify-between px-5 pb-3 pt-4">
+        <header className="flex items-center justify-between px-5 pb-3 pt-3 lg:pt-4">
           <div className="flex items-center gap-2">
             <h1 className="text-[18px] font-bold tracking-tight text-foreground">
               {activeTab === 'route' ? 'Perjalanan' : 'Stasiun & Halte'}
@@ -547,10 +551,10 @@ export default function HomePage() {
               <span
                 role="status"
                 aria-atomic="true"
-                className="inline-flex items-center gap-1 rounded-pill bg-accent-lime px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-on-accent-lime"
+                className="inline-flex items-center gap-1 rounded-pill border border-status-success-fg/20 bg-status-success-bg px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-status-success-fg"
                 title="Pembaruan laporan live aktif"
               >
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-on-accent-lime" />
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-status-success-fg" />
                 LIVE
               </span>
             )}
@@ -605,7 +609,7 @@ export default function HomePage() {
 
         {/* Pill segmented tabs */}
         <div className="px-5 pb-3.5">
-          <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill bg-subtle p-1">
+          <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1">
             <button
               type="button"
               role="tab"
@@ -613,7 +617,7 @@ export default function HomePage() {
               onClick={() => setActiveTab('route')}
               className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'route'
-                  ? 'bg-primary text-on-primary shadow-sm'
+                  ? 'bg-brand text-brand-ink shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -626,11 +630,11 @@ export default function HomePage() {
               onClick={() => setActiveTab('explore')}
               className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
                 activeTab === 'explore'
-                  ? 'bg-primary text-on-primary shadow-sm'
+                  ? 'bg-brand text-brand-ink shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Halte ({stopsState.allStops.length})
+              Halte (<span className="font-mono tabular-nums">{stopsState.allStops.length}</span>)
             </button>
           </div>
         </div>
@@ -736,22 +740,27 @@ export default function HomePage() {
         </div>
       </main>
 
-      {/* Floating bottom-right summary card (desktop) + selected-stop sheet (mobile) */}
+      {/* Floating bottom-right status pill / active summary card (desktop) + selected-stop sheet (mobile) */}
       <SummaryCard
         activeRegion={activeRegion}
         activeRoute={routePlan.activeRoute}
         planResult={routePlan.planResult}
         activeRouteModes={routePlan.activeRouteModes}
         selectedStop={selectedStop}
+        defaultReportStop={
+          selectedStop ||
+          routePlan.planResult?.origin ||
+          stopsState.presets[0]?.from ||
+          stopsState.allStops[0] ||
+          null
+        }
         counts={stopsState.counts}
         wsLive={wsLive}
-        firstPreset={stopsState.presets[0]}
         isCurrentFavorite={isCurrentFavorite}
         shareFeedback={routePlan.shareFeedback}
         onToggleFavorite={handleToggleCurrentFavorite}
         onShareRoute={routePlan.shareCurrentRoute}
         onReportStop={handleOpenReportSheet}
-        onTryFirstPreset={handleSelectPreset}
         onClearSelectedStop={() => setSelectedStop(null)}
       />
 
