@@ -81,13 +81,13 @@ describeWithDb(
       }
     });
 
-    it('GET /api/regions returns 4 active Java regions including semarang_raya and /api/meta/sources?region=semarang_raya lists JM & KG', async () => {
+    it('GET /api/regions returns 5 active Java regions including semarang_raya and /api/meta/sources?region=semarang_raya lists JM & KG', async () => {
       const res = await request(app).get('/api/regions');
       expect(res.status).toBe(200);
 
       const activeRegions = res.body.regions.filter((r) => r.status === 'active');
       const activeCodes = activeRegions.map((r) => r.code).sort();
-      expect(activeCodes).toEqual(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya']);
+      expect(activeCodes).toEqual(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']);
 
       const byCode = new Map(res.body.regions.map((r) => [r.code, r]));
       expect(byCode.get('semarang_raya')).toMatchObject({
@@ -193,7 +193,7 @@ describeWithDb(
     });
 
     it('enforces <= 450m PostGIS transfers for JM/KG, keeps migration 031 idempotent, and still rejects semarang_fixture with HTTP 400', async () => {
-      // 1. All 30 bidirectional transfers touching smg:ka:* (12 rail platform + 18 verified bus transfers) must be strictly <= 450m
+      // 1. All 35 bidirectional transfers touching smg:ka:* (12 rail platform + 18 verified bus transfers + 5 Surabaya Raya links) must be strictly <= 450m
       const distCheck = await pool.query(`
         SELECT
           sf.external_id AS from_ext,
@@ -206,7 +206,7 @@ describeWithDb(
         WHERE sf.external_id LIKE 'smg:ka:%'
            OR st.external_id LIKE 'smg:ka:%'
       `);
-      expect(distCheck.rowCount).toBe(30);
+      expect(distCheck.rowCount).toBe(35);
       for (const row of distCheck.rows) {
         expect(row.actual_m).toBeLessThanOrEqual(450);
         expect(row.walk_distance_m).toBeLessThanOrEqual(450);

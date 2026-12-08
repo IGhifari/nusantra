@@ -287,6 +287,26 @@ function resolveSemarangRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
+function resolveSurabayaRayaKaLokalFareSpec(routeCode) {
+  const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'SC') {
+    return { code: 'JTG-KA-SANCAKA', forceEstimated: true };
+  }
+  if (normalized === 'AE') {
+    return { code: 'JTG-KA-AMBARAWA', forceEstimated: true };
+  }
+  if (normalized === 'PN') {
+    return { code: 'JTG-CL-PENATARAN', forceEstimated: false };
+  }
+  if (normalized === 'PW') {
+    return { code: 'JTG-KA-PROBOWANGI', forceEstimated: true };
+  }
+  if (normalized === 'JG') {
+    return { code: 'JTG-CL-JENGGALA', forceEstimated: false };
+  }
+  return null;
+}
+
 function resolveDamriFareSpec(routeCode) {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'DM-BDG') {
@@ -349,6 +369,16 @@ function computeGenericRegionFare(
     }
   } else if (regionCode === 'semarang_raya' && mode === 'ka_lokal') {
     const spec = resolveSemarangRayaKaLokalFareSpec(routeCode);
+    if (spec) {
+      const matched = paidForMode.filter((f) => f.code === spec.code);
+      if (matched.length > 0) {
+        candidatePool = matched;
+        preferredCodes = [spec.code];
+      }
+      forceEstimated = Boolean(spec.forceEstimated);
+    }
+  } else if (regionCode === 'surabaya_raya' && mode === 'ka_lokal') {
+    const spec = resolveSurabayaRayaKaLokalFareSpec(routeCode);
     if (spec) {
       const matched = paidForMode.filter((f) => f.code === spec.code);
       if (matched.length > 0) {
