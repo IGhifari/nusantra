@@ -65,7 +65,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3014);
+    expect(totalStops).toBe(3092);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -195,6 +195,22 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
       await expect(route.getByText('Rp5.000', { exact: true })).toBeVisible();
       await expectNoPageHorizontalOverflow(page, trip.label);
     }
+  });
+
+  test('deep-link Batara Kresna memakai jadwal per KA dan tarif Rp4.000', async ({ page, request }) => {
+    const res = await request.get(`${API_BASE_URL}/api/stops?region=diy_solo&mode=ka_lokal&limit=100`);
+    expect(res.ok()).toBe(true);
+    const { stops } = await res.json();
+    const terminal = stops.find((stop) => stop.code === 'WNG');
+    const purwosari = stops.find((stop) => stop.code === 'PWS');
+    expect(terminal?.name).toBe('Wonogiri');
+    expect(purwosari?.name).toBe('Purwosari');
+
+    await page.goto(`/?from=${terminal.id}&to=${purwosari.id}&modes=ka_lokal&at=17:55`);
+    const route = page.getByRole('article', { name: /Rute aktif/ });
+    await expect(route.getByText('KA Batara Kresna', { exact: true }).first()).toBeVisible();
+    await expect(route.getByText('Rp4.000', { exact: true })).toBeVisible();
+    await expectNoPageHorizontalOverflow(page, 'Batara Kresna');
   });
 
   for (const theme of ['light', 'dark']) {

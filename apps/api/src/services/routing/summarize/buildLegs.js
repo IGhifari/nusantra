@@ -41,20 +41,25 @@ function appendTransferStep(legs, edge, fromStop, toStop) {
 
 function appendRideStep(legs, step, fromStop, toStop, routesById) {
   const { edge, waitMin, serviceEval } = step;
+  const rideMinutes = step.rideMinutes ?? edge.minutes;
   const lastLeg = legs[legs.length - 1];
-  if (lastLeg && lastLeg.type === 'ride' && lastLeg.route_id === edge.routeId) {
+  if (lastLeg?.type === 'ride' && lastLeg.route_id === edge.routeId &&
+      lastLeg.trip_code === edge.tripCode) {
     lastLeg.to_stop = toRideStop(toStop);
     lastLeg.stop_count += 1;
     lastLeg.distance_km = Number((lastLeg.distance_km + edge.distanceKm).toFixed(2));
-    lastLeg.est_ride_minutes = Number((lastLeg.est_ride_minutes + edge.minutes).toFixed(1));
+    lastLeg.est_ride_minutes = Number((lastLeg.est_ride_minutes + rideMinutes).toFixed(1));
+    if (edge.tripCode) {
+      lastLeg.hours_assumed = lastLeg.departure_time_estimated || edge.arrivalEstimated;
+    }
     lastLeg.stops.push(toRideStop(toStop));
     return;
   }
 
   const route = routesById.get(edge.routeId);
   const effectiveWait =
-    typeof waitMin === 'number' && waitMin > 0
-      ? waitMin
+    edge.tripCode || (typeof waitMin === 'number' && waitMin > 0)
+      ? Number((waitMin ?? 0).toFixed(1))
       : Number((Number(route.avg_headway_minutes || 10) / 2).toFixed(1));
 
   legs.push({
@@ -64,14 +69,15 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
     route_id: Number(route.id),
     route_code: route.code,
     route_name: route.name,
+    ...(edge.tripCode ? { trip_code: edge.tripCode, departure_time_estimated: edge.departureEstimated } : {}),
     color_hex: route.color_hex,
     from_stop: toRideStop(fromStop),
     to_stop: toRideStop(toStop),
     stop_count: 1,
     distance_km: Number(edge.distanceKm.toFixed(2)),
     est_wait_minutes: effectiveWait,
-    est_ride_minutes: Number(edge.minutes.toFixed(1)),
-    hours_assumed: Boolean(serviceEval?.isAssumed),
+    est_ride_minutes: Number(rideMinutes.toFixed(1)),
+    hours_assumed: Boolean(serviceEval?.isAssumed || edge.departureEstimated || edge.arrivalEstimated),
     service_warning: serviceEval?.lastServiceWarning || null,
     stops: [toRideStop(fromStop), toRideStop(toStop)],
   });

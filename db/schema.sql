@@ -137,6 +137,21 @@ CREATE TABLE IF NOT EXISTS route_stops (
 CREATE INDEX IF NOT EXISTS idx_route_stops_stop_id ON route_stops (stop_id);
 CREATE INDEX IF NOT EXISTS idx_route_stops_route_dir ON route_stops (route_id, direction_id, stop_sequence);
 
+-- Passenger timetable in WIB for routes with published train runs.
+CREATE TABLE IF NOT EXISTS route_trip_stops (
+    route_id          BIGINT NOT NULL,
+    direction_id     SMALLINT NOT NULL,
+    trip_code        TEXT NOT NULL,
+    stop_id          BIGINT NOT NULL,
+    valid_from       DATE NOT NULL,
+    arrival_minute   NUMERIC(6,2) NOT NULL CHECK (arrival_minute BETWEEN 0 AND 2879),
+    departure_minute NUMERIC(6,2) NOT NULL CHECK (departure_minute BETWEEN arrival_minute AND 2879),
+    time_estimated    BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (route_id, direction_id, trip_code, valid_from, stop_id),
+    FOREIGN KEY (route_id, direction_id, stop_id)
+        REFERENCES route_stops (route_id, direction_id, stop_id) ON DELETE CASCADE
+);
+
 -- ---------------------------------------------------------------------------
 -- 4. transfers (manually mapped intermodal / walking transfer edges)
 -- ---------------------------------------------------------------------------
@@ -171,6 +186,7 @@ CREATE TABLE IF NOT EXISTS fares (
     step_fare_idr     INTEGER NOT NULL DEFAULT 0 CHECK (step_fare_idr >= 0),
     step_distance_km  NUMERIC(6,2) CHECK (step_distance_km > 0),
     max_fare_idr      INTEGER CHECK (max_fare_idr >= 0),
+    pricing_details   JSONB NOT NULL DEFAULT '{}'::jsonb,
     active_hours      TEXT NOT NULL DEFAULT '00:00-24:00',
     valid_from        DATE NOT NULL,
     valid_to          DATE,

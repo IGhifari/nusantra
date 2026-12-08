@@ -813,6 +813,7 @@ export function formatLegModeName(leg) {
     return `Bus Bodetabek ${code}`.trim();
   }
   if (leg.mode === 'ka_lokal') {
+    if (leg.trip_code && leg.route_name) return leg.route_name;
     const code = String(leg.route_code || '').trim().toUpperCase();
     if (code === 'LM') return 'Commuter Line Merak';
     if (code === 'PG') return 'KA Pangrango';

@@ -215,7 +215,7 @@ describeWithDb(
         WHERE sf.mode IN ('trans_semarang', 'trans_jateng')
            OR st.mode IN ('trans_semarang', 'trans_jateng')
       `);
-      expect(txCheck.rowCount).toBe(123);
+      expect(txCheck.rowCount).toBe(127);
 
       for (const row of txCheck.rows) {
         const isRailLink = row.from_mode === 'ka_lokal' || row.to_mode === 'ka_lokal';

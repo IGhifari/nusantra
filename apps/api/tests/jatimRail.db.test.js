@@ -103,8 +103,8 @@ describeWithDb(
         center: { lat: -7.2575, lng: 112.7521 },
         default_zoom: 11,
         status: 'active',
-        active_routes_count: 9,
-        active_stops_count: 148,
+        active_routes_count: 13,
+        active_stops_count: 194,
         available_modes: ['ka_lokal', 'suroboyo_bus', 'trans_jatim'],
       });
     });
@@ -112,15 +112,19 @@ describeWithDb(
     it('GET /api/meta/sources?region=surabaya_raya preserves rail coverage alongside the bus network', async () => {
       const res = await request(app).get('/api/meta/sources?region=surabaya_raya');
       expect(res.status).toBe(200);
-      expect(res.body.coverage.total_routes).toBe(9);
-      expect(res.body.coverage.total_stops).toBe(148);
-      expect(res.body.coverage.total_transfers).toBe(19);
-      expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 5, stops: 47 });
+      expect(res.body.coverage.total_routes).toBe(13);
+      expect(res.body.coverage.total_stops).toBe(194);
+      expect(res.body.coverage.total_transfers).toBe(20);
+      expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 9, stops: 93 });
       expect(res.body.service_hours).toEqual({
-        routes_with_windows: 9,
+        routes_with_windows: 13,
         assumed_routes: 5,
       });
       expect(res.body.sources.filter((s) => s.mode === 'ka_lokal').map((s) => s.code).sort()).toEqual([
+        'gapeka-2026-blorasura',
+        'gapeka-2026-dhoho',
+        'gapeka-2026-pandanwangi',
+        'gapeka-2026-supas',
         'jtg-cl-jenggala',
         'jtg-cl-penataran',
         'jtg-ka-ambarawa-ekspres',
@@ -217,7 +221,7 @@ describeWithDb(
       ).toBe(true);
     });
 
-    it('keeps JG at 4 boarding stops, 22 <=450m transfers, and migration 034 idempotent', async () => {
+    it('keeps JG at 4 boarding stops and migration 034 idempotent with verified rail transfers', async () => {
       const jgStops = await pool.query(
         `
         SELECT s.external_id
@@ -247,7 +251,7 @@ describeWithDb(
         WHERE sf.mode IN ('ka_lokal', 'krl_diy') AND st.mode IN ('ka_lokal', 'krl_diy')
           AND (sf.external_id LIKE 'sby:ka:%' OR st.external_id LIKE 'sby:ka:%')
       `);
-      expect(transferCheck.rowCount).toBe(22);
+      expect(transferCheck.rowCount).toBe(26);
       for (const row of transferCheck.rows) {
         expect(row.actual_m).toBeLessThanOrEqual(450);
         expect(row.walk_distance_m).toBeLessThanOrEqual(450);
@@ -268,12 +272,12 @@ describeWithDb(
       const before = (await queryCounts()).rows[0];
       expect(before).toEqual({
         regions: 1,
-        stops: 47,
-        routes: 5,
-        fares: 5,
-        route_stops: 94,
-        windows: 5,
-        sources: 5,
+        stops: 93,
+        routes: 9,
+        fares: 9,
+        route_stops: 201,
+        windows: 9,
+        sources: 9,
       });
 
       const sql = fs.readFileSync(MIGRATION_034_PATH, 'utf8');

@@ -121,8 +121,8 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
       )
     ).toBeVisible();
     await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();
-    await expect(page.getByText('125 rute')).toBeVisible();
-    await expect(page.getByText('3014 titik')).toBeVisible();
+    await expect(page.getByText('133 rute')).toBeVisible();
+    await expect(page.getByText('3092 titik')).toBeVisible();
     await expect(page.getByText(/KRL Commuter Line/i).first()).toBeVisible();
     await expect(page.getByText(/TransJakarta/i).first()).toBeVisible();
     await expect(page.getByText(/MRT Jakarta/i).first()).toBeVisible();
@@ -132,6 +132,8 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     await expect(page.getByText('Suroboyo Bus', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Trans Jatim reguler (K1–K3)', { exact: true })).toBeVisible();
     await expect(page.getByText('data/surabaya_bus_sources.md').first()).toBeVisible();
+    await expect(page.getByText('data/java_local_rail_2026_sources.md').first()).toBeVisible();
+    await expect(page.getByText(/Prameks, Batara Kresna, dan KA Bandara Adi Soemarmo/)).toBeVisible();
   });
 
   test('halaman tidak dikenal menampilkan halaman 404 berbahasa Indonesia yang ramah', async ({

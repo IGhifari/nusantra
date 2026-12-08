@@ -198,7 +198,7 @@ describeWithDb(
         WHERE sf.mode IN ('batik_solo_trans', 'trans_banyumas')
            OR st.mode IN ('batik_solo_trans', 'trans_banyumas')
       `);
-      expect(txCheck.rowCount).toBe(44);
+      expect(txCheck.rowCount).toBe(67);
 
       for (const row of txCheck.rows) {
         const isRailLink =

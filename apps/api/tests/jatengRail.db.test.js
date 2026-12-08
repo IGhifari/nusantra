@@ -98,16 +98,17 @@ describeWithDb(
         center: { lat: -6.9667, lng: 110.4167 },
         default_zoom: 12,
         status: 'active',
-        active_routes_count: 9,
-        active_stops_count: 430,
+        active_routes_count: 10,
+        active_stops_count: 439,
         available_modes: ['ka_lokal', 'trans_semarang', 'trans_jateng', 'trans_banyumas'],
       });
 
       const metaRes = await request(app).get('/api/meta/sources?region=semarang_raya');
       expect(metaRes.status).toBe(200);
-      expect(metaRes.body.coverage.total_routes).toBe(9);
-      expect(metaRes.body.coverage.total_stops).toBe(430);
+      expect(metaRes.body.coverage.total_routes).toBe(10);
+      expect(metaRes.body.coverage.total_stops).toBe(439);
       expect(metaRes.body.sources.map((s) => s.code).sort()).toEqual([
+        'gapeka-2026-kedung-sepur',
         'jtg-ka-joglosemarkerto',
         'jtg-ka-kaligung',
         'jtg-trans-banyumas',
@@ -193,7 +194,7 @@ describeWithDb(
     });
 
     it('enforces <= 450m PostGIS transfers for JM/KG, keeps migration 031 idempotent, and still rejects semarang_fixture with HTTP 400', async () => {
-      // 1. All 35 bidirectional transfers touching smg:ka:* (12 rail platform + 18 verified bus transfers + 5 Surabaya Raya links) must be strictly <= 450m
+      // 1. All transfers touching JM/KG stops (including the Ngrombo connection) must be <= 450 m.
       const distCheck = await pool.query(`
         SELECT
           sf.external_id AS from_ext,
@@ -206,7 +207,7 @@ describeWithDb(
         WHERE sf.external_id LIKE 'smg:ka:%'
            OR st.external_id LIKE 'smg:ka:%'
       `);
-      expect(distCheck.rowCount).toBe(35);
+      expect(distCheck.rowCount).toBe(36);
       for (const row of distCheck.rows) {
         expect(row.actual_m).toBeLessThanOrEqual(450);
         expect(row.walk_distance_m).toBeLessThanOrEqual(450);
