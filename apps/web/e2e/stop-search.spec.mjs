@@ -190,7 +190,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     context,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('tab', { name: /Halte \(1765\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \(\d+\)/ })).toBeVisible();
 
     // 1. Simulasi error 500 khusus request pencarian ?q=
     await page.route('**/api/stops**', async (route) => {

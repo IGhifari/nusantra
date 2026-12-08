@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
 import NavRail from '../components/NavRail';
-import RegionSwitcher from '../components/RegionSwitcher';
 import RoutePlanner from '../components/RoutePlanner';
 import RouteResults from '../components/RouteResults';
 import ExplorePanel from '../components/ExplorePanel';
@@ -17,7 +16,7 @@ import RouteAlertStrip from '../components/RouteAlertStrip';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { useLiveReports } from '../hooks/useLiveReports';
-import { useRegion } from '../hooks/useRegion';
+import { JAVA_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
 import { useStops } from '../hooks/useStops';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
@@ -51,38 +50,29 @@ export default function HomePage() {
   const toastTimerRef = useRef(null);
   const lastAlertAtRef = useRef(0);
 
-  const regionState = useRegion();
-  const { regions, activeRegion, regionCode, regionReady, selectRegion } = regionState;
-  const availableModes = activeRegion.available_modes;
-
-  const activeMemberRegions = useMemo(
-    () =>
-      Array.isArray(activeRegion.memberRegions) && activeRegion.memberRegions.length > 0
-        ? activeRegion.memberRegions
-        : [regionCode],
-    [activeRegion.memberRegions, regionCode]
-  );
-
-  const plannerRegionCodes = useMemo(
-    () =>
-      Array.isArray(activeRegion.plannerRegionCodes) && activeRegion.plannerRegionCodes.length > 0
-        ? activeRegion.plannerRegionCodes
-        : activeMemberRegions,
-    [activeRegion.plannerRegionCodes, activeMemberRegions]
+  const { network, availableModes, regionCodes, ready: networkReady } = useUnifiedNetwork();
+  const hasRouteDeepLink = useMemo(
+    () => Boolean(parseRouteUrlParams(availableModes)),
+    [availableModes]
   );
 
   const savedRoutes = useSavedRoutes();
   const { recordHistory, toggleFavorite } = savedRoutes;
 
-  const regionFavorites = useMemo(() => {
-    const allowed = new Set(activeMemberRegions);
-    return savedRoutes.favorites.filter((f) => allowed.has(f.regionCode || 'jabodetabek'));
-  }, [savedRoutes.favorites, activeMemberRegions]);
+  const allowedRegionCodes = useMemo(
+    () => new Set([...JAVA_REGION_CODES, NETWORK_REGION_CODE]),
+    []
+  );
 
-  const regionHistory = useMemo(() => {
-    const allowed = new Set(activeMemberRegions);
-    return savedRoutes.history.filter((h) => allowed.has(h.regionCode || 'jabodetabek'));
-  }, [savedRoutes.history, activeMemberRegions]);
+  const regionFavorites = useMemo(
+    () => savedRoutes.favorites.filter((f) => allowedRegionCodes.has(f.regionCode || 'jabodetabek')),
+    [savedRoutes.favorites, allowedRegionCodes]
+  );
+
+  const regionHistory = useMemo(
+    () => savedRoutes.history.filter((h) => allowedRegionCodes.has(h.regionCode || 'jabodetabek')),
+    [savedRoutes.history, allowedRegionCodes]
+  );
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -103,7 +93,7 @@ export default function HomePage() {
       if (data?.origin && data?.destination) {
         const first = data.routes?.[0];
         recordHistory({
-          regionCode,
+          regionCode: NETWORK_REGION_CODE,
           fromId: data.origin.id,
           fromName: data.origin.name,
           fromMode: data.origin.mode,
@@ -117,7 +107,7 @@ export default function HomePage() {
         });
       }
     },
-    [recordHistory, regionCode]
+    [recordHistory]
   );
 
   const routePlan = useRoutePlan({ availableModes, onPlanSuccess: handlePlanSuccess });
@@ -130,7 +120,6 @@ export default function HomePage() {
     setDepartTime,
     setAvoidDisruptions,
     executePlan,
-    resetForRegion,
     selectedModes,
     sortBy,
     planResult,
@@ -178,9 +167,8 @@ export default function HomePage() {
   );
 
   const stopsState = useStops({
-    regionCode,
-    memberRegions: activeMemberRegions,
-    enabled: regionReady,
+    regionCodes,
+    enabled: networkReady,
     onInitialDefaults: handleInitialDefaults,
   });
   const {
@@ -189,20 +177,7 @@ export default function HomePage() {
     setOnlyReported,
     setStops,
     setStatus,
-    setQuery,
-    setModeFilter,
   } = stopsState;
-
-  // Keep selected route modes synced when initial region resolves (e.g. direct visit to /?region=bandung_raya)
-  const syncedRegionModesRef = useRef(null);
-  useEffect(() => {
-    if (!regionReady) return;
-    if (syncedRegionModesRef.current === regionCode) return;
-    syncedRegionModesRef.current = regionCode;
-    if (!hasRestoredUrlRef.current) {
-      setSelectedModes([...availableModes]);
-    }
-  }, [regionReady, regionCode, availableModes, setSelectedModes]);
 
   // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
   const watchedStopIds = useMemo(() => {
@@ -280,8 +255,7 @@ export default function HomePage() {
   const geo = useGeolocation();
   const { requestLocation } = geo;
   const nearby = useNearbyStops({
-    regionCode,
-    memberRegions: activeMemberRegions,
+    regionCodes,
     requestLocation,
     onBeforeLocate: useCallback(() => {
       setActiveTab('explore');
@@ -291,36 +265,6 @@ export default function HomePage() {
     onStopsLoaded: setStops,
     onStatusChange: setStatus,
   });
-
-  const handleSelectRegion = useCallback(
-    (nextCode) => {
-      const target = regions.find((r) => r.code === nextCode);
-      if (!target || target.code === regionCode) return;
-      hasRestoredUrlRef.current = true;
-      syncedRegionModesRef.current = target.code;
-      setSelectedStop(null);
-      setReportSheetStop(null);
-      setRouteAlert(null);
-      setOriginLocationHint('');
-      setOriginLocationError('');
-      setQuery('');
-      setModeFilter('all');
-      setOnlyReported(false);
-      nearby.clearNearbyError();
-      resetForRegion(target.available_modes);
-      selectRegion(target.code);
-    },
-    [
-      regions,
-      regionCode,
-      setQuery,
-      setModeFilter,
-      setOnlyReported,
-      nearby,
-      resetForRegion,
-      selectRegion,
-    ]
-  );
 
   const handleOpenReportSheet = useCallback(
     (stopLike) => {
@@ -385,18 +329,30 @@ export default function HomePage() {
     requestLocation(
       async ({ lat, lng }) => {
         try {
-          const params = new URLSearchParams({
-            lat: String(lat),
-            lng: String(lng),
-            radius: '5000',
-            region: regionCode,
-          });
-          const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || 'Gagal mencari stasiun atau halte terdekat.');
-          }
-          const list = data.stops || [];
+          const settleNearby = await Promise.all(
+            JAVA_REGION_CODES.map(async (code) => {
+              const params = new URLSearchParams({
+                lat: String(lat),
+                lng: String(lng),
+                radius: '5000',
+                region: code,
+              });
+              const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
+              if (!res.ok) return [];
+              const data = await res.json();
+              return data.stops || [];
+            })
+          );
+          const seenNearby = new Set();
+          const list = settleNearby
+            .flat()
+            .filter((s) => {
+              const key = Number(s.id);
+              if (!Number.isFinite(key) || seenNearby.has(key)) return false;
+              seenNearby.add(key);
+              return true;
+            })
+            .sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
           if (list.length === 0) {
             setOriginLocationError(
               'Tidak ditemukan stasiun atau halte dalam radius 5 km dari lokasi Anda.'
@@ -420,7 +376,7 @@ export default function HomePage() {
         setLocatingOrigin(false);
       }
     );
-  }, [requestLocation, regionCode, selectedModes, setFromId]);
+  }, [requestLocation, selectedModes, setFromId]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -486,7 +442,7 @@ export default function HomePage() {
   const handleToggleCurrentFavorite = useCallback(() => {
     if (!planResult?.origin || !planResult?.destination) return;
     toggleFavorite({
-      regionCode,
+      regionCode: NETWORK_REGION_CODE,
       fromId: planResult.origin.id,
       fromName: planResult.origin.name,
       fromMode: planResult.origin.mode,
@@ -496,7 +452,7 @@ export default function HomePage() {
       modes: selectedModes,
       sort: sortBy,
     });
-  }, [planResult, regionCode, selectedModes, sortBy, toggleFavorite]);
+  }, [planResult, selectedModes, sortBy, toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
@@ -527,7 +483,8 @@ export default function HomePage() {
       {/* Full-bleed monochrome interactive map canvas */}
       <div className="relative h-[46vh] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
         <TransitMap
-          activeRegion={activeRegion}
+          activeRegion={network}
+          skipInitialFit={hasRouteDeepLink}
           stops={stopsState.stops}
           selectedStop={selectedStop}
           activeRoute={routePlan.activeRoute}
@@ -628,13 +585,6 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Region Switcher (Jabodetabek – Jawa Barat / Semarang Raya / Yogyakarta–Solo) */}
-        <RegionSwitcher
-          regions={regions}
-          activeRegionCode={regionCode}
-          onSelectRegion={handleSelectRegion}
-        />
-
         {/* Pill segmented tabs */}
         <div className="px-5 pb-3.5">
           <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1">
@@ -672,9 +622,9 @@ export default function HomePage() {
           {activeTab === 'route' ? (
             <RoutePlanner
               availableModes={availableModes}
-              activeRegionCode={regionCode}
-              regionCodes={plannerRegionCodes}
-              showRegionLabels={plannerRegionCodes.length > 1}
+              activeRegionCode={NETWORK_REGION_CODE}
+              regionCodes={regionCodes}
+              showRegionLabels
               allStops={plannerAllStops}
               fromId={routePlan.fromId}
               toId={routePlan.toId}
@@ -773,7 +723,7 @@ export default function HomePage() {
 
       {/* Floating bottom-right status pill / active summary card (desktop) + selected-stop sheet (mobile) */}
       <SummaryCard
-        activeRegion={activeRegion}
+        activeRegion={network}
         activeRoute={routePlan.activeRoute}
         planResult={routePlan.planResult}
         activeRouteModes={routePlan.activeRouteModes}

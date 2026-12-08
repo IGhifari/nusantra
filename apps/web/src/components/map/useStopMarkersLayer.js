@@ -29,6 +29,7 @@ export function useStopMarkersLayer({
   stops,
   selectedStop,
   activeRoute,
+  skipInitialFit = false,
   onSelectStop,
 }) {
   const onSelectStopRef = useRef(onSelectStop);
@@ -240,7 +241,13 @@ export function useStopMarkersLayer({
       };
     }
 
-    if (bounds.length > 0 && !hasFitInitialRef.current && !selectedStop && !activeRoute) {
+    if (
+      bounds.length > 0 &&
+      !hasFitInitialRef.current &&
+      !skipInitialFit &&
+      !selectedStop &&
+      !activeRoute
+    ) {
       hasFitInitialRef.current = true;
       map.fitBounds(bounds, { ...getDesktopPadding(), maxZoom: 12 });
     }
@@ -254,5 +261,6 @@ export function useStopMarkersLayer({
     stops,
     selectedStop,
     activeRoute,
+    skipInitialFit,
   ]);
 }

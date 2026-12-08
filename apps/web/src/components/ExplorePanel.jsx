@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { getStatusMeta } from '../lib/statusStyles';
 import {
   getExploreModeFilters,
@@ -10,6 +11,8 @@ import {
 } from '../lib/transitMeta';
 import StatusBadge from './StatusBadge';
 import { EmptyState, ErrorState, SkeletonCardList } from './StateFeedback';
+
+const PAGE_SIZE = 40;
 
 export default function ExplorePanel({
   availableModes,
@@ -32,6 +35,18 @@ export default function ExplorePanel({
   onResetFilters,
 }) {
   const modeFilters = getExploreModeFilters(availableModes);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const filterKeyRef = useRef(`${query}|${modeFilter}|${onlyReported}`);
+
+  useEffect(() => {
+    const nextKey = `${query}|${modeFilter}|${onlyReported}`;
+    if (filterKeyRef.current === nextKey) return;
+    filterKeyRef.current = nextKey;
+    setVisibleCount(PAGE_SIZE);
+  }, [query, modeFilter, onlyReported]);
+
+  const visibleStops = stops.slice(0, visibleCount);
+  const hasMore = stops.length > visibleCount;
 
   return (
     <div className="space-y-3">
@@ -55,14 +70,14 @@ export default function ExplorePanel({
       </div>
 
       {/* Filter pills */}
-      <div role="group" aria-label="Filter moda dan laporan" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Filter moda dan laporan" className="tc-scroll flex gap-1.5 overflow-x-auto pb-1">
         {modeFilters.map((m) => (
           <button
             key={m.id}
             type="button"
             aria-pressed={modeFilter === m.id}
             onClick={() => onModeFilterChange(m.id)}
-            className={`min-h-[44px] rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
+            className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
               modeFilter === m.id
                 ? 'bg-brand text-brand-ink'
                 : 'bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -75,7 +90,7 @@ export default function ExplorePanel({
           type="button"
           aria-pressed={onlyReported}
           onClick={onToggleOnlyReported}
-          className={`min-h-[44px] rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
+          className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
             onlyReported
               ? 'bg-brand text-brand-ink'
               : 'bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -109,8 +124,9 @@ export default function ExplorePanel({
           onAction={onResetFilters}
         />
       ) : (
-        <ul className="space-y-2">
-          {stops.map((stop) => {
+        <>
+          <ul className="space-y-2">
+            {visibleStops.map((stop) => {
             const isSelected = selectedStop?.id === stop.id;
             const statusMeta = getStatusMeta(stop.live_status);
 
@@ -181,8 +197,18 @@ export default function ExplorePanel({
                 )}
               </li>
             );
-          })}
-        </ul>
+            })}
+          </ul>
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+              className="mt-3 min-h-[44px] w-full rounded-control border border-border bg-subtle px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-primary lg:min-h-[38px]"
+            >
+              Muat lebih banyak ({stops.length - visibleCount} lagi)
+            </button>
+          )}
+        </>
       )}
     </div>
   );

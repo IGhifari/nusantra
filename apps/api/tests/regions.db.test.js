@@ -316,6 +316,42 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     }
   });
 
+  it('aggregates /api/meta/sources and /api/stops across the 4 connected Java regions when ?regions= is used', async () => {
+    const codes = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo'];
+    const expected = await pool.query(
+      `
+      SELECT
+        (SELECT COUNT(*)::int FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])) AS routes,
+        (SELECT COUNT(*)::int FROM stops WHERE is_active = TRUE AND region_code = ANY($1::text[])) AS stops,
+        (SELECT COUNT(*)::int FROM transfers t
+           JOIN stops s1 ON s1.id = t.from_stop_id
+           JOIN stops s2 ON s2.id = t.to_stop_id
+          WHERE s1.region_code = ANY($1::text[]) AND s2.region_code = ANY($1::text[])) AS transfers
+      `,
+      [codes]
+    );
+    const { routes, stops, transfers } = expected.rows[0];
+
+    const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
+    expect(metaRes.status).toBe(200);
+    expect(metaRes.body.coverage.total_routes).toBe(routes);
+    expect(metaRes.body.coverage.total_stops).toBe(stops);
+    expect(metaRes.body.coverage.total_transfers).toBe(transfers);
+    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(18);
+    expect(metaRes.body.coverage.by_mode.krl.routes).toBeGreaterThan(0);
+    expect(metaRes.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
+    expect(new Set(metaRes.body.sources.map((s) => s.region_code)).size).toBeGreaterThan(1);
+
+    const stopsRes = await request(app).get(`/api/stops?regions=${codes.join(',')}&limit=5000`);
+    expect(stopsRes.status).toBe(200);
+    expect(stopsRes.body.count).toBe(stops);
+    expect(stopsRes.body.stops.length).toBeLessThanOrEqual(5000);
+
+    const unknown = await request(app).get('/api/meta/sources?regions=jabodetabek,atlantis');
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error).toMatch(/wilayah/i);
+  });
+
   it('derives region from origin stop on /api/routes/plan, rejects cross-region (both directions) with 400, and rejects coming_soon or non-WIB with 422', async () => {
     // Cross-region: jabodetabek -> semarang_fixture => 400
     const jaboToSmg = await request(app).get(
