@@ -2,6 +2,9 @@ import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
 import { evaluateRouteService } from '../../utils/wibTime.js';
 
+const MINUTES_PER_DAY = 1440;
+const MINUTE_EPSILON = 1e-8;
+
 function isWhooshMainRoute(route) {
   return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WH';
 }
@@ -84,11 +87,19 @@ export function runDijkstra(
     departInfo = null,
     enforceServiceHours = true,
     stopPenalties = null,
+    directRouteId = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
   const seconds = departInfo?.date?.getUTCSeconds() ?? 0;
   const milliseconds = departInfo?.date?.getUTCMilliseconds() ?? 0;
   const departMinute = (departInfo?.minuteOfDay ?? 0) + seconds / 60 + milliseconds / 60_000;
+  const serviceDates = new Map();
+  if (departInfo?.isoDate) {
+    const day = Date.parse(`${departInfo.isoDate}T00:00:00Z`);
+    for (const offset of [-1, 0, 1]) {
+      serviceDates.set(offset, new Date(day + offset * 86_400_000).toISOString().slice(0, 10));
+    }
+  }
   const startKey = `${fromStopId}:none`;
 
   const dist = new Map([[startKey, { cost: 0, scheduledBoardings: 0 }]]);
@@ -102,7 +113,9 @@ export function runDijkstra(
     key: startKey,
     stopId: fromStopId,
     routeId: null,
-    tripCode: null,
+    tripKey: null,
+    tripDay: null,
+    tripCall: null,
     whooshState: 0, // 0 = neutral, 1 = rode WH (satisfied), 2 = rode WF before WH (must ride WH next)
     cost: 0,
     scheduledBoardings: 0,
@@ -126,6 +139,7 @@ export function runDijkstra(
 
     const edges = adj.get(curr.stopId) || [];
     for (const edge of edges) {
+      if (directRouteId !== null && (edge.kind !== 'ride' || edge.routeId !== directRouteId)) continue;
       let edgeRoute = null;
       let nextWhooshState = curr.whooshState;
       if (edge.kind === 'ride') {
@@ -144,27 +158,41 @@ export function runDijkstra(
 
       const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
       const nextTripCode = edge.tripCode ?? null;
+      const tripKey = nextTripCode === null ? null : `${nextTripCode}:${edge.directionId}:${edge.validFrom}`;
+      const staysOnTrip = tripKey !== null && curr.routeId === nextRouteId && curr.tripKey === tripKey;
+      if (directRouteId !== null && curr.tripKey !== null && !staysOnTrip) continue;
+      if (staysOnTrip && curr.tripCall !== (edge.fromCall ?? null)) continue;
+
+      let tripDay = null;
+      let dwellOrWait = 0;
+      if (tripKey !== null && enforceServiceHours && departInfo) {
+        const readyMinute = departMinute + curr.elapsedMin;
+        tripDay = staysOnTrip ? curr.tripDay : Math.ceil(
+          (readyMinute - edge.departure - MINUTE_EPSILON) / MINUTES_PER_DAY
+        );
+        if (tripDay < -1 || tripDay > 1 || tripDay > Math.floor(readyMinute / MINUTES_PER_DAY) ||
+            serviceDates.get(tripDay) < edge.validFrom) continue;
+        dwellOrWait = edge.departure + tripDay * MINUTES_PER_DAY - readyMinute;
+        if (dwellOrWait < -MINUTE_EPSILON) continue;
+        dwellOrWait = Math.max(0, dwellOrWait);
+      }
+
       const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}` +
-        (nextTripCode === null ? '' : `:trip:${nextTripCode}`) +
+        (tripKey === null ? '' : `:trip:${tripKey}:${tripDay}:${edge.toCall ?? ''}`) +
         (nextWhooshState === 0 ? '' : `:w${nextWhooshState}`);
       if (visited.has(nextKey)) continue;
 
-      const boardingRide = curr.routeId !== nextRouteId || curr.tripCode !== nextTripCode;
+      const boardingRide = tripKey === null ? curr.routeId !== nextRouteId : !staysOnTrip;
       let rideMinutes = edge.minutes;
       let extraCost = 0;
       let waitMin = 0;
       let serviceEval = null;
 
       if (nextTripCode !== null) {
-        if (enforceServiceHours && departInfo) {
-          if (departInfo.isoDate < edge.validFrom) continue;
-          const readyMinute = departMinute + curr.elapsedMin;
-          if (readyMinute > edge.departure) continue;
-          const dwellOrWait = edge.departure - readyMinute;
-          if (boardingRide) waitMin = dwellOrWait;
-          else rideMinutes += dwellOrWait;
-        }
+        if (boardingRide) waitMin = dwellOrWait;
+        else rideMinutes += dwellOrWait;
         extraCost = waitMin + (boardingRide && curr.routeId !== null ? transferPenalty : 0);
+        if (boardingRide && preferCheapModes && edge.fromCall != null) extraCost += 300;
       } else if (edge.kind === 'ride' && boardingRide) {
         const boarding = evaluateBoardingStep(
           edge,
@@ -218,13 +246,16 @@ export function runDijkstra(
           edgeSig,
           waitMin,
           rideMinutes,
+          boardingRide,
           serviceEval,
         });
         queue.push({
           key: nextKey,
           stopId: edge.toStopId,
           routeId: nextRouteId,
-          tripCode: nextTripCode,
+          tripKey,
+          tripDay,
+          tripCall: edge.toCall ?? null,
           whooshState: nextWhooshState,
           ...nextLabel,
           elapsedMin: nextElapsedMin,

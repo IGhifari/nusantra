@@ -65,7 +65,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3092);
+    expect(totalStops).toBe(3107);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);

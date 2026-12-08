@@ -99,14 +99,14 @@ describeWithDb(
         default_zoom: 12,
         status: 'active',
         active_routes_count: 10,
-        active_stops_count: 439,
+        active_stops_count: 446,
         available_modes: ['ka_lokal', 'trans_semarang', 'trans_jateng', 'trans_banyumas'],
       });
 
       const metaRes = await request(app).get('/api/meta/sources?region=semarang_raya');
       expect(metaRes.status).toBe(200);
       expect(metaRes.body.coverage.total_routes).toBe(10);
-      expect(metaRes.body.coverage.total_stops).toBe(439);
+      expect(metaRes.body.coverage.total_stops).toBe(446);
       expect(metaRes.body.sources.map((s) => s.code).sort()).toEqual([
         'gapeka-2026-kedung-sepur',
         'jtg-ka-joglosemarkerto',

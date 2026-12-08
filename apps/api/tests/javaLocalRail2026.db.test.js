@@ -48,14 +48,14 @@ describeWithDb('GAPEKA 2026 local rail', () => {
 
   it.each([
     ['PR', 'Yogyakarta', 'Kutoarjo', '06:40', 8000, '515'],
-    ['PR', 'Yogyakarta', 'Kebumen', '06:40', 10000, '521'],
+    ['PR', 'Yogyakarta', 'Kebumen', '19:20', 10000, '521'],
     ['PR', 'Kebumen', 'Yogyakarta', '04:30', 10000, '522'],
     ['BK', 'Purwosari', 'Wonogiri', '13:20', 4000, '532'],
     ['BK', 'Wonogiri', 'Purwosari', '17:55', 4000, '533'],
     ['BIAS', 'Bandara Adi Soemarmo', 'Solo Balapan', '05:30', 7000, '600'],
     ['BIAS', 'Bandara Adi Soemarmo', 'Sragen', '05:30', 20000, '600'],
     ['BIAS', 'Bandara Adi Soemarmo', 'Madiun', '05:30', 40000, '600'],
-    ['BIAS', 'Bandara Adi Soemarmo', 'Caruban', '05:30', 40000, '596'],
+    ['BIAS', 'Bandara Adi Soemarmo', 'Caruban', '08:20', 40000, '596'],
     ['KS', 'Semarang Poncol', 'Weleri', '12:35', 10000, '511'],
     ['KS', 'Semarang Tawang', 'Ngrombo', '07:20', 10000, '512'],
     ['DH', 'Surabaya Kota', 'Kediri', '03:50', 15000, '435/436'],
@@ -89,8 +89,7 @@ describeWithDb('GAPEKA 2026 local rail', () => {
     const last = await plan(station('DH', 'Surabaya Kota'), station('DH', 'Kertosono'), '20:10');
     expect(last.routes[0].legs[0]).toMatchObject({ trip_code: '445', est_wait_minutes: 5 });
     const afterLast = await plan(station('DH', 'Surabaya Kota'), station('DH', 'Blitar'), '20:10');
-    expect(afterLast.routes).toHaveLength(0);
-    expect(afterLast.next_service_at).toBe('03:55');
+    expect(afterLast.routes.some(({ legs }) => legs.length === 1 && legs[0].route_code === 'DH')).toBe(false);
     const reverse = await plan(station('DH', 'Blitar'), station('DH', 'Kertosono'), '07:00');
     expect(reverse.routes.every(({ legs }) => !legs.some((leg) => leg.route_code === 'DH' &&
       leg.from_stop.name === 'Blitar' && leg.to_stop.name === 'Kertosono'))).toBe(true);
@@ -159,7 +158,7 @@ describeWithDb('GAPEKA 2026 local rail', () => {
                   WHERE route_id IN (SELECT id FROM network)) AS trips,
                (SELECT count(*)::int FROM route_trip_stops WHERE route_id IN (SELECT id FROM network)) AS calls,
                (SELECT count(*)::int FROM route_service_windows WHERE route_id IN (SELECT id FROM network)) AS windows,
-               (SELECT count(*)::int FROM data_sources WHERE code LIKE 'gapeka-2026-%') AS sources,
+               (SELECT count(*)::int FROM data_sources WHERE doc_path = 'data/java_local_rail_2026_sources.md') AS sources,
                (SELECT count(*)::int FROM transfers WHERE notes LIKE 'GAPEKA 2026 / 036:%') AS transfers
       `);
       return counts;

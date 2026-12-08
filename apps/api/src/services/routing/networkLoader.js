@@ -129,13 +129,25 @@ export function buildTransferEdges(transferRows, stopsById, addEdge) {
 function loadRouteStops(regionCodes) {
   return pool.query(
     `SELECT rs.route_id, rs.direction_id, rs.stop_id, rs.distance_from_prev_km,
-            rs.est_minutes_from_prev, rs.cumulative_distance_km,
-            ts.trip_code, ts.valid_from::text, ts.arrival_minute, ts.departure_minute, ts.time_estimated
+            rs.est_minutes_from_prev, COALESCE(ts.cumulative_km, rs.cumulative_distance_km) AS cumulative_distance_km,
+            ts.trip_code, ts.valid_from::text, ts.arrival_minute, ts.departure_minute, ts.time_estimated,
+            ts.call_sequence, ts.fare_km
      FROM route_stops rs
      JOIN routes r ON r.id = rs.route_id
-     LEFT JOIN route_trip_stops ts USING (route_id, direction_id, stop_id)
+     LEFT JOIN LATERAL (
+       SELECT trip_code, valid_from, arrival_minute, departure_minute, time_estimated,
+              NULL::smallint AS call_sequence, NULL::numeric AS cumulative_km, NULL::numeric AS fare_km
+       FROM route_trip_stops t
+       WHERE (t.route_id, t.direction_id, t.stop_id) = (rs.route_id, rs.direction_id, rs.stop_id)
+       UNION ALL
+       SELECT trip_code, valid_from, arrival_minute, departure_minute, FALSE,
+              call_sequence, cumulative_km, fare_km
+       FROM route_trip_calls c
+       WHERE (c.route_id, c.direction_id, c.stop_id) = (rs.route_id, rs.direction_id, rs.stop_id)
+     ) ts ON TRUE
      WHERE r.is_active AND r.region_code = ANY($1::text[])
-     ORDER BY rs.route_id, rs.direction_id, ts.trip_code, ts.valid_from, rs.stop_sequence`,
+     ORDER BY rs.route_id, rs.direction_id, ts.trip_code, ts.valid_from,
+              COALESCE(ts.call_sequence, rs.stop_sequence)`,
     [regionCodes]
   );
 }
@@ -165,17 +177,43 @@ function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
         routeId: Number(stop.route_id),
         directionId: stop.direction_id,
         tripCode: stop.trip_code,
+        fromCall: prev.call_sequence,
+        toCall: stop.call_sequence,
         validFrom: stop.valid_from,
         departure,
         arrival,
         departureEstimated: prev.time_estimated,
         arrivalEstimated: stop.time_estimated,
         minutes: arrival - departure,
+        fareDistanceKm: prev.fare_km != null && stop.fare_km != null
+          ? Number(stop.fare_km) - Number(prev.fare_km)
+          : null,
         distanceKm: Number((stop.cumulative_distance_km - prev.cumulative_distance_km).toFixed(2)),
       });
     }
     prev = stop;
   }
+}
+
+function loadNetworkStops(regionCodes) {
+  return pool.query(
+    `SELECT id, code, name, mode, region_code, latitude, longitude, metadata,
+            EXISTS (SELECT 1 FROM route_trip_calls rc JOIN routes r ON r.id = rc.route_id
+                    WHERE rc.stop_id = s.id AND r.is_active) AS has_intercity_timetable
+     FROM stops s WHERE is_active AND region_code = ANY($1::text[])`,
+    [regionCodes]
+  );
+}
+
+function indexNetworkStops(rows) {
+  const stopsById = new Map();
+  const intercityStopIds = new Set();
+  for (const { has_intercity_timetable: intercity, ...stop } of rows) {
+    const id = Number(stop.id);
+    stopsById.set(id, stop);
+    if (intercity) intercityStopIds.add(id);
+  }
+  return { stopsById, intercityStopIds };
 }
 
 function freezeNetworkForTest(network) {
@@ -212,10 +250,7 @@ function freezeNetworkForTest(network) {
 export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
-      pool.query(
-        'SELECT id, code, name, mode, region_code, latitude, longitude, metadata FROM stops WHERE is_active = TRUE AND region_code = $1',
-        [regionCode]
-      ),
+      loadNetworkStops([regionCode]),
       pool.query(
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = $1',
         [regionCode]
@@ -244,7 +279,7 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
       ),
     ]);
 
-  const stopsById = new Map(stopsRes.rows.map((s) => [Number(s.id), s]));
+  const { stopsById, intercityStopIds } = indexNetworkStops(stopsRes.rows);
   const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
 
   const serviceWindowsByRouteId = new Map();
@@ -266,6 +301,7 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
   const network = {
     regionCode,
     stopsById,
+    intercityStopIds,
     routesById,
     serviceWindowsByRouteId,
     adj,
@@ -321,10 +357,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
 
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
-      pool.query(
-        'SELECT id, code, name, mode, region_code, latitude, longitude, metadata FROM stops WHERE is_active = TRUE AND region_code = ANY($1::text[])',
-        [normalized]
-      ),
+      loadNetworkStops(normalized),
       pool.query(
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])',
         [normalized]
@@ -355,7 +388,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
       ),
     ]);
 
-  const stopsById = new Map(stopsRes.rows.map((s) => [Number(s.id), s]));
+  const { stopsById, intercityStopIds } = indexNetworkStops(stopsRes.rows);
   const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
 
   const serviceWindowsByRouteId = new Map();
@@ -378,6 +411,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
     regionCode: cacheKey,
     regionCodes: normalized,
     stopsById,
+    intercityStopIds,
     routesById,
     serviceWindowsByRouteId,
     adj,

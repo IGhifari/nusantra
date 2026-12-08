@@ -81,8 +81,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     expect(byCode.get('jabodetabek')).toMatchObject({
       code: 'jabodetabek',
       status: 'active',
-      active_routes_count: 61,
-      active_stops_count: 1012,
+      active_routes_count: 63,
+      active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
 
@@ -94,8 +94,8 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 29,
-      active_stops_count: 753,
+      active_routes_count: 32,
+      active_stops_count: 758,
       available_modes: ['ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
     });
   });
@@ -103,7 +103,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
   it('GET /api/stops?region=bandung_raya returns only active Bandung Raya stops (excluding Andir pass-through and Jabodetabek)', async () => {
     const bdgRes = await request(app).get('/api/stops?region=bandung_raya&limit=1000');
     expect(bdgRes.status).toBe(200);
-    expect(bdgRes.body.count).toBe(753);
+    expect(bdgRes.body.count).toBe(758);
 
     const modes = new Set(bdgRes.body.stops.map((s) => s.mode));
     expect([...modes].sort()).toEqual(['damri', 'ka_lokal', 'mjt', 'tmb', 'trans_cirebon', 'whoosh']);
@@ -117,7 +117,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
 
     const jaboRes = await request(app).get('/api/stops?limit=1500');
     expect(jaboRes.status).toBe(200);
-    expect(jaboRes.body.count).toBe(1012);
+    expect(jaboRes.body.count).toBe(1013);
     expect(jaboRes.body.stops.some((s) => s.name === 'Padalarang')).toBe(false);
   });
 
@@ -246,6 +246,9 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'bdg-mjt-feeder',
       'bdg-tmb',
       'bdg-whoosh',
+      'gapeka-2026-pso-kahuripan',
+      'gapeka-2026-pso-kutojaya-selatan',
+      'gapeka-2026-pso-serayu',
       'java-ka-fajar-utama',
       'java-ka-lodaya',
       'jbr-damri-jabar',
@@ -255,11 +258,11 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'jbr-trans-cirebon',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 29,
-      total_stops: 753,
-      total_transfers: 344,
+      total_routes: 32,
+      total_stops: 758,
+      total_transfers: 345,
       by_mode: {
-        ka_lokal: { routes: 7, stops: 77 },
+        ka_lokal: { routes: 10, stops: 82 },
         mjt: { routes: 8, stops: 396 },
         tmb: { routes: 5, stops: 223 },
         whoosh: { routes: 2, stops: 5 },

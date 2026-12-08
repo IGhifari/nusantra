@@ -77,14 +77,14 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     expect(byCode.get('jabodetabek')).toMatchObject({
       code: 'jabodetabek',
       status: 'active',
-      active_routes_count: 61,
-      active_stops_count: 1012,
+      active_routes_count: 63,
+      active_stops_count: 1013,
     });
     expect(byCode.get('bandung_raya')).toMatchObject({
       code: 'bandung_raya',
       status: 'active',
-      active_routes_count: 29,
-      active_stops_count: 753,
+      active_routes_count: 32,
+      active_stops_count: 758,
     });
     expect(byCode.get('diy_solo')).toMatchObject({
       code: 'diy_solo',
@@ -95,7 +95,7 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
       default_zoom: 12,
       status: 'active',
       active_routes_count: 20,
-      active_stops_count: 694,
+      active_stops_count: 696,
       available_modes: ['ka_lokal', 'krl_diy', 'ka_yia', 'trans_jogja', 'batik_solo_trans'],
     });
   });
@@ -103,7 +103,7 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
   it('GET /api/stops?region=diy_solo returns only Yogyakarta–Solo stops', async () => {
     const res = await request(app).get('/api/stops?region=diy_solo&limit=1000');
     expect(res.status).toBe(200);
-    expect(res.body.count).toBe(694);
+    expect(res.body.count).toBe(696);
 
     const modes = new Set(res.body.stops.map((s) => s.mode));
     expect([...modes].sort()).toEqual(['batik_solo_trans', 'ka_lokal', 'ka_yia', 'krl_diy', 'trans_jogja']);
@@ -216,10 +216,10 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
     ]);
     expect(metaRes.body.coverage).toMatchObject({
       total_routes: 20,
-      total_stops: 694,
-      total_transfers: 202,
+      total_stops: 696,
+      total_transfers: 210,
       by_mode: {
-        ka_lokal: { routes: 3, stops: 23 },
+        ka_lokal: { routes: 3, stops: 25 },
         krl_diy: { routes: 1, stops: 13 },
         ka_yia: { routes: 1, stops: 3 },
         trans_jogja: { routes: 10, stops: 298 },
