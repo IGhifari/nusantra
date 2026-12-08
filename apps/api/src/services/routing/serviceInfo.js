@@ -1,5 +1,5 @@
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
-import { evaluateRouteService, formatMinuteOfDayWib } from '../../utils/wibTime.js';
+import { evaluateRouteService, formatMinuteOfDayWib, getWibParts } from '../../utils/wibTime.js';
 import { runDijkstra } from './pathfinder.js';
 
 /**
@@ -14,6 +14,27 @@ export function findNextServiceInfo(fromStopId, toStopId, network, allowedModes,
   });
   if (!unconstrained) {
     return { service_notice: null, next_service_at: null };
+  }
+
+  const scheduled = unconstrained.find((step) => step.edge.tripCode);
+  if (scheduled) {
+    const tomorrow = new Date(departInfo.date.getTime() + 24 * 60 * 60 * 1000);
+    const nextDay = getWibParts(tomorrow);
+    const serviceDate = nextDay.isoDate < scheduled.edge.validFrom
+      ? getWibParts(new Date(`${scheduled.edge.validFrom}T00:00:00+07:00`))
+      : nextDay;
+    const nextPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes,
+      departInfo: { ...serviceDate, minuteOfDay: 0 },
+    });
+    const firstTrain = nextPath?.find((step) => step.edge.tripCode)?.edge;
+    if (firstTrain) {
+      const hhmm = formatMinuteOfDayWib(firstTrain.departure);
+      return {
+        service_notice: `Perjalanan kereta berikutnya tersedia ${serviceDate.isoDate} pukul ${hhmm} WIB (cek jadwal operator).`,
+        next_service_at: hhmm,
+      };
+    }
   }
 
   const routeIds = [

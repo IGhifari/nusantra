@@ -1,0 +1,33 @@
+# Kereta lokal, komuter, dan bandara Jawa · GAPEKA 2026
+
+Migrasi [`036`](../db/migrations/036_add_java_local_rail_gapeka_2026.sql) menggunakan [SK DJKA KP-DJKA 116/2026 beserta Lampiran Daftar Waktu](https://djka.kemenhub.go.id/uploads/202611/KP%20DJKA%20116%20TAHUN%202026%20GAPEKA%20JAWA.pdf). GAPEKA berlaku sejak 1 Desember 2026. Jadwal, tarif, dan geometri diperiksa pada 8 Desember 2026. Semua jam menggunakan WIB.
+
+## Cakupan layanan dan tarif
+
+| Kode | Wilayah | Stasiun | Tarif umum | Jadwal penumpang yang dimuat |
+| --- | --- | ---: | --- | --- |
+| `PR` Prameks | `diy_solo` | 7 | Rp8.000 Yogyakarta–Kutoarjo, Rp10.000 Yogyakarta–Kebumen | KA 515–524. Hanya KA 521 dan 522 melayani Kutowinangun dan Kebumen. |
+| `BK` Batara Kresna | `diy_solo` | 5 | Rp4.000 flat, tarif perintis | KA 527–534. Perjalanan terakhir dari Wonogiri pukul 18.00 dan tiba di Purwosari pukul 19.00. |
+| `BIAS` KA Bandara Adi Soemarmo | `diy_solo` | 11 | ≤15 km Rp7.000, >15–50 km Rp20.000, >50 km Rp40.000 | KA 595–604. KA 595, 596, 597, dan 604 melayani Caruban. |
+| `KS` Kedung Sepur | `semarang_raya` | 13 | Rp10.000 flat | KA 511–514, Weleri–Ngrombo. |
+| `DH` Dhoho | `surabaya_raya` | 37 | ≤55 km Rp10.000, >55–99 km Rp12.000, >99–185 km Rp15.000, >185–240 km Rp18.000, >240–285 km Rp24.000, >285 km Rp30.000 | Satu arah di koridor Surabaya Kota → Kertosono → Kediri → Tulungagung → Blitar → Malang. |
+| `SP` Supas | `surabaya_raya` | 10 | Rp6.000 flat | Bagian Surabaya Kota–Pasuruan dari KA 475–482. Sebagian perjalanan melewati stasiun seperti Porong dan Tanggulangin tanpa berhenti. |
+| `BS` Blorasura | `surabaya_raya` | 14 | Rp13.000 flat | KA 462–465, Surabaya Pasarturi–Cepu. |
+| `PDW` Pandanwangi | `surabaya_raya` | 11 | Rp8.000 flat | KA 507–510, Jember–Ketapang. |
+
+- **Prameks.** Tarif terverifikasi berlaku dua arah pada dua pasangan di tabel. Tarif pasangan pendek seperti Wates–Jenar, Kutoarjo–Kutowinangun, Kutowinangun–Kebumen, dan pasangan lain di luar dua pasangan itu ditampilkan sebagai tidak tersedia. [Pemkab Kebumen](https://www.kebumenkab.go.id/index.php/web/article/detail/9326) · [Jadwal per KA](https://www.168railway.com/gapeka-2026/krl/prameks)
+- **Batara Kresna.** Tarif perintis mengikuti KM 6 Tahun 2025. [KAI](https://www.kai.id/publikasi/siaran-pers/7245-kereta-batara-kresna-layani-28-ribu-pelanggan-di-awal-2026-perjalanan-solo-wonogiri-makin-hidupkan-pariwisata-dan-umkm-lokal) · [Penambahan perjalanan per 1 Desember](https://jatengonline.com/2026/12/01/wali-kota-solo-lepas-perjalanan-perdana-jadwal-tambahan-ka-batara-kresna-kini-8-kali-sehari-tarif-tetap-rp4-000/)
+- **BIAS.** Gunakan 11 pemberhentian penumpang yang diumumkan oleh Daop 7. Lampiran juga mencatat beberapa berhenti operasional di Kedungbanteng dan Kedunggalar. Waktu berhenti operasional sudah tercakup pada jadwal antarpemberhentian penumpang. [KAI](https://www.kai.id/publikasi/artikel-berita/6958-ka-bandara-dorong-pertumbuhan-ekonomi-yogyakarta-madiun-mobilitas-cepat-dan-nyaman-di-jalur-rel) · [Jadwal Daop 7](https://madiuntourism.com/perubahan-gapeka-kai-daop-7-inilah-jadwal-terbaru-keberangkatan-ka-bias-per-1-desember-2026/) · [Jarak lintas KA 596](https://alurail.web.id/schedule/bandara-internasional-adi-soemarmo-596)
+- **Kedung Sepur.** Perpanjangan layanan mencakup Kalibodri, Kaliwungu, Mangkang, Jerakah, Alastua, Brumbung, Gubug, Karangjati, dan Sedadi. [Jadwal per KA](https://www.168railway.com/gapeka-2026/ka/512-kedung-sepur) · [Tarif dan tiket menurut Daop 4](https://jateng.idntimes.com/news/jawa-tengah/tiket-ka-kedungsepur-bisa-dibeli-via-access-by-kai-cek-jadwalnya-00-l4nr2-mgph25/amp)
+- **Dhoho.** Nomor berpasangan 435/436, 437/438, 439/440, 441/442, dan 443/444 meneruskan perjalanan di Kertosono sesuai waktu kedatangan dan keberangkatan. KA 443/444 berakhir di Blitar dan KA 445 berakhir di Kertosono. KA 448 dimuat dari Blitar sampai Malang. Perjalanan berikutnya melalui sisi timur Malang–Bangil–Surabaya berada di luar koridor Dhoho migrasi ini. **Arah balik lewat Kertosono dijadwalkan sebagai Penataran.** Migrasi ini menambahkan layanan sesuai cakupan tersebut dan mempertahankan cakupan Penataran migrasi `034`. [Jadwal Dhoho](https://www.168railway.com/gapeka-2026/krl/dhoho) · [Pasangan nomor KA dan arah lintas](https://jelajahblitar.com/ka-dhoho/) · [Jarak lintas KA 435](https://alurail.web.id/schedule/commuter-line-dhoho-435) · [Jarak lintas KA 440](https://alurail.web.id/schedule/commuter-line-dhoho-440)
+- **Supas, Blorasura, Pandanwangi.** Untuk Supas, bagian Pasuruan–Probolinggo termasuk Bayeman berada di luar cakupan migrasi. [Jadwal Supas](https://www.168railway.com/gapeka-2026/krl/supas) · [Jadwal Blorasura](https://www.168railway.com/gapeka-2026/krl/blorasura) · [Jadwal Pandanwangi](https://www.168railway.com/gapeka-2026/ka/507-pandanwangi)
+
+Tarif PSO mengikuti [KM 165 Tahun 2024](https://jdih.kemenhub.go.id/peraturan/detail?data=3n0g548jcR3ELAMRn6iWRx4Twgl84BmjK4knwIW8e3l54aCUz9zBvNe4PYfQFPlJVl4jrxAKdqtbL8WA9ahFg2Yk4Pb0rNCvrCZ8W7bv3pWM9YBQWr7UylnzPIL8DEnQxaWz28dNRKLGxpWHLlMHqk8ud1). BIAS dan Dhoho menggunakan jarak lintas antarstasiun yang ditranskripsi pada rangkaian di atas. `distance_from_prev_km` untuk geometri perjalanan memakai Haversine. Tiket setiap layanan dihitung terpisah dari integrasi JakLingko dan Metro Jabar Trans.
+
+Lampiran DJKA menandai Boharan, Kedinding, Curahmalang, dan Peterongan sebagai `Berh Sb` pada enam KA Dhoho arah Kertosono. Keempat stasiun tetap dimuat sebagai perhentian. Karena lampiran tidak mencantumkan jamnya, 24 panggilan tersebut memakai waktu perkiraan dari [168Railway](https://www.168railway.com/gapeka-2026/krl/dhoho). Perencana menandai estimasi jam bila penumpang naik atau turun di panggilan tersebut. `Ls` berarti lewat langsung dan dikeluarkan dari daftar pemberhentian penumpang.
+
+## Koordinat dan transfer
+
+- Koordinat berasal dari **© OpenStreetMap contributors** di bawah [ODbL 1.0](https://www.openstreetmap.org/copyright). Kandidat diperoleh melalui Overpass (`railway=station|halt`) dan 105 ID node, lintang, serta bujur diperiksa ulang lewat [OSM API v0.6](https://wiki.openstreetmap.org/wiki/API_v0.6). Daftar ID dan koordinat ada dalam `gapeka_stations` pada migrasi. Nama Pasar Nguter, Bandara Adi Soemarmo, dan Sumberejo (SRJ) diselaraskan dengan nama layanan.
+- Migrasi memakai ulang titik aktif `ka_lokal` dengan nama stasiun yang sama di wilayah rute. Titik OSM baru mendapatkan identitas `java:ka:osm:<node_id>`.
+- Kandidat transfer menggunakan `ST_DWithin` pada `geography` dengan batas 450 m. `ST_Distance` memberikan jarak antartitik sebelum dibulatkan ke meter. Jarak dan durasi yang ditampilkan merupakan estimasi koneksi antartitik, sehingga akses pejalan kaki tetap bergantung pada kondisi setempat.

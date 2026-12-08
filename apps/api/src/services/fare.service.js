@@ -307,6 +307,43 @@ function resolveSurabayaRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
+const GAPEKA_2026_FARE_CODES = {
+  'diy_solo/PR': 'DIY-KA-PRAMEKS',
+  'diy_solo/BK': 'DIY-KA-BATARA-KRESNA',
+  'diy_solo/BIAS': 'DIY-KA-BIAS',
+  'semarang_raya/KS': 'JTG-KA-KEDUNG-SEPUR',
+  'surabaya_raya/DH': 'JTM-CL-DHOHO',
+  'surabaya_raya/SP': 'JTM-CL-SUPAS',
+  'surabaya_raya/BS': 'JTM-CL-BLORASURA',
+  'surabaya_raya/PDW': 'JTM-KA-PANDANWANGI',
+};
+
+function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode }) {
+  const rule = fareRules.find((row) => row?.code === ruleCode && row.is_active &&
+    isRuleValidOnDate(row, today));
+  const from = String(fromCode ?? '').trim().toUpperCase();
+  const to = String(toCode ?? '').trim().toUpperCase();
+  let fareIdr = null;
+
+  if (rule) {
+    const { pairs, track_km: trackKm, bands } = rule.pricing_details ?? {};
+    if (pairs) {
+      fareIdr = pairs.find(([a, b]) => (a === from && b === to) || (a === to && b === from))?.[2] ?? null;
+    } else if (bands) {
+      const a = trackKm?.[from];
+      const b = trackKm?.[to];
+      if (Number.isFinite(a) && Number.isFinite(b)) {
+        const distance = Math.round(Math.abs(a - b) * 1000) / 1000;
+        fareIdr = bands.find(([maxKm]) => maxKm === null || distance <= maxKm)?.[1] ?? null;
+      }
+    } else if (rule.scheme === 'flat') {
+      fareIdr = calculateFlatPaidAmount(rule);
+    }
+  }
+
+  return { fareIdr, estimated: fareIdr === null, unavailable: fareIdr === null, ruleCode };
+}
+
 function resolveDamriFareSpec(routeCode) {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'DM-BDG') {
@@ -445,6 +482,12 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
   const wib = getWibParts(now);
   const today = wib.isoDate;
   const wibHour = wib.hour;
+
+  if (mode === 'ka_lokal') {
+    const routeCode = String(options.routeCode ?? '').trim().toUpperCase();
+    const ruleCode = GAPEKA_2026_FARE_CODES[`${regionCode}/${routeCode}`];
+    if (ruleCode) return computeGapeka2026Fare(fareRules, ruleCode, today, options);
+  }
 
   if (mode === 'whoosh') {
     return computeWhooshFare(fareRules, {

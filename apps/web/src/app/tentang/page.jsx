@@ -120,11 +120,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   semarang_raya: [
     {
       key: 'ka_lokal',
-      label: 'Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)',
+      label: 'Rel Jawa Tengah (Joglosemarkerto, Kaligung, dan Kedung Sepur)',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        'KA Joglosemarkerto JM lingkar Jawa Tengah relasi Purwokerto – Bumiayu – Prupuk – Slawi – Tegal – Pemalang – Pekalongan – Weleri – Semarang Poncol – Semarang Tawang – Brumbung – Kedungjati – Gundih – Solo Balapan (14 stasiun, ~405 mnt, 05:10–23:59 WIB, tarif acuan Ekonomi mulai Rp130.000) serta KA Kaligung KG Pantura Jawa Tengah relasi Cirebon – Brebes – Tegal – Pemalang – Pekalongan – Weleri – Semarang Poncol – Semarang Tawang (8 stasiun, ~210 mnt, 05:00–22:00 WIB, tarif acuan Ekonomi mulai Rp110.000). Terhubung langsung dengan Jabodetabek, Jawa Barat, & Yogyakarta–Solo di Cirebon, Purwokerto, & Solo Balapan; pesan tiket di Access by KAI.',
+        'Joglosemarkerto melayani Purwokerto–Solo Balapan via Semarang, dan Kaligung melayani Cirebon–Semarang Tawang. Kedung Sepur melayani 13 stasiun antara Weleri dan Ngrombo dengan empat perjalanan per hari dan tarif Rp10.000.',
     },
     {
       key: 'trans_semarang',
@@ -152,6 +152,13 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     },
   ],
   diy_solo: [
+    {
+      key: 'ka_lokal',
+      label: 'Prameks, Batara Kresna, dan KA Bandara Adi Soemarmo',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: 'Prameks melayani Yogyakarta–Kutoarjo dan satu perjalanan per arah hingga Kebumen. Batara Kresna menghubungkan Purwosari dan Wonogiri dengan tarif Rp4.000. KA Bandara Adi Soemarmo melayani Solo, Madiun, dan Caruban dengan tarif berjenjang Rp7.000–Rp40.000.',
+    },
     {
       key: 'krl_diy',
       label: 'KRL Yogyakarta–Palur',
@@ -202,11 +209,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     },
     {
       key: 'ka_lokal',
-      label: 'Tulang Punggung Rel Jawa Timur (Sancaka, Ambarawa Ekspres, Penataran, Probowangi, Jenggala)',
+      label: 'Kereta lokal, komuter, dan lintas Jawa Timur',
       unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details:
-        '5 layanan rel yang menghubungkan Surabaya dengan Jawa Timur: KA Sancaka SC (Yogyakarta – Surabaya Gubeng, 8 stasiun, ~280 km, estimasi Rp220.000), KA Ambarawa Ekspres AE (Semarang Tawang – Surabaya Pasarturi, 10 stasiun, ~264 km, estimasi Rp100.000), Commuter Line Penataran PN (Surabaya Kota – Malang, 10 stasiun, ~89 km, tarif jarak Rp10.000–Rp30.000), KA Probowangi PW (Surabaya Gubeng – Ketapang, 15 stasiun, ~271 km, estimasi Rp56.000), dan Commuter Line Jenggala JG (Surabaya Pasarturi – Mojokerto, 4 stasiun, ~46 km, Rp5.000). Terhubung langsung dengan Yogyakarta–Solo dan Semarang Raya di Yogyakarta, Solo Balapan, Semarang Tawang, dan Cirebon; pesan tiket di Access by KAI.',
+        'Sancaka, Ambarawa Ekspres, Penataran, Probowangi, dan Jenggala terhubung dengan layanan GAPEKA 2026. Dhoho melayani Surabaya → Kediri → Blitar → Malang via Kertosono, Supas melayani Surabaya–Pasuruan, Blorasura melayani Surabaya–Cepu, dan Pandanwangi melayani Jember–Ketapang.',
     },
   ],
 };

@@ -218,7 +218,7 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
 }
 
 function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, state) {
-  if (hasEstimatedStopDistance(leg, state.stopsById)) {
+  if (!leg.trip_code && hasEstimatedStopDistance(leg, state.stopsById)) {
     state.fareEstimated = true;
   }
 

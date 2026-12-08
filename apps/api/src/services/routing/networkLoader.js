@@ -126,6 +126,58 @@ export function buildTransferEdges(transferRows, stopsById, addEdge) {
   }
 }
 
+function loadRouteStops(regionCodes) {
+  return pool.query(
+    `SELECT rs.route_id, rs.direction_id, rs.stop_id, rs.distance_from_prev_km,
+            rs.est_minutes_from_prev, rs.cumulative_distance_km,
+            ts.trip_code, ts.valid_from::text, ts.arrival_minute, ts.departure_minute, ts.time_estimated
+     FROM route_stops rs
+     JOIN routes r ON r.id = rs.route_id
+     LEFT JOIN route_trip_stops ts USING (route_id, direction_id, stop_id)
+     WHERE r.is_active AND r.region_code = ANY($1::text[])
+     ORDER BY rs.route_id, rs.direction_id, ts.trip_code, ts.valid_from, rs.stop_sequence`,
+    [regionCodes]
+  );
+}
+
+function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
+  const tripStops = routeStops.filter((stop) => stop.trip_code != null);
+  const timetabledRoutes = new Set(tripStops.map((stop) => stop.route_id));
+  buildRideEdges(
+    routeStops.filter((stop) => !timetabledRoutes.has(stop.route_id)),
+    stopsById,
+    routesById,
+    addEdge
+  );
+
+  let prev = null;
+  for (const stop of tripStops) {
+    if (!stopsById.has(Number(stop.stop_id))) continue;
+    if (
+      prev && prev.route_id === stop.route_id && prev.direction_id === stop.direction_id &&
+      prev.trip_code === stop.trip_code && prev.valid_from === stop.valid_from
+    ) {
+      const departure = Number(prev.departure_minute);
+      const arrival = Number(stop.arrival_minute);
+      addEdge(Number(prev.stop_id), {
+        kind: 'ride',
+        toStopId: Number(stop.stop_id),
+        routeId: Number(stop.route_id),
+        directionId: stop.direction_id,
+        tripCode: stop.trip_code,
+        validFrom: stop.valid_from,
+        departure,
+        arrival,
+        departureEstimated: prev.time_estimated,
+        arrivalEstimated: stop.time_estimated,
+        minutes: arrival - departure,
+        distanceKm: Number((stop.cumulative_distance_km - prev.cumulative_distance_km).toFixed(2)),
+      });
+    }
+    prev = stop;
+  }
+}
+
 function freezeNetworkForTest(network) {
   for (const stop of network.stopsById.values()) {
     if (stop && typeof stop === 'object') {
@@ -168,16 +220,7 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = $1',
         [regionCode]
       ),
-      pool.query(
-        `
-        SELECT rs.route_id, rs.stop_id, rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km, rs.est_minutes_from_prev
-        FROM route_stops rs
-        JOIN routes r ON r.id = rs.route_id
-        WHERE r.is_active = TRUE AND r.region_code = $1
-        ORDER BY rs.route_id, rs.direction_id, rs.stop_sequence
-      `,
-        [regionCode]
-      ),
+      loadRouteStops([regionCode]),
       pool.query(
         `
         SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
@@ -217,7 +260,7 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
     adj.get(fromId).push(edge);
   };
 
-  buildRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
+  buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
   buildTransferEdges(transfersRes.rows, stopsById, addEdge);
 
   const network = {
@@ -286,16 +329,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])',
         [normalized]
       ),
-      pool.query(
-        `
-        SELECT rs.route_id, rs.stop_id, rs.direction_id, rs.stop_sequence, rs.distance_from_prev_km, rs.est_minutes_from_prev
-        FROM route_stops rs
-        JOIN routes r ON r.id = rs.route_id
-        WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])
-        ORDER BY rs.route_id, rs.direction_id, rs.stop_sequence
-      `,
-        [normalized]
-      ),
+      loadRouteStops(normalized),
       pool.query(
         `
         SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
@@ -337,7 +371,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
     adj.get(fromId).push(edge);
   };
 
-  buildRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
+  buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
   buildTransferEdges(transfersRes.rows, stopsById, addEdge);
 
   const network = {

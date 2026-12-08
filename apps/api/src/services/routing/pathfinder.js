@@ -66,9 +66,8 @@ function reconstructPath(prev, bestEndKey) {
 }
 
 /**
- * Time-aware Dijkstra over (stopId, currentRouteId) states so boarding wait time
- * (evaluated from route_service_windows at the exact WIB boarding minute) is charged
- * once per route boarding, and officially closed services are excluded.
+ * Time-aware Dijkstra over stop, route and (when published) train run. Window-based
+ * services charge a headway wait. Timetabled services follow individual calls and dwell times.
  */
 export function runDijkstra(
   fromStopId,
@@ -87,20 +86,26 @@ export function runDijkstra(
     stopPenalties = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
+  const seconds = departInfo?.date?.getUTCSeconds() ?? 0;
+  const milliseconds = departInfo?.date?.getUTCMilliseconds() ?? 0;
+  const departMinute = (departInfo?.minuteOfDay ?? 0) + seconds / 60 + milliseconds / 60_000;
   const startKey = `${fromStopId}:none`;
 
-  const dist = new Map([[startKey, 0]]);
+  const dist = new Map([[startKey, { cost: 0, scheduledBoardings: 0 }]]);
   const prev = new Map(); // stateKey -> { prevKey, edge, fromStopId, edgeSig, waitMin, serviceEval }
   const visited = new Set();
 
   let seq = 0;
-  const queue = new MinHeap((a, b) => a.cost - b.cost || a.seq - b.seq);
+  const compareCost = (a, b) => a.cost - b.cost || a.scheduledBoardings - b.scheduledBoardings;
+  const queue = new MinHeap((a, b) => compareCost(a, b) || a.seq - b.seq);
   queue.push({
     key: startKey,
     stopId: fromStopId,
     routeId: null,
+    tripCode: null,
     whooshState: 0, // 0 = neutral, 1 = rode WH (satisfied), 2 = rode WF before WH (must ride WH next)
     cost: 0,
+    scheduledBoardings: 0,
     elapsedMin: 0,
     seq: seq++,
   });
@@ -138,17 +143,29 @@ export function runDijkstra(
       }
 
       const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
-      const nextKey =
-        nextWhooshState === 0
-          ? `${edge.toStopId}:${nextRouteId ?? 'none'}`
-          : `${edge.toStopId}:${nextRouteId ?? 'none'}:w${nextWhooshState}`;
+      const nextTripCode = edge.tripCode ?? null;
+      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}` +
+        (nextTripCode === null ? '' : `:trip:${nextTripCode}`) +
+        (nextWhooshState === 0 ? '' : `:w${nextWhooshState}`);
       if (visited.has(nextKey)) continue;
 
-      let stepCost = edge.minutes;
+      const boardingRide = curr.routeId !== nextRouteId || curr.tripCode !== nextTripCode;
+      let rideMinutes = edge.minutes;
+      let extraCost = 0;
       let waitMin = 0;
       let serviceEval = null;
 
-      if (edge.kind === 'ride' && curr.routeId !== edge.routeId) {
+      if (nextTripCode !== null) {
+        if (enforceServiceHours && departInfo) {
+          if (departInfo.isoDate < edge.validFrom) continue;
+          const readyMinute = departMinute + curr.elapsedMin;
+          if (readyMinute > edge.departure) continue;
+          const dwellOrWait = edge.departure - readyMinute;
+          if (boardingRide) waitMin = dwellOrWait;
+          else rideMinutes += dwellOrWait;
+        }
+        extraCost = waitMin + (boardingRide && curr.routeId !== null ? transferPenalty : 0);
+      } else if (edge.kind === 'ride' && boardingRide) {
         const boarding = evaluateBoardingStep(
           edge,
           edgeRoute,
@@ -159,15 +176,19 @@ export function runDijkstra(
         if (boarding.blocked) continue;
         waitMin = boarding.waitMin;
         serviceEval = boarding.serviceEval;
-        stepCost += boarding.extraCost;
+        extraCost = boarding.extraCost;
       } else if (edge.kind === 'transfer' && transferPenalty > 0) {
-        stepCost += transferPenalty;
+        extraCost = transferPenalty;
       }
 
+      let stepCost = rideMinutes + extraCost;
       const edgeSig = `${curr.stopId}->${edge.toStopId}:${edge.routeId ?? 'walk'}`;
       const hitCount = penaltyEdgeCounts.get(edgeSig) || 0;
       if (hitCount > 0) {
-        stepCost *= Math.pow(1.8, hitCount);
+        const factor = Math.pow(1.8, hitCount);
+        // A later train carries the same wait at a different station. Penalize its
+        // ride edge, so moving that wait on paper doesn't create a better alternative.
+        stepCost = nextTripCode === null ? stepCost * factor : rideMinutes * factor + extraCost;
       }
 
       if (
@@ -182,24 +203,30 @@ export function runDijkstra(
         }
       }
 
-      const nextCost = curr.cost + stepCost;
-      const nextElapsedMin = curr.elapsedMin + waitMin + edge.minutes;
-      if (nextCost < (dist.get(nextKey) ?? Infinity)) {
-        dist.set(nextKey, nextCost);
+      const nextLabel = {
+        cost: curr.cost + stepCost,
+        scheduledBoardings: curr.scheduledBoardings + Number(boardingRide && nextTripCode !== null),
+      };
+      const nextElapsedMin = curr.elapsedMin + waitMin + rideMinutes;
+      const currentLabel = dist.get(nextKey);
+      if (!currentLabel || compareCost(nextLabel, currentLabel) < 0) {
+        dist.set(nextKey, nextLabel);
         prev.set(nextKey, {
           prevKey: curr.key,
           edge,
           fromStopId: curr.stopId,
           edgeSig,
           waitMin,
+          rideMinutes,
           serviceEval,
         });
         queue.push({
           key: nextKey,
           stopId: edge.toStopId,
           routeId: nextRouteId,
+          tripCode: nextTripCode,
           whooshState: nextWhooshState,
-          cost: nextCost,
+          ...nextLabel,
           elapsedMin: nextElapsedMin,
           seq: seq++,
         });

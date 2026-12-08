@@ -131,9 +131,9 @@ describeWithDb('Surabaya Raya bus network', () => {
       FROM transfers x JOIN stops f ON f.id = x.from_stop_id JOIN stops t ON t.id = x.to_stop_id
       WHERE f.mode IN ('suroboyo_bus', 'trans_jatim') OR t.mode IN ('suroboyo_bus', 'trans_jatim')
     `);
-    expect(transfers).toHaveLength(8);
+    expect(transfers).toHaveLength(9);
     const railTransfers = transfers.filter(({ from_mode, to_mode }) => [from_mode, to_mode].includes('ka_lokal'));
-    expect(railTransfers).toHaveLength(5);
+    expect(railTransfers).toHaveLength(6);
     for (const transfer of transfers) {
       expect(transfer.actual_m).toBeLessThanOrEqual(railTransfers.includes(transfer) ? 450 : 300);
       expect(transfer.walk_distance_m).toBe(Math.round(transfer.actual_m));
@@ -162,7 +162,7 @@ describeWithDb('Surabaya Raya bus network', () => {
     `)).rows[0];
     const before = await snapshot();
     expect(before).toEqual({
-      routes: 4, stops: 101, memberships: 105, windows: 4, transfers: 8, sources: 2,
+      routes: 4, stops: 101, memberships: 105, windows: 4, transfers: 9, sources: 2,
       fares: { 'SBY-SUROBOYO-BUS': 5000, 'JTM-TRANS-JATIM': 5000 },
     });
     const sql = await readFile(migration, 'utf8');
