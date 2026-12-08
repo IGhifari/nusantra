@@ -153,6 +153,26 @@ CREATE TABLE IF NOT EXISTS route_trip_stops (
 );
 
 -- ---------------------------------------------------------------------------
+-- Ordered long-distance calls can revisit the same physical station on one run.
+CREATE TABLE IF NOT EXISTS route_trip_calls (
+    route_id          BIGINT NOT NULL,
+    direction_id      SMALLINT NOT NULL,
+    trip_code         TEXT NOT NULL,
+    call_sequence     SMALLINT NOT NULL CHECK (call_sequence > 0),
+    stop_id           BIGINT NOT NULL,
+    valid_from        DATE NOT NULL,
+    arrival_minute    NUMERIC(6,2) NOT NULL CHECK (arrival_minute BETWEEN 0 AND 2879),
+    departure_minute  NUMERIC(6,2) NOT NULL CHECK (departure_minute BETWEEN arrival_minute AND 2879),
+    cumulative_km     NUMERIC(6,2) NOT NULL CHECK (cumulative_km >= 0),
+    fare_km           NUMERIC(7,3) CHECK (fare_km >= 0),
+    PRIMARY KEY (route_id, direction_id, trip_code, valid_from, call_sequence),
+    FOREIGN KEY (route_id, direction_id, stop_id)
+        REFERENCES route_stops (route_id, direction_id, stop_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_route_trip_calls_stop ON route_trip_calls (stop_id, route_id);
+
+-- ---------------------------------------------------------------------------
 -- 4. transfers (manually mapped intermodal / walking transfer edges)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS transfers (

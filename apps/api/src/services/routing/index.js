@@ -156,15 +156,23 @@ function runCheapestModeExclusionPasses(
  * - origin and destination in different regions (either direction) -> 400
  * - region status 'coming_soon' or timezone !== 'Asia/Jakarta' -> 422
  */
+async function networkForEndpoints(network, fromStopId, toStopId) {
+  const stopIds = [fromStopId, toStopId];
+  if (!network.regionCodes && stopIds.some((id) => network.intercityStopIds?.has(id))) {
+    network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
+  }
+  return { regionCode: network.regionCode, network };
+}
+
 async function resolveRegionForStops(fromStopId, toStopId) {
   const cached = findCachedRegionForStops(fromStopId, toStopId);
   if (cached) {
-    return { regionCode: cached.regionCode, network: cached.network };
+    return networkForEndpoints(cached.network, fromStopId, toStopId);
   }
 
   const defaultNet = await getNetwork(DEFAULT_REGION_CODE);
   if (defaultNet.stopsById.has(fromStopId) && defaultNet.stopsById.has(toStopId)) {
-    return { regionCode: DEFAULT_REGION_CODE, network: defaultNet };
+    return networkForEndpoints(defaultNet, fromStopId, toStopId);
   }
 
   const lookupIds = fromStopId === toStopId ? [fromStopId] : [fromStopId, toStopId];
@@ -221,7 +229,7 @@ async function resolveRegionForStops(fromStopId, toStopId) {
   }
 
   const network = await getNetwork(fromRow.region_code);
-  return { regionCode: fromRow.region_code, network };
+  return networkForEndpoints(network, fromStopId, toStopId);
 }
 
 /**
@@ -336,6 +344,16 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     });
     if (attempt === 0) unbiasedPath = pathEdges;
     if (!tryPush(pathEdges, true)) break;
+  }
+
+  // A published through train can tie with an itinerary that leaves and reboards it.
+  // Include the direct ride so the requested sort can compare its single ticket.
+  const directRoutes = new Set((network.adj.get(fromStopId) || [])
+    .filter((edge) => edge.tripCode).map((edge) => edge.routeId));
+  for (const directRouteId of directRoutes) {
+    tryPush(runDijkstra(fromStopId, toStopId, network, new Map(), {
+      allowedModes, departInfo, directRouteId, stopPenalties,
+    }), false);
   }
 
   if (sort === 'cheapest') {

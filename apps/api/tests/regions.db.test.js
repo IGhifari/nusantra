@@ -236,8 +236,8 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       center: { lat: -6.26, lng: 106.82 },
       default_zoom: 11,
       status: 'active',
-      active_routes_count: 61,
-      active_stops_count: 1012,
+      active_routes_count: 63,
+      active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
 
@@ -291,7 +291,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     // /api/meta/sources scoped by region
     const defaultMeta = await request(app).get('/api/meta/sources');
     expect(defaultMeta.status).toBe(200);
-    expect(defaultMeta.body.coverage.total_stops).toBe(1012);
+    expect(defaultMeta.body.coverage.total_stops).toBe(1013);
     expect(defaultMeta.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
 
     const smgMeta = await request(app).get('/api/meta/sources?region=semarang_fixture');
@@ -331,7 +331,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       [codes]
     );
     const { routes, stops, transfers } = expected.rows[0];
-    expect({ routes, stops, transfers }).toEqual({ routes: 133, stops: 3092, transfers: 1560 });
+    expect({ routes, stops, transfers }).toEqual({ routes: 140, stops: 3107, transfers: 1577 });
 
     const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
     expect(metaRes.status).toBe(200);
@@ -339,7 +339,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(metaRes.body.coverage.total_stops).toBe(stops);
     expect(metaRes.body.coverage.total_transfers).toBe(transfers);
     expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(20);
-    expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(8);
+    expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(15);
     expect(metaRes.body.coverage.by_mode.suroboyo_bus).toEqual({ routes: 1, stops: 46 });
     expect(metaRes.body.coverage.by_mode.trans_jatim).toEqual({ routes: 3, stops: 55 });
     expect(metaRes.body.coverage.by_mode.krl.routes).toBeGreaterThan(0);

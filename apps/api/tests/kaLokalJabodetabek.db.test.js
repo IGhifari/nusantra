@@ -86,24 +86,26 @@ describeDb(
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 61,
-      active_stops_count: 1012,
+      active_routes_count: 63,
+      active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
 
     const stopsRes = await request(app).get('/api/stops?region=jabodetabek&mode=ka_lokal&limit=100');
     expect(stopsRes.status).toBe(200);
-    expect(stopsRes.body.count).toBe(40);
+    expect(stopsRes.body.count).toBe(41);
     expect(stopsRes.body.stops.every((s) => s.mode === 'ka_lokal')).toBe(true);
 
     const metaRes = await request(app).get('/api/meta/sources');
     expect(metaRes.status).toBe(200);
-    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 4, stops: 40 });
+    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 6, stops: 41 });
     const sourceCodes = metaRes.body.sources
       .filter((s) => s.mode === 'ka_lokal')
       .map((s) => s.code)
       .sort();
     expect(sourceCodes).toEqual([
+      'gapeka-2026-pso-airlangga',
+      'gapeka-2026-pso-bengawan',
       'jkt-ka-merak',
       'jkt-ka-pangrango',
       'jkt-ka-siliwangi',
@@ -199,7 +201,7 @@ describeDb(
 
   it('plans Commuter Line Walahar (LW) Cikarang -> Purwakarta at flat PSO Rp4.000 (fare_estimated=false)', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['jkt:ka:LW01']}&to=${stopIds['jkt:ka:LW10']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['jkt:ka:LW01']}&to=${stopIds['jkt:ka:LW10']}&modes=ka_lokal&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -219,7 +221,7 @@ describeDb(
 
   it('plans multimodal Manggarai -> Purwakarta (KRL Cikarang + Commuter Line Walahar LW) with separate fares and no JakLingko', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['jkt:ka:LW10']}&modes=krl,ka_lokal&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['krl:B09']}&to=${stopIds['jkt:ka:LW10']}&modes=krl,ka_lokal&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -321,6 +323,6 @@ describeDb(
     `);
 
     expect(afterCounts.rows[0]).toEqual(beforeCounts.rows[0]);
-    expect(afterCounts.rows[0]).toEqual({ stops: 40, routes: 4, fares: 4, sources: 4 });
+    expect(afterCounts.rows[0]).toEqual({ stops: 41, routes: 6, fares: 6, sources: 6 });
   });
 });

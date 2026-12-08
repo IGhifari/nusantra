@@ -103,7 +103,7 @@ describeWithDb(
         center: { lat: -7.2575, lng: 112.7521 },
         default_zoom: 11,
         status: 'active',
-        active_routes_count: 13,
+        active_routes_count: 15,
         active_stops_count: 194,
         available_modes: ['ka_lokal', 'suroboyo_bus', 'trans_jatim'],
       });
@@ -112,18 +112,20 @@ describeWithDb(
     it('GET /api/meta/sources?region=surabaya_raya preserves rail coverage alongside the bus network', async () => {
       const res = await request(app).get('/api/meta/sources?region=surabaya_raya');
       expect(res.status).toBe(200);
-      expect(res.body.coverage.total_routes).toBe(13);
+      expect(res.body.coverage.total_routes).toBe(15);
       expect(res.body.coverage.total_stops).toBe(194);
       expect(res.body.coverage.total_transfers).toBe(20);
-      expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 9, stops: 93 });
+      expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 11, stops: 93 });
       expect(res.body.service_hours).toEqual({
-        routes_with_windows: 13,
+        routes_with_windows: 15,
         assumed_routes: 5,
       });
       expect(res.body.sources.filter((s) => s.mode === 'ka_lokal').map((s) => s.code).sort()).toEqual([
         'gapeka-2026-blorasura',
         'gapeka-2026-dhoho',
         'gapeka-2026-pandanwangi',
+        'gapeka-2026-pso-sri-tanjung',
+        'gapeka-2026-pso-tawangalun',
         'gapeka-2026-supas',
         'jtg-cl-jenggala',
         'jtg-cl-penataran',
@@ -163,11 +165,11 @@ describeWithDb(
       expect(aeRoute.fare_estimated).toBe(true);
 
       const pnRes = await request(app).get(
-        `/api/routes/plan?from=${stopIds['sby:ka:PN02']}&to=${stopIds['sby:ka:PN10']}&depart_at=${DAYTIME_DEPART}`
+        `/api/routes/plan?from=${stopIds['sby:ka:PN02']}&to=${stopIds['sby:ka:PN10']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
       );
       expect(pnRes.status).toBe(200);
       const pnRoute = pnRes.body.routes.find((r) =>
-        r.legs.some((l) => l.type === 'ride' && l.route_code === 'PN')
+        r.legs.length === 1 && r.legs[0].route_code === 'PN'
       );
       expect(pnRoute).toBeDefined();
       const pnLeg = pnRoute.legs.find((l) => l.type === 'ride' && l.route_code === 'PN');
@@ -251,7 +253,7 @@ describeWithDb(
         WHERE sf.mode IN ('ka_lokal', 'krl_diy') AND st.mode IN ('ka_lokal', 'krl_diy')
           AND (sf.external_id LIKE 'sby:ka:%' OR st.external_id LIKE 'sby:ka:%')
       `);
-      expect(transferCheck.rowCount).toBe(26);
+      expect(transferCheck.rowCount).toBe(27);
       for (const row of transferCheck.rows) {
         expect(row.actual_m).toBeLessThanOrEqual(450);
         expect(row.walk_distance_m).toBeLessThanOrEqual(450);
@@ -273,11 +275,11 @@ describeWithDb(
       expect(before).toEqual({
         regions: 1,
         stops: 93,
-        routes: 9,
-        fares: 9,
-        route_stops: 201,
-        windows: 9,
-        sources: 9,
+        routes: 11,
+        fares: 11,
+        route_stops: 297,
+        windows: 11,
+        sources: 11,
       });
 
       const sql = fs.readFileSync(MIGRATION_034_PATH, 'utf8');

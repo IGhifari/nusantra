@@ -44,10 +44,15 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
   const rideMinutes = step.rideMinutes ?? edge.minutes;
   const lastLeg = legs[legs.length - 1];
   if (lastLeg?.type === 'ride' && lastLeg.route_id === edge.routeId &&
-      lastLeg.trip_code === edge.tripCode) {
+      lastLeg.trip_code === edge.tripCode && !step.boardingRide) {
     lastLeg.to_stop = toRideStop(toStop);
     lastLeg.stop_count += 1;
     lastLeg.distance_km = Number((lastLeg.distance_km + edge.distanceKm).toFixed(2));
+    if (lastLeg.fare_distance_km != null && edge.fareDistanceKm != null) {
+      lastLeg.fare_distance_km += edge.fareDistanceKm;
+    } else {
+      delete lastLeg.fare_distance_km;
+    }
     lastLeg.est_ride_minutes = Number((lastLeg.est_ride_minutes + rideMinutes).toFixed(1));
     if (edge.tripCode) {
       lastLeg.hours_assumed = lastLeg.departure_time_estimated || edge.arrivalEstimated;
@@ -75,6 +80,7 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
     to_stop: toRideStop(toStop),
     stop_count: 1,
     distance_km: Number(edge.distanceKm.toFixed(2)),
+    ...(edge.fareDistanceKm != null ? { fare_distance_km: edge.fareDistanceKm } : {}),
     est_wait_minutes: effectiveWait,
     est_ride_minutes: Number(rideMinutes.toFixed(1)),
     hours_assumed: Boolean(serviceEval?.isAssumed || edge.departureEstimated || edge.arrivalEstimated),

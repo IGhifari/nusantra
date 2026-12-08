@@ -177,6 +177,7 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
       routeCode: leg.route_code,
       fromCode: leg.from_stop?.code,
       toCode: leg.to_stop?.code,
+      fareDistanceKm: leg.fare_distance_km,
     });
     if (fareResult.unavailable || fareResult.fareIdr === null) {
       leg.est_fare_idr = null;
@@ -271,6 +272,7 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
     routeCode: leg.route_code,
     fromCode: leg.from_stop?.code,
     toCode: leg.to_stop?.code,
+    fareDistanceKm: leg.fare_distance_km,
   });
   if (fareResult.unavailable || fareResult.fareIdr === null) {
     leg.est_fare_idr = null;

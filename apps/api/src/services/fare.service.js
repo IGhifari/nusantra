@@ -316,9 +316,16 @@ const GAPEKA_2026_FARE_CODES = {
   'surabaya_raya/SP': 'JTM-CL-SUPAS',
   'surabaya_raya/BS': 'JTM-CL-BLORASURA',
   'surabaya_raya/PDW': 'JTM-KA-PANDANWANGI',
+  'jabodetabek/ALG': 'JAVA-PSO-AIRLANGGA',
+  'surabaya_raya/STJ': 'JAVA-PSO-SRI-TANJUNG',
+  'bandung_raya/KHP': 'JAVA-PSO-KAHURIPAN',
+  'jabodetabek/BGW': 'JAVA-PSO-BENGAWAN',
+  'bandung_raya/SRY': 'JAVA-PSO-SERAYU',
+  'bandung_raya/KJS': 'JAVA-PSO-KUTOJAYA-SELATAN',
+  'surabaya_raya/TAL': 'JAVA-PSO-TAWANG-ALUN',
 };
 
-function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode }) {
+function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, fareDistanceKm }) {
   const rule = fareRules.find((row) => row?.code === ruleCode && row.is_active &&
     isRuleValidOnDate(row, today));
   const from = String(fromCode ?? '').trim().toUpperCase();
@@ -327,16 +334,14 @@ function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode })
 
   if (rule) {
     const { pairs, track_km: trackKm, bands } = rule.pricing_details ?? {};
-    if (pairs) {
-      fareIdr = pairs.find(([a, b]) => (a === from && b === to) || (a === to && b === from))?.[2] ?? null;
-    } else if (bands) {
-      const a = trackKm?.[from];
-      const b = trackKm?.[to];
-      if (Number.isFinite(a) && Number.isFinite(b)) {
-        const distance = Math.round(Math.abs(a - b) * 1000) / 1000;
+    fareIdr = pairs?.find(([a, b]) => (a === from && b === to) || (a === to && b === from))?.[2] ?? null;
+    if (fareIdr === null && bands) {
+      const distanceKm = fareDistanceKm ?? Math.abs(trackKm?.[from] - trackKm?.[to]);
+      if (Number.isFinite(distanceKm)) {
+        const distance = Math.round(distanceKm * 1000) / 1000;
         fareIdr = bands.find(([maxKm]) => maxKm === null || distance <= maxKm)?.[1] ?? null;
       }
-    } else if (rule.scheme === 'flat') {
+    } else if (!pairs && rule.scheme === 'flat') {
       fareIdr = calculateFlatPaidAmount(rule);
     }
   }
