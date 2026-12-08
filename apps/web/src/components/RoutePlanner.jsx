@@ -70,21 +70,6 @@ export default function RoutePlanner({
   children,
 }) {
   const modeOptions = getRouteModeOptions(availableModes);
-  const useFlexModes =
-    modeOptions.length > 4 &&
-    modeOptions.length !== 6 &&
-    modeOptions.length !== 8 &&
-    modeOptions.length !== 9;
-  const modeGridClass =
-    modeOptions.length === 6 || modeOptions.length === 9
-      ? 'grid grid-cols-3 gap-1.5'
-      : modeOptions.length === 8
-        ? 'grid grid-cols-4 gap-1.5'
-        : useFlexModes
-          ? 'flex flex-wrap gap-1.5'
-          : modeOptions.length <= 2 || modeOptions.length === 4
-            ? 'grid grid-cols-2 gap-1.5'
-            : 'grid grid-cols-3 gap-1.5';
 
   return (
     <div className="space-y-3.5">
@@ -171,7 +156,7 @@ export default function RoutePlanner({
           <div
             role="group"
             aria-label="Filter moda transportasi rute"
-            className={modeGridClass}
+            className="tc-scroll flex gap-1.5 overflow-x-auto pb-1"
           >
             {modeOptions.map((opt) => {
               const active = selectedModes.includes(opt.id);
@@ -181,13 +166,7 @@ export default function RoutePlanner({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
-                  className={`min-h-[44px] rounded-control border font-bold transition-colors lg:min-h-[34px] ${
-                    modeOptions.length === 3 || modeOptions.length === 8 || modeOptions.length === 9
-                      ? 'px-1.5 text-[11px] leading-tight'
-                      : 'px-2.5 text-[11.5px]'
-                  } ${
-                    useFlexModes ? 'flex-1 whitespace-nowrap' : ''
-                  } ${
+                  className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-control border px-2.5 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
                     active
                       ? opt.activeClass
                       : 'border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground'

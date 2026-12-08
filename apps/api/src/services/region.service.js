@@ -25,7 +25,7 @@ export function getConnectedRegionCodes(regionCode) {
   return group ? [...group] : [code];
 }
 
-const MODE_ORDER = [
+export const MODE_ORDER = [
   'krl',
   'transjakarta',
   'mrt',

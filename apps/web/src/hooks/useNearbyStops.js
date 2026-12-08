@@ -4,8 +4,7 @@ import { useCallback, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
 export function useNearbyStops({
-  regionCode = 'jabodetabek',
-  memberRegions = null,
+  regionCodes = null,
   requestLocation,
   onStopsLoaded,
   onBeforeLocate,
@@ -15,9 +14,9 @@ export function useNearbyStops({
   const [nearbyError, setNearbyError] = useState('');
 
   const regionsKey =
-    Array.isArray(memberRegions) && memberRegions.length > 0
-      ? [...new Set(memberRegions)].join(',')
-      : regionCode || 'jabodetabek';
+    Array.isArray(regionCodes) && regionCodes.length > 0
+      ? [...new Set(regionCodes)].join(',')
+      : 'jabodetabek';
 
   const findNearby = useCallback(() => {
     setNearbyError('');

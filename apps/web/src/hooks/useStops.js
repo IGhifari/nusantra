@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
+import { JAVA_REGION_CODES } from './useUnifiedNetwork';
+
+const STOPS_LIMIT = '5000';
 
 export function useStops({
-  regionCode = 'jabodetabek',
-  memberRegions = null,
+  regionCodes = JAVA_REGION_CODES,
   enabled = true,
   onInitialDefaults,
 }) {
@@ -19,107 +21,71 @@ export function useStops({
   const [stopsError, setStopsError] = useState('');
   const [isStaleCache, setIsStaleCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const defaultsAppliedRef = useRef(false);
 
   const regionsKey = useMemo(() => {
     const list =
-      Array.isArray(memberRegions) && memberRegions.length > 0
-        ? memberRegions
-        : [regionCode || 'jabodetabek'];
+      Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : JAVA_REGION_CODES;
     return [...new Set(list)].join(',');
-  }, [memberRegions, regionCode]);
-  const isMultiRegion = regionsKey.includes(',');
+  }, [regionCodes]);
 
-  // Load full stop list for the active network (unified Jabodetabek-Bandung or single region)
+  // Single fetch pipeline keeps allStops (counts/presets/planner) independent from filtered view.
   useEffect(() => {
     if (!enabled) return;
-    let active = true;
-    const params = new URLSearchParams(
-      isMultiRegion
-        ? { regions: regionsKey, limit: '3000' }
-        : { region: regionsKey, limit: '3000' }
-    );
+    const controller = new AbortController();
+    const isDefaultFilters = !query.trim() && modeFilter === 'all' && !onlyReported;
+    const params = new URLSearchParams({ regions: regionsKey, limit: STOPS_LIMIT });
+    if (query.trim()) params.set('q', query.trim());
+    if (modeFilter !== 'all') params.set('mode', modeFilter);
+    if (onlyReported) params.set('has_reports', 'true');
 
-    fetch(`${API_URL}/api/stops?${params.toString()}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!active) return;
-        const fromCache = Boolean(data?.cached);
-        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
-        if (fromCache) setIsStaleCache(true);
+    setStopsLoading(true);
+    setStopsError('');
 
-        setAllStops(list);
-
-        if (list.length >= 2 && onInitialDefaults) {
-          if (regionCode !== 'jabodetabek') {
-            onInitialDefaults('', '', regionCode);
-          } else {
-            const bgr = list.find((s) => s.code === 'B26') || list[0];
-            const bhi =
-              list.find(
-                (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
-              ) || list[list.length - 1];
-            onInitialDefaults(String(bgr.id), String(bhi.id), regionCode);
-          }
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [regionCode, regionsKey, isMultiRegion, enabled]);
-
-  const fetchFilteredStops = useCallback(
-    async (signal) => {
-      if (!enabled) return;
-      const params = new URLSearchParams(
-        isMultiRegion
-          ? { regions: regionsKey, limit: '3000' }
-          : { region: regionsKey, limit: '3000' }
-      );
-      if (query.trim()) params.set('q', query.trim());
-      if (modeFilter !== 'all') params.set('mode', modeFilter);
-      if (onlyReported) params.set('has_reports', 'true');
-
-      setStopsLoading(true);
-      setStopsError('');
-
-      try {
-        const res = await fetch(`${API_URL}/api/stops?${params.toString()}`, { signal });
+    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || 'Gagal memuat daftar perhentian.');
         }
-        const fromCache = Boolean(data?.cached) || res.headers.get('X-Transit-Cache') === 'stale';
-        setIsStaleCache(fromCache);
+        return data;
+      })
+      .then((data) => {
+        const fromCache =
+          Boolean(data?.cached) || false;
         const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+        if (fromCache) setIsStaleCache(true);
+
         setStops(list);
+        if (isDefaultFilters) setAllStops(list);
+        setStopsLoading(false);
         setStatus(
           fromCache
             ? `${list.length} perhentian tersimpan (offline)`
             : `${data.count ?? list.length} perhentian ditemukan`
         );
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          const msg = 'Backend belum berjalan atau tidak dapat dijangkau.';
-          setStopsError(msg);
-          setStatus(msg);
-        }
-      } finally {
-        if (!signal?.aborted) {
-          setStopsLoading(false);
-        }
-      }
-    },
-    [enabled, regionsKey, isMultiRegion, query, modeFilter, onlyReported]
-  );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchFilteredStops(controller.signal);
+        if (isDefaultFilters && !defaultsAppliedRef.current && list.length >= 2 && onInitialDefaults) {
+          defaultsAppliedRef.current = true;
+          const bgr = list.find((s) => s.code === 'B26') || list[0];
+          const bhi =
+            list.find(
+              (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
+            ) || list[list.length - 1];
+          onInitialDefaults(String(bgr.id), String(bhi.id));
+        }
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        const msg = 'Backend belum berjalan atau tidak dapat dijangkau.';
+        setStopsError(msg);
+        setStatus(msg);
+        setStopsLoading(false);
+      });
+
     return () => controller.abort();
-  }, [fetchFilteredStops, reloadNonce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, regionsKey, query, modeFilter, onlyReported, reloadNonce]);
 
   // Strip stale live crowding/disruption badges immediately when connection drops,
   // and refresh fresh data once connectivity returns.
@@ -247,126 +213,14 @@ export function useStops({
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
-    if (regionCode === 'semarang_raya') {
-      const findTs = (kw) =>
-        allStops.find((s) => s.mode === 'trans_semarang' && s.name.toLowerCase().includes(kw));
-      const findTjg = (kw) =>
-        allStops.find((s) => s.mode === 'trans_jateng' && s.name.toLowerCase().includes(kw));
-      const findTbm = (kw) =>
-        allStops.find((s) => s.mode === 'trans_banyumas' && s.name.toLowerCase().includes(kw));
-      const items = [
-        {
-          label: 'Semarang Tawang → Simpang Lima',
-          sub: 'Stasiun Semarang Tawang + Trans Jateng / Trans Semarang',
-          badge: 'GABUNGAN',
-          tone: 'lime',
-          from: byCode.get('JM10'),
-          to: findTs('simpang lima'),
-        },
-        {
-          label: 'Terminal Mangkang → Simpang Lima',
-          sub: 'Trans Semarang K1 non-tunai (Rp3.500)',
-          badge: 'TRANS SEMARANG',
-          tone: 'trans-semarang',
-          from: findTs('terminal mangkang'),
-          to: findTs('simpang lima'),
-        },
-        {
-          label: 'Stasiun Tawang → Terminal Bawen',
-          sub: 'BRT Trans Jateng Kedungsepur K1 (Rp4.000)',
-          badge: 'TRANS JATENG',
-          tone: 'trans-jateng',
-          from: findTjg('stasiun tawang'),
-          to: findTjg('terminal bawen'),
-        },
-        {
-          label: 'Purwokerto → Terminal Baturraden',
-          sub: 'Stasiun Purwokerto + Trans Banyumas K3 & K2 (Rp3.900/leg)',
-          badge: 'TRANS BANYUMAS',
-          tone: 'trans-banyumas',
-          from: byCode.get('JM01'),
-          to: findTbm('terminal baturraden'),
-        },
-      ];
-      return items.filter((p) => p.from && p.to);
-    }
-    if (regionCode === 'diy_solo') {
-      const findTjJogja = (kw) =>
-        allStops.find((s) => s.mode === 'trans_jogja' && s.name.toLowerCase().includes(kw));
-      const findBst = (kw) =>
-        allStops.find((s) => s.mode === 'batik_solo_trans' && s.name.toLowerCase().includes(kw));
-      const items = [
-        {
-          label: 'Yogyakarta → Solo Balapan',
-          sub: 'KRL Commuter Line Yogyakarta–Palur (Rp8.000)',
-          badge: 'KRL DIY',
-          tone: 'krl-diy',
-          from: byCode.get('YK'),
-          to: byCode.get('SLO'),
-        },
-        {
-          label: 'Solo Balapan → Terminal Palur (BST)',
-          sub: 'Batik Solo Trans K2 non-tunai (Rp3.700)',
-          badge: 'BATIK SOLO',
-          tone: 'batik-solo-trans',
-          from: findBst('balapan utara'),
-          to: findBst('terminal palur'),
-        },
-        {
-          label: 'Solo Balapan → Terminal Ngabean',
-          sub: 'KRL Jogja–Palur + Trans Jogja via St. Yogyakarta',
-          badge: 'GABUNGAN',
-          tone: 'lime',
-          from: byCode.get('SLO'),
-          to: findTjJogja('terminal ngabean'),
-        },
-        {
-          label: 'Yogyakarta → Bandara YIA',
-          sub: 'KA Bandara YIA Reguler (Rp20.000)',
-          badge: 'KA YIA',
-          tone: 'ka-yia',
-          from: byCode.get('YIA-YK'),
-          to: byCode.get('YIA'),
-        },
-      ];
-      return items.filter((p) => p.from && p.to);
-    }
-    if (regionCode === 'bandung_raya') {
-      const findMjt = (kw) =>
-        allStops.find((s) => s.mode === 'mjt' && s.name.toLowerCase().includes(kw));
-      const items = [
-        {
-          label: 'Padalarang → Bandung',
-          sub: 'Commuter Line Bandung Raya (Rp5.000)',
-          badge: 'KA LOKAL',
-          tone: 'ka-lokal',
-          from: byCode.get('PDL'),
-          to: byCode.get('BD'),
-        },
-        {
-          label: 'Padalarang → Dipatiukur',
-          sub: 'Commuter Line + MJT K4 via Stasiun Bandung',
-          badge: 'GABUNGAN',
-          tone: 'lime',
-          from: byCode.get('PDL'),
-          to: findMjt('dipatiukur'),
-        },
-        {
-          label: 'Leuwipanjang → Soreang',
-          sub: 'Metro Jabar Trans K1 (Rp4.900)',
-          badge: 'MJT K1',
-          tone: 'mjt',
-          from: findMjt('terminal leuwipanjang'),
-          to: findMjt('pasar ikan modern'),
-        },
-      ];
-      return items.filter((p) => p.from && p.to);
-    }
+    const findByMode = (mode, keyword) =>
+      allStops.find((s) => s.mode === mode && s.name.toLowerCase().includes(keyword));
 
-    const findTj = (kw) =>
-      allStops.find((s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes(kw));
-    const findMjt = (kw) =>
-      allStops.find((s) => s.mode === 'mjt' && s.name.toLowerCase().includes(kw));
+    const findTj = (keyword) => findByMode('transjakarta', keyword);
+    const findMjt = (keyword) => findByMode('mjt', keyword);
+    const findTs = (keyword) => findByMode('trans_semarang', keyword);
+    const findTbm = (keyword) => findByMode('trans_banyumas', keyword);
+
     const items = [
       {
         label: 'Bogor → Bundaran HI',
@@ -393,16 +247,32 @@ export function useStops({
         to: findMjt('dipatiukur'),
       },
       {
-        label: 'Lebak Bulus → Bundaran HI',
-        sub: 'MRT Jakarta (Utara–Selatan)',
-        badge: 'MRT LANGSUNG',
-        tone: 'mrt',
-        from: byCode.get('M01'),
-        to: byCode.get('M13'),
+        label: 'Semarang Tawang → Simpang Lima',
+        sub: 'Stasiun Semarang Tawang + Trans Semarang K1',
+        badge: 'SEMARANG',
+        tone: 'trans-semarang',
+        from: byCode.get('JM10'),
+        to: findTs('simpang lima'),
+      },
+      {
+        label: 'Yogyakarta → Solo Balapan',
+        sub: 'KRL Commuter Line Yogyakarta–Palur (Rp8.000)',
+        badge: 'KRL DIY',
+        tone: 'krl-diy',
+        from: byCode.get('YK'),
+        to: byCode.get('SLO'),
+      },
+      {
+        label: 'Purwokerto → Terminal Baturraden',
+        sub: 'Stasiun Purwokerto + Trans Banyumas K2',
+        badge: 'TRANS BANYUMAS',
+        tone: 'trans-banyumas',
+        from: byCode.get('JM01'),
+        to: findTbm('terminal baturraden'),
       },
     ];
     return items.filter((p) => p.from && p.to);
-  }, [allStops, regionCode]);
+  }, [allStops]);
 
   return {
     allStops,

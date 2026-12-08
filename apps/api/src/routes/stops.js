@@ -24,7 +24,7 @@ router.get('/', async (req, res, next) => {
       regionCodes = [regionRes.regionCode];
     }
 
-    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 3000);
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 5000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
     const rows = await listStops({

@@ -219,11 +219,11 @@ async function main() {
   let browser;
 
   try {
-    // Query live stop IDs and network counts directly from the API across all 3 connected Java regions.
+    // Query live stop IDs and network counts directly from the API across all 4 connected Java regions.
     const [stopsResp, bdgStopsResp, combinedStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
       fetch(`${apiUrl}/api/stops?limit=1500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=1000`).then((r) => r.json()),
-      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya&limit=3000`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya,semarang_raya,diy_solo&limit=5000`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=diy_solo&limit=500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/regions`).then((r) => r.json()),
       fetch(`${apiUrl}/api/meta/sources`).then((r) => r.json()),
@@ -376,7 +376,7 @@ async function main() {
       await context.close();
     }
 
-    // 9. Mobile Yogyakarta-Solo multi-region + RegionSwitcher (Solo Balapan -> Terminal Ngabean, 09:00 WIB)
+    // 9. Mobile Yogyakarta-Solo multi-region (Solo Balapan -> Terminal Ngabean, 09:00 WIB)
     {
       const { context, page } = await newThemedPage(browser, {
         width: 390,

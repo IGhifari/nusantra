@@ -1,0 +1,135 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { API_URL } from '../lib/transitMeta';
+
+// The unified Java network replaces the per-region UI switcher. Region codes stay
+// in the database/API contract, but the UI always works against this connected group.
+export const JAVA_REGION_CODES = Object.freeze([
+  'jabodetabek',
+  'bandung_raya',
+  'semarang_raya',
+  'diy_solo',
+]);
+
+export const NETWORK_REGION_CODE = 'pulau_jawa';
+
+export const MODE_DISPLAY_ORDER = Object.freeze([
+  'krl',
+  'transjakarta',
+  'mrt',
+  'lrt',
+  'bus_bodetabek',
+  'ka_lokal',
+  'mjt',
+  'tmb',
+  'whoosh',
+  'trans_cirebon',
+  'damri',
+  'krl_diy',
+  'ka_yia',
+  'trans_jogja',
+  'trans_semarang',
+  'trans_jateng',
+  'batik_solo_trans',
+  'trans_banyumas',
+]);
+
+const REGION_STORAGE_KEY = 'tc_region_v1';
+
+export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
+  code: NETWORK_REGION_CODE,
+  name: 'Pulau Jawa',
+  center: { lat: -6.95, lng: 109.6 },
+  default_zoom: 7,
+  status: 'active',
+  active_routes_count: 116,
+  active_stops_count: 2866,
+  available_modes: [...MODE_DISPLAY_ORDER],
+  regionCodes: [...JAVA_REGION_CODES],
+});
+
+function stripLegacyRegionState() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(REGION_STORAGE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('region')) {
+      // Legacy ?region= links stay functional: route params are preserved, the
+      // obsolete region selector param is removed from the unified URL.
+      url.searchParams.delete('region');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
+function buildUnifiedNetwork(apiRegions) {
+  const byCode = new Map((apiRegions || []).map((r) => [r && r.code, r]));
+  const active = JAVA_REGION_CODES.map((code) => byCode.get(code)).filter(
+    (r) => r && r.status === 'active'
+  );
+  if (active.length === 0) return UNIFIED_NETWORK_FALLBACK;
+
+  const modeSet = new Set();
+  let routes = 0;
+  let stops = 0;
+  for (const region of active) {
+    routes += Number(region.active_routes_count || 0);
+    stops += Number(region.active_stops_count || 0);
+    for (const mode of region.available_modes || []) modeSet.add(mode);
+  }
+
+  const modes = MODE_DISPLAY_ORDER.filter((mode) => modeSet.has(mode));
+  for (const mode of modeSet) {
+    if (!modes.includes(mode)) modes.push(mode);
+  }
+
+  return {
+    ...UNIFIED_NETWORK_FALLBACK,
+    active_routes_count: routes,
+    active_stops_count: stops,
+    available_modes: modes.length > 0 ? modes : [...MODE_DISPLAY_ORDER],
+    regionCodes: active.map((region) => region.code),
+  };
+}
+
+export function useUnifiedNetwork() {
+  const [network, setNetwork] = useState(UNIFIED_NETWORK_FALLBACK);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    stripLegacyRegionState();
+    let active = true;
+
+    fetch(`${API_URL}/api/regions`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Gagal memuat jaringan wilayah.');
+        return res.json();
+      })
+      .then((data) => {
+        if (!active) return;
+        setNetwork(buildUnifiedNetwork(data?.regions || []));
+      })
+      .catch(() => {
+        if (active) setNetwork(UNIFIED_NETWORK_FALLBACK);
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const availableModes = useMemo(() => network.available_modes || [], [network]);
+  const regionCodes = useMemo(() => network.regionCodes || JAVA_REGION_CODES, [network]);
+
+  return { network, availableModes, regionCodes, ready };
+}

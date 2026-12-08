@@ -116,7 +116,9 @@ export default function StopAutocomplete({
 
   const trimmedText = text.trim();
   const query = trimmedText.toLowerCase();
-  const isShowingSelectedText = Boolean(selected && text === selected.name);
+  const isShowingSelectedText = Boolean(
+    selected && text === selected.name && !isTypingRef.current
+  );
 
   useEffect(() => {
     const canSearchRemote =

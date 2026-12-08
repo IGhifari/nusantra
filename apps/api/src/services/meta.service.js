@@ -1,13 +1,19 @@
-import { pool } from '../config/db.js';
-import { DEFAULT_REGION_CODE } from './region.service.js';
+﻿import { pool } from '../config/db.js';
+import { DEFAULT_REGION_CODE, MODE_ORDER } from './region.service.js';
 
 export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
+  const regionCodes =
+    Array.isArray(regionCode) && regionCode.length > 0
+      ? regionCode
+      : [regionCode || DEFAULT_REGION_CODE];
+
   const [sourcesRes, routesRes, stopsRes, transfersRes, windowsRes] = await Promise.all([
     pool.query(
       `
       SELECT
         code,
         mode,
+        region_code,
         service_label,
         source_name,
         source_url,
@@ -17,7 +23,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
         doc_path,
         status
       FROM data_sources
-      WHERE region_code = $1
+      WHERE region_code = ANY($1::text[])
       ORDER BY
         CASE mode
           WHEN 'krl' THEN 1
@@ -42,25 +48,25 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
         END,
         code
     `,
-      [regionCode]
+      [regionCodes]
     ),
     pool.query(
       `
       SELECT mode, COUNT(*)::int AS count
       FROM routes
-      WHERE is_active = TRUE AND region_code = $1
+      WHERE is_active = TRUE AND region_code = ANY($1::text[])
       GROUP BY mode
     `,
-      [regionCode]
+      [regionCodes]
     ),
     pool.query(
       `
       SELECT mode, COUNT(*)::int AS count
       FROM stops
-      WHERE is_active = TRUE AND region_code = $1
+      WHERE is_active = TRUE AND region_code = ANY($1::text[])
       GROUP BY mode
     `,
-      [regionCode]
+      [regionCodes]
     ),
     pool.query(
       `
@@ -68,9 +74,9 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
       FROM transfers t
       JOIN stops s1 ON s1.id = t.from_stop_id
       JOIN stops s2 ON s2.id = t.to_stop_id
-      WHERE s1.region_code = $1 AND s2.region_code = $1
+      WHERE s1.region_code = ANY($1::text[]) AND s2.region_code = ANY($1::text[])
     `,
-      [regionCode]
+      [regionCodes]
     ),
     pool.query(
       `
@@ -79,22 +85,15 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
         COUNT(DISTINCT rsw.route_id) FILTER (WHERE rsw.is_assumed)::int AS assumed_routes
       FROM route_service_windows rsw
       JOIN routes r ON r.id = rsw.route_id
-      WHERE r.region_code = $1
+      WHERE r.region_code = ANY($1::text[])
     `,
-      [regionCode]
+      [regionCodes]
     ),
   ]);
 
-  const byMode =
-    regionCode === DEFAULT_REGION_CODE
-      ? {
-          krl: { routes: 0, stops: 0 },
-          transjakarta: { routes: 0, stops: 0 },
-          mrt: { routes: 0, stops: 0 },
-          lrt: { routes: 0, stops: 0 },
-          bus_bodetabek: { routes: 0, stops: 0 },
-        }
-      : {};
+  const byMode = Object.fromEntries(
+    MODE_ORDER.map((mode) => [mode, { routes: 0, stops: 0 }])
+  );
 
   let totalRoutes = 0;
   for (const row of routesRes.rows) {

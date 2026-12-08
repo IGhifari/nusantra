@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import OfflineBanner from '../../components/OfflineBanner';
 import ThemeToggle from '../../components/ThemeToggle';
 import { ErrorState, SkeletonCardList } from '../../components/StateFeedback';
+import { JAVA_REGION_CODES } from '../../hooks/useUnifiedNetwork';
 import { API_URL } from '../../lib/transitMeta';
 
 const MODE_DESCRIPTIONS_BY_REGION = {
@@ -186,10 +187,10 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   ],
 };
 
-const TENTANG_REGIONS = [
+const TENTANG_REGION_GROUPS = [
   { code: 'jabodetabek', label: 'Jabodetabek' },
-  { code: 'bandung_raya', label: 'Bandung Raya' },
-  { code: 'semarang_raya', label: 'Semarang Raya' },
+  { code: 'bandung_raya', label: 'Bandung Raya / Jawa Barat' },
+  { code: 'semarang_raya', label: 'Semarang Raya / Jawa Tengah' },
   { code: 'diy_solo', label: 'Yogyakarta–Solo' },
 ];
 
@@ -250,7 +251,6 @@ function StatusMiniIcon({ icon }) {
 }
 
 export default function TentangPage() {
-  const [selectedRegion, setSelectedRegion] = useState('jabodetabek');
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -260,7 +260,7 @@ export default function TentangPage() {
     let active = true;
     setLoading(true);
     setError('');
-    const query = selectedRegion === 'jabodetabek' ? '' : `?region=${encodeURIComponent(selectedRegion)}`;
+    const query = `?regions=${encodeURIComponent(JAVA_REGION_CODES.join(','))}`;
     fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
         const json = await res.json();
@@ -282,12 +282,10 @@ export default function TentangPage() {
     return () => {
       active = false;
     };
-  }, [selectedRegion, reloadNonce]);
+  }, [reloadNonce]);
 
   const coverage = meta?.coverage;
   const sources = meta?.sources || [];
-  const modeDescriptions =
-    MODE_DESCRIPTIONS_BY_REGION[selectedRegion] || MODE_DESCRIPTIONS_BY_REGION.jabodetabek;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -331,31 +329,9 @@ export default function TentangPage() {
             <span className="font-bold text-foreground">Cakupan saat ini:</span> 4 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-            <span className="text-xs font-semibold text-label">Statistik &amp; sumber wilayah:</span>
-            <div
-              role="group"
-              aria-label="Pilih wilayah data pada halaman Tentang"
-              className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-subtle p-1 sm:rounded-pill"
-            >
-              {TENTANG_REGIONS.map((reg) => {
-                const active = selectedRegion === reg.code;
-                return (
-                  <button
-                    key={reg.code}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedRegion(reg.code)}
-                    className={`min-h-[38px] rounded-pill px-3 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-primary text-on-primary shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {reg.label}
-                  </button>
-                );
-              })}
-            </div>
+            <span className="text-xs font-semibold text-label">
+              Statistik &amp; sumber lintas Pulau Jawa (agregat 4 wilayah):
+            </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">
             <div className="rounded-control bg-muted p-3">
@@ -379,27 +355,37 @@ export default function TentangPage() {
           </dl>
         </section>
 
-        {/* Cakupan Lini (angka otomatis dari DB via /api/meta/sources) */}
+        {/* Cakupan Lini (angka otomatis dari DB via /api/meta/sources?regions=) */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>
-          <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-            {modeDescriptions.map((item) => {
-              const stats = coverage?.by_mode?.[item.key];
-              const summaryText = stats
-                ? `${stats.routes} rute · ${stats.stops} ${item.unit}`
-                : 'Memuat cakupan...';
-              return (
-                <article key={item.key} className="rounded-control bg-muted p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={`rounded-pill px-2.5 py-0.5 text-[11px] font-bold ${item.badgeClass}`}>
-                      {item.label}
-                    </span>
-                    <span className="text-xs font-semibold text-foreground">{summaryText}</span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.details}</p>
-                </article>
-              );
-            })}
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            Angka moda di bawah adalah agregat seluruh jaringan terhubung Pulau Jawa.
+          </p>
+          <div className="mt-3.5 space-y-5">
+            {TENTANG_REGION_GROUPS.map((region) => (
+              <div key={region.code} className="space-y-3">
+                <h3 className="text-sm font-bold tracking-tight text-foreground">{region.label}</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(MODE_DESCRIPTIONS_BY_REGION[region.code] || []).map((item) => {
+                    const stats = coverage?.by_mode?.[item.key];
+                    const summaryText = stats
+                      ? `${stats.routes} rute · ${stats.stops} ${item.unit}`
+                      : 'Memuat cakupan...';
+                    return (
+                      <article key={`${region.code}:${item.key}`} className="rounded-control bg-muted p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className={`rounded-pill px-2.5 py-0.5 text-[11px] font-bold ${item.badgeClass}`}>
+                            {item.label}
+                          </span>
+                          <span className="text-xs font-semibold text-foreground">{summaryText}</span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.details}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 

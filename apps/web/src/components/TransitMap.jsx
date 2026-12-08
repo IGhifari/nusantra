@@ -29,6 +29,7 @@ export default function TransitMap({
   stops,
   selectedStop,
   activeRoute,
+  skipInitialFit = false,
   userLocation,
   onSelectStop,
   onReportStop,
@@ -46,15 +47,12 @@ export default function TransitMap({
   const pulseMapRef = useRef(new Map());
   const userMarkerRef = useRef(null);
   const hasFitInitialRef = useRef(false);
-  const lastViewportKeyRef = useRef(null);
   const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
 
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
   const regionZoom = activeRegion?.default_zoom ?? JABODETABEK_ZOOM;
-  const regionCode = activeRegion?.code || 'jabodetabek';
-  const regionName = activeRegion?.name || 'Jabodetabek – Jawa Barat';
-  const viewportKey = `${regionCode}:${regionCenterLat}:${regionCenterLng}:${regionZoom}`;
+  const regionName = activeRegion?.name || 'Pulau Jawa';
 
   // Keep the keyless OSM layer in sync with the app theme.
   useEffect(() => {
@@ -115,7 +113,6 @@ export default function TransitMap({
     }).addTo(map);
 
     mapRef.current = map;
-    lastViewportKeyRef.current = viewportKey;
 
     return () => {
       map.remove();
@@ -131,23 +128,19 @@ export default function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fly map to newly selected network center & default zoom
+  useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark: isDarkMap });
+
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !regionCode) return;
-    if (lastViewportKeyRef.current === viewportKey) return;
-    lastViewportKeyRef.current = viewportKey;
-    if (activeRoute) return;
+    const legs = activeRoute?.legs;
+    if (!map || !Array.isArray(legs) || legs.length === 0) return;
+    const coords = legs.flatMap((leg) =>
+      (leg.stops || []).map((stop) => [stop.latitude, stop.longitude])
+    );
+    if (coords.length === 0) return;
     hasFitInitialRef.current = true;
-    map.closePopup();
-    if (prefersReducedMotion()) {
-      map.setView([regionCenterLat, regionCenterLng], regionZoom, { animate: false });
-    } else {
-      map.flyTo([regionCenterLat, regionCenterLng], regionZoom, { duration: 0.6 });
-    }
-  }, [viewportKey, regionCode, regionCenterLat, regionCenterLng, regionZoom, activeRoute]);
-
-  useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark: isDarkMap });
+    map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
+  }, [activeRoute]);
 
   useStopMarkersLayer({
     mapRef,
@@ -160,6 +153,7 @@ export default function TransitMap({
     stops,
     selectedStop,
     activeRoute,
+    skipInitialFit,
     onSelectStop,
   });
 

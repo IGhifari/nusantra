@@ -219,7 +219,7 @@ Karena ini proyek portofolio, metrik dibagi menjadi dua jenis.
 
 Status ekspansi multi-wilayah:
 - **Fase A — Fondasi Multi-Wilayah & Data Regional:** **Selesai** (`db/migrations/014_add_regions.sql`, `017_add_bandung_raya.sql`, `018_add_diy_solo.sql`, `GET /api/regions`, isolasi graf/cache/tarif per wilayah, `data/bandung_raya_sources.md`, dan `data/diy_solo_sources.md`).
-- **Fase B — Region Switcher UI:** **Selesai** (`apps/web/src/hooks/useRegion.js`, `apps/web/src/components/RegionSwitcher.jsx`, filter moda dinamis per wilayah untuk Jabodetabek, Bandung Raya, dan Yogyakarta–Solo di `RoutePlanner` & `ExplorePanel`, sinkronisasi `flyTo` peta Leaflet, sinkronisasi URL `?region=`, penanganan tarif `null`/"Tarif belum tersedia", serta pembaruan `/tentang`).
+- **Fase B — Region Switcher UI → Jaringan Terpadu:** **Selesai, lalu digantikan** — `RegionSwitcher`/`useRegion` dihapus dan seluruh UI kini memakai `useUnifiedNetwork` (4 wilayah Pulau Jawa, 2.866 perhentian, `fitBounds` seluruh Pulau Jawa, tanpa `?region=`), dengan filter moda dinamis gabungan, penanganan tarif `null`/"Tarif belum tersedia", dan statistik agregat `/tentang` tetap dipertahankan.
 - **Fase C — Kota Tambahan & Perjalanan Antarkota:** *Berjalan bertahap* (**Jawa Tengah & Solo–Banyumas** telah aktif via migrasi `031` (`JM` & `KG`), `032` (**Trans Semarang K1–K2** & **BRT Trans Jateng Kedungsepur K1–K3**), dan `033` (**Batik Solo Trans BST K1–K5** & **Trans Banyumas Purwokerto K2–K3**); berikutnya ekspansi koridor yang belum tersedia di OSM, Surabaya Raya, Makassar, serta moda laut dan udara).
 
 Item backlog lanjutan lainnya:

@@ -15,7 +15,7 @@ flowchart LR
   Live --> DB
   API --> DB
   API --> WS
-  Shared["@transit/shared (14 moda/status/TTL)"] -.-> Web
+  Shared["@transit/shared (18 moda/status/TTL)"] -.-> Web
   Shared -.-> API
 ```
 
@@ -30,7 +30,7 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **33 migrasi idempote
   - `bandung_raya`: **29 rute**, **753 perhentian** (termasuk koridor lintas Jawa `LD` KA Lodaya & `FU` KA Fajar Utama Solo)
   - `semarang_raya`: **9 rute**, **430 perhentian** (`ka_lokal`: **KA Joglosemarkerto `JM`** & **KA Kaligung `KG`** 22 stasiun; `trans_semarang`: **Trans Semarang `TS-K1` & `TS-K2`** 175 halte unik OSM; `trans_jateng`: **BRT Trans Jateng Kedungsepur `TJG-K1`–`K3`** 211 halte unik OSM; `trans_banyumas`: **Trans Banyumas `TBM-K2` & `TBM-K3`** Purwokerto 22 halte OSM nyata)
   - `diy_solo`: **17 rute**, **671 perhentian** (`krl_diy`, `ka_yia`, `trans_jogja`, serta `batik_solo_trans`: **Batik Solo Trans `BST-K1`–`K5`** 357 halte unik OSM).
-  UI `RegionSwitcher` menyediakan tiga tombol fokus peta (*quick-jump* **Jabodetabek – Jawa Barat** 1.765 titik, **Semarang Raya** 430 titik, dan **Yogyakarta–Solo** 671 titik) agar peta Leaflet tetap ringan, sementara `StopAutocomplete` membuka pencarian & perencanaan rute lintas keempat wilayah Pulau Jawa sekaligus. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu jaringan terpadu 2.866 perhentian (4 wilayah Pulau Jawa) dengan `fitBounds` seluruh Pulau Jawa saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
   - `routes`: lini/koridor beserta `mode` (**18 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`, `032`, `033`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
@@ -76,15 +76,15 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
 - **Wilayah non-Jabodetabek (`bandung_raya`, `semarang_raya`, `diy_solo`):** memakai jalur tarif generik `flat`/`distance` dari `fares` wilayah tersebut tanpa aturan DKI/JakLingko/Basoetta. Bila suatu moda berbayar belum memiliki baris `fares`, leg mendapat `est_fare_idr: null`, total tarif rute menjadi `null`, dan rute menandai `fare_unavailable: true`; `compareRoutes` menempatkan `null` paling mahal secara deterministik.
 - **Integrasi MJT:** `legFares.js` mempertahankan jendela integrasi feeder MJT selama `120 menit`; perpindahan yang memenuhi aturan diberi tarif `Rp0`, sedangkan perjalanan di luar jendela kembali ke aturan tarif leg biasa.
 
-## 5. Alur State Multi-Wilayah & Pencarian Server-Side di Frontend (`useRegion`, `RegionSwitcher`, `StopAutocomplete`, Leaflet)
+## 5. Alur State Jaringan Terpadu & Pencarian Server-Side di Frontend (`useUnifiedNetwork`, `StopAutocomplete`, Leaflet)
 
-- **`useRegion.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, dan menentukan `regionCode` dengan prioritas: query `?region=` valid → legacy deep-link `?from=&to=` tanpa `?region=` (tetap `jabodetabek`) → `localStorage` (`tc_region_v1`) → default `'jabodetabek'`. Setiap item fokus peta membawa `memberRegions` (untuk peta & Tab Halte) dan `plannerRegionCodes` (keempat wilayah terhubung Pulau Jawa, dengan wilayah fokus aktif di urutan pertama).
+- **`useUnifiedNetwork.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, lalu selalu memakai `JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo']` sebagai satu jaringan (`pulau_jawa`) tanpa pemilih wilayah. Query `?region=` legacy hanya dibaca demi kompatibilitas tautan lama lalu dihapus dari URL (`history.replaceState`, parameter rute dipertahankan) bersama `localStorage` (`tc_region_v1`); `network` menyediakan pusat/zoom seluruh Pulau Jawa serta agregat 116 rute / 2.866 perhentian.
 - **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,semarang_raya,diy_solo&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
-- **`RegionSwitcher.jsx` & sinkronisasi komponen:** memilih fokus peta memanggil `selectRegion(code)` yang memperbarui `regionCode`, `localStorage`, dan URL (`?region=` dihapus bila kembali ke `jabodetabek`, parameter rute lama dibersihkan). Perubahan `regionCode` secara reaktif:
-  1. Memicu ulang `useStops` (`GET /api/stops?limit=3000&regions=...`) untuk fokus peta & daftar halte tanpa membatasi pencarian rute lintas Pulau Jawa.
-  2. Memperbarui daftar filter moda dinamis (`getRouteModeOptions` / `getExploreModeFilters` dari `activeRegion.available_modes` di `transitMeta.js`) pada `RoutePlanner` dan `ExplorePanel`, serta statistik `SummaryCard`.
-  3. Menyinkronkan pusat & zoom peta Leaflet (`TransitMap.jsx` memanggil `map.flyTo(activeRegion.center, activeRegion.default_zoom)` dengan hormat pada `prefers-reduced-motion`).
-  4. Merender tarif `null` / `fare_unavailable` secara aman sebagai `"Tarif belum tersedia"` (membedakannya dari `0` yang ditampilkan sebagai `Rp0` / `Rp0 (gratis)`).
+- **Sinkronisasi komponen:** karena tidak ada lagi `regionCode` aktif, seluruh komponen memakai satu jaringan gabungan:
+  1. `useStops` memuat `GET /api/stops?limit=5000&regions=...` sekali untuk Tab Halte (paginasi lokal 40 item + "Muat lebih banyak"), pencarian, dan fitur halte terdekat (fan-out paralel per wilayah lalu digabung).
+  2. Filter moda disusun dari agregat `available_modes` (`getRouteModeOptions` / `getExploreModeFilters` di `transitMeta.js`) dan ditampilkan sebagai baris `overflow-x-auto` di `RoutePlanner` & `ExplorePanel`; `SummaryCard` menampilkan statistik jaringan terpadu.
+  3. `TransitMap.jsx` hanya melakukan `fitBounds` seluruh Pulau Jawa pada inisialisasi (dilewati bila ada deep-link rute / `from`+`to`) dan `fitBounds` rute aktif saat deep-link, tanpa `flyTo` per wilayah.
+  4. Tarif `null` / `fare_unavailable` tetap dirender aman sebagai `"Tarif belum tersedia"` (membedakannya dari `0` yang ditampilkan sebagai `Rp0` / `Rp0 (gratis)`).
 
 ## 6. Laporan Komunitas & Moderasi (`report.service.js`, `ws/hub.js`, `cleanupJob.js`)
 
