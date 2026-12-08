@@ -31,6 +31,8 @@ const KNOWN_TRANSIT_MODES = Object.freeze([
   'trans_jateng',
   'batik_solo_trans',
   'trans_banyumas',
+  'suroboyo_bus',
+  'trans_jatim',
 ]);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([

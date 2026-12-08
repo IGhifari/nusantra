@@ -162,9 +162,12 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
     await originInput.focus();
     await originInput.fill('Manggarai');
     await expect(originInput).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('listbox', { name: 'Stasiun atau halte asal' })
+      .getByRole('option', { name: /Manggarai/i }).first()).toBeVisible();
 
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    await originInput.press('ArrowDown');
+    await expect(originInput).toHaveAttribute('aria-activedescendant', /-opt-/);
+    await originInput.press('Enter');
     await expect(originInput).toHaveAttribute('aria-expanded', 'false');
     await expect(originInput).toHaveValue(/Manggarai/i);
 

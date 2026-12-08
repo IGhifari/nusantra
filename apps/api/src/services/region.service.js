@@ -45,6 +45,8 @@ export const MODE_ORDER = [
   'trans_jateng',
   'batik_solo_trans',
   'trans_banyumas',
+  'suroboyo_bus',
+  'trans_jatim',
 ];
 
 export function isValidRegionSlug(value) {

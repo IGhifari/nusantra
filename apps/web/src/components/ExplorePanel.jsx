@@ -70,7 +70,7 @@ export default function ExplorePanel({
       </div>
 
       {/* Filter pills */}
-      <div role="group" aria-label="Filter moda dan laporan" className="tc-scroll flex gap-1.5 overflow-x-auto pb-1">
+      <div role="group" aria-label="Filter moda dan laporan" className="tc-scroll flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1">
         {modeFilters.map((m) => (
           <button
             key={m.id}

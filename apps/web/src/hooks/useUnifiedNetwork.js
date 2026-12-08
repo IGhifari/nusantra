@@ -34,6 +34,8 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'trans_jateng',
   'batik_solo_trans',
   'trans_banyumas',
+  'suroboyo_bus',
+  'trans_jatim',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
@@ -44,8 +46,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -6.95, lng: 109.6 },
   default_zoom: 7,
   status: 'active',
-  active_routes_count: 121,
-  active_stops_count: 2913,
+  active_routes_count: 125,
+  active_stops_count: 3014,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

@@ -13,7 +13,7 @@ async function setTheme(page, mode) {
   }, mode);
 }
 
-async function expectNoSeriousA11yViolations(page, label) {
+async function expectNoA11yViolations(page, label) {
   await page
     .waitForFunction(
       () =>
@@ -31,15 +31,11 @@ async function expectNoSeriousA11yViolations(page, label) {
     .exclude('.leaflet-tile-pane')
     .analyze();
 
-  const serious = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical'
-  );
-
-  const details = serious
+  const details = results.violations
     .map((v) => `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.html).join(' | ')})`)
     .join('\n');
 
-  expect(serious, `Pelanggaran a11y pada ${label}:\n${details}`).toEqual([]);
+  expect(results.violations, `Pelanggaran a11y pada ${label}:\n${details}`).toEqual([]);
 }
 
 async function expectNoPageHorizontalOverflow(page, label) {
@@ -47,7 +43,7 @@ async function expectNoPageHorizontalOverflow(page, label) {
     const el = document.scrollingElement;
     return el.scrollWidth - el.clientWidth;
   });
-  expect(overflow, `Overflow horizontal pada ${label}: ${overflow}px`).toBeLessThanOrEqual(1);
+  expect(overflow, `Overflow horizontal pada ${label}: ${overflow}px`).toBe(0);
 }
 
 async function fetchUnifiedStopCount(request) {
@@ -64,11 +60,12 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     await resetTestCommunityData();
   });
 
-  test('tanpa pemilih wilayah: 5 wilayah digabung, filter moda 18 tombol, dan URL ?region= lama dibersihkan', async ({
+  test('lima wilayah digabung dengan 20 filter moda dan URL wilayah lama dibersihkan', async ({
     page,
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
+    expect(totalStops).toBe(3014);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -79,15 +76,24 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     ).toBeVisible();
 
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(18);
-    for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal']) {
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(20);
+    for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal', 'Suroboyo Bus', 'Trans Jatim']) {
       await expect(routeModeGroup.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
 
     await page.getByRole('tab', { name: /Halte \(\d+\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
+    // The two additional controls are “Semua” and the report filter.
+    await expect(exploreModeGroup.getByRole('button')).toHaveCount(22);
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Banyumas' })).toBeVisible();
+    for (const [label, count] of [['Suroboyo Bus', 46], ['Trans Jatim', 55]]) {
+      const button = exploreModeGroup.getByRole('button', { name: label, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('status').filter({ hasText: `${count} perhentian` })).toBeVisible();
+      await expectNoPageHorizontalOverflow(page, label);
+    }
 
     await page.goto('/?region=bandung_raya');
     await expect(page).not.toHaveURL(/[?&]region=/);
@@ -173,13 +179,45 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     await expectNoPageHorizontalOverflow(page, 'tab Halte');
   });
 
+  test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
+    const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
+    expect(res.ok()).toBe(true);
+    const { stops } = await res.json();
+    const byCode = new Map(stops.map((stop) => [stop.code, stop]));
+    const trips = [
+      { from: 'SB-11126772859', to: 'SB-10794188297', mode: 'suroboyo_bus', label: 'Suroboyo Bus R1', color: 'rgb(150, 46, 54)' },
+      { from: 'TJ-10965719738', to: 'TJ-10841176385', mode: 'trans_jatim', label: 'Trans Jatim K1', color: 'rgb(54, 91, 18)' },
+    ];
+    for (const trip of trips) {
+      await page.goto(`/?from=${byCode.get(trip.from).id}&to=${byCode.get(trip.to).id}&modes=${trip.mode}&at=08:00`);
+      const route = page.getByRole('article', { name: /Rute aktif/ });
+      await expect(route.getByText(trip.label, { exact: true })).toHaveCSS('background-color', trip.color);
+      await expect(route.getByText('Rp5.000', { exact: true })).toBeVisible();
+      await expectNoPageHorizontalOverflow(page, trip.label);
+    }
+  });
+
   for (const theme of ['light', 'dark']) {
     test(`audit Axe WCAG 2A/2AA jaringan terpadu (tema ${theme})`, async ({ page }) => {
       await page.goto('/');
       await setTheme(page, theme);
+      const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
+      const suroboyo = routeModeGroup.getByRole('button', { name: 'Suroboyo Bus', exact: true });
+      const jatim = routeModeGroup.getByRole('button', { name: 'Trans Jatim', exact: true });
+      await expect(suroboyo).toHaveAttribute('aria-pressed', 'true');
+      await expect(jatim).toHaveAttribute('aria-pressed', 'true');
+      await expect(suroboyo).toHaveCSS('background-color', 'rgb(150, 46, 54)');
+      await expect(jatim).toHaveCSS('background-color', 'rgb(54, 91, 18)');
+      await jatim.scrollIntoViewIfNeeded();
+      await expectNoA11yViolations(page, `tab Rute ${theme}`);
+      await expectNoPageHorizontalOverflow(page, `tab Rute ${theme}`);
+
       await page.getByRole('tab', { name: /Halte \(\d+\)/ }).click();
       await expect(page.getByPlaceholder(/Cari stasiun atau halte/i)).toBeVisible();
-      await expectNoSeriousA11yViolations(page, `jaringan terpadu ${theme}`);
+      const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
+      await exploreModeGroup.getByRole('button', { name: 'Trans Jatim', exact: true }).click();
+      await expectNoA11yViolations(page, `tab Halte ${theme}`);
+      await expectNoPageHorizontalOverflow(page, `tab Halte ${theme}`);
     });
   }
 });
