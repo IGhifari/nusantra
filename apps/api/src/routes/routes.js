@@ -25,8 +25,7 @@ export function createRoutesRouter(routePlanLimiter) {
           .filter(Boolean);
         if (parsedModes.length === 0 || parsedModes.some((m) => !VALID_MODES.has(m))) {
           return res.status(400).json({
-            error:
-              'Query parameter "modes" must be a comma-separated list of valid modes (krl, transjakarta, mrt, lrt, bus_bodetabek, ka_lokal, mjt, tmb, whoosh, trans_cirebon, damri, krl_diy, ka_yia, trans_jogja, trans_semarang, trans_jateng, batik_solo_trans, trans_banyumas)',
+            error: `Query parameter "modes" must be a comma-separated list of valid modes (${[...VALID_MODES].join(', ')})`,
           });
         }
         modes = [...new Set(parsedModes)];

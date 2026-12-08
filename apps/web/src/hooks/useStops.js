@@ -166,6 +166,8 @@ export function useStops({
     let trans_jateng = 0;
     let batik_solo_trans = 0;
     let trans_banyumas = 0;
+    let suroboyo_bus = 0;
+    let trans_jatim = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -185,6 +187,8 @@ export function useStops({
       else if (s.mode === 'trans_jateng') trans_jateng++;
       else if (s.mode === 'batik_solo_trans') batik_solo_trans++;
       else if (s.mode === 'trans_banyumas') trans_banyumas++;
+      else if (s.mode === 'suroboyo_bus') suroboyo_bus++;
+      else if (s.mode === 'trans_jatim') trans_jatim++;
       else tj++;
     }
     return {
@@ -207,6 +211,8 @@ export function useStops({
       trans_jateng,
       batik_solo_trans,
       trans_banyumas,
+      suroboyo_bus,
+      trans_jatim,
       total: allStops.length,
     };
   }, [allStops]);
@@ -277,6 +283,22 @@ export function useStops({
         tone: 'trans-banyumas',
         from: byCode.get('JM01'),
         to: findTbm('terminal baturraden'),
+      },
+      {
+        label: 'Yogyakarta → Terminal Purabaya',
+        sub: 'KA Sancaka, sambungan rel via Gubeng, dan Suroboyo Bus',
+        badge: 'SUROBOYO BUS',
+        tone: 'suroboyo-bus',
+        from: byCode.get('SC01'),
+        to: byCode.get('SB-11126772859'),
+      },
+      {
+        label: 'Semarang Tawang → Terminal Bunder',
+        sub: 'KA Ambarawa Ekspres, sambungan rel via Pasarturi, dan Trans Jatim K1',
+        badge: 'TRANS JATIM',
+        tone: 'trans-jatim',
+        from: byCode.get('AE02'),
+        to: byCode.get('TJ-10841176385'),
       },
     ];
     return items.filter((p) => p.from && p.to);

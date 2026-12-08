@@ -6,6 +6,7 @@ import {
   buildModeChain,
   formatLegModeName,
   formatRupiah,
+  getModeAccent,
   getShortModeBadge,
   MODE_COLORS,
 } from '../lib/transitMeta';
@@ -40,6 +41,7 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
+  if (leg.mode === 'suroboyo_bus' || leg.mode === 'trans_jatim') return MODE_COLORS[leg.mode];
   return MODE_COLORS.transjakarta;
 }
 
@@ -83,7 +85,7 @@ function VisualJourneyBar({ legs }) {
               flexGrow: weight,
               flexBasis: 0,
               minWidth: '18px',
-              backgroundColor: resolveLegColor(leg),
+              backgroundColor: getModeAccent(leg.mode) || resolveLegColor(leg),
             }}
             className="h-full rounded-[4px]"
           />
@@ -455,6 +457,7 @@ export default function RouteTimeline({
           {route.legs.map((leg, legIdx) => {
             const isWalk = leg.type === 'transfer';
             const legColor = isWalk ? undefined : resolveLegColor(leg);
+            const legAccent = getModeAccent(leg.mode) || legColor;
             const intermediate = (leg.stops || []).slice(1, -1);
             const isExpanded = !!expandedLegs[legIdx];
 
@@ -465,7 +468,7 @@ export default function RouteTimeline({
                   aria-hidden="true"
                   className="absolute bottom-2 left-[6px] top-2.5 w-[3px] rounded-full"
                   style={{
-                    backgroundColor: isWalk ? 'transparent' : legColor,
+                    backgroundColor: isWalk ? 'transparent' : legAccent,
                     borderLeft: isWalk ? '2px dashed var(--ink-muted)' : undefined,
                   }}
                 />
@@ -475,7 +478,7 @@ export default function RouteTimeline({
                   className={`absolute left-[1px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] bg-card ${
                     isWalk ? 'border-muted-foreground' : ''
                   }`}
-                  style={!isWalk ? { borderColor: legColor } : undefined}
+                  style={!isWalk ? { borderColor: legAccent } : undefined}
                 />
 
                 {isWalk ? (
@@ -610,7 +613,7 @@ export default function RouteTimeline({
                       <span
                         aria-hidden="true"
                         className="absolute -left-[23px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] bg-card"
-                        style={{ borderColor: legColor }}
+                        style={{ borderColor: legAccent }}
                       />
                       <div className="flex flex-wrap items-center gap-1.5">
                         {leg.to_stop.code && (

@@ -187,6 +187,20 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   ],
   surabaya_raya: [
     {
+      key: 'suroboyo_bus',
+      label: 'Suroboyo Bus',
+      unit: 'halte',
+      badgeClass: 'bg-transit-suroboyo-bus text-white',
+      details: 'Segmen Terminal Purabaya–Rajawali tersedia dua arah dengan 46 halte OpenStreetMap. Tarif umum Rp5.000. Tarif pelajar dan mahasiswa Rp2.500.',
+    },
+    {
+      key: 'trans_jatim',
+      label: 'Trans Jatim reguler (K1–K3)',
+      unit: 'halte',
+      badgeClass: 'bg-transit-trans-jatim text-white',
+      details: '55 halte OpenStreetMap pada arah Porong → Bunder (K1), Kertajaya → Dukuh Menanggal (K2), dan Kertajaya → Bunder (K3). Tarif umum Rp5.000. Tarif pelajar dan santri Rp2.500.',
+    },
+    {
       key: 'ka_lokal',
       label: 'Tulang Punggung Rel Jawa Timur (Sancaka, Ambarawa Ekspres, Penataran, Probowangi, Jenggala)',
       unit: 'stasiun',

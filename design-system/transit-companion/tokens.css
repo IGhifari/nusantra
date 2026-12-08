@@ -65,6 +65,10 @@
   --color-transit-trans-jateng: #115e59;
   --color-transit-batik-solo-trans: #9a3412;
   --color-transit-trans-banyumas: #7e22ce;
+  --color-transit-suroboyo-bus: #962e36;
+  --color-transit-trans-jatim: #365b12;
+  --color-transit-suroboyo-bus-accent: var(--color-transit-suroboyo-bus);
+  --color-transit-trans-jatim-accent: var(--color-transit-trans-jatim);
 
   /* Wayfinding Typography */
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -92,6 +96,8 @@
 
   --bg: #0B1116;
   --surface: #121B22;
+  --color-transit-suroboyo-bus-accent: #fb8790;
+  --color-transit-trans-jatim-accent: #a7cf66;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
   --ink-muted: #94A3B8;

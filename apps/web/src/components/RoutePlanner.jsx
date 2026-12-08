@@ -24,6 +24,8 @@ const PRESET_BADGE_CLASSES = {
   'trans-jateng': 'bg-transit-trans-jateng text-white',
   'batik-solo-trans': 'bg-transit-batik-solo-trans text-white',
   'trans-banyumas': 'bg-transit-trans-banyumas text-white',
+  'suroboyo-bus': 'bg-transit-suroboyo-bus text-white',
+  'trans-jatim': 'bg-transit-trans-jatim text-white',
 };
 
 export default function RoutePlanner({
@@ -156,7 +158,7 @@ export default function RoutePlanner({
           <div
             role="group"
             aria-label="Filter moda transportasi rute"
-            className="tc-scroll flex gap-1.5 overflow-x-auto pb-1"
+            className="tc-scroll flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1"
           >
             {modeOptions.map((opt) => {
               const active = selectedModes.includes(opt.id);

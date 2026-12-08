@@ -251,20 +251,22 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
       const respPromise = page.waitForResponse(
         (res) =>
           res.url().includes('/api/stops') &&
-          res.url().includes('q=Bandung') &&
+          new URL(res.url()).searchParams.get('q') === 'Dukuh Menanggal' &&
           res.status() === 200
       );
       const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
       await originInput.focus();
-      await originInput.fill('Bandung');
+      await originInput.fill('Dukuh Menanggal');
       await respPromise;
 
       await expect(originInput).toHaveAttribute('aria-expanded', 'true');
       const listbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
-      await expect(listbox).toContainText('Bandung');
-      await expect(listbox).toContainText('Bandung Raya');
+      await expect(listbox).toContainText('Dukuh Menanggal');
+      await expect(listbox).toContainText('Surabaya Raya');
+      await expect(listbox.getByRole('option', { name: /Suroboyo Bus/i })).toBeVisible();
+      await expect(listbox.getByRole('option', { name: /Trans Jatim/i })).toBeVisible();
 
-      await expectNoSeriousA11yViolations(page, `StopAutocomplete server-side open (${theme})`);
+      await expectNoSeriousA11yViolations(page, `StopAutocomplete untuk bus Surabaya (${theme})`);
     });
   }
 });

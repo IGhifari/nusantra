@@ -60,6 +60,8 @@ function getStatusBadgeSvg(statusMeta) {
 }
 
 function getShortStopCode(stop) {
+  if (stop?.mode === 'suroboyo_bus') return 'SB';
+  if (stop?.mode === 'trans_jatim') return 'TJM';
   if (stop?.code) return String(stop.code).slice(0, 6).toUpperCase();
   const modeMap = {
     krl: 'KRL',
@@ -105,7 +107,9 @@ export function createStopMarkerIcon(
     stop.mode === 'trans_semarang' ||
     stop.mode === 'trans_jateng' ||
     stop.mode === 'batik_solo_trans' ||
-    stop.mode === 'trans_banyumas';
+    stop.mode === 'trans_banyumas' ||
+    stop.mode === 'suroboyo_bus' ||
+    stop.mode === 'trans_jatim';
   const isActive = isSelected || isOnRoute;
   const size = isSelected ? 28 : isOnRoute ? 24 : statusMeta ? 24 : isBus ? 18 : 22;
   const opacity = dimmed ? 0.28 : 1;
@@ -182,9 +186,10 @@ export function createStopMarkerIcon(
   } else if (stop.mode === 'batik_solo_trans') {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BST</text>`;
-  } else if (stop.mode === 'trans_banyumas') {
+  } else if (stop.mode === 'trans_banyumas' || stop.mode === 'suroboyo_bus' || stop.mode === 'trans_jatim') {
+    const label = stop.mode === 'trans_banyumas' ? 'TBM' : getShortStopCode(stop);
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">TBM</text>`;
+      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">${label}</text>`;
   } else {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">T</text>`;

@@ -62,6 +62,8 @@ module.exports = {
         'transit-trans-jateng': 'var(--color-transit-trans-jateng)',
         'transit-batik-solo-trans': 'var(--color-transit-batik-solo-trans)',
         'transit-trans-banyumas': 'var(--color-transit-trans-banyumas)',
+        'transit-suroboyo-bus': 'var(--color-transit-suroboyo-bus)',
+        'transit-trans-jatim': 'var(--color-transit-trans-jatim)',
       },
       fontFamily: {
         sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],

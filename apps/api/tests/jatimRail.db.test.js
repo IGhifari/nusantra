@@ -103,24 +103,24 @@ describeWithDb(
         center: { lat: -7.2575, lng: 112.7521 },
         default_zoom: 11,
         status: 'active',
-        active_routes_count: 5,
-        active_stops_count: 47,
-        available_modes: ['ka_lokal'],
+        active_routes_count: 9,
+        active_stops_count: 148,
+        available_modes: ['ka_lokal', 'suroboyo_bus', 'trans_jatim'],
       });
     });
 
-    it('GET /api/meta/sources?region=surabaya_raya reports 5 routes, 47 stops, 11 internal transfers, and 5 sources', async () => {
+    it('GET /api/meta/sources?region=surabaya_raya preserves rail coverage alongside the bus network', async () => {
       const res = await request(app).get('/api/meta/sources?region=surabaya_raya');
       expect(res.status).toBe(200);
-      expect(res.body.coverage.total_routes).toBe(5);
-      expect(res.body.coverage.total_stops).toBe(47);
-      expect(res.body.coverage.total_transfers).toBe(11);
+      expect(res.body.coverage.total_routes).toBe(9);
+      expect(res.body.coverage.total_stops).toBe(148);
+      expect(res.body.coverage.total_transfers).toBe(19);
       expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 5, stops: 47 });
       expect(res.body.service_hours).toEqual({
-        routes_with_windows: 5,
-        assumed_routes: 1,
+        routes_with_windows: 9,
+        assumed_routes: 5,
       });
-      expect(res.body.sources.map((s) => s.code).sort()).toEqual([
+      expect(res.body.sources.filter((s) => s.mode === 'ka_lokal').map((s) => s.code).sort()).toEqual([
         'jtg-cl-jenggala',
         'jtg-cl-penataran',
         'jtg-ka-ambarawa-ekspres',
@@ -244,8 +244,8 @@ describeWithDb(
         FROM transfers t
         JOIN stops sf ON sf.id = t.from_stop_id
         JOIN stops st ON st.id = t.to_stop_id
-        WHERE sf.external_id LIKE 'sby:ka:%'
-           OR st.external_id LIKE 'sby:ka:%'
+        WHERE sf.mode IN ('ka_lokal', 'krl_diy') AND st.mode IN ('ka_lokal', 'krl_diy')
+          AND (sf.external_id LIKE 'sby:ka:%' OR st.external_id LIKE 'sby:ka:%')
       `);
       expect(transferCheck.rowCount).toBe(22);
       for (const row of transferCheck.rows) {
@@ -257,12 +257,12 @@ describeWithDb(
         pool.query(`
           SELECT
             (SELECT COUNT(*)::int FROM regions WHERE code = 'surabaya_raya' AND status = 'active') AS regions,
-            (SELECT COUNT(*)::int FROM stops WHERE region_code = 'surabaya_raya' AND is_active = TRUE) AS stops,
-            (SELECT COUNT(*)::int FROM routes WHERE region_code = 'surabaya_raya' AND is_active = TRUE) AS routes,
-            (SELECT COUNT(*)::int FROM fares WHERE region_code = 'surabaya_raya' AND is_active = TRUE) AS fares,
-            (SELECT COUNT(*)::int FROM route_stops rs JOIN routes r ON r.id = rs.route_id WHERE r.region_code = 'surabaya_raya') AS route_stops,
-            (SELECT COUNT(*)::int FROM route_service_windows rsw JOIN routes r ON r.id = rsw.route_id WHERE r.region_code = 'surabaya_raya') AS windows,
-            (SELECT COUNT(*)::int FROM data_sources WHERE region_code = 'surabaya_raya') AS sources
+            (SELECT COUNT(*)::int FROM stops WHERE region_code = 'surabaya_raya' AND mode = 'ka_lokal' AND is_active) AS stops,
+            (SELECT COUNT(*)::int FROM routes WHERE region_code = 'surabaya_raya' AND mode = 'ka_lokal' AND is_active) AS routes,
+            (SELECT COUNT(*)::int FROM fares WHERE region_code = 'surabaya_raya' AND mode = 'ka_lokal' AND is_active) AS fares,
+            (SELECT COUNT(*)::int FROM route_stops rs JOIN routes r ON r.id = rs.route_id WHERE r.region_code = 'surabaya_raya' AND r.mode = 'ka_lokal') AS route_stops,
+            (SELECT COUNT(*)::int FROM route_service_windows rsw JOIN routes r ON r.id = rsw.route_id WHERE r.region_code = 'surabaya_raya' AND r.mode = 'ka_lokal') AS windows,
+            (SELECT COUNT(*)::int FROM data_sources WHERE region_code = 'surabaya_raya' AND mode = 'ka_lokal') AS sources
         `);
 
       const before = (await queryCounts()).rows[0];

@@ -407,6 +407,10 @@ function computeGenericRegionFare(
     preferredCodes = ['DIY-BST'];
   } else if (regionCode === 'semarang_raya' && mode === 'trans_banyumas') {
     preferredCodes = ['JTG-TRANS-BANYUMAS'];
+  } else if (regionCode === 'surabaya_raya' && mode === 'suroboyo_bus') {
+    preferredCodes = ['SBY-SUROBOYO-BUS'];
+  } else if (regionCode === 'surabaya_raya' && mode === 'trans_jatim') {
+    preferredCodes = ['JTM-TRANS-JATIM'];
   }
 
   const { rule, estimated } = pickPreferredRule(

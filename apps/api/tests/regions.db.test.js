@@ -337,7 +337,9 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(metaRes.body.coverage.total_routes).toBe(routes);
     expect(metaRes.body.coverage.total_stops).toBe(stops);
     expect(metaRes.body.coverage.total_transfers).toBe(transfers);
-    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(18);
+    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(20);
+    expect(metaRes.body.coverage.by_mode.suroboyo_bus).toEqual({ routes: 1, stops: 46 });
+    expect(metaRes.body.coverage.by_mode.trans_jatim).toEqual({ routes: 3, stops: 55 });
     expect(metaRes.body.coverage.by_mode.krl.routes).toBeGreaterThan(0);
     expect(metaRes.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
     expect(new Set(metaRes.body.sources.map((s) => s.region_code)).size).toBeGreaterThan(1);
@@ -346,6 +348,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(stopsRes.status).toBe(200);
     expect(stopsRes.body.count).toBe(stops);
     expect(stopsRes.body.stops.length).toBeLessThanOrEqual(5000);
+    expect(stopsRes.body.stops.length).toBe(stops);
 
     const unknown = await request(app).get('/api/meta/sources?regions=jabodetabek,atlantis');
     expect(unknown.status).toBe(400);
