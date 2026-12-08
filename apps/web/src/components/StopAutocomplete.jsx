@@ -8,6 +8,7 @@ const REGION_SHORT_LABELS = Object.freeze({
   bandung_raya: 'Bandung Raya',
   semarang_raya: 'Semarang Raya',
   diy_solo: 'Yogyakarta–Solo',
+  surabaya_raya: 'Surabaya Raya',
 });
 
 const REMOTE_SEARCH_MIN_CHARS = 2;

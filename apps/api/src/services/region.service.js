@@ -5,10 +5,11 @@ export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 
 // Connected transit corridors where cross-region rail links exist in the DB graph.
-// Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta–Solo (LD/FU/JM).
+// Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta–Solo (LD/FU/JM)
+//              <-> Surabaya Raya (SC/AE/PN/PW/JG).
 // Any other unconnected region (e.g., dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
-  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya']),
+  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']),
 ]);
 
 export function areRegionsConnected(regionA, regionB) {

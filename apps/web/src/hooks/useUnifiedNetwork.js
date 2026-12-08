@@ -10,6 +10,7 @@ export const JAVA_REGION_CODES = Object.freeze([
   'bandung_raya',
   'semarang_raya',
   'diy_solo',
+  'surabaya_raya',
 ]);
 
 export const NETWORK_REGION_CODE = 'pulau_jawa';
@@ -43,8 +44,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -6.95, lng: 109.6 },
   default_zoom: 7,
   status: 'active',
-  active_routes_count: 116,
-  active_stops_count: 2866,
+  active_routes_count: 121,
+  active_stops_count: 2913,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

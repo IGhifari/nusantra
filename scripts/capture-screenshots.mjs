@@ -223,7 +223,7 @@ async function main() {
     const [stopsResp, bdgStopsResp, combinedStopsResp, diyStopsResp, regionsResp, metaResp] = await Promise.all([
       fetch(`${apiUrl}/api/stops?limit=1500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=bandung_raya&limit=1000`).then((r) => r.json()),
-      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya,semarang_raya,diy_solo&limit=5000`).then((r) => r.json()),
+      fetch(`${apiUrl}/api/stops?regions=jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya&limit=5000`).then((r) => r.json()),
       fetch(`${apiUrl}/api/stops?region=diy_solo&limit=500`).then((r) => r.json()),
       fetch(`${apiUrl}/api/regions`).then((r) => r.json()),
       fetch(`${apiUrl}/api/meta/sources`).then((r) => r.json()),

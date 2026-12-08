@@ -263,6 +263,14 @@ export function useStops({
         to: byCode.get('SLO'),
       },
       {
+        label: 'Surabaya Gubeng → Malang',
+        sub: 'Commuter Line Penataran (Rp10.000–Rp30.000)',
+        badge: 'JAWA TIMUR',
+        tone: 'ka-lokal',
+        from: byCode.get('SGU'),
+        to: byCode.get('ML'),
+      },
+      {
         label: 'Purwokerto → Terminal Baturraden',
         sub: 'Stasiun Purwokerto + Trans Banyumas K2',
         badge: 'TRANS BANYUMAS',

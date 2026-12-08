@@ -316,8 +316,8 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     }
   });
 
-  it('aggregates /api/meta/sources and /api/stops across the 4 connected Java regions when ?regions= is used', async () => {
-    const codes = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo'];
+  it('aggregates /api/meta/sources and /api/stops across the 5 connected Java regions when ?regions= is used', async () => {
+    const codes = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya'];
     const expected = await pool.query(
       `
       SELECT

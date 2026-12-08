@@ -185,6 +185,16 @@ const MODE_DESCRIPTIONS_BY_REGION = {
         '5 koridor utama Dishub Kota Surakarta / Teman Bus yang terpetakan di OSM (BST-K1 Palur–Bandara Adi Soemarmo, BST-K2 Palur–Purwosari via Solo Balapan, BST-K3 Kartasura–Taman Lansia, BST-K4 Kartasura–Palur via Tirtonadi, BST-K5 Kartasura–Simpang Sidan; 357 halte unik OSM) terhubung langsung ke Stasiun Solo Balapan, Purwosari, Solo Jebres, & Palur. Tarif resmi umum Rp3.700 cashless (khusus Rp2.000, disabilitas gratis; rencana Rp4.000 Jan 2027), 05:00–21:00 WIB, non-JakLingko & non-MJT 120 menit.',
     },
   ],
+  surabaya_raya: [
+    {
+      key: 'ka_lokal',
+      label: 'Tulang Punggung Rel Jawa Timur (Sancaka, Ambarawa Ekspres, Penataran, Probowangi, Jenggala)',
+      unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details:
+        '5 layanan rel yang menghubungkan Surabaya dengan Jawa Timur: KA Sancaka SC (Yogyakarta – Surabaya Gubeng, 8 stasiun, ~280 km, estimasi Rp220.000), KA Ambarawa Ekspres AE (Semarang Tawang – Surabaya Pasarturi, 10 stasiun, ~264 km, estimasi Rp100.000), Commuter Line Penataran PN (Surabaya Kota – Malang, 10 stasiun, ~89 km, tarif jarak Rp10.000–Rp30.000), KA Probowangi PW (Surabaya Gubeng – Ketapang, 15 stasiun, ~271 km, estimasi Rp56.000), dan Commuter Line Jenggala JG (Surabaya Pasarturi – Mojokerto, 4 stasiun, ~46 km, Rp5.000). Terhubung langsung dengan Yogyakarta–Solo dan Semarang Raya di Yogyakarta, Solo Balapan, Semarang Tawang, dan Cirebon; pesan tiket di Access by KAI.',
+    },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -192,6 +202,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'bandung_raya', label: 'Bandung Raya / Jawa Barat' },
   { code: 'semarang_raya', label: 'Semarang Raya / Jawa Tengah' },
   { code: 'diy_solo', label: 'Yogyakarta–Solo' },
+  { code: 'surabaya_raya', label: 'Surabaya Raya / Jawa Timur' },
 ];
 
 const STATUS_BADGES = {
@@ -326,11 +337,11 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 4 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 5 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber lintas Pulau Jawa (agregat 4 wilayah):
+              Statistik &amp; sumber lintas Pulau Jawa (agregat 5 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo'];
+const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya'];
 const UNIFIED_REGIONS_PARAM = JAVA_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -64,7 +64,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     await resetTestCommunityData();
   });
 
-  test('tanpa pemilih wilayah: 4 wilayah digabung, filter moda 18 tombol, dan URL ?region= lama dibersihkan', async ({
+  test('tanpa pemilih wilayah: 5 wilayah digabung, filter moda 18 tombol, dan URL ?region= lama dibersihkan', async ({
     page,
     request,
   }) => {
@@ -80,7 +80,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
 
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
     await expect(routeModeGroup.getByRole('button')).toHaveCount(18);
-    for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA']) {
+    for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal']) {
       await expect(routeModeGroup.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
 
