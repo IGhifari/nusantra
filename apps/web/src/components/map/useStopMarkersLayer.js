@@ -10,6 +10,7 @@ import {
   createStopMarkerIcon,
   getDesktopPadding,
 } from './mapIcons';
+import { buildBackgroundCorridors } from './backgroundCorridors.mjs';
 
 function getStopSignature(stop, statusMeta, isSelected, isOnRoute, dimmed) {
   const statusPart = statusMeta
@@ -47,23 +48,9 @@ export function useStopMarkersLayer({
     return () => controller.abort();
   }, []);
 
-  // Stable key for base rail corridors so WebSocket status updates never redraw polylines
+  // Stable key for corridor membership so WebSocket status updates never redraw polylines.
   const corridorKey = useMemo(() => {
-    const railIds = [];
-    for (const s of stops) {
-      if (
-        s.mode === 'krl' ||
-        s.mode === 'mrt' ||
-        s.mode === 'lrt' ||
-        s.mode === 'ka_lokal' ||
-        s.mode === 'whoosh' ||
-        s.mode === 'krl_diy' ||
-        s.mode === 'ka_yia'
-      ) {
-        railIds.push(s.id);
-      }
-    }
-    return `${Boolean(activeRoute?.legs?.length)}:${railIds.length}:${railIds[0] || ''}:${railIds[railIds.length - 1] || ''}`;
+    return `${Boolean(activeRoute?.legs?.length)}:${stops.map((stop) => stop.id).join(',')}`;
   }, [stops, activeRoute]);
 
   // Draw base rail corridors only when corridor set or activeRoute presence changes
@@ -74,74 +61,29 @@ export function useStopMarkersLayer({
     corridorLayer.clearLayers();
     const hasActiveRoute = Boolean(activeRoute?.legs?.length);
 
-    const byCode = new Map(
-      stops
-        .filter(
-          (s) =>
-            s.code &&
-            (s.mode === 'krl' ||
-              s.mode === 'mrt' ||
-              s.mode === 'lrt' ||
-              s.mode === 'ka_lokal' ||
-              s.mode === 'whoosh' ||
-              s.mode === 'krl_diy' ||
-              s.mode === 'ka_yia')
-        )
-        .map((s) => [`${s.mode}:${String(s.code).toUpperCase()}`, s])
-    );
-
-    const availableModes = new Set(stops.map((stop) => stop.mode));
-    const shapedCorridors = new Set();
-    const corridorIdByCode = {
-      R: 'krl-rangkasbitung', T: 'krl-tangerang', TP: 'krl-tanjung-priok',
-      M: 'mrt-jakarta',
-    };
-    for (const shape of routeShapes) {
-      const points = shape.geometry?.coordinates;
-      if (!availableModes.has(shape.mode) || !Array.isArray(points) || points.length < 2) continue;
-      const coords = points.map(([longitude, latitude]) => [latitude, longitude]);
-      if (coords.some(([latitude, longitude]) => !Number.isFinite(latitude) || !Number.isFinite(longitude))) continue;
-      const corridorId = corridorIdByCode[shape.route_code];
-      if (corridorId) shapedCorridors.add(corridorId);
-      const corridorColor = RAIL_CORRIDORS.find((corridor) => corridor.id === corridorId)?.color;
-      L.polyline(coords, {
-        color: getModeAccent(shape.mode) || corridorColor || shape.color_hex || MODE_COLORS[shape.mode] || MODE_COLORS.krl,
+    const { shapes, fallback } = buildBackgroundCorridors(stops, routeShapes, RAIL_CORRIDORS);
+    for (const shape of shapes) {
+      L.polyline(shape.coords, {
+        color: getModeAccent(shape.mode) || shape.color_hex || MODE_COLORS[shape.mode] || MODE_COLORS.krl,
         weight: hasActiveRoute ? 2 : 3,
         opacity: hasActiveRoute ? 0.18 : 0.48,
-        className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()}`,
+        className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()} tc-route-shape-route-${shape.route_id} tc-route-shape-direction-${shape.direction_id}`,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
       }).addTo(corridorLayer);
     }
-
-    for (const corridor of RAIL_CORRIDORS) {
-      if (shapedCorridors.has(corridor.id)) continue;
-      let corridorStops;
-      if (corridor.dynamicPrefix) {
-        corridorStops = stops
-          .filter((s) => s.mode === corridor.mode && corridor.dynamicPrefix.test(String(s.code || '')))
-          .sort((a, b) => Number(String(a.code).slice(1)) - Number(String(b.code).slice(1)));
-      } else {
-        corridorStops = (corridor.codes || [])
-          .map((c) => byCode.get(`${corridor.mode}:${c}`))
-          .filter(Boolean);
-      }
-
-      if (corridorStops.length >= 2) {
-        L.polyline(
-          corridorStops.map((s) => [s.latitude, s.longitude]),
-          {
-            color: corridor.color,
-            weight: hasActiveRoute ? 2 : corridor.weight,
-            opacity: hasActiveRoute ? 0.25 : corridor.opacity,
-            dashArray: corridor.dashArray,
-            lineCap: 'round',
-            lineJoin: 'round',
-            interactive: false,
-          }
-        ).addTo(corridorLayer);
-      }
+    for (const { corridor, coords } of fallback) {
+      L.polyline(coords, {
+        color: corridor.color,
+        weight: hasActiveRoute ? 2 : corridor.weight,
+        opacity: hasActiveRoute ? 0.25 : corridor.opacity,
+        dashArray: corridor.dashArray,
+        className: `tc-stop-corridor tc-stop-corridor-${corridor.id}`,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(corridorLayer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [corridorKey, routeShapes]);

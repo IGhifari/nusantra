@@ -3,7 +3,12 @@ import { pool } from '../config/db.js';
 export async function listRouteShapes(routeId = null) {
   const { rows } = await pool.query(`
     SELECT r.id AS route_id, r.code AS route_code, r.mode, r.color_hex, sh.direction_id,
-           sh.source_type, sh.source_ref, ST_AsGeoJSON(sh.geom)::jsonb AS geometry
+           sh.source_type, sh.source_ref, ST_AsGeoJSON(sh.geom)::jsonb AS geometry,
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_array(s.latitude, s.longitude) ORDER BY rs.stop_sequence)
+             FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
+             WHERE rs.route_id = r.id AND rs.direction_id = sh.direction_id AND s.is_active
+           ), '[]'::jsonb) AS stop_points
     FROM route_shapes sh JOIN routes r ON r.id = sh.route_id
     WHERE r.is_active AND ($1::bigint IS NULL OR r.id = $1)
     ORDER BY r.id, sh.direction_id

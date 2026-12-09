@@ -41,7 +41,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     return [rows[0].id, rows.at(-1).id];
   }
 
-  it('keeps exactly 66 routes and 121 directional OSM shapes, with no distant stops', async () => {
+  it('keeps exactly 68 routes and 124 directional OSM shapes, with no distant stops', async () => {
     const { rows: [counts] } = await pool.query(`
       SELECT COUNT(*)::int AS directions, COUNT(DISTINCT route_id)::int AS routes,
              COUNT(*) FILTER (WHERE source_type <> 'osm_relation' OR license <> 'ODbL 1.0')::int AS invalid_source,
@@ -97,6 +97,11 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
     expect(list.body.shapes).toHaveLength(124);
+    for (const shape of list.body.shapes) {
+      expect(shape.stop_points.length).toBeGreaterThanOrEqual(2);
+      expect(shape.stop_points.every(([lat, lng]) =>
+        Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)))).toBe(true);
+    }
 
     const [from, to] = await endpoints('krl:basoetta', 0);
     const fallback = await request(app).get('/api/routes/plan').query({

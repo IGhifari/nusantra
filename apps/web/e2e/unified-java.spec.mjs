@@ -195,6 +195,32 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await expectNoPageHorizontalOverflow(page, 'tab Halte');
   });
 
+  test('garis latar shaped tunggal tanpa fallback lurus pada koridor Jawa dan Bali', async ({ page, request }) => {
+    const response = await request.get(`${API_BASE_URL}/api/routes/shapes`);
+    expect(response.ok()).toBe(true);
+    const { shapes } = await response.json();
+    await page.goto('/');
+    await expect(page.locator('.tc-route-shape-corridor').first()).toBeVisible();
+
+    for (const routeId of new Set(shapes.map((shape) => shape.route_id))) {
+      expect(await page.locator(`.tc-route-shape-route-${routeId}`).count(),
+        `Rute ${routeId} tidak boleh menggambar kedua arah di latar`).toBeLessThanOrEqual(1);
+    }
+    for (const [mode, code] of [
+      ['krl', 'B'], ['ka_lokal', 'LM'], ['mrt', 'M'],
+      ['krl_diy', 'Y'], ['suroboyo_bus', 'SB-R1'],
+      ['trans_semarang', 'TS-K1'], ['trans_metro_dewata', 'K4'],
+    ]) {
+      const sample = shapes.find((shape) => shape.mode === mode && shape.route_code === code);
+      expect(sample, `Shape ${mode}/${code} tersedia`).toBeTruthy();
+      await expect(page.locator(`.tc-route-shape-route-${sample.route_id}`)).toHaveCount(1);
+    }
+    for (const corridor of ['krl-bogor', 'krl-nambo', 'ka-lokal-merak']) {
+      await expect(page.locator(`.tc-stop-corridor-${corridor}`),
+        `${corridor} tidak boleh mempunyai garis stop-to-stop`).toHaveCount(0);
+    }
+  });
+
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
     const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(shapeRes.ok()).toBe(true);
