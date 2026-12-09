@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { getStatusMeta } from '../../lib/statusStyles';
-import { RAIL_CORRIDORS, getStopColor } from '../../lib/transitMeta';
+import { API_URL, MODE_COLORS, RAIL_CORRIDORS, getModeAccent, getStopColor } from '../../lib/transitMeta';
 import {
   buildPopupHtml,
   createPulseIcon,
@@ -32,10 +32,20 @@ export function useStopMarkersLayer({
   skipInitialFit = false,
   onSelectStop,
 }) {
+  const [routeShapes, setRouteShapes] = useState([]);
   const onSelectStopRef = useRef(onSelectStop);
   useEffect(() => {
     onSelectStopRef.current = onSelectStop;
   }, [onSelectStop]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/routes/shapes`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((body) => { if (body?.shapes) setRouteShapes(body.shapes); })
+      .catch(() => { /* The existing stop-based corridors remain available offline. */ });
+    return () => controller.abort();
+  }, []);
 
   // Stable key for base rail corridors so WebSocket status updates never redraw polylines
   const corridorKey = useMemo(() => {
@@ -80,7 +90,33 @@ export function useStopMarkersLayer({
         .map((s) => [`${s.mode}:${String(s.code).toUpperCase()}`, s])
     );
 
+    const availableModes = new Set(stops.map((stop) => stop.mode));
+    const shapedCorridors = new Set();
+    const corridorIdByCode = {
+      R: 'krl-rangkasbitung', T: 'krl-tangerang', TP: 'krl-tanjung-priok',
+      M: 'mrt-jakarta',
+    };
+    for (const shape of routeShapes) {
+      const points = shape.geometry?.coordinates;
+      if (!availableModes.has(shape.mode) || !Array.isArray(points) || points.length < 2) continue;
+      const coords = points.map(([longitude, latitude]) => [latitude, longitude]);
+      if (coords.some(([latitude, longitude]) => !Number.isFinite(latitude) || !Number.isFinite(longitude))) continue;
+      const corridorId = corridorIdByCode[shape.route_code];
+      if (corridorId) shapedCorridors.add(corridorId);
+      const corridorColor = RAIL_CORRIDORS.find((corridor) => corridor.id === corridorId)?.color;
+      L.polyline(coords, {
+        color: getModeAccent(shape.mode) || corridorColor || shape.color_hex || MODE_COLORS[shape.mode] || MODE_COLORS.krl,
+        weight: hasActiveRoute ? 2 : 3,
+        opacity: hasActiveRoute ? 0.18 : 0.48,
+        className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()}`,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(corridorLayer);
+    }
+
     for (const corridor of RAIL_CORRIDORS) {
+      if (shapedCorridors.has(corridor.id)) continue;
       let corridorStops;
       if (corridor.dynamicPrefix) {
         corridorStops = stops
@@ -108,7 +144,7 @@ export function useStopMarkersLayer({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [corridorKey]);
+  }, [corridorKey, routeShapes]);
 
   // Incremental diffing sync: WebSocket reports mutate ONLY the single affected marker
   useEffect(() => {

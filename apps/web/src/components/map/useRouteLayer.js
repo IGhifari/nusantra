@@ -38,6 +38,16 @@ function formatEndpointLabel(stop) {
   return `${code}${stop.name}`;
 }
 
+export function getLegMapCoordinates(leg) {
+  const shape = leg.geometry?.type === 'LineString' && Array.isArray(leg.geometry.coordinates)
+    ? leg.geometry.coordinates : null;
+  if (shape?.length >= 2 && shape.every((point) => Array.isArray(point) &&
+      point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))) {
+    return shape.map(([longitude, latitude]) => [latitude, longitude]);
+  }
+  return (leg.stops || []).map((stop) => [stop.latitude, stop.longitude]);
+}
+
 export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = false }) {
   useEffect(() => {
     const map = mapRef.current;
@@ -53,7 +63,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
 
     for (let i = 0; i < activeRoute.legs.length; i++) {
       const leg = activeRoute.legs[i];
-      const coords = (leg.stops || []).map((s) => [s.latitude, s.longitude]);
+      const coords = getLegMapCoordinates(leg);
       if (coords.length < 2) continue;
 
       const isWalk = leg.type === 'transfer';
@@ -94,6 +104,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
           color: strokeColor,
           weight: isRailLeg ? 4.6 : 3.9,
           opacity: 1,
+          className: leg.geometry_source ? 'tc-route-shape-leg' : undefined,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);

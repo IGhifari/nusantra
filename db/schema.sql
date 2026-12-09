@@ -137,6 +137,23 @@ CREATE TABLE IF NOT EXISTS route_stops (
 CREATE INDEX IF NOT EXISTS idx_route_stops_stop_id ON route_stops (stop_id);
 CREATE INDEX IF NOT EXISTS idx_route_stops_route_dir ON route_stops (route_id, direction_id, stop_sequence);
 
+-- Physical rail/road alignment by route and travel direction (OSM ODbL).
+CREATE TABLE IF NOT EXISTS route_shapes (
+    route_id              BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    direction_id          SMALLINT NOT NULL CHECK (direction_id IN (0, 1)),
+    geom                  geometry(LineString, 4326) NOT NULL,
+    source_type           TEXT NOT NULL,
+    source_ref            TEXT NOT NULL,
+    source_url            TEXT NOT NULL,
+    license               TEXT NOT NULL,
+    original_vertices     INTEGER NOT NULL,
+    simplified_vertices   INTEGER NOT NULL,
+    verified_at           DATE NOT NULL,
+    PRIMARY KEY (route_id, direction_id),
+    CHECK (ST_IsValid(geom) AND ST_NPoints(geom) >= 2)
+);
+CREATE INDEX IF NOT EXISTS idx_route_shapes_geom ON route_shapes USING GIST (geom);
+
 -- Passenger timetable in WIB for routes with published train runs.
 CREATE TABLE IF NOT EXISTS route_trip_stops (
     route_id          BIGINT NOT NULL,

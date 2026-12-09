@@ -43,7 +43,10 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
   const { edge, waitMin, serviceEval } = step;
   const rideMinutes = step.rideMinutes ?? edge.minutes;
   const lastLeg = legs[legs.length - 1];
+  const route = routesById.get(edge.routeId);
+  const closesCirebonLoop = route?.code === 'TC-K2' && lastLeg?.direction_id !== edge.directionId;
   if (lastLeg?.type === 'ride' && lastLeg.route_id === edge.routeId &&
+      (lastLeg.direction_id === edge.directionId || closesCirebonLoop) &&
       lastLeg.trip_code === edge.tripCode && !step.boardingRide) {
     lastLeg.to_stop = toRideStop(toStop);
     lastLeg.stop_count += 1;
@@ -61,7 +64,6 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
     return;
   }
 
-  const route = routesById.get(edge.routeId);
   const effectiveWait =
     edge.tripCode || (typeof waitMin === 'number' && waitMin > 0)
       ? Number((waitMin ?? 0).toFixed(1))
@@ -72,6 +74,7 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
     mode: route.mode,
     region_code: route.region_code || null,
     route_id: Number(route.id),
+    direction_id: edge.directionId,
     route_code: route.code,
     route_name: route.name,
     ...(edge.tripCode ? { trip_code: edge.tripCode, departure_time_estimated: edge.departureEstimated } : {}),

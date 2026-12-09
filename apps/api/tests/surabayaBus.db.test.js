@@ -82,7 +82,7 @@ describeWithDb('Surabaya Raya bus network', () => {
   it.each([
     ['Yogyakarta', 'sby:ka:SC01', PURABAYA, 'suroboyo_bus', ['SC', 'SB-R1'], 'Surabaya Gubeng', 'Wonokromo', '08:00'],
     ['Semarang', 'sby:ka:AE02', BUNDER, 'trans_jatim', ['AE', 'JG', 'PN', 'TJ-K1'], 'Surabaya Pasarturi', 'Waru', '06:20'],
-    ['Jakarta', 'bdg:ka:FU01', PANGSUD, 'suroboyo_bus', ['FU', 'SC', 'PN', 'SB-R1'], 'Surabaya Gubeng', 'Surabaya Kota', '05:45'],
+    ['Jakarta', 'bdg:ka:FU01', PANGSUD, 'suroboyo_bus', ['FU', 'PN', 'SB-R1'], 'Surabaya Gubeng', 'Surabaya Kota', '05:45'],
   ])('connects %s by rail to a verified bus interchange', async (
     _origin, from, to, mode, routeCodes, hub, interchange, hour
   ) => {

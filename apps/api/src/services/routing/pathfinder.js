@@ -114,6 +114,7 @@ export function runDijkstra(
     key: startKey,
     stopId: fromStopId,
     routeId: null,
+    directionId: null,
     tripKey: null,
     tripDay: null,
     tripCall: null,
@@ -159,6 +160,12 @@ export function runDijkstra(
       }
 
       const nextRouteId = edge.kind === 'ride' ? edge.routeId : null;
+      const nextDirectionId = edge.kind === 'ride' ? edge.directionId : null;
+      // TC-K2 is mapped as a loop split across directions 0 and 1.
+      // Both joins continue on the same vehicle, unlike a normal direction change.
+      const closesCirebonLoop = edgeRoute?.code === 'TC-K2' &&
+        curr.routeId === nextRouteId && curr.directionId !== null &&
+        curr.directionId !== nextDirectionId;
       const nextTripCode = edge.tripCode ?? null;
       const tripKey = nextTripCode === null ? null : `${nextTripCode}:${edge.directionId}:${edge.validFrom}`;
       const staysOnTrip = tripKey !== null && curr.routeId === nextRouteId && curr.tripKey === tripKey;
@@ -179,12 +186,14 @@ export function runDijkstra(
         dwellOrWait = Math.max(0, dwellOrWait);
       }
 
-      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}` +
+      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}:${nextDirectionId ?? 'none'}` +
         (tripKey === null ? '' : `:trip:${tripKey}:${tripDay}:${edge.toCall ?? ''}`) +
         (nextWhooshState === 0 ? '' : `:w${nextWhooshState}`);
       if (visited.has(nextKey)) continue;
 
-      const boardingRide = tripKey === null ? curr.routeId !== nextRouteId : !staysOnTrip;
+      const boardingRide = tripKey === null
+        ? curr.routeId !== nextRouteId || (curr.directionId !== nextDirectionId && !closesCirebonLoop)
+        : !staysOnTrip;
       let rideMinutes = edge.minutes;
       let extraCost = 0;
       let waitMin = 0;
@@ -255,6 +264,7 @@ export function runDijkstra(
           key: nextKey,
           stopId: edge.toStopId,
           routeId: nextRouteId,
+          directionId: nextDirectionId,
           tripKey,
           tripDay,
           tripCall: edge.toCall ?? null,

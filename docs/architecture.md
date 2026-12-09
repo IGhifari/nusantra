@@ -23,7 +23,7 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **38 migrasi idempoten** (`db/migrations/001`–`038`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **39 migrasi idempoten** (`db/migrations/001`–`039`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
 - **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Kelima wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, **Yogyakarta–Solo**, dan **Surabaya Raya / Jawa Timur**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']]`, total **151 rute** & **3.110 perhentian**):
   - `jabodetabek`: **70 rute**, **1.013 perhentian**
@@ -36,11 +36,12 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **38 migrasi idempote
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
   - `routes`: lini/koridor beserta `mode` (**20 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`, `032`, `033`, `035`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
   - `fares`: **68 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `pricing_details` menyimpan tarif pasangan terverifikasi atau ambang bertarif dengan jarak lintas per stasiun untuk layanan GAPEKA 2026. `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`, `SMG-*`).
-  - `data_sources`: **80 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
+  - `data_sources`: **81 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen. Migrasi `035` memakai urutan tiap relasi OSM serta jarak segmen Haversine.
   - `route_trip_stops`: jadwal keberangkatan dan kedatangan per nomor KA, arah, dan tanggal mulai berlaku, terhubung ke `route_stops`. Migrasi `036` memuat 624 panggilan stasiun dalam 55 perjalanan dan menandai jam perkiraan Dhoho saat DJKA hanya mencantumkan `Berh Sb`.
   - `route_trip_calls`: 848 panggilan dalam 56 perjalanan lintas Jawa (`037`: 16 PSO; `038`: 40 komersial). Urutan per perjalanan mendukung kunjungan ulang pada ID stasiun yang sama. Waktu WIB setelah tengah malam disimpan dengan offset hari, dan jarak lintas untuk tarif PSO disimpan terpisah dari geometri. KA komersial menyimpan placeholder tarif nol yang tidak pernah ditampilkan sebagai harga tiket; API mengembalikan tarif belum tersedia dengan `fare_estimated: true`.
+  - `route_shapes`: 25 geometri `LineString` PostGIS untuk 14 rute/arah Batch 1 dari way relasi OSM, disederhanakan Douglas–Peucker 8 m. `GET /api/routes/shapes` memberi koridor latar, `GET /api/routes/:id` memberi shape rute, dan GET/POST `/api/routes/plan` menyertakan potongan `ST_LineSubstring` per leg bila titik naik/turun cocok. Arah tanpa shape memakai koordinat halte. [Audit dan Batch 2](../data/route_shapes_sources.md).
   - `transfers`: 1.577 tautan jalan kaki. Migrasi `036` menambah 56 tautan rel–rel dan rel–bus berdasarkan radius PostGIS 450 m.
   - `route_service_windows`: **171** jendela operasional & headway per periode WIB untuk **151/151** rute (`54` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
