@@ -1,0 +1,157 @@
+# Pengembangan Nusantra
+
+Panduan lengkap struktur proyek, skrip, variabel lingkungan, pengujian, penambahan rute, PWA, troubleshooting, dan deploy.
+
+## Struktur Proyek
+
+```text
+nusantra/
+├── .github/
+│   ├── dependabot.yml                        # Pembaruan mingguan terkelompok (npm & github-actions)
+│   └── workflows/ci.yml                      # Pipeline CI: validate (lint/test/build) & e2e (Playwright + Axe)
+├── apps/
+│   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
+│   └── web/                                  # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
+├── packages/
+│   └── shared/                               # @transit/shared — Konstanta bersama (22 moda, kategori/severity, TTL)
+├── db/
+│   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
+│   ├── migrations/                           # 42 migrasi SQL idempoten (001–042, termasuk geometri jalur OSM)
+│   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
+│   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
+├── data/                                     # 29 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
+├── docs/
+│   ├── architecture.md                       # Arsitektur teknis backend, routing, congestion-aware, tarif, multi-wilayah, WS, & PWA
+│   ├── prd.md                                # Spesifikasi produk (v0.4)
+│   ├── screenshots/                          # 11 tangkapan layar aplikasi otomatis (WebP teroptimasi)
+│   └── social-preview.png                    # Gambar social preview GitHub (1280x640)
+├── scripts/
+│   ├── capture-screenshots.mjs               # Skrip Playwright untuk mengambil ulang screenshot & social preview
+│   └── social-preview.html                   # Template HTML untuk docs/social-preview.png
+├── design-system/transit-companion/          # MASTER.md, tokens.css, tokens.json (token desain)
+├── LICENSE                                   # Lisensi MIT
+├── docker-compose.yml                        # Service PostgreSQL + PostGIS 16-3.4
+└── package.json                              # Konfigurasi npm workspaces & script root
+```
+
+## Daftar npm Scripts (dari root)
+
+| Script | Fungsi |
+| --- | --- |
+| `npm run dev` | Menjalankan `@transit/web` (`:3000`) dan `@transit/api` (`:4000`) bersamaan |
+| `npm run dev:web` | Menjalankan Next.js dev server saja (`@transit/web`) |
+| `npm run dev:api` | Menjalankan Express API dev server (`node --watch`, `@transit/api`) saja |
+| `npm run build` | Build seluruh workspace yang memiliki script `build` (`@transit/web`) |
+| `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
+| `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
+| `npm run test:e2e` | Menjalankan suite E2E Playwright + uji aksesibilitas Axe (WCAG 2A/2AA) terhadap `transit_companion_test` |
+| `npm run screenshots` | Menyisipkan laporan `[Demo]` di DB development lokal dan mengambil ulang seluruh screenshot di `docs/screenshots/` + `docs/social-preview.png` (butuh Docker DB berjalan; menolak `NODE_ENV=production`) |
+| `npm run db:up` | Menyalakan container PostgreSQL + PostGIS di background (`docker compose up -d db`) |
+| `npm run db:down` | Menghentikan container database (`docker compose down`) |
+| `npm run db:logs` | Melihat log container database secara live |
+| `npm run db:reset` | Menghapus volume data lalu membuat ulang database dari nol via `load-all.sh` (`down -v` + `up -d`) |
+| `npm run db:migrate` | Menjalankan seluruh file `db/migrations/*.sql` secara berurutan ke container `transit-db` yang sedang berjalan |
+| `npm run db:test:setup` | Membuat/memperbarui database `transit_companion_test` memakai `load-all.sh` |
+| `npm run seed:demo-reports` | Menyisipkan laporan contoh `[Demo]` di DB non-produksi (aman dijalankan ulang) |
+| `npm run db:psql` | Membuka sesi `psql` interaktif langsung ke container `transit-db` |
+
+## Variabel Environment
+
+### Backend (`apps/api/.env`)
+
+Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API:
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | Mode runtime (`development`, `test`, `production`) |
+| `PORT` | `4000` | Port HTTP & WebSocket server API |
+| `DATABASE_URL` | *(wajib)* | Connection string PostgreSQL + PostGIS (`postgres://postgres:postgres@localhost:5432/transit_companion`) |
+| `CORS_ORIGIN` | `http://localhost:3000` | Origin yang diizinkan untuk CORS & WebSocket (pisah koma jika lebih dari satu; **wajib diisi di production**) |
+| `ADMIN_KEY` | *(kosong)* | Kunci header `x-admin-key` untuk moderasi (`/admin`). Di production **wajib >= 24 karakter** dan bukan `change-me-admin-secret` |
+| `TRUST_PROXY` | `false` | Set `1`, `true`, atau subnet (`loopback`) jika API berjalan di belakang reverse proxy agar IP rate limit akurat |
+| `RATE_LIMIT_GLOBAL_PER_MIN` | `300` | Batas permintaan global per IP per menit |
+| `RATE_LIMIT_REPORTS_PER_IP_HOUR` | `30` | Batas pembuatan laporan baru (`POST /api/reports`) per IP per jam (tambahan di atas batas 5/jam per device) |
+| `RATE_LIMIT_VOTES_PER_IP_HOUR` | `120` | Batas upvote, flag, resolve, & batalkan laporan per IP per jam |
+| `RATE_LIMIT_RESOLVE_PER_IP_HOUR` | `20` | Batas konfirmasi `"Sudah normal"` (`POST /api/reports/:id/resolve`) per IP per jam |
+| `RATE_LIMIT_PLAN_PER_MIN` | `60` | Batas pencarian rute (`GET /api/routes/plan`) per IP per menit |
+| `RATE_LIMIT_ADMIN_FAILED_PER_15MIN` | `20` | Batas percobaan admin gagal (`401`) per IP per 15 menit (permintaan sukses tidak dihitung) |
+| `RATE_LIMIT_NEW_DEVICES_PER_IP_HOUR` | `60` | Batas pembuatan identitas device tamu baru per IP per jam |
+| `CLEANUP_INTERVAL_MIN` | `10` | Interval job pembersihan data kedaluwarsa (menit) |
+| `REPORT_RETENTION_DAYS` | `7` | Jumlah hari penyimpanan laporan setelah kedaluwarsa sebelum dihapus otomatis |
+| `DEVICE_RETENTION_DAYS` | `90` | Jumlah hari tidak aktif sebelum device tamu tanpa laporan dihapus otomatis |
+| `AUTO_HIDE_FLAG_THRESHOLD` | `3` | Jumlah flag dari device unik agar laporan otomatis disembunyikan (`auto_flags`) |
+| `RESOLVE_THRESHOLD` | `2` | Jumlah konfirmasi `"Sudah normal"` dari device unik (non-pelapor) agar laporan ditandai selesai |
+| `RESOLVE_IP_DEDUP_MIN` | `10` | Jendela deduplikasi IP in-memory (menit) untuk konfirmasi `"Sudah normal"` non-pelapor (terbatas pada proses tunggal & pengguna di balik CGNAT) |
+| `REPORT_CANCEL_WINDOW_SEC` | `30` | Jendela waktu (detik) bagi pembuat laporan untuk membatalkan laporannya sendiri (`DELETE /api/reports/:id/own`) |
+| `KRL_SERVICE_TOLERANCE_MIN` | `30` | Toleransi jam operasional khusus moda KRL (menit) sebelum/sesudah window lini; di dalam toleransi lolos dengan peringatan `"jam perkiraan"`, diblokir jika `> 30` menit |
+| `CHEAPEST_MAX_TIME_RATIO` | `2.5` | Batas rasio waktu tempuh maksimum terhadap rute tercepat untuk kandidat `sort=cheapest` (angka `> 0`, default `2.5`; set `0` untuk menonaktifkan) |
+| `PROFANITY_WORDS` | *(opsional)* | Daftar kata tambahan (dipisah koma) untuk penandaan otomatis `needs_review` pada catatan laporan bebas |
+| `DATABASE_URL_TEST` | *(opsional)* | URL PostgreSQL khusus integration test & E2E (nama DB **wajib mengandung `test`**, mis. `transit_companion_test`) |
+
+Membuat `ADMIN_KEY` yang kuat (64 karakter hex):
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+### Frontend (`apps/web/.env.local`) & Skrip DB
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | URL dasar API backend (juga dipakai membangun URL WebSocket `/ws`) |
+| `NEXT_PUBLIC_BUILD_ID` | *(otomatis `<git-sha>-<timestamp>`)* | Override opsional untuk ID build Next.js dan versi cache Service Worker |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` / `POSTGRES_PORT` | `postgres` / `postgres` / `transit_companion` / `5432` | Override container `transit-db` dan skrip DB (`migrate.mjs`, `setup-test-db.mjs`, `load-all.sh`) |
+| `POSTGRES_TEST_DB` | `transit_companion_test` | Nama database test untuk `npm run db:test:setup` (wajib mengandung `test`) |
+
+## Pengujian
+
+Suite otomatis mencakup **281 tes API** (40 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **79 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
+
+```powershell
+# 1. Lint seluruh workspace
+npm run lint
+
+# 2. Siapkan database test (pastikan container transit-db berjalan via npm run db:up)
+npm run db:test:setup
+
+# 3. Jalankan tes unit & integrasi DB nyata API (Vitest + Supertest)
+$env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
+npm run test --workspace=@transit/api
+
+# 4. Jalankan suite E2E + uji aksesibilitas Axe (Playwright desktop & mobile)
+npx --workspace=@transit/web playwright install chromium   # sekali saja
+npm run test:e2e
+```
+
+*(Jika port PostgreSQL lokal berbeda dari `5434`, sesuaikan port pada `DATABASE_URL_TEST` sesuai `.env`.)*
+
+Untuk memperbarui gambar dokumentasi di `docs/screenshots/` dan `docs/social-preview.png` (butuh Docker DB development lokal berjalan; skrip otomatis menolak `NODE_ENV=production` atau DB produksi):
+
+```powershell
+npm run screenshots
+```
+
+## Menambah Lini atau Rute Baru
+
+1. **Verifikasi & catat sumber:** kumpulkan daftar stasiun/halte, urutan per arah, koordinat terverifikasi (OSM/Wikidata/GTFS resmi), serta tarif/headway, lalu dokumentasikan pada file baru `data/<nama_lini>_sources.md` dan entri terkait di `data_sources` (dijaga oleh tes anti-drift).
+2. **Buat migrasi SQL idempoten:** tambahkan file baru di `db/migrations/` dengan nomor urut berikutnya (mis. `031_add_<nama>.sql`) dengan guard superset `DO $$` bila menambah nilai `mode`. Jangan mengubah file di `db/seeds/` atau migrasi lama.
+3. **Jalankan & uji migrasi:** `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs` memuat seluruh `db/migrations/*.sql` secara otomatis. Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi, lalu jalankan `npm run db:test:setup` dan tes API.
+
+## Service Worker & Pembaruan Cache PWA
+
+- `apps/web/next.config.mjs` menghitung satu ID build lewat `generateBuildId` dan meneruskannya ke `NEXT_PUBLIC_BUILD_ID` untuk `CACHE_VERSION` di `apps/web/src/app/sw.js/route.js`.
+- Worker baru tidak memaksa `skipWaiting()` saat install; `PwaRegister` menampilkan toast **"Versi baru tersedia"** dengan tombol **"Muat ulang"** agar pengguna tidak terganggu saat mengisi laporan, lalu menghapus cache lama pada event `activate`.
+- Untuk membersihkan Service Worker saat pengembangan lokal: DevTools → **Application** → **Service Workers** → **Unregister**, lalu **Storage** → **Clear site data**.
+
+## Troubleshooting
+
+- **Port `5432` sudah dipakai PostgreSQL lokal lain:** atur `POSTGRES_PORT=5434` (atau port kosong lain) dan sesuaikan port di `DATABASE_URL` pada `apps/api/.env`.
+- **Perubahan SQL tidak termuat otomatis di container lama:** `/docker-entrypoint-initdb.d/` hanya berjalan saat volume baru dibuat. Jalankan `npm run db:migrate` untuk menerapkan migrasi baru, atau `npm run db:reset` untuk membangun ulang dari nol.
+- **Skrip `.sh` gagal di Docker karena CRLF di Windows:** pastikan `db/scripts/load-all.sh` memakai line ending `LF` (dijaga oleh `.gitattributes`).
+- **Server API menolak start di production:** di mode `production`, `CORS_ORIGIN` wajib diisi dan `ADMIN_KEY` wajib `>= 24` karakter (bukan `change-me-admin-secret`).
+
+## Deploy (Production)
+
+Variabel yang **wajib** disetel di lingkungan production:
+- **API (`@transit/api`):** `NODE_ENV=production`, `DATABASE_URL`, `CORS_ORIGIN` (HTTPS origin frontend), `ADMIN_KEY` (`>= 24` karakter acak), dan `TRUST_PROXY` (`1` / jumlah hop proxy jika di balik reverse proxy).
+- **Web (`@transit/web`):** `NEXT_PUBLIC_API_URL` (URL HTTPS publik backend API).
