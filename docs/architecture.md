@@ -15,7 +15,7 @@ flowchart LR
   Live --> DB
   API --> DB
   API --> WS
-  Shared["@transit/shared (20 moda/status/TTL)"] -.-> Web
+  Shared["@transit/shared (22 moda/status/TTL)"] -.-> Web
   Shared -.-> API
 ```
 
@@ -23,25 +23,25 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **41 migrasi idempoten** (`db/migrations/001`–`041`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **42 migrasi idempoten** (`db/migrations/001`–`042`), dimuat terpadu oleh `db/scripts/load-all.sh`:
 
-- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Kelima wilayah aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, **Yogyakarta–Solo**, dan **Surabaya Raya / Jawa Timur**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']]`, total **151 rute** & **3.110 perhentian**):
+- **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Lima wilayah Jawa aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, **Yogyakarta–Solo**, dan **Surabaya Raya / Jawa Timur**) tergabung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']]`, total **151 rute** & **3.110 perhentian**):
   - `jabodetabek`: **70 rute**, **1.013 perhentian**
   - `bandung_raya`: **36 rute**, **758 perhentian** (termasuk koridor lintas Jawa `LD` KA Lodaya & `FU` KA Fajar Utama Solo)
   - `semarang_raya`: **10 rute**, **449 perhentian** (termasuk tiga stasiun baru cabang Cilacap; `trans_semarang`: **Trans Semarang `TS-K1` & `TS-K2`** 175 halte unik OSM; `trans_jateng`: **BRT Trans Jateng Kedungsepur `TJG-K1`–`K3`** 211 halte unik OSM; `trans_banyumas`: **Trans Banyumas `TBM-K2` & `TBM-K3`** Purwokerto 22 halte OSM nyata)
   - `diy_solo`: **20 rute**, **696 perhentian** (`ka_lokal` Prameks, Batara Kresna, dan BIAS, `krl_diy`, `ka_yia`, `trans_jogja`, serta `batik_solo_trans`: **Batik Solo Trans `BST-K1`–`K5`** 357 halte unik OSM).
   - `surabaya_raya`: **15 rute**, **194 perhentian**. Sebelas layanan `ka_lokal` memiliki 93 titik stasiun. Suroboyo Bus memiliki 46 halte pada dua arah Purabaya–Rajawali, dan Trans Jatim memiliki 55 halte pada arah terpetakan K1–K3. Dua node terminal yang dipakai kedua moda disimpan sekali per moda.
-  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu jaringan terpadu 3.110 perhentian (5 wilayah Pulau Jawa) dengan `fitBounds` seluruh Pulau Jawa saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu jaringan terpadu 3.404 perhentian (6 wilayah Jawa dan Bali) dengan `fitBounds` Jawa dan Bali saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
-  - `routes`: lini/koridor beserta `mode` (**20 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`, `032`, `033`, `035`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
+  - `routes`: lini/koridor beserta `mode` (**22 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` pada migrasi `009`, `017`, `018`, `019`, `024`, `027`, `028`, `029`, `032`, `033`, `035`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
   - `fares`: **68 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `pricing_details` menyimpan tarif pasangan terverifikasi atau ambang bertarif dengan jarak lintas per stasiun untuk layanan GAPEKA 2026. `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`, `SMG-*`).
   - `data_sources`: **82 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
   - `route_stops`: urutan perhentian per `(route_id, direction_id, stop_sequence)`, jarak, dan estimasi menit antar segmen. Migrasi `035` memakai urutan tiap relasi OSM serta jarak segmen Haversine.
   - `route_trip_stops`: jadwal keberangkatan dan kedatangan per nomor KA, arah, dan tanggal mulai berlaku, terhubung ke `route_stops`. Migrasi `036` memuat 624 panggilan stasiun dalam 55 perjalanan dan menandai jam perkiraan Dhoho saat DJKA hanya mencantumkan `Berh Sb`.
   - `route_trip_calls`: 848 panggilan dalam 56 perjalanan lintas Jawa (`037`: 16 PSO; `038`: 40 komersial). Urutan per perjalanan mendukung kunjungan ulang pada ID stasiun yang sama. Waktu WIB setelah tengah malam disimpan dengan offset hari, dan jarak lintas untuk tarif PSO disimpan terpisah dari geometri. KA komersial menyimpan placeholder tarif nol yang tidak pernah ditampilkan sebagai harga tiket; API mengembalikan tarif belum tersedia dengan `fare_estimated: true`.
-  - `route_shapes`: **121 geometri** `LineString` PostGIS untuk **66 rute** pada Batch 1–3 dari way relasi OSM, disederhanakan Douglas–Peucker 8 m. Batch 3 menyambung anggota way dari ID node ujung dan menolak komponen putus, jarak halte di atas 250 m, serta proyeksi halte mundur. `GET /api/routes/shapes` memberi koridor latar, `GET /api/routes/:id` memberi shape rute, dan GET/POST `/api/routes/plan` menyertakan potongan `ST_LineSubstring` per leg bila titik naik/turun cocok. Arah tanpa shape memakai koordinat halte. [Sumber dan batasan](../data/route_shapes_sources.md).
+  - `route_shapes`: **124 geometri** `LineString` PostGIS untuk **68 rute** pada Batch 1–3 dari way relasi OSM, disederhanakan Douglas–Peucker 8 m. Batch 3 menyambung anggota way dari ID node ujung dan menolak komponen putus, jarak halte di atas 250 m, serta proyeksi halte mundur. `GET /api/routes/shapes` memberi koridor latar, `GET /api/routes/:id` memberi shape rute, dan GET/POST `/api/routes/plan` menyertakan potongan `ST_LineSubstring` per leg bila titik naik/turun cocok. Arah tanpa shape memakai koordinat halte. [Sumber dan batasan](../data/route_shapes_sources.md).
   - `transfers`: 1.577 tautan jalan kaki. Migrasi `036` menambah 56 tautan rel–rel dan rel–bus berdasarkan radius PostGIS 450 m.
   - `route_service_windows`: **171** jendela operasional & headway per periode WIB untuk **151/151** rute (`54` rute memakai jam/headway asumsi; `all` / `weekday` / `weekend`, mendukung segmen lintas tengah malam hingga `end_minute = 2880`).
   - `devices`, `reports`, `report_votes`, `moderation_log`, serta view `active_reports` untuk laporan komunitas.
@@ -85,7 +85,7 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
 
 ## 5. Alur State Jaringan Terpadu & Pencarian Server-Side di Frontend (`useUnifiedNetwork`, `StopAutocomplete`, Leaflet)
 
-- **`useUnifiedNetwork.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, lalu selalu memakai `JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya']` sebagai satu jaringan (`pulau_jawa`) tanpa pemilih wilayah. Query `?region=` legacy hanya dibaca demi kompatibilitas tautan lama lalu dihapus dari URL (`history.replaceState`, parameter rute dipertahankan) bersama `localStorage` (`tc_region_v1`); `network` menyediakan pusat/zoom seluruh Pulau Jawa serta agregat 151 rute / 3.110 perhentian.
+- **`useUnifiedNetwork.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, lalu selalu memakai `JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali']` sebagai satu jaringan pencarian (`indonesia`) tanpa pemilih wilayah. Query `?region=` legacy hanya dibaca demi kompatibilitas tautan lama lalu dihapus dari URL (`history.replaceState`, parameter rute dipertahankan) bersama `localStorage` (`tc_region_v1`); `network` menyediakan pusat/zoom Jawa dan Bali serta agregat 157 rute / 3.404 perhentian.
 - **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
 - **Sinkronisasi komponen:** karena tidak ada lagi `regionCode` aktif, seluruh komponen memakai satu jaringan gabungan:
   1. `useStops` memuat `GET /api/stops?limit=5000&regions=...` sekali untuk Tab Halte (paginasi lokal 40 item + "Muat lebih banyak"), pencarian, dan fitur halte terdekat (fan-out paralel per wilayah lalu digabung).
@@ -114,3 +114,9 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
 3. Rate limiter dan deduplikasi IP `"Sudah normal"` masih in-memory proses tunggal (belum berbagi state antar-instance seperti Redis).
 4. Cakupan TransJakarta (`32` rute: 31 BRT + `P11`), Bus Bodetabek (`12` koridor OSM), dan Trans Jogja (`10` koridor utama) bersifat sebagian (`status: partial`).
 5. Rute antarkota / antarpulau (kereta jarak jauh, kapal/ferry, pesawat) membutuhkan mesin jadwal keberangkatan tetap terpisah dari mesin routing berbasis headway saat ini.
+
+## Bali / Sarbagita (`042`)
+
+Region keenam `bali` memakai `Asia/Makassar` (WITA). Pencarian dan peta agregat memuat enam region, tetapi `CONNECTED_REGION_GROUPS` tetap hanya menghubungkan lima region Jawa; perjalanan Jawa–Bali mengembalikan HTTP 400 hingga feri Ketapang–Gilimanuk diimplementasikan. Routing menafsirkan `HH:MM` dan tanggal tanpa offset menurut zona wilayah asal, serta menampilkan WITA untuk Bali.
+
+Migrasi 042 mengimpor 6 koridor/11 arah dan 294 baris halte dari 271 node OSM fisik; 3 arah memiliki `route_shapes` valid. Transfer antarbus disaring PostGIS `ST_DWithin <= 300 m`. Tarif TMD Rp4.400; TS1 Rp0 selama program gratis dengan wajib tap. Perpindahan TMD↔TMD/TS1 dalam 180 menit memakai satu jendela tarif terpisah dari JakLingko dan MJT. [Sumber Bali](../data/bali_transit_sources.md).

@@ -47,6 +47,8 @@ export const MODE_ORDER = [
   'trans_banyumas',
   'suroboyo_bus',
   'trans_jatim',
+  'trans_metro_dewata',
+  'trans_sarbagita',
 ];
 
 export function isValidRegionSlug(value) {

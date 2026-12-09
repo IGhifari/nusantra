@@ -1,0 +1,20 @@
+# Bali — Trans Metro Dewata dan Trans Sarbagita (migrasi 042)
+
+Data halte dan urutan berasal dari relasi `route=bus` OpenStreetMap API v0.6, © OpenStreetMap contributors, **ODbL 1.0**, diperiksa 9 Desember 2026. Migrasi memakai hanya platform node yang benar-benar menjadi anggota relasi. Koordinat dan nama diambil langsung dari node OSM; urutan per arah mengikuti urutan anggota relasi.
+
+| Koridor | Relasi OSM per arah | Platform OSM unik |
+| --- | --- | ---: |
+| TMD K1 Pesiapan–Kuta | [15412461](https://www.openstreetmap.org/relation/15412461), [15412634](https://www.openstreetmap.org/relation/15412634) | 76 |
+| TMD K2 Bandara–Ubung | [15417092](https://www.openstreetmap.org/relation/15417092), [15417285](https://www.openstreetmap.org/relation/15417285) | 59 |
+| TMD K3 Sanur–Ubung | [15421166](https://www.openstreetmap.org/relation/15421166), [15421213](https://www.openstreetmap.org/relation/15421213) | 45 |
+| TMD K4 Ubung–Monkey Forest | [15421343](https://www.openstreetmap.org/relation/15421343), [17538157](https://www.openstreetmap.org/relation/17538157) | 68 |
+| TMD K5 Kuta–Politeknik Negeri Bali | [15421491](https://www.openstreetmap.org/relation/15421491), [17530739](https://www.openstreetmap.org/relation/17530739) | 67 |
+| Sarbagita TS1 GOR Ngurah Rai→GWK | [15425938](https://www.openstreetmap.org/relation/15425938) | 29 |
+
+TMD mencakup 265 node fisik; TS1 29, dan 23 node dipakai bersama. Jadi ada **271 node fisik OSM unik** atau **294 baris halte per moda** dalam DB. K5 arah balik hanya memiliki 17 platform dalam relasi OSM; arah tersebut tidak dilengkapi dengan halte karangan. **TMD K6, arah balik TS1, dan TS2 belum ditemukan sebagai relasi OSM siap impor** pada pemeriksaan terminal Kuta, bandara, dan tujuan koridor. Layanan Trans Sarbagita Denpasar–Bangli memiliki relasi [21993568](https://www.openstreetmap.org/relation/21993568) dan [21995700](https://www.openstreetmap.org/relation/21995700), tetapi berada di luar cakupan Sarbagita dan memiliki ketentuan tarif tersendiri; belum diimpor.
+
+Tiga arah memiliki shape jalan OSM yang lolos *way-stitching* tanpa celah dan verifikasi PostGIS maksimum 250 m dari platform, tanpa proyeksi mundur: K4 arah 0 (39 platform, maksimum 16,2 m), K4 arah 1 (35, 26,5 m), dan K5 arah 0 (51, 12,9 m). Bentuk disederhanakan Douglas–Peucker 8 m. Relasi lain memiliki 4–10 ujung way ganjil/varian cabang; garisnya memakai fallback antartitik halte. Semua transfer tersimpan berasal dari `ST_DWithin(..., 300)` pada koordinat yang sama; tidak ada transfer laut ke Jawa.
+
+**Tarif dan waktu.** [ANTARA](https://bali.antaranews.com/berita/411567/tarif-spesial-cuma-rp1000-naik-trans-metro-selama-agustus-2026) mencatat tarif dasar umum Rp4.400. [Pergub Bali 7/2024](https://peraturan.bpk.go.id/Download/349201/2024pg0051007.pdf) menetapkan tarif khusus Sarbagita Rp2.000. [Laporan integrasi 3 November 2026](https://www.detik.com/bali/berita/d-8736137/asyik-penumpang-bus-tmd-pindah-ke-trans-sarbagita-tak-perlu-bayar/amp) menyebut perpindahan gratis 180 menit dengan satu akun per penumpang. [Dishub Bali 9 November 2026](https://dishub.baliprov.go.id/sejarah-baru-transportasi-bali-bus-listrik-trans-sarbagita-mulai-beroperasi) menyatakan TS1 listrik gratis **dengan tetap tap kartu**. Fare planner menggunakan Rp0 untuk TS1 selama program ini masih berlaku; Rp4.400 tetap dicatat sebagai tarif dasar, bukan tagihan saat ini. Klaim pelanggan/kartu dan tap tidak dapat diverifikasi oleh planner; hasil tarif mengasumsikan satu akun yang memenuhi syarat.
+
+Jendela operasional TMD K1–K5 mengikuti [publikasi jam WITA 2026](https://bali.idntimes.com/news/bali/daftar-koridor-dan-jadwal-operasional-bus-trans-metro-dewata-2026-00-pfsg1-5q6npn); **headway dan waktu antarhalte masih estimasi**. Tidak ada jendela TS1 yang di-seed karena jam berangkat resmi yang dapat dipastikan belum ditemukan. Seluruh perhitungan tanggal dan jam untuk rute Bali memakai `Asia/Makassar` (WITA, UTC+8). Jawa↔Bali sengaja terisolasi sampai koneksi feri Ketapang–Gilimanuk tersedia.

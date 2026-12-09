@@ -1,4 +1,5 @@
 export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const WITA_OFFSET_MS = 8 * 60 * 60 * 1000;
 export const LAST_SERVICE_WARNING_THRESHOLD_MIN = 45;
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -13,8 +14,9 @@ function pad2(n) {
  * Convert any JS Date to explicit WIB (UTC+7) calendar & clock components,
  * completely independent of the host/server local timezone.
  */
-export function getWibParts(date = new Date()) {
-  const shifted = new Date(date.getTime() + WIB_OFFSET_MS);
+export function getZoneParts(date = new Date(), timeZone = 'Asia/Jakarta') {
+  const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
+  const shifted = new Date(date.getTime() + offset);
   const year = shifted.getUTCFullYear();
   const month = shifted.getUTCMonth() + 1;
   const day = shifted.getUTCDate();
@@ -25,7 +27,7 @@ export function getWibParts(date = new Date()) {
   const dayType = dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'weekday';
   const hhmm = `${pad2(hour)}:${pad2(minute)}`;
   const isoDate = `${year}-${pad2(month)}-${pad2(day)}`;
-  const isoWib = `${isoDate}T${hhmm}:00+07:00`;
+  const isoWib = `${isoDate}T${hhmm}:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`;
 
   return {
     year,
@@ -39,7 +41,13 @@ export function getWibParts(date = new Date()) {
     hhmm,
     isoDate,
     isoWib,
+    timeZone,
+    zoneLabel: timeZone === 'Asia/Makassar' ? 'WITA' : 'WIB',
   };
+}
+
+export function getWibParts(date = new Date()) {
+  return getZoneParts(date, 'Asia/Jakarta');
 }
 
 /**
@@ -61,24 +69,26 @@ export function formatMinuteOfDayWib(minute, { formatEndBoundary = false } = {})
  * - "HH:MM" -> today's WIB calendar date at HH:MM WIB
  * - ISO 8601 datetime (with Z / ±HH:MM, or without offset treated as WIB)
  */
-export function parseDepartAt(raw, referenceNow = new Date()) {
+export function parseDepartAt(raw, referenceNow = new Date(), timeZone = 'Asia/Jakarta') {
+  const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
+  const zoneParts = (date) => getZoneParts(date, timeZone);
   if (raw === undefined || raw === null) {
-    return { date: referenceNow, explicit: false, ...getWibParts(referenceNow) };
+    return { date: referenceNow, explicit: false, ...zoneParts(referenceNow) };
   }
 
   const trimmed = String(raw).trim();
   if (!trimmed || trimmed.toLowerCase() === 'now') {
-    return { date: referenceNow, explicit: false, ...getWibParts(referenceNow) };
+    return { date: referenceNow, explicit: false, ...zoneParts(referenceNow) };
   }
 
   const hhmmMatch = HHMM_RE.exec(trimmed);
   if (hhmmMatch) {
     const hour = Number(hhmmMatch[1]);
     const minute = Number(hhmmMatch[2]);
-    const refWib = getWibParts(referenceNow);
-    const utcMs = Date.UTC(refWib.year, refWib.month - 1, refWib.day, hour, minute, 0, 0) - WIB_OFFSET_MS;
+    const refWib = zoneParts(referenceNow);
+    const utcMs = Date.UTC(refWib.year, refWib.month - 1, refWib.day, hour, minute, 0, 0) - offset;
     const date = new Date(utcMs);
-    return { date, explicit: true, ...getWibParts(date) };
+    return { date, explicit: true, ...zoneParts(date) };
   }
 
   const isoMatch = ISO_DATETIME_RE.exec(trimmed);
@@ -103,14 +113,14 @@ export function parseDepartAt(raw, referenceNow = new Date()) {
 
     const normalizedIso = tz
       ? trimmed
-      : `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${isoMatch[4]}:${isoMatch[5]}:${pad2(second)}+07:00`;
+      : `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${isoMatch[4]}:${isoMatch[5]}:${pad2(second)}${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`;
     const date = new Date(normalizedIso);
     if (Number.isNaN(date.getTime())) {
       return {
         error: 'Parameter "depart_at" tidak valid.',
       };
     }
-    return { date, explicit: true, ...getWibParts(date) };
+    return { date, explicit: true, ...zoneParts(date) };
   }
 
   return {

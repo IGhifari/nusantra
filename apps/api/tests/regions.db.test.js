@@ -338,7 +338,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(metaRes.body.coverage.total_routes).toBe(routes);
     expect(metaRes.body.coverage.total_stops).toBe(stops);
     expect(metaRes.body.coverage.total_transfers).toBe(transfers);
-    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(20);
+    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(22);
     expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(26);
     expect(metaRes.body.coverage.by_mode.suroboyo_bus).toEqual({ routes: 1, stops: 46 });
     expect(metaRes.body.coverage.by_mode.trans_jatim).toEqual({ routes: 3, stops: 55 });
@@ -357,7 +357,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(unknown.body.error).toMatch(/wilayah/i);
   });
 
-  it('derives region from origin stop on /api/routes/plan, rejects cross-region (both directions) with 400, and rejects coming_soon or non-WIB with 422', async () => {
+  it('derives region from origin stop, isolates disconnected regions, and supports WITA', async () => {
     // Cross-region: jabodetabek -> semarang_fixture => 400
     const jaboToSmg = await request(app).get(
       `/api/routes/plan?from=${jaboOriginId}&to=${smgStopAId}&depart_at=${DAYTIME_DEPART}`
@@ -379,12 +379,12 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(soonRes.status).toBe(422);
     expect(soonRes.body.error).toMatch(/wilayah belum didukung/i);
 
-    // non-WIB timezone (Asia/Makassar) => 422
+    // WITA is supported for active regions.
     const witaRes = await request(app).get(
       `/api/routes/plan?from=${witaStop1Id}&to=${witaStop2Id}&depart_at=${DAYTIME_DEPART}`
     );
-    expect(witaRes.status).toBe(422);
-    expect(witaRes.body.error).toMatch(/wilayah belum didukung/i);
+    expect(witaRes.status).toBe(200);
+    expect(witaRes.body.depart_at).toContain('+08:00');
   });
 
   it('isolates per-region network caches, graphs, and fares, and marks missing non-Jabodetabek mode fares as null + fare_unavailable without crashing sort=cheapest', async () => {

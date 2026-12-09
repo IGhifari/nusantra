@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { VALID_MODES } from '@transit/shared';
 import { planRoutes, VALID_ROUTE_SORTS } from '../services/routing.js';
 import { parsePositiveIntId } from '../utils/validators.js';
-import { parseDepartAt } from '../utils/wibTime.js';
 import { attachLegShapes, getRouteWithShapes, listRouteShapes } from '../services/routeShapes.service.js';
 
 export function createRoutesRouter(routePlanLimiter) {
@@ -44,10 +43,7 @@ export function createRoutesRouter(routePlanLimiter) {
         sort = rawSort;
       }
 
-      const departAt = parseDepartAt(input.depart_at);
-      if (departAt.error) {
-        return res.status(400).json({ error: departAt.error });
-      }
+      const departAt = input.depart_at;
 
       let avoidDisruptions = false;
       if (input.avoid_disruptions != null && String(input.avoid_disruptions).trim() !== '') {

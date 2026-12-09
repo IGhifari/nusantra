@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
-// The unified Java network replaces the per-region UI switcher. Region codes stay
+// Unified discovery spans Java and Bali; routing groups remain isolated until ferry links exist.
 // in the database/API contract, but the UI always works against this connected group.
 export const JAVA_REGION_CODES = Object.freeze([
   'jabodetabek',
@@ -11,9 +11,10 @@ export const JAVA_REGION_CODES = Object.freeze([
   'semarang_raya',
   'diy_solo',
   'surabaya_raya',
+  'bali',
 ]);
 
-export const NETWORK_REGION_CODE = 'pulau_jawa';
+export const NETWORK_REGION_CODE = 'indonesia';
 
 export const MODE_DISPLAY_ORDER = Object.freeze([
   'krl',
@@ -36,18 +37,20 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'trans_banyumas',
   'suroboyo_bus',
   'trans_jatim',
+  'trans_metro_dewata',
+  'trans_sarbagita',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
 
 export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   code: NETWORK_REGION_CODE,
-  name: 'Pulau Jawa',
-  center: { lat: -6.95, lng: 109.6 },
-  default_zoom: 7,
+  name: 'Jawa dan Bali',
+  center: { lat: -7.45, lng: 111.0 },
+  default_zoom: 6,
   status: 'active',
-  active_routes_count: 125,
-  active_stops_count: 3014,
+  active_routes_count: 157,
+  active_stops_count: 3404,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

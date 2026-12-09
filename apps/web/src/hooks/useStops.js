@@ -168,6 +168,8 @@ export function useStops({
     let trans_banyumas = 0;
     let suroboyo_bus = 0;
     let trans_jatim = 0;
+    let trans_metro_dewata = 0;
+    let trans_sarbagita = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -189,6 +191,8 @@ export function useStops({
       else if (s.mode === 'trans_banyumas') trans_banyumas++;
       else if (s.mode === 'suroboyo_bus') suroboyo_bus++;
       else if (s.mode === 'trans_jatim') trans_jatim++;
+      else if (s.mode === 'trans_metro_dewata') trans_metro_dewata++;
+      else if (s.mode === 'trans_sarbagita') trans_sarbagita++;
       else tj++;
     }
     return {
@@ -213,6 +217,8 @@ export function useStops({
       trans_banyumas,
       suroboyo_bus,
       trans_jatim,
+      trans_metro_dewata,
+      trans_sarbagita,
       total: allStops.length,
     };
   }, [allStops]);
@@ -301,6 +307,14 @@ export function useStops({
         to: byCode.get('TJ-10841176385'),
       },
     ];
+    items.push({
+      label: 'Bandara Ngurah Rai → Monkey Forest Ubud',
+      sub: 'Trans Metro Dewata K2 + K4, integrasi 180 menit',
+      badge: 'BALI',
+      tone: 'tmd',
+      from: findByMode('trans_metro_dewata', 'bandara ngurah rai'),
+      to: findByMode('trans_metro_dewata', 'sentral parkir monkey forest'),
+    });
     return items.filter((p) => p.from && p.to);
   }, [allStops]);
 
