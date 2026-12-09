@@ -86,7 +86,7 @@ describeDb(
     const jabo = regRes.body.regions.find((r) => r.code === 'jabodetabek');
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
-      active_routes_count: 63,
+      active_routes_count: 70,
       active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
@@ -98,12 +98,19 @@ describeDb(
 
     const metaRes = await request(app).get('/api/meta/sources');
     expect(metaRes.status).toBe(200);
-    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 6, stops: 41 });
+    expect(metaRes.body.coverage.by_mode.ka_lokal).toEqual({ routes: 13, stops: 41 });
     const sourceCodes = metaRes.body.sources
       .filter((s) => s.mode === 'ka_lokal')
       .map((s) => s.code)
       .sort();
     expect(sourceCodes).toEqual([
+      'gapeka-2026-executive-argo-bromo-anggrek',
+      'gapeka-2026-executive-argo-lawu',
+      'gapeka-2026-executive-argo-semeru',
+      'gapeka-2026-executive-blambangan-ekspres',
+      'gapeka-2026-executive-gajayana',
+      'gapeka-2026-executive-purwojaya',
+      'gapeka-2026-executive-taksaka',
       'gapeka-2026-pso-airlangga',
       'gapeka-2026-pso-bengawan',
       'jkt-ka-merak',
@@ -296,7 +303,7 @@ describeDb(
 
   it('preserves Bandung Raya ka_lokal fare at Rp5.000 and keeps migrations 020, 021 & 023 strictly idempotent', async () => {
     const bdgRes = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:PDL']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['bdg:ka:PDL']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(bdgRes.status).toBe(200);
     expect(bdgRes.body.routes[0].total_est_fare_idr).toBe(5000);
@@ -323,6 +330,6 @@ describeDb(
     `);
 
     expect(afterCounts.rows[0]).toEqual(beforeCounts.rows[0]);
-    expect(afterCounts.rows[0]).toEqual({ stops: 41, routes: 6, fares: 6, sources: 6 });
+    expect(afterCounts.rows[0]).toEqual({ stops: 41, routes: 13, fares: 13, sources: 13 });
   });
 });

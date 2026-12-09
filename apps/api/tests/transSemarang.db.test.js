@@ -172,7 +172,7 @@ describeWithDb(
     it('plans cross-Java multimodal journeys from Cirebon and Manggarai to Simpang Lima (Trans Semarang, non-JakLingko)', async () => {
       // 1. Cirebon (bdg:ka:GJ07) -> Simpang Lima (Trans Semarang)
       const crbRes = await request(app).get(
-        `/api/routes/plan?from=${stopIds['bdg:ka:GJ07']}&to=${stopIds['smg:ts:node:12064209964']}&depart_at=${DAYTIME_DEPART}`
+        `/api/routes/plan?from=${stopIds['bdg:ka:GJ07']}&to=${stopIds['smg:ts:node:12064209964']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
       );
       expect(crbRes.status).toBe(200);
       expect(crbRes.body.routes.length).toBeGreaterThanOrEqual(1);

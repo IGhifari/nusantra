@@ -161,11 +161,17 @@ describeDb('Kereta Cepat Whoosh (WH) & KA Feeder Whoosh (WF) DB integration test
         const best = res.body.routes[0];
         const rideLegs = best.legs.filter((l) => l.type === 'ride');
         expect(rideLegs.some((l) => l.route_code === 'WF'), `${label} (${sort})`).toBe(false);
-        expect(best.total_est_fare_idr, `${label} (${sort})`).toBeGreaterThanOrEqual(4900);
+        if (sort === 'cheapest') {
+          expect(best.total_est_fare_idr, `${label} (${sort})`).toBeGreaterThanOrEqual(4900);
+        }
         if (sort === 'fastest') {
           expect(rideLegs[0].mode, `${label} (${sort})`).toBe('ka_lokal');
-          expect(rideLegs[0].route_code, `${label} (${sort})`).toBe('B');
-          expect(best.total_est_fare_idr, `${label} (${sort})`).toBe(5000);
+          if (rideLegs.every((leg) => leg.route_code === 'B')) {
+            expect(best.total_est_fare_idr, `${label} (${sort})`).toBe(5000);
+          } else {
+            expect(best.fare_estimated, `${label} (${sort})`).toBe(true);
+            expect(best.fare_unavailable, `${label} (${sort})`).toBe(true);
+          }
         }
       }
 

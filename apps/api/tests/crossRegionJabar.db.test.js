@@ -204,7 +204,7 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
 
     // 2. Multimodal Bandung -> Garut: Commuter Line Bandung Raya (B, Rp5.000) + Cicalengka transfer + GR (Rp6.000) = Rp11.000
     const bdgGarutRes = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['bdg:ka:GR09']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['bdg:ka:GR09']}&modes=ka_lokal&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(bdgGarutRes.status).toBe(200);
     const bdgGarut = bdgGarutRes.body.routes[0];
@@ -243,6 +243,6 @@ describeDb('Cross-region Jabodetabek <-> Bandung Raya (Purwakarta–Padalarang C
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 82, routes: 10, fares: 10, sources: 10 });
+    expect(after.rows[0]).toEqual({ stops: 82, routes: 14, fares: 14, sources: 14 });
   });
 });

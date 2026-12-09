@@ -83,7 +83,7 @@ describeWithDb('Menyatukan Pulau Jawa — KA Lodaya (LD) & KA Fajar Utama Solo (
 
   it('plans Bandung -> Solo Balapan via KA Lodaya (LD) with Rp270.000, fare_estimated=true, and Access by KAI warning', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['diy:krl:SLO']}&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['diy:krl:SLO']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);

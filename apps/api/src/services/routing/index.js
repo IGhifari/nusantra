@@ -24,6 +24,10 @@ import { summarizePath } from './summarize/index.js';
 
 export { invalidateNetworkCache, VALID_ROUTE_SORTS };
 
+const COMMERCIAL_2026_ROUTE_CODES = new Set([
+  'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
+]);
+
 const ROUTING_ASSUMPTIONS_TEXT =
   'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Hari libur nasional mengikuti pola akhir pekan.';
 
@@ -357,6 +361,17 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
   }
 
   if (sort === 'cheapest') {
+    // Commercial tickets have no fixed amount. Keep a priced local/PSO alternative
+    // even if a faster commercial train dominates the time-based graph search.
+    const commercialRouteIds = new Set([...network.routesById.entries()]
+      .filter(([, route]) => COMMERCIAL_2026_ROUTE_CODES.has(route.code))
+      .map(([id]) => id));
+    if (commercialRouteIds.size > 0) {
+      tryPush(runDijkstra(fromStopId, toStopId, network, new Map(), {
+        allowedModes, excludedRouteIds: commercialRouteIds,
+        preferCheapModes: true, departInfo, enforceServiceHours: true, stopPenalties,
+      }), false);
+    }
     runCheapestModeExclusionPasses(
       fromStopId,
       toStopId,

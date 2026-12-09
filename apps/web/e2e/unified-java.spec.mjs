@@ -65,7 +65,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3107);
+    expect(totalStops).toBe(3110);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -211,6 +211,25 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
     await expect(route.getByText('KA Batara Kresna', { exact: true }).first()).toBeVisible();
     await expect(route.getByText('Rp4.000', { exact: true })).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'Batara Kresna');
+  });
+
+  test('deep-link Purwojaya menuju Cilacap menampilkan tarif komersial belum tersedia', async ({ page, request }) => {
+    const [jabarRes, jatengRes] = await Promise.all([
+      request.get(`${API_BASE_URL}/api/stops?region=bandung_raya&mode=ka_lokal&limit=1000`),
+      request.get(`${API_BASE_URL}/api/stops?region=semarang_raya&mode=ka_lokal&limit=500`),
+    ]);
+    expect(jabarRes.ok()).toBe(true);
+    expect(jatengRes.ok()).toBe(true);
+    const gambir = (await jabarRes.json()).stops.find((stop) => stop.name === 'Gambir');
+    const cilacap = (await jatengRes.json()).stops.find((stop) => stop.name === 'Cilacap');
+    expect(gambir?.id).toBeTruthy();
+    expect(cilacap?.id).toBeTruthy();
+
+    await page.goto(`/?from=${gambir.id}&to=${cilacap.id}&modes=ka_lokal&at=20:35`);
+    const route = page.getByRole('article', { name: /Rute aktif/ });
+    await expect(route.getByText('KA Purwojaya', { exact: true }).first()).toBeVisible();
+    await expect(route.getByText('Tarif belum tersedia').first()).toBeVisible();
+    await expectNoPageHorizontalOverflow(page, 'Purwojaya Cilacap');
   });
 
   for (const theme of ['light', 'dark']) {

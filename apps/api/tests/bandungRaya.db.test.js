@@ -81,7 +81,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
     expect(byCode.get('jabodetabek')).toMatchObject({
       code: 'jabodetabek',
       status: 'active',
-      active_routes_count: 63,
+      active_routes_count: 70,
       active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
@@ -94,7 +94,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       center: { lat: -6.9175, lng: 107.6191 },
       default_zoom: 12,
       status: 'active',
-      active_routes_count: 32,
+      active_routes_count: 36,
       active_stops_count: 758,
       available_modes: ['ka_lokal', 'mjt', 'tmb', 'whoosh', 'trans_cirebon', 'damri'],
     });
@@ -123,7 +123,7 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
 
   it('plans a single-mode ka_lokal trip (Padalarang -> Bandung) with flat fare Rp5.000 and no JakLingko', async () => {
     const res = await request(app).get(
-      `/api/routes/plan?from=${stopIds['bdg:ka:PDL']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&depart_at=${DAYTIME_DEPART}`
+      `/api/routes/plan?from=${stopIds['bdg:ka:PDL']}&to=${stopIds['bdg:ka:BD']}&modes=ka_lokal&sort=cheapest&depart_at=${DAYTIME_DEPART}`
     );
     expect(res.status).toBe(200);
     expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -246,6 +246,10 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'bdg-mjt-feeder',
       'bdg-tmb',
       'bdg-whoosh',
+      'gapeka-2026-executive-argo-wilis',
+      'gapeka-2026-executive-harina',
+      'gapeka-2026-executive-malabar',
+      'gapeka-2026-executive-parahyangan',
       'gapeka-2026-pso-kahuripan',
       'gapeka-2026-pso-kutojaya-selatan',
       'gapeka-2026-pso-serayu',
@@ -258,11 +262,11 @@ describeWithDb('Bandung Raya region data & routing (real PostgreSQL + PostGIS)',
       'jbr-trans-cirebon',
     ]);
     expect(metaRes.body.coverage).toMatchObject({
-      total_routes: 32,
+      total_routes: 36,
       total_stops: 758,
       total_transfers: 345,
       by_mode: {
-        ka_lokal: { routes: 10, stops: 82 },
+        ka_lokal: { routes: 14, stops: 82 },
         mjt: { routes: 8, stops: 396 },
         tmb: { routes: 5, stops: 223 },
         whoosh: { routes: 2, stops: 5 },
