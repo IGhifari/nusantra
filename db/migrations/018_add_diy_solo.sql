@@ -1054,6 +1054,11 @@ SELECT
 FROM seed_route_stops v
 JOIN routes r ON r.external_id = v.route_ext_id
 JOIN stops  s ON s.external_id = v.stop_ext_id
+-- Migration 040 reorders 1A platforms. On a replay, preserve that newer
+-- sequence; 018 still seeds 1A on an empty database.
+WHERE NOT (r.external_id = 'diy:tj:1a' AND EXISTS (
+  SELECT 1 FROM route_stops existing WHERE existing.route_id = r.id
+))
 ON CONFLICT (route_id, direction_id, stop_sequence) DO UPDATE SET
   stop_id                = EXCLUDED.stop_id,
   distance_from_prev_km  = EXCLUDED.distance_from_prev_km,

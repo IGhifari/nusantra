@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Build migration 039 from ordered OSM route relation ways (ODbL 1.0).
+"""Build migrations 039/040 from ordered OSM route relation ways (ODbL 1.0).
 
 Run from the repository root: python db/scripts/import_route_shapes.py --output
-db/migrations/039_add_route_shapes.sql
+db/migrations/039_add_route_shapes.sql. For Batch 2 pass --batch 2 and output
+db/migrations/040_add_route_shapes_batch_2.sql; Docker/PostGIS validates stops.
 """
 
 import argparse
 import json
 import math
+import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
@@ -41,12 +44,68 @@ RELATIONS = [
     ("bdg:tmb:k1", 1, 18768804),
 ]
 
+# (route external ID, direction_id, OSM relation ID). Each entry also passed
+# the stop-to-line and monotonicity checks against the current PostGIS data.
+BATCH2_RELATIONS = [
+    ("bdg:mjt:k1", 0, 14365267), ("bdg:mjt:k1", 1, 18765871),
+    ("bdg:mjt:k3", 0, 18766207), ("bdg:mjt:k3", 1, 18766208),
+    ("bdg:mjt:k4", 0, 14298213), ("bdg:mjt:k4", 1, 18770906),
+    ("bdg:mjt:k5", 0, 15660998), ("bdg:mjt:k5", 1, 14364569),
+    ("bdg:mjt:k6", 0, 18771078), ("bdg:mjt:k6", 1, 18771079),
+    ("bdg:tmb:k2", 1, 17329177),
+    ("bdg:tmb:k3", 0, 17564612), ("bdg:tmb:k3", 1, 17564831),
+    ("bdg:tmb:k4", 0, 15555901), ("bdg:tmb:k4", 1, 17770945),
+    ("bdg:tmb:k5", 0, 15555900), ("bdg:tmb:k5", 1, 17350725),
+    ("bodetabek:ty:k1", 0, 17772209), ("bodetabek:ty:k1", 1, 17772230),
+    ("bodetabek:ty:k2", 0, 17776265), ("bodetabek:ty:k2", 1, 17776488),
+    ("bodetabek:ty:k3", 0, 17770414),
+    ("bodetabek:ty:k4", 0, 17777595), ("bodetabek:ty:k4", 1, 17777726),
+    ("krl:bogor-line", 0, 16877210), ("krl:bogor-line", 1, 16877212),
+    ("krl:bogor-line-nambo", 0, 16877211), ("krl:bogor-line-nambo", 1, 16877213),
+    ("krl:cikarang-line", 0, 15097497), ("krl:cikarang-line", 1, 15097501),
+    ("lrt:jakarta-line", 0, 10693160), ("lrt:jakarta-line", 1, 10693119),
+    ("smg:ts:k2", 1, 17879137),
+    ("tj:2", 1, 6783310),
+    ("tj:7", 0, 2932283), ("tj:7", 1, 16035085),
+    ("tj:8", 1, 6198078), ("tj:9", 1, 10042521),
+    ("tj:11", 0, 6198076), ("tj:11", 1, 17003390),
+    ("tj:13", 1, 13251858),
+]
+
+# Existing OSM platform nodes in relation/5332612. The relation mixes both
+# directions and appends later edits out of travel order. These two arcs keep
+# the same stops and termini while grouping nearby platforms along the OSM
+# road corridor. This is an inferred stop order, not a published timetable.
+JOGJA_1A_ORDER = {
+    0: [3631487232, 3631487219, 3631487246, 3631487215, 3631487211,
+        3631487217, 3631487209, 3631487242, 3628566587, 3631487238,
+        3628552773, 3628566583, 3628566585, 3628566581, 3626519569,
+        3631487212, 3631487202, 3631487224, 10700969429, 10700991552,
+        3631487220, 3631487222, 10700913744, 12401354747],
+    1: [10700969429, 3631487204, 13288307505, 12406488985,
+        3628552771, 10701058399, 12504192868, 10701103600,
+        13389853363, 12916540088, 12916540089, 3625667882,
+        3633799349, 3631487206, 13238884631, 12624543500,
+        13027776164, 13027776165, 10700995043, 12666306893,
+        10701071469, 3631487232],
+}
+
+
+def fetch_osm_elements(relation_id):
+    url = f"https://api.openstreetmap.org/api/0.6/relation/{relation_id}/full.json"
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "Nusantra-route-shapes/1.0"})
+            with urllib.request.urlopen(request, timeout=45) as response:
+                return url, json.load(response)["elements"]
+        except (TimeoutError, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
+
 
 def read_relation(relation_id):
-    url = f"https://api.openstreetmap.org/api/0.6/relation/{relation_id}/full.json"
-    request = urllib.request.Request(url, headers={"User-Agent": "Nusantra-route-shapes/1.0"})
-    with urllib.request.urlopen(request, timeout=45) as response:
-        elements = json.load(response)["elements"]
+    url, elements = fetch_osm_elements(relation_id)
     relation = next(e for e in elements if e["type"] == "relation" and e["id"] == relation_id)
     ways = {e["id"]: e["nodes"] for e in elements if e["type"] == "way"}
     nodes = {e["id"]: (e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
@@ -101,9 +160,131 @@ def simplify(points, tolerance_metres=8):
     return [points[index] for index in sorted(keep)]
 
 
-def make_sql():
+def jogja_1a_sql():
+    _, elements = fetch_osm_elements(5332612)
+    relation = next(e for e in elements if e["type"] == "relation" and e["id"] == 5332612)
+    platforms = {m["ref"] for m in relation["members"]
+                 if m["type"] == "node" and m.get("role", "").startswith("platform")}
+    nodes = {e["id"]: (e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
+    for direction, ids in JOGJA_1A_ORDER.items():
+        if len(ids) != len(set(ids)) or not set(ids) <= platforms:
+            raise ValueError(f"1A direction {direction} contains duplicate or non-OSM platforms")
+        jumps = [math.hypot((nodes[a][0] - nodes[b][0]) * 110_220,
+                            (nodes[a][1] - nodes[b][1]) * 110_574) / 1000
+                 for a, b in zip(ids, ids[1:])]
+        if max(jumps) > (6 if direction == 0 else 4):
+            raise ValueError(f"1A direction {direction} still has a distant stop jump")
+        print(f"Trans Jogja 1A/{direction}: {len(ids)} OSM platforms, max chord {max(jumps):.2f} km")
+
+    order_values = ",\n".join(
+        f"  ({direction}, ARRAY[{','.join(str(i) for i in ids)}]::BIGINT[])"
+        for direction, ids in JOGJA_1A_ORDER.items()
+    )
+    return f"""
+-- Repair the 1A platform order from OSM relation/5332612 node positions.
+-- The OSM relation appends platforms out of travel order; no stop is invented.
+DO $$ BEGIN
+  IF (SELECT COUNT(*) FROM route_stops rs JOIN routes r ON r.id = rs.route_id
+      WHERE r.external_id = 'diy:tj:1a') <> 46 THEN
+    RAISE EXCEPTION 'Unexpected Trans Jogja 1A stop count';
+  END IF;
+END $$;
+UPDATE route_stops SET stop_sequence = stop_sequence + 1000
+WHERE route_id = (SELECT id FROM routes WHERE external_id = 'diy:tj:1a');
+WITH ordering(direction_id, osm_nodes) AS (VALUES
+{order_values}
+), desired AS (
+  SELECT o.direction_id, 'diy:tj:node:' || u.node_id::TEXT AS stop_ext,
+         u.seq::INTEGER AS stop_sequence
+  FROM ordering o CROSS JOIN LATERAL UNNEST(o.osm_nodes)
+    WITH ORDINALITY AS u(node_id, seq)
+)
+UPDATE route_stops rs SET stop_sequence = d.stop_sequence
+FROM desired d JOIN stops s ON s.external_id = d.stop_ext
+JOIN routes r ON r.external_id = 'diy:tj:1a'
+WHERE rs.route_id = r.id AND rs.direction_id = d.direction_id AND rs.stop_id = s.id;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM route_stops rs JOIN routes r ON r.id = rs.route_id
+             WHERE r.external_id = 'diy:tj:1a' AND rs.stop_sequence > 1000) THEN
+    RAISE EXCEPTION 'Trans Jogja 1A contains an unmatched OSM platform';
+  END IF;
+END $$;
+WITH ordered AS (
+  SELECT rs.id, rs.direction_id, rs.stop_sequence, s.geom,
+         LAG(s.geom) OVER (PARTITION BY rs.direction_id ORDER BY rs.stop_sequence) AS prev_geom
+  FROM route_stops rs JOIN routes r ON r.id = rs.route_id
+  JOIN stops s ON s.id = rs.stop_id WHERE r.external_id = 'diy:tj:1a'
+), distances AS (
+  SELECT id, direction_id, stop_sequence,
+         COALESCE(ROUND((ST_Distance(geom, prev_geom) / 1000)::numeric, 2), 0) AS km
+  FROM ordered
+), calculated AS (
+  SELECT id, km, SUM(km) OVER (PARTITION BY direction_id ORDER BY stop_sequence) AS cumulative_km
+  FROM distances
+)
+UPDATE route_stops rs SET distance_from_prev_km = c.km,
+  cumulative_distance_km = c.cumulative_km,
+  est_minutes_from_prev = CASE WHEN c.km = 0 THEN 0
+    ELSE ROUND(GREATEST(1.5, 1.5 + c.km * 3), 2) END
+FROM calculated c WHERE rs.id = c.id;
+"""
+
+
+def validate_stops_postgis(rows):
+    """Reject a missing route, a stop >250 m away, or a backward stop projection."""
+    values = ",\n".join(
+        f"('{external_id}', {direction_id}, {relation_id}, ST_GeomFromText('{wkt}', 4326))"
+        for external_id, direction_id, relation_id, _, _, _, wkt in rows
+    )
+    query = f"""
+WITH candidate(external_id, direction_id, relation_id, geom) AS (VALUES {values}),
+located AS (
+  SELECT c.external_id, c.direction_id, c.relation_id, c.geom,
+         rs.stop_sequence,
+         ST_Distance(c.geom::geography, s.geom::geography) AS distance_m,
+         ST_LineLocatePoint(c.geom, s.geom::geometry) AS fraction
+  FROM candidate c JOIN routes r ON r.external_id = c.external_id
+  JOIN route_stops rs ON rs.route_id = r.id AND rs.direction_id = c.direction_id
+  JOIN stops s ON s.id = rs.stop_id
+), ordered AS (
+  SELECT *, LAG(fraction) OVER (
+    PARTITION BY external_id, direction_id ORDER BY stop_sequence
+  ) AS previous_fraction FROM located
+)
+SELECT external_id, direction_id, relation_id, COUNT(*),
+       ROUND(MAX(distance_m)::numeric, 1),
+       COUNT(*) FILTER (WHERE fraction < previous_fraction)
+FROM ordered GROUP BY external_id, direction_id, relation_id
+ORDER BY external_id, direction_id;
+"""
+    result = subprocess.run(
+        ["docker", "exec", "-i", "transit-db", "psql", "-U", "postgres",
+         "-d", "transit_companion", "-AtF", "|", "-v", "ON_ERROR_STOP=1"],
+        input=query, text=True, capture_output=True, check=True,
+    )
+    observed = {}
+    for line in result.stdout.splitlines():
+        external_id, direction_id, relation_id, count, max_distance, backtracks = line.split("|")
+        observed[(external_id, int(direction_id), int(relation_id))] = (
+            int(count), float(max_distance), int(backtracks)
+        )
+    for external_id, direction_id, relation_id, *_ in rows:
+        key = external_id, direction_id, relation_id
+        if key not in observed:
+            raise ValueError(f"Missing DB route stops for {key}")
+        count, max_distance, backtracks = observed[key]
+        if count < 2 or max_distance > 250 or backtracks:
+            raise ValueError(
+                f"Stop validation failed for {key}: {count} stops, "
+                f"max {max_distance} m, {backtracks} backward projections"
+            )
+    print(f"Validated {len(rows)} OSM directions against PostGIS route stops")
+
+
+def make_sql(batch=1):
     rows = []
-    for external_id, direction_id, relation_id in RELATIONS:
+    relations = RELATIONS if batch == 1 else BATCH2_RELATIONS
+    for external_id, direction_id, relation_id in relations:
         url, points = read_relation(relation_id)
         # This OSM relation's way members are listed opposite to its tagged
         # Rangkasbitung -> Tanah Abang direction; match the verified stop order.
@@ -116,26 +297,32 @@ def make_sql():
         rows.append((external_id, direction_id, relation_id, url, len(points), len(simplified), wkt))
         print(f"{external_id}/{direction_id}: {len(points)} -> {len(simplified)} vertices (rel/{relation_id})")
 
+    if batch == 2:
+        validate_stops_postgis(rows)
+
     statements = [
-        "-- OSM API v0.6 route relation ways, ODbL 1.0. Generated by db/scripts/import_route_shapes.py.",
+        f"-- Batch {batch}: OSM API v0.6 route relation ways, ODbL 1.0. Generated by db/scripts/import_route_shapes.py.",
         "-- Only connected ordered ways are accepted; 8 m Douglas-Peucker simplification.",
         "BEGIN;",
-        "CREATE TABLE IF NOT EXISTS route_shapes (",
-        "  route_id BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,",
-        "  direction_id SMALLINT NOT NULL CHECK (direction_id IN (0, 1)),",
-        "  geom geometry(LineString, 4326) NOT NULL,",
-        "  source_type TEXT NOT NULL,",
-        "  source_ref TEXT NOT NULL,",
-        "  source_url TEXT NOT NULL,",
-        "  license TEXT NOT NULL,",
-        "  original_vertices INTEGER NOT NULL,",
-        "  simplified_vertices INTEGER NOT NULL,",
-        "  verified_at DATE NOT NULL,",
-        "  PRIMARY KEY (route_id, direction_id),",
-        "  CHECK (ST_IsValid(geom) AND ST_NPoints(geom) >= 2)",
-        ");",
-        "CREATE INDEX IF NOT EXISTS idx_route_shapes_geom ON route_shapes USING GIST (geom);",
     ]
+    if batch == 1:
+        statements.extend((
+            "CREATE TABLE IF NOT EXISTS route_shapes (",
+            "  route_id BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,",
+            "  direction_id SMALLINT NOT NULL CHECK (direction_id IN (0, 1)),",
+            "  geom geometry(LineString, 4326) NOT NULL,",
+            "  source_type TEXT NOT NULL,",
+            "  source_ref TEXT NOT NULL,",
+            "  source_url TEXT NOT NULL,",
+            "  license TEXT NOT NULL,",
+            "  original_vertices INTEGER NOT NULL,",
+            "  simplified_vertices INTEGER NOT NULL,",
+            "  verified_at DATE NOT NULL,",
+            "  PRIMARY KEY (route_id, direction_id),",
+            "  CHECK (ST_IsValid(geom) AND ST_NPoints(geom) >= 2)",
+            ");",
+            "CREATE INDEX IF NOT EXISTS idx_route_shapes_geom ON route_shapes USING GIST (geom);",
+        ))
     for external_id, direction_id, relation_id, url, original, reduced, wkt in rows:
         statements.extend((
             "INSERT INTO route_shapes (route_id, direction_id, geom, source_type, source_ref, source_url, license, original_vertices, simplified_vertices, verified_at)",
@@ -148,11 +335,16 @@ def make_sql():
             "  original_vertices = EXCLUDED.original_vertices, simplified_vertices = EXCLUDED.simplified_vertices,",
             "  verified_at = EXCLUDED.verified_at;",
         ))
+    if batch == 2:
+        statements.append(jogja_1a_sql())
+    source_code = f"osm-route-shapes-batch{batch}"
+    source_label = f"Geometri jalur peta Batch {batch}"
+    coverage = ("25 arah pada 14 rute" if batch == 1 else "41 arah pada 24 rute")
     statements.extend((
         "INSERT INTO data_sources (code, mode, region_code, service_label, source_name, source_url, license, verified_at, coverage_notes, doc_path, status)",
-        "VALUES ('osm-route-shapes-batch1', 'all', 'jabodetabek', 'Geometri jalur peta Batch 1',",
+        f"VALUES ('{source_code}', 'all', 'jabodetabek', '{source_label}',",
         "        'OpenStreetMap contributors / OSM API v0.6', 'https://www.openstreetmap.org/copyright',",
-        "        'ODbL 1.0', DATE '2026-12-09', '25 arah pada 14 rute; relasi way terhubung dan disederhanakan 8 m.',",
+        f"        'ODbL 1.0', DATE '2026-12-09', '{coverage}; relasi way terhubung dan disederhanakan 8 m.',",
         "        'data/route_shapes_sources.md', 'verified')",
         "ON CONFLICT (code) DO UPDATE SET coverage_notes = EXCLUDED.coverage_notes,",
         "    doc_path = EXCLUDED.doc_path, verified_at = EXCLUDED.verified_at;",
@@ -164,5 +356,6 @@ def make_sql():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--batch", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
-    args.output.write_text(make_sql(), encoding="utf-8")
+    args.output.write_text(make_sql(args.batch), encoding="utf-8")
