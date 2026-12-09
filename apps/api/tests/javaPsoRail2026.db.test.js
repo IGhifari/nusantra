@@ -139,8 +139,11 @@ describeWithDb('GAPEKA 2026 Java intercity PSO rail', () => {
       const { rows: [row] } = await pool.query(`
         SELECT (SELECT COUNT(*)::int FROM routes WHERE external_id LIKE 'java:pso-2026:%') AS routes,
                (SELECT COUNT(*)::int FROM stops WHERE external_id LIKE 'java:pso:osm:%') AS stations,
-               (SELECT COUNT(*)::int FROM route_trip_calls) AS calls,
-               (SELECT COUNT(DISTINCT (route_id, direction_id, trip_code))::int FROM route_trip_calls) AS trips,
+               (SELECT COUNT(*)::int FROM route_trip_calls c JOIN routes r ON r.id = c.route_id
+                WHERE r.external_id LIKE 'java:pso-2026:%') AS calls,
+               (SELECT COUNT(DISTINCT (route_id, direction_id, trip_code))::int
+                FROM route_trip_calls c JOIN routes r ON r.id = c.route_id
+                WHERE r.external_id LIKE 'java:pso-2026:%') AS trips,
                (SELECT COUNT(*)::int FROM data_sources WHERE code LIKE 'gapeka-2026-pso-%') AS sources,
                (SELECT COUNT(*)::int FROM fares WHERE code LIKE 'JAVA-PSO-%') AS fares,
                (SELECT COUNT(*)::int FROM transfers WHERE notes LIKE 'GAPEKA 2026 / 037:%') AS transfers

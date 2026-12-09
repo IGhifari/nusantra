@@ -38,9 +38,9 @@ describeWithDb('GAPEKA 2026 local rail', () => {
     return id;
   }
 
-  async function plan(from, to, time, modes = 'ka_lokal') {
+  async function plan(from, to, time, modes = 'ka_lokal', sort = 'fastest') {
     const res = await request(app).get('/api/routes/plan').query({
-      from, to, modes, depart_at: `2026-12-08T${time}:00+07:00`,
+      from, to, modes, sort, depart_at: `2026-12-08T${time}:00+07:00`,
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body;
@@ -110,7 +110,7 @@ describeWithDb('GAPEKA 2026 local rail', () => {
     for (const skipped of ['Wonokromo', 'Gedangan', 'Tanggulangin', 'Porong']) {
       expect(first.legs[0].stops.map((stop) => stop.name)).not.toContain(skipped);
     }
-    const caruban = await plan(station('BIAS', 'Bandara Adi Soemarmo'), station('BIAS', 'Caruban'), '08:26');
+    const caruban = await plan(station('BIAS', 'Bandara Adi Soemarmo'), station('BIAS', 'Caruban'), '08:26', 'ka_lokal', 'cheapest');
     const direct = caruban.routes.find(({ legs }) => legs.length === 1 && legs[0].route_code === 'BIAS');
     expect(direct.legs[0].trip_code).toBe('604');
   });

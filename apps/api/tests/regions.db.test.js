@@ -236,7 +236,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       center: { lat: -6.26, lng: 106.82 },
       default_zoom: 11,
       status: 'active',
-      active_routes_count: 63,
+      active_routes_count: 70,
       active_stops_count: 1013,
       available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
     });
@@ -331,7 +331,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       [codes]
     );
     const { routes, stops, transfers } = expected.rows[0];
-    expect({ routes, stops, transfers }).toEqual({ routes: 140, stops: 3107, transfers: 1577 });
+    expect({ routes, stops, transfers }).toEqual({ routes: 151, stops: 3110, transfers: 1577 });
 
     const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
     expect(metaRes.status).toBe(200);
@@ -339,7 +339,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     expect(metaRes.body.coverage.total_stops).toBe(stops);
     expect(metaRes.body.coverage.total_transfers).toBe(transfers);
     expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(20);
-    expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(15);
+    expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(26);
     expect(metaRes.body.coverage.by_mode.suroboyo_bus).toEqual({ routes: 1, stops: 46 });
     expect(metaRes.body.coverage.by_mode.trans_jatim).toEqual({ routes: 3, stops: 55 });
     expect(metaRes.body.coverage.by_mode.krl.routes).toBeGreaterThan(0);

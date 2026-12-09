@@ -325,6 +325,20 @@ const GAPEKA_2026_FARE_CODES = {
   'surabaya_raya/TAL': 'JAVA-PSO-TAWANG-ALUN',
 };
 
+const GAPEKA_2026_COMMERCIAL_FARE_CODES = {
+  'jabodetabek/ABA': 'JAVA-EXEC-ARGO-BROMO-ANGGREK',
+  'jabodetabek/ASM': 'JAVA-EXEC-ARGO-SEMERU',
+  'bandung_raya/AWL': 'JAVA-EXEC-ARGO-WILIS',
+  'jabodetabek/ALW': 'JAVA-EXEC-ARGO-LAWU',
+  'jabodetabek/TAK': 'JAVA-EXEC-TAKSAKA',
+  'jabodetabek/GJY': 'JAVA-EXEC-GAJAYANA',
+  'jabodetabek/PWJ': 'JAVA-EXEC-PURWOJAYA',
+  'bandung_raya/MLB': 'JAVA-EXEC-MALABAR',
+  'bandung_raya/HRN': 'JAVA-EXEC-HARINA',
+  'bandung_raya/PHY': 'JAVA-EXEC-PARAHYANGAN',
+  'jabodetabek/BEX': 'JAVA-EXEC-BLAMBANGAN-EKSPRES',
+};
+
 function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, fareDistanceKm }) {
   const rule = fareRules.find((row) => row?.code === ruleCode && row.is_active &&
     isRuleValidOnDate(row, today));
@@ -490,6 +504,12 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
 
   if (mode === 'ka_lokal') {
     const routeCode = String(options.routeCode ?? '').trim().toUpperCase();
+    const commercialCode = GAPEKA_2026_COMMERCIAL_FARE_CODES[`${regionCode}/${routeCode}`];
+    if (commercialCode) {
+      // Published timetables do not fix the commercial ticket price for a date and class.
+      // The zero database placeholder is deliberately never shown as a passenger fare.
+      return { fareIdr: null, estimated: true, unavailable: true, ruleCode: commercialCode };
+    }
     const ruleCode = GAPEKA_2026_FARE_CODES[`${regionCode}/${routeCode}`];
     if (ruleCode) return computeGapeka2026Fare(fareRules, ruleCode, today, options);
   }

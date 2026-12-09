@@ -259,6 +259,16 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     await expect(origin).toHaveValue(/Cirebon Prujakan/);
   });
 
+  test('mencari tiga stasiun OSM cabang Cilacap untuk KA Purwojaya', async ({ page }) => {
+    await page.goto('/');
+    const origin = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
+    const listbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
+    for (const name of ['Cilacap', 'Gumilir', 'Kasugihan']) {
+      await origin.fill(name);
+      await expect(listbox.getByRole('option', { name: new RegExp(name, 'i') }).first()).toContainText('KA Lokal');
+    }
+  });
+
   for (const theme of ['light', 'dark']) {
     test(`audit Axe WCAG 2A/2AA saat dropdown StopAutocomplete server-side terbuka (tema ${theme})`, async ({
       page,

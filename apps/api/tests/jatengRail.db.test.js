@@ -99,14 +99,14 @@ describeWithDb(
         default_zoom: 12,
         status: 'active',
         active_routes_count: 10,
-        active_stops_count: 446,
+        active_stops_count: 449,
         available_modes: ['ka_lokal', 'trans_semarang', 'trans_jateng', 'trans_banyumas'],
       });
 
       const metaRes = await request(app).get('/api/meta/sources?region=semarang_raya');
       expect(metaRes.status).toBe(200);
       expect(metaRes.body.coverage.total_routes).toBe(10);
-      expect(metaRes.body.coverage.total_stops).toBe(446);
+      expect(metaRes.body.coverage.total_stops).toBe(449);
       expect(metaRes.body.sources.map((s) => s.code).sort()).toEqual([
         'gapeka-2026-kedung-sepur',
         'jtg-ka-joglosemarkerto',
@@ -139,7 +139,7 @@ describeWithDb(
 
     it('plans Cirebon -> Semarang Tawang via KA Kaligung (KG, Rp110.000, fare_estimated=true, Access by KAI)', async () => {
       const res = await request(app).get(
-        `/api/routes/plan?from=${stopIds['bdg:ka:GJ07']}&to=${stopIds['smg:ka:KG08']}&depart_at=${DAYTIME_DEPART}`
+        `/api/routes/plan?from=${stopIds['bdg:ka:GJ07']}&to=${stopIds['smg:ka:KG08']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
       );
       expect(res.status).toBe(200);
       expect(res.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -180,7 +180,7 @@ describeWithDb(
 
       // 2. Bandung (bandung_raya) -> Semarang Tawang (semarang_raya)
       const bdgRes = await request(app).get(
-        `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['smg:ka:JM10']}&depart_at=${DAYTIME_DEPART}`
+        `/api/routes/plan?from=${stopIds['bdg:ka:BD']}&to=${stopIds['smg:ka:JM10']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
       );
       expect(bdgRes.status).toBe(200);
       expect(bdgRes.body.routes.length).toBeGreaterThanOrEqual(1);

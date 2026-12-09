@@ -178,7 +178,7 @@ describeWithDb(
       expect(pnRoute.fare_estimated).toBe(false);
 
       const jgRes = await request(app).get(
-        `/api/routes/plan?from=${stopIds['sby:ka:JG01']}&to=${stopIds['sby:ka:JG04']}&depart_at=${DAYTIME_DEPART}`
+        `/api/routes/plan?from=${stopIds['sby:ka:JG01']}&to=${stopIds['sby:ka:JG04']}&sort=cheapest&depart_at=${DAYTIME_DEPART}`
       );
       expect(jgRes.status).toBe(200);
       const jgRoute = jgRes.body.routes.find((r) =>

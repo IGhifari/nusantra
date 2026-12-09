@@ -88,6 +88,7 @@ export function runDijkstra(
     enforceServiceHours = true,
     stopPenalties = null,
     directRouteId = null,
+    excludedRouteIds = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
   const seconds = departInfo?.date?.getUTCSeconds() ?? 0;
@@ -144,6 +145,7 @@ export function runDijkstra(
       let nextWhooshState = curr.whooshState;
       if (edge.kind === 'ride') {
         edgeRoute = routesById.get(edge.routeId);
+        if (excludedRouteIds?.has(edge.routeId)) continue;
         if (allowedModes && (!edgeRoute || !allowedModes.has(edgeRoute.mode))) continue;
 
         if (isWhooshMainRoute(edgeRoute)) {

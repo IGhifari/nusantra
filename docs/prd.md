@@ -19,9 +19,11 @@ Versi 0.4 · 6 Desember 2026 · Proyek portofolio, dikerjakan solo
 
 Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data jaringan statis di database sendiri.
 
-Migrasi `036` menambah layanan Prameks, Batara Kresna, BIAS, Kedung Sepur, Dhoho, Supas, Blorasura, dan Pandanwangi ke moda kereta lokal. Perencana menggunakan jadwal dan pemberhentian per nomor KA, termasuk perpanjangan Prameks ke Kebumen dan Dhoho satu arah di koridor barat–selatan. Jaringan terpadu mencakup 140 rute dan 3.107 titik aktif. [Sumber GAPEKA 2026](../data/java_local_rail_2026_sources.md)
+Migrasi `036` menambah layanan Prameks, Batara Kresna, BIAS, Kedung Sepur, Dhoho, Supas, Blorasura, dan Pandanwangi ke moda kereta lokal. Perencana menggunakan jadwal dan pemberhentian per nomor KA, termasuk perpanjangan Prameks ke Kebumen dan Dhoho satu arah di koridor barat–selatan. Jaringan terpadu kini mencakup 151 rute dan 3.110 titik aktif. [Sumber GAPEKA 2026](../data/java_local_rail_2026_sources.md)
 
 Migrasi `037` menambah tujuh KA Ekonomi PSO lintas Jawa dengan jadwal lintas tengah malam, sambungan nomor KA tembus, dan tarif resmi berdasarkan jarak lintas. [Sumber KA Ekonomi PSO](../data/java_pso_rail_2026_sources.md)
+
+Migrasi `038` menambah 11 layanan KA komersial utama lintas Jawa, termasuk cabang Cilacap, dengan 40 perjalanan reguler per nomor KA. Delapan perjalanan fakultatif dicatat tanpa ditampilkan sebagai keberangkatan harian. Tarif komersial tidak memiliki angka tetap lintas tanggal dan kelas, sehingga ditandai estimasi/belum tersedia. [Sumber KA komersial GAPEKA 2026](../data/java_executive_rail_2026_sources.md)
 
 Migrasi `035` menyediakan 20 moda di jaringan terpadu, termasuk Suroboyo Bus dua arah pada segmen Purabaya–Rajawali dan Trans Jatim K1–K3 pada arah yang terpetakan. Tarif umum kedua operator Rp5.000. Transfer rel–bus memakai ambang PostGIS 450 m dan transfer bus–bus 300 m. [Cakupan, tarif, dan keterbatasan data OSM](../data/surabaya_bus_sources.md)
 
