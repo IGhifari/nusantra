@@ -182,7 +182,7 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
     const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(shapeRes.ok()).toBe(true);
-    expect((await shapeRes.json()).shapes).toHaveLength(25);
+    expect((await shapeRes.json()).shapes).toHaveLength(66);
     const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
     expect(res.ok()).toBe(true);
     const { stops } = await res.json();

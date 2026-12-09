@@ -27,6 +27,8 @@ Migrasi `038` menambah 11 layanan KA komersial utama lintas Jawa, termasuk caban
 
 Migrasi `039` menambah 25 shape OSM untuk 14 rute/arah, dipakai oleh garis koridor latar dan potongan leg aktif pada peta. Arah lain tetap memakai koordinat halte. Planner memisahkan pergantian arah pada rute yang sama sebagai naik kendaraan baru. [Sumber shape dan rencana Batch 2](../data/route_shapes_sources.md)
 
+Migrasi `040` menambah 41 shape OSM pada 24 rute, menjadi 66 arah pada 38 rute keseluruhan. Urutan halte Trans Jogja 1A yang tersisip di akhir relasi OSM dikoreksi memakai node OSM yang sama; shape 1A masih ditunda karena way relasinya bercabang/tidak berurutan. [Audit dan rencana Batch 3](../data/route_shapes_sources.md).
+
 Migrasi `035` menyediakan 20 moda di jaringan terpadu, termasuk Suroboyo Bus dua arah pada segmen Purabaya–Rajawali dan Trans Jatim K1–K3 pada arah yang terpetakan. Tarif umum kedua operator Rp5.000. Transfer rel–bus memakai ambang PostGIS 450 m dan transfer bus–bus 300 m. [Cakupan, tarif, dan keterbatasan data OSM](../data/surabaya_bus_sources.md)
 
 ## 2. Latar Belakang dan Masalah
