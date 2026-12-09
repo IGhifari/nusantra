@@ -52,7 +52,7 @@ export default function TransitMap({
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];
   const regionZoom = activeRegion?.default_zoom ?? JABODETABEK_ZOOM;
-  const regionName = activeRegion?.name || 'Pulau Jawa';
+  const regionName = activeRegion?.name || 'Jawa dan Bali';
 
   // Keep the keyless OSM layer in sync with the app theme.
   useEffect(() => {

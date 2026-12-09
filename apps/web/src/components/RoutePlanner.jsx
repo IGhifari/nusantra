@@ -26,6 +26,8 @@ const PRESET_BADGE_CLASSES = {
   'trans-banyumas': 'bg-transit-trans-banyumas text-white',
   'suroboyo-bus': 'bg-transit-suroboyo-bus text-white',
   'trans-jatim': 'bg-transit-trans-jatim text-white',
+  tmd: 'bg-transit-tmd text-white',
+  sarbagita: 'bg-transit-sarbagita text-white',
 };
 
 export default function RoutePlanner({
@@ -71,6 +73,7 @@ export default function RoutePlanner({
   onClearHistory,
   children,
 }) {
+  const clockLabel = allStops?.find((stop) => String(stop.id) === String(fromId))?.region_code === 'bali' ? 'WITA' : 'WIB';
   const modeOptions = getRouteModeOptions(availableModes);
 
   return (
@@ -218,7 +221,7 @@ export default function RoutePlanner({
 
         {/* Departure time selector (Berangkat sekarang / Pilih jam WIB) */}
         <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold text-label">Waktu keberangkatan (WIB)</div>
+          <div className="text-[11px] font-semibold text-label">Waktu keberangkatan ({clockLabel})</div>
           <div
             role="radiogroup"
             aria-label="Waktu keberangkatan"
@@ -253,12 +256,12 @@ export default function RoutePlanner({
                 htmlFor="route-depart-time"
                 className="shrink-0 text-[11.5px] font-semibold text-muted-foreground"
               >
-                Jam (WIB)
+                Jam ({clockLabel})
               </label>
               <input
                 id="route-depart-time"
                 type="time"
-                aria-label="Jam keberangkatan (WIB)"
+                aria-label={`Jam keberangkatan (${clockLabel})`}
                 value={departTime}
                 onChange={(e) => onChangeDepartTime?.(e.target.value)}
                 className="min-h-[44px] flex-1 bg-transparent font-mono text-sm font-semibold tabular-nums text-foreground outline-none lg:min-h-[36px]"

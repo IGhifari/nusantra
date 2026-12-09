@@ -1,0 +1,390 @@
+-- Bali bus network from OpenStreetMap API v0.6, ODbL 1.0; see data/bali_transit_sources.md.
+
+BEGIN;
+
+INSERT INTO regions (code,name,island,timezone,center_lat,center_lng,default_zoom,status) VALUES ('bali','Bali - Sarbagita','Bali','Asia/Makassar',-8.67,115.21,11,'active') ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name,island=EXCLUDED.island,timezone=EXCLUDED.timezone,status=EXCLUDED.status;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='stops'::regclass AND conname='stops_mode_check' AND pg_get_constraintdef(oid) LIKE '%''trans_metro_dewata''%' AND pg_get_constraintdef(oid) LIKE '%''trans_sarbagita''%') THEN ALTER TABLE stops DROP CONSTRAINT IF EXISTS stops_mode_check; ALTER TABLE stops ADD CONSTRAINT stops_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt', 'krl_diy', 'ka_yia', 'trans_jogja', 'bus_bodetabek', 'whoosh', 'trans_cirebon', 'damri', 'tmb', 'trans_semarang', 'trans_jateng', 'batik_solo_trans', 'trans_banyumas', 'suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita')); END IF; END $$;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='routes'::regclass AND conname='routes_mode_check' AND pg_get_constraintdef(oid) LIKE '%''trans_metro_dewata''%' AND pg_get_constraintdef(oid) LIKE '%''trans_sarbagita''%') THEN ALTER TABLE routes DROP CONSTRAINT IF EXISTS routes_mode_check; ALTER TABLE routes ADD CONSTRAINT routes_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt', 'krl_diy', 'ka_yia', 'trans_jogja', 'bus_bodetabek', 'whoosh', 'trans_cirebon', 'damri', 'tmb', 'trans_semarang', 'trans_jateng', 'batik_solo_trans', 'trans_banyumas', 'suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita')); END IF; END $$;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='fares'::regclass AND conname='fares_mode_check' AND pg_get_constraintdef(oid) LIKE '%''trans_metro_dewata''%' AND pg_get_constraintdef(oid) LIKE '%''trans_sarbagita''%') THEN ALTER TABLE fares DROP CONSTRAINT IF EXISTS fares_mode_check; ALTER TABLE fares ADD CONSTRAINT fares_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt', 'krl_diy', 'ka_yia', 'trans_jogja', 'bus_bodetabek', 'whoosh', 'trans_cirebon', 'damri', 'tmb', 'trans_semarang', 'trans_jateng', 'batik_solo_trans', 'trans_banyumas', 'suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'all')); END IF; END $$;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='data_sources'::regclass AND conname='data_sources_mode_check' AND pg_get_constraintdef(oid) LIKE '%''trans_metro_dewata''%' AND pg_get_constraintdef(oid) LIKE '%''trans_sarbagita''%') THEN ALTER TABLE data_sources DROP CONSTRAINT IF EXISTS data_sources_mode_check; ALTER TABLE data_sources ADD CONSTRAINT data_sources_mode_check CHECK (mode IN ('krl', 'transjakarta', 'mrt', 'lrt', 'ka_lokal', 'mjt', 'krl_diy', 'ka_yia', 'trans_jogja', 'bus_bodetabek', 'whoosh', 'trans_cirebon', 'damri', 'tmb', 'trans_semarang', 'trans_jateng', 'batik_solo_trans', 'trans_banyumas', 'suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'all')); END IF; END $$;
+
+INSERT INTO fares (code,mode,region_code,service_name,scheme,base_fare_idr,step_fare_idr,max_fare_idr,valid_from,is_active,notes) VALUES
+('BALI-TMD','trans_metro_dewata','bali','Trans Metro Dewata','flat',4400,0,4400,DATE '2026-11-03',TRUE,'Tarif umum; Rp2.000 tarif khusus terdaftar; integrasi 180 menit.'),
+('BALI-TS1','trans_sarbagita','bali','Trans Sarbagita TS1','flat',0,0,0,DATE '2026-11-09',TRUE,'Program gratis resmi mulai 9 Nov 2026, wajib tap e-money. Tarif dasar umum Rp4.400; pelajar Rp2.000.')
+ON CONFLICT (code) DO UPDATE SET mode=EXCLUDED.mode,region_code=EXCLUDED.region_code,base_fare_idr=EXCLUDED.base_fare_idr,max_fare_idr=EXCLUDED.max_fare_idr,notes=EXCLUDED.notes,updated_at=NOW();
+
+INSERT INTO stops (external_id,name,mode,region_code,latitude,longitude,metadata,is_active) VALUES
+('bali:tmd:2491822808','Terminal Tegal Sari','trans_metro_dewata','bali',-8.6617272,115.2085989,'{"osm_node_id":2491822808,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3168062161','Unud Sudirman 1','trans_metro_dewata','bali',-8.6717282,115.218262,'{"osm_node_id":3168062161,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3207293991','Fakultas Teknik Timur','trans_metro_dewata','bali',-8.7956833,115.1756629,'{"osm_node_id":3207293991,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3207882107','Fakultas Teknik Barat','trans_metro_dewata','bali',-8.7951564,115.1757421,'{"osm_node_id":3207882107,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3207882109','Fakultas MIPA Barat','trans_metro_dewata','bali',-8.7984143,115.1709516,'{"osm_node_id":3207882109,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3214503738','Fakultas Ekonomi dan Bisnis Utara','trans_metro_dewata','bali',-8.7999402,115.1697909,'{"osm_node_id":3214503738,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3294348265','Fakulltas MIPA Timur','trans_metro_dewata','bali',-8.7994881,115.1710332,'{"osm_node_id":3294348265,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:3299653461','Fakultas Ekonomi dan Bisnis Selatan','trans_metro_dewata','bali',-8.8000486,115.1694661,'{"osm_node_id":3299653461,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384841990','Mertasari 1/Tirtanadi','trans_metro_dewata','bali',-8.7043691,115.2520608,'{"osm_node_id":4384841990,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384842989','Pantai Sindhu Barat','trans_metro_dewata','bali',-8.6804841,115.2589948,'{"osm_node_id":4384842989,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843090','Tohpati 2','trans_metro_dewata','bali',-8.6405481,115.2542645,'{"osm_node_id":4384843090,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843189','Asrama Brimob','trans_metro_dewata','bali',-8.6337019,115.2569456,'{"osm_node_id":4384843189,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843190','Danau Poso 1','trans_metro_dewata','bali',-8.7043799,115.2485103,'{"osm_node_id":4384843190,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843289','Matahari Terbit (alternative)','trans_metro_dewata','bali',-8.671734,115.2582704,'{"osm_node_id":4384843289,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843789','Indonesia Power/Pensanggeran 1','trans_metro_dewata','bali',-8.7168645,115.2133078,'{"osm_node_id":4384843789,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4384843989','Simpang Benoa','trans_metro_dewata','bali',-8.7168269,115.2142947,'{"osm_node_id":4384843989,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804759','Mertasari 2','trans_metro_dewata','bali',-8.7041982,115.2528027,'{"osm_node_id":4556804759,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804762','Pantai Sindhu Barat','trans_metro_dewata','bali',-8.6811555,115.2593863,'{"osm_node_id":4556804762,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804764','SMP 9 1 Denpasar','trans_metro_dewata','bali',-8.6916867,115.2587603,'{"osm_node_id":4556804764,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804765','SMP 9 2 Denpasar','trans_metro_dewata','bali',-8.6908472,115.2585698,'{"osm_node_id":4556804765,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804805','RS Bali Mandara','trans_metro_dewata','bali',-8.7042192,115.2487177,'{"osm_node_id":4556804805,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804806','Kerta Petasikan 2','trans_metro_dewata','bali',-8.7093301,115.2387047,'{"osm_node_id":4556804806,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4556804807','Kerta Petasikan 1','trans_metro_dewata','bali',-8.7095106,115.2387222,'{"osm_node_id":4556804807,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4665302989','Bandara Ngurah Rai','trans_metro_dewata','bali',-8.7420145,115.163694,'{"osm_node_id":4665302989,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4791117723','Tanah Kilap 1','trans_metro_dewata','bali',-8.7215815,115.1859615,'{"osm_node_id":4791117723,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4794536922','Tohpati 1','trans_metro_dewata','bali',-8.6396821,115.2541611,'{"osm_node_id":4794536922,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4794542921','Titi Banda 2','trans_metro_dewata','bali',-8.6504619,115.2545693,'{"osm_node_id":4794542921,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4865498321','Simpang Dewa Ruci','trans_metro_dewata','bali',-8.7217939,115.1856848,'{"osm_node_id":4865498321,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4865498521','Kelan TImur','trans_metro_dewata','bali',-8.7502699,115.1821839,'{"osm_node_id":4865498521,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4865498522','Jimbaran 2','trans_metro_dewata','bali',-8.7724121,115.177929,'{"osm_node_id":4865498522,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4865498621','Bypass Ngurah Rai 3','trans_metro_dewata','bali',-8.7615262,115.1789107,'{"osm_node_id":4865498621,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4868908494','Titi Banda 1','trans_metro_dewata','bali',-8.6498314,115.2548509,'{"osm_node_id":4868908494,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:4868908495','Tohpati 3','trans_metro_dewata','bali',-8.6353067,115.2555804,'{"osm_node_id":4868908495,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:5224161426','GOR Ngurah Rai','trans_metro_dewata','bali',-8.6493574,115.2233626,'{"osm_node_id":5224161426,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:5336309522','Sunset Timur','trans_metro_dewata','bali',-8.7120691,115.1862202,'{"osm_node_id":5336309522,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:5618877223','Politeknik Negeri Bali Selatan','trans_metro_dewata','bali',-8.7983921,115.1618223,'{"osm_node_id":5618877223,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:6197947273','Hanoman 3/Namaste Junction','trans_metro_dewata','bali',-8.5174166,115.2636146,'{"osm_node_id":6197947273,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:7148351785','Padang Galak 1','trans_metro_dewata','bali',-8.6589384,115.2536552,'{"osm_node_id":7148351785,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8185515075','Terminal Kediri','trans_metro_dewata','bali',-8.5540256,115.1400391,'{"osm_node_id":8185515075,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8185559637','SMAN 7 Denpasar','trans_metro_dewata','bali',-8.6511375,115.2245294,'{"osm_node_id":8185559637,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8185559638','Kayu Mas','trans_metro_dewata','bali',-8.6565875,115.2207185,'{"osm_node_id":8185559638,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8185559639','RSAD Udayana','trans_metro_dewata','bali',-8.6626764,115.2182449,'{"osm_node_id":8185559639,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8185559640','Dewi Sartika','trans_metro_dewata','bali',-8.6697359,115.2169808,'{"osm_node_id":8185559640,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8277423912','Kelan Barat','trans_metro_dewata','bali',-8.7500349,115.1820622,'{"osm_node_id":8277423912,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:8277429328','Jimbaran 1','trans_metro_dewata','bali',-8.767648,115.1782962,'{"osm_node_id":8277429328,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:9756301250','UNUD Sudirman 2','trans_metro_dewata','bali',-8.6726562,115.2179339,'{"osm_node_id":9756301250,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10558552030','Politeknik Negeri Bali Utara','trans_metro_dewata','bali',-8.7985397,115.1627533,'{"osm_node_id":10558552030,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428152','Terminal Pesiapan','trans_metro_dewata','bali',-8.5352103,115.1130577,'{"osm_node_id":10595428152,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428153','Simpang Gubug Timur','trans_metro_dewata','bali',-8.5415406,115.1130223,'{"osm_node_id":10595428153,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428154','Simpang Gubug Barat','trans_metro_dewata','bali',-8.5416175,115.1129177,'{"osm_node_id":10595428154,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428155','Simpang Dukuh Utara','trans_metro_dewata','bali',-8.5447633,115.1145484,'{"osm_node_id":10595428155,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428156','Simpang Dukuh Selatan','trans_metro_dewata','bali',-8.5450325,115.1146048,'{"osm_node_id":10595428156,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428157','Simpang Turi','trans_metro_dewata','bali',-8.5483308,115.1204641,'{"osm_node_id":10595428157,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428158','Farigata','trans_metro_dewata','bali',-8.5485457,115.1205928,'{"osm_node_id":10595428158,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428159','Simpang Gerokgak Utara','trans_metro_dewata','bali',-8.5503122,115.1247905,'{"osm_node_id":10595428159,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428160','Simpang Gerokgak Selatan','trans_metro_dewata','bali',-8.5505668,115.1250426,'{"osm_node_id":10595428160,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428161','Simpang By Pass Kediri','trans_metro_dewata','bali',-8.5525322,115.1336069,'{"osm_node_id":10595428161,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428162','Sanggulan','trans_metro_dewata','bali',-8.5527073,115.1338295,'{"osm_node_id":10595428162,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428163','Simpang Ir. Soekarno','trans_metro_dewata','bali',-8.5541263,115.1388989,'{"osm_node_id":10595428163,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428164','Patung Nuwun Padi','trans_metro_dewata','bali',-8.5566275,115.1454461,'{"osm_node_id":10595428164,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428165','Simpang Koripan','trans_metro_dewata','bali',-8.5566567,115.145084,'{"osm_node_id":10595428165,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428166','Abian Tuwung Utara','trans_metro_dewata','bali',-8.5599538,115.152063,'{"osm_node_id":10595428166,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428167','Abian Tuwung Selatan','trans_metro_dewata','bali',-8.5600837,115.1519128,'{"osm_node_id":10595428167,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428168','Terminal Mengwi','trans_metro_dewata','bali',-8.5600941,115.168147,'{"osm_node_id":10595428168,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428169','Pasar Bringkit','trans_metro_dewata','bali',-8.5635873,115.1733435,'{"osm_node_id":10595428169,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428170','Simpang Panglan Utara','trans_metro_dewata','bali',-8.5698826,115.1812266,'{"osm_node_id":10595428170,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428171','Simpang Panglan Barat','trans_metro_dewata','bali',-8.5684119,115.180615,'{"osm_node_id":10595428171,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428172','Pasar Kapal Barat','trans_metro_dewata','bali',-8.5725693,115.1798304,'{"osm_node_id":10595428172,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428173','Pasar Kapal Timur','trans_metro_dewata','bali',-8.5731055,115.1797191,'{"osm_node_id":10595428173,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428174','RSUD Kapal Utara','trans_metro_dewata','bali',-8.5783543,115.18356,'{"osm_node_id":10595428174,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428175','RSUD Kapal Selatan','trans_metro_dewata','bali',-8.5785054,115.1835077,'{"osm_node_id":10595428175,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428176','Simpang Darmasaba Utara','trans_metro_dewata','bali',-8.5810688,115.1869034,'{"osm_node_id":10595428176,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428177','Simpang Darmasaba Selatan','trans_metro_dewata','bali',-8.5817902,115.1875203,'{"osm_node_id":10595428177,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428178','Pintu Puspem Badung Timur','trans_metro_dewata','bali',-8.6003218,115.1862637,'{"osm_node_id":10595428178,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428179','Pintu Puspem Badung Barat','trans_metro_dewata','bali',-8.601327,115.1860786,'{"osm_node_id":10595428179,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428180','Pos Kargo Timur','trans_metro_dewata','bali',-8.6176711,115.1957413,'{"osm_node_id":10595428180,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428181','Pos Kargo Barat','trans_metro_dewata','bali',-8.6190353,115.196688,'{"osm_node_id":10595428181,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428182','Petangan Gede Timur','trans_metro_dewata','bali',-8.6254715,115.200828,'{"osm_node_id":10595428182,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428183','Petangan Gede Barat','trans_metro_dewata','bali',-8.6263075,115.2007274,'{"osm_node_id":10595428183,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428184','Terminal Ubung','trans_metro_dewata','bali',-8.6351607,115.2061173,'{"osm_node_id":10595428184,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428185','RS Manuaba Timur','trans_metro_dewata','bali',-8.6438704,115.2093548,'{"osm_node_id":10595428185,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428186','RS Manuaba Barat 2','trans_metro_dewata','bali',-8.6416628,115.2090168,'{"osm_node_id":10595428186,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428187','Puri Agung Jro Kuta','trans_metro_dewata','bali',-8.6517898,115.2109064,'{"osm_node_id":10595428187,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428188','Kawasan Heritage Gajah Mada','trans_metro_dewata','bali',-8.6553715,115.2128282,'{"osm_node_id":10595428188,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428189','Hasanuddin','trans_metro_dewata','bali',-8.6586801,115.213419,'{"osm_node_id":10595428189,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428190','Griya Tegal','trans_metro_dewata','bali',-8.6644434,115.2076348,'{"osm_node_id":10595428190,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428191','Monang Maning Timur','trans_metro_dewata','bali',-8.6699481,115.2049969,'{"osm_node_id":10595428191,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428192','Monang Maning Barat','trans_metro_dewata','bali',-8.6699574,115.2048775,'{"osm_node_id":10595428192,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428193','Buagan 3','trans_metro_dewata','bali',-8.6786332,115.1990142,'{"osm_node_id":10595428193,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428194','Buagan 1','trans_metro_dewata','bali',-8.6795811,115.1981103,'{"osm_node_id":10595428194,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428195','Buagan 4','trans_metro_dewata','bali',-8.684131,115.1953382,'{"osm_node_id":10595428195,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428196','Abian Timbul Timur','trans_metro_dewata','bali',-8.6873857,115.1928693,'{"osm_node_id":10595428196,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428197','Pulau Galang Timur','trans_metro_dewata','bali',-8.6945144,115.1878133,'{"osm_node_id":10595428197,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428198','Imam Bonjol Kelod 2','trans_metro_dewata','bali',-8.7000571,115.1852585,'{"osm_node_id":10595428198,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428199','Imam Bonjol Kelod 3','trans_metro_dewata','bali',-8.70289,115.1849178,'{"osm_node_id":10595428199,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428200','Sentral Parkir Kuta','trans_metro_dewata','bali',-8.7131426,115.1808007,'{"osm_node_id":10595428200,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428201','Imam Bonjol Kelod 1','trans_metro_dewata','bali',-8.7028066,115.1847663,'{"osm_node_id":10595428201,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428202','Pulau Galang Barat','trans_metro_dewata','bali',-8.6966115,115.1861892,'{"osm_node_id":10595428202,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428203','Abian Timbul Barat','trans_metro_dewata','bali',-8.6871497,115.1929055,'{"osm_node_id":10595428203,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595428204','Thamrin','trans_metro_dewata','bali',-8.6562017,115.2101709,'{"osm_node_id":10595428204,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10595434505','Puri Kawan Jro Kuta','trans_metro_dewata','bali',-8.6513226,115.2087641,'{"osm_node_id":10595434505,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792245','Perum Komplek Burung Utara','trans_metro_dewata','bali',-8.7438092,115.1724036,'{"osm_node_id":10597792245,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792246','Perum Komplek Burung Selatan','trans_metro_dewata','bali',-8.7439822,115.1726712,'{"osm_node_id":10597792246,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792247','Tuban 5','trans_metro_dewata','bali',-8.7420941,115.1788433,'{"osm_node_id":10597792247,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792248','Tuban 4','trans_metro_dewata','bali',-8.7418356,115.1788729,'{"osm_node_id":10597792248,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792249','Tuban 6','trans_metro_dewata','bali',-8.7398199,115.1785034,'{"osm_node_id":10597792249,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792250','Tuban 3','trans_metro_dewata','bali',-8.7393229,115.1785282,'{"osm_node_id":10597792250,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792251','Tuban 2','trans_metro_dewata','bali',-8.7317898,115.1775374,'{"osm_node_id":10597792251,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792252','Raya Kuta 3','trans_metro_dewata','bali',-8.7242058,115.1766214,'{"osm_node_id":10597792252,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792253','Raya Kuta 4','trans_metro_dewata','bali',-8.7198718,115.180227,'{"osm_node_id":10597792253,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792254','Raya Kuta 2','trans_metro_dewata','bali',-8.7209193,115.1800298,'{"osm_node_id":10597792254,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792255','Camat Kuta','trans_metro_dewata','bali',-8.725546,115.1780372,'{"osm_node_id":10597792255,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792256','Tuban 1','trans_metro_dewata','bali',-8.7272535,115.1768874,'{"osm_node_id":10597792256,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792257','Sentral Parkir Kuta 2','trans_metro_dewata','bali',-8.7126338,115.1810903,'{"osm_node_id":10597792257,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792258','Sentral Parkir Kuta 1','trans_metro_dewata','bali',-8.7134981,115.1811681,'{"osm_node_id":10597792258,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792260','Pasar Burung Satria','trans_metro_dewata','bali',-8.6499313,115.2173675,'{"osm_node_id":10597792260,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792261','Teuku Umar 2','trans_metro_dewata','bali',-8.6719959,115.2089677,'{"osm_node_id":10597792261,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792262','Teuku Umar 3','trans_metro_dewata','bali',-8.6752392,115.2074845,'{"osm_node_id":10597792262,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10597792263','Teuku Umar 4','trans_metro_dewata','bali',-8.6807689,115.2027531,'{"osm_node_id":10597792263,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262549','Hangtuah','trans_metro_dewata','bali',-8.6745414,115.2552501,'{"osm_node_id":10600262549,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262550','SDN 2 Sanur','trans_metro_dewata','bali',-8.6744161,115.2547601,'{"osm_node_id":10600262550,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262551','Simpang Renon Selatan','trans_metro_dewata','bali',-8.6735047,115.2400625,'{"osm_node_id":10600262551,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262552','Simpang Renon Utara','trans_metro_dewata','bali',-8.6734013,115.2439257,'{"osm_node_id":10600262552,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262554','Disdik Provinsi Bali','trans_metro_dewata','bali',-8.6711773,115.2215896,'{"osm_node_id":10600262554,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262555','Diponegoro','trans_metro_dewata','bali',-8.6656875,115.2154108,'{"osm_node_id":10600262555,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262557','Simpang Ubung Barat 1','trans_metro_dewata','bali',-8.6391731,115.2058892,'{"osm_node_id":10600262557,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262558','Simpang Gunung Catur','trans_metro_dewata','bali',-8.6365193,115.1906851,'{"osm_node_id":10600262558,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262559','Masjid Al Furquan Banjar Dukuh Sari','trans_metro_dewata','bali',-8.6363681,115.1903364,'{"osm_node_id":10600262559,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262560','Gatsu Barat','trans_metro_dewata','bali',-8.6372296,115.1755937,'{"osm_node_id":10600262560,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262564','Simpang Ubung Barat 2','trans_metro_dewata','bali',-8.639009,115.2059856,'{"osm_node_id":10600262564,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262565','Pojok Sudirman','trans_metro_dewata','bali',-8.6695508,115.2185075,'{"osm_node_id":10600262565,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262566','Bank Indonesia Renon','trans_metro_dewata','bali',-8.6679678,115.2218066,'{"osm_node_id":10600262566,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262567','Kantor Samsat','trans_metro_dewata','bali',-8.6688313,115.2284958,'{"osm_node_id":10600262567,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600262568','Simpang Sanur','trans_metro_dewata','bali',-8.6737734,115.2591564,'{"osm_node_id":10600262568,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600339102','Dharma Negara Alaya','trans_metro_dewata','bali',-8.6373184,115.2121233,'{"osm_node_id":10600339102,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600339103','SMP 10 Denpasar','trans_metro_dewata','bali',-8.6370794,115.2132595,'{"osm_node_id":10600339103,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600339104','Gatsu 1','trans_metro_dewata','bali',-8.6357184,115.218227,'{"osm_node_id":10600339104,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355605','Gatsu 2','trans_metro_dewata','bali',-8.6358682,115.2179138,'{"osm_node_id":10600355605,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355612','Sekar Jepun Utara','trans_metro_dewata','bali',-8.6353224,115.2476047,'{"osm_node_id":10600355612,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355613','Sekar Jepun Selatan','trans_metro_dewata','bali',-8.6354232,115.248002,'{"osm_node_id":10600355613,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355614','Terminal Batubulan','trans_metro_dewata','bali',-8.6308767,115.2595784,'{"osm_node_id":10600355614,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355615','Terminal Batubulan','trans_metro_dewata','bali',-8.6313526,115.2614278,'{"osm_node_id":10600355615,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355616','Batubulan Barat','trans_metro_dewata','bali',-8.6259316,115.2575641,'{"osm_node_id":10600355616,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355617','Batubulan Timur','trans_metro_dewata','bali',-8.6245667,115.2571589,'{"osm_node_id":10600355617,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355618','Bale Banjar Kalah','trans_metro_dewata','bali',-8.6181099,115.2544702,'{"osm_node_id":10600355618,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355619','Kantor Desa Batubulan','trans_metro_dewata','bali',-8.6123715,115.2535193,'{"osm_node_id":10600355619,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355620','Lapangan Candra Muka','trans_metro_dewata','bali',-8.6117333,115.253355,'{"osm_node_id":10600355620,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355621','SMPN 5 Sukawati Timur','trans_metro_dewata','bali',-8.6065857,115.2529916,'{"osm_node_id":10600355621,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355622','Celuk 1','trans_metro_dewata','bali',-8.6042181,115.2542683,'{"osm_node_id":10600355622,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355623','Celuk 3','trans_metro_dewata','bali',-8.6031851,115.2591492,'{"osm_node_id":10600355623,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355624','RSU Ganesha Utara','trans_metro_dewata','bali',-8.6013207,115.2639692,'{"osm_node_id":10600355624,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355625','Celuk 2','trans_metro_dewata','bali',-8.6000709,115.2679093,'{"osm_node_id":10600355625,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355626','Kantor Perbekel Desa Celuk','trans_metro_dewata','bali',-8.5999787,115.2710241,'{"osm_node_id":10600355626,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355627','Pasar Seni 3 Sukawati','trans_metro_dewata','bali',-8.6029424,115.2794831,'{"osm_node_id":10600355627,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355628','Pura Pande Bang','trans_metro_dewata','bali',-8.6030803,115.2790667,'{"osm_node_id":10600355628,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355629','Pasar Seni Sukawati','trans_metro_dewata','bali',-8.5958797,115.2827607,'{"osm_node_id":10600355629,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355630','Babakan Sukawati','trans_metro_dewata','bali',-8.5964493,115.284533,'{"osm_node_id":10600355630,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355631','Peninjoan','trans_metro_dewata','bali',-8.5870567,115.2823913,'{"osm_node_id":10600355631,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355632','Delod Tunon','trans_metro_dewata','bali',-8.5844782,115.2823061,'{"osm_node_id":10600355632,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355633','Simpang Batuan Timur','trans_metro_dewata','bali',-8.5814799,115.278834,'{"osm_node_id":10600355633,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355634','Simpang Batuan Barat','trans_metro_dewata','bali',-8.5808421,115.2778027,'{"osm_node_id":10600355634,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355635','Simpang Sakah Timur','trans_metro_dewata','bali',-8.5646468,115.2741133,'{"osm_node_id":10600355635,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355636','Simpang Sakah Barat','trans_metro_dewata','bali',-8.5629666,115.2736412,'{"osm_node_id":10600355636,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355637','RS Ari Canti Timur','trans_metro_dewata','bali',-8.552761,115.2725335,'{"osm_node_id":10600355637,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355638','RS Ari Canti Barat','trans_metro_dewata','bali',-8.5521026,115.272457,'{"osm_node_id":10600355638,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355639','Kantor Perbekel Desa Mas Barat','trans_metro_dewata','bali',-8.5440372,115.2720084,'{"osm_node_id":10600355639,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355640','Kantor Perbekel Desa Mas Timur','trans_metro_dewata','bali',-8.5434748,115.2721385,'{"osm_node_id":10600355640,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355641','Cok Rai Pudak','trans_metro_dewata','bali',-8.5266963,115.2713613,'{"osm_node_id":10600355641,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355642','Mas','trans_metro_dewata','bali',-8.5253992,115.271354,'{"osm_node_id":10600355642,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355643','Kantor Perbekel Desa Peliatan Barat','trans_metro_dewata','bali',-8.5183009,115.2689098,'{"osm_node_id":10600355643,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355644','Kantor Perbekel Desa Peliatan Timur','trans_metro_dewata','bali',-8.5181988,115.2690211,'{"osm_node_id":10600355644,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355645','Cok Sudarsana','trans_metro_dewata','bali',-8.5090293,115.2694644,'{"osm_node_id":10600355645,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355646','Pura Dalem Puri Peliatan Ubud','trans_metro_dewata','bali',-8.5090499,115.2688522,'{"osm_node_id":10600355646,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355647','Hanoman 1','trans_metro_dewata','bali',-8.509205,115.2650877,'{"osm_node_id":10600355647,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355648','Hanoman 2','trans_metro_dewata','bali',-8.5130554,115.2642281,'{"osm_node_id":10600355648,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355649','Sentral Parkir Monkey Forest','trans_metro_dewata','bali',-8.5204649,115.2606715,'{"osm_node_id":10600355649,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355650','Monkey Forest 1','trans_metro_dewata','bali',-8.5146052,115.2604287,'{"osm_node_id":10600355650,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600355651','Lapangan Astina Ubud','trans_metro_dewata','bali',-8.5105264,115.26118,'{"osm_node_id":10600355651,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430253','Abian Base Barat','trans_metro_dewata','bali',-8.7081897,115.1812635,'{"osm_node_id":10600430253,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430254','Abian Base Timur','trans_metro_dewata','bali',-8.7082043,115.1813695,'{"osm_node_id":10600430254,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430257','Mangrove 2','trans_metro_dewata','bali',-8.7218291,115.1898654,'{"osm_node_id":10600430257,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430258','Mangrove 1','trans_metro_dewata','bali',-8.7220783,115.191582,'{"osm_node_id":10600430258,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430259','Kepaon 1','trans_metro_dewata','bali',-8.7188292,115.2004762,'{"osm_node_id":10600430259,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430260','Kepaon 2','trans_metro_dewata','bali',-8.7182208,115.2016456,'{"osm_node_id":10600430260,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430263','Serangan 2','trans_metro_dewata','bali',-8.7145073,115.2220677,'{"osm_node_id":10600430263,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430264','Serangan 1','trans_metro_dewata','bali',-8.7151463,115.2213864,'{"osm_node_id":10600430264,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430265','Bet Ngandang 2','trans_metro_dewata','bali',-8.7007915,115.2586276,'{"osm_node_id":10600430265,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430266','Bet Ngandang 1','trans_metro_dewata','bali',-8.7011495,115.2588006,'{"osm_node_id":10600430266,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430268','Kertalangu','trans_metro_dewata','bali',-8.6417319,115.2549278,'{"osm_node_id":10600430268,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430270','RS Dharma Yadnya Selatan','trans_metro_dewata','bali',-8.6417266,115.2513243,'{"osm_node_id":10600430270,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430272','SMPN 14 Selatan','trans_metro_dewata','bali',-8.6451619,115.2466518,'{"osm_node_id":10600430272,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430274','Pura Pangrebongan Selatan','trans_metro_dewata','bali',-8.6469081,115.2433809,'{"osm_node_id":10600430274,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430275','Puri Kesiman','trans_metro_dewata','bali',-8.6480934,115.2405887,'{"osm_node_id":10600430275,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430277','Art Centre Selatan','trans_metro_dewata','bali',-8.648629,115.2346651,'{"osm_node_id":10600430277,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430280','Terminal Kreneng','trans_metro_dewata','bali',-8.6559795,115.2242822,'{"osm_node_id":10600430280,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430281','Bali Post','trans_metro_dewata','bali',-8.6498906,115.2208101,'{"osm_node_id":10600430281,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430282','Suli 1','trans_metro_dewata','bali',-8.6486867,115.2229479,'{"osm_node_id":10600430282,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430283','Suli 2','trans_metro_dewata','bali',-8.6362659,115.2251499,'{"osm_node_id":10600430283,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10600430285','Mc Donald Nangka','trans_metro_dewata','bali',-8.6356626,115.2218709,'{"osm_node_id":10600430285,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175507','Praja Raksaka Selatan','trans_metro_dewata','bali',-8.7170358,115.2053329,'{"osm_node_id":10601175507,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175508','Bypass Ngurah Rai 2','trans_metro_dewata','bali',-8.7385923,115.1801596,'{"osm_node_id":10601175508,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175509','Jimbaran 4','trans_metro_dewata','bali',-8.7679779,115.1780775,'{"osm_node_id":10601175509,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175510','Jimbaran 3','trans_metro_dewata','bali',-8.7714682,115.1777842,'{"osm_node_id":10601175510,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175511','Simpang Unud Timur','trans_metro_dewata','bali',-8.7830952,115.1787842,'{"osm_node_id":10601175511,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175513','RS Udayana Barat','trans_metro_dewata','bali',-8.7886977,115.1770348,'{"osm_node_id":10601175513,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175514','RS Udayana Timur','trans_metro_dewata','bali',-8.7899272,115.1773472,'{"osm_node_id":10601175514,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175515','Fakultas Pertanian Timur','trans_metro_dewata','bali',-8.792831,115.1769757,'{"osm_node_id":10601175515,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175516','Fakultas Pertanian Barat','trans_metro_dewata','bali',-8.7929079,115.1768738,'{"osm_node_id":10601175516,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175517','Rektorat Udayana 1','trans_metro_dewata','bali',-8.7975598,115.1717615,'{"osm_node_id":10601175517,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:10601175522','Praja Raksaka Utara','trans_metro_dewata','bali',-8.7163236,115.2067071,'{"osm_node_id":10601175522,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661277','SMK Bintang Persada Timur','trans_metro_dewata','bali',-8.538451,115.1115173,'{"osm_node_id":11837661277,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661278','SMK Bintang Persada Barat','trans_metro_dewata','bali',-8.5384696,115.1113952,'{"osm_node_id":11837661278,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661279','Delod Pempatan Timur','trans_metro_dewata','bali',-8.5919715,115.1867018,'{"osm_node_id":11837661279,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661280','Delod Pempatan Barat','trans_metro_dewata','bali',-8.5918919,115.1866388,'{"osm_node_id":11837661280,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661281','Simpang Kargo Timur','trans_metro_dewata','bali',-8.613447,115.1929572,'{"osm_node_id":11837661281,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661282','Simpang Kargo Barat','trans_metro_dewata','bali',-8.6138501,115.1930376,'{"osm_node_id":11837661282,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661283','Banjar Tengah Ubung Utara','trans_metro_dewata','bali',-8.6321351,115.2036115,'{"osm_node_id":11837661283,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661284','Banjar Tengah Ubung Selatan','trans_metro_dewata','bali',-8.6323794,115.2045866,'{"osm_node_id":11837661284,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661285','Sutomo','trans_metro_dewata','bali',-8.6480695,115.210211,'{"osm_node_id":11837661285,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661286','Buagan 2','trans_metro_dewata','bali',-8.6748205,115.2023777,'{"osm_node_id":11837661286,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661287','BPBD Pemadam','trans_metro_dewata','bali',-8.6748126,115.2022838,'{"osm_node_id":11837661287,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661288','Simpang Soputan Timur','trans_metro_dewata','bali',-8.690816,115.1902123,'{"osm_node_id":11837661288,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11837661289','Simpang Soputan Barat','trans_metro_dewata','bali',-8.6921115,115.1887954,'{"osm_node_id":11837661289,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829528','Melati','trans_metro_dewata','bali',-8.6545945,115.2226102,'{"osm_node_id":11838829528,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829529','Teuku Umar 1','trans_metro_dewata','bali',-8.6694852,115.2132312,'{"osm_node_id":11838829529,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829530','Raya Kuta 1','trans_metro_dewata','bali',-8.7178648,115.1809674,'{"osm_node_id":11838829530,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829531','Tuban 7','trans_metro_dewata','bali',-8.7315541,115.1774237,'{"osm_node_id":11838829531,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829532','Raya Kuta 5','trans_metro_dewata','bali',-8.7172468,115.1810322,'{"osm_node_id":11838829532,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829533','Teuku Umar 5','trans_metro_dewata','bali',-8.6805289,115.2028595,'{"osm_node_id":11838829533,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829534','Teuku Umar 6','trans_metro_dewata','bali',-8.6749588,115.2074933,'{"osm_node_id":11838829534,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829535','Teuku Umar 7','trans_metro_dewata','bali',-8.6718044,115.2089766,'{"osm_node_id":11838829535,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11838829536','Teuku Umar 8','trans_metro_dewata','bali',-8.6693255,115.2126434,'{"osm_node_id":11838829536,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861880550','Rektorat Udayana 2','trans_metro_dewata','bali',-8.7974274,115.1716586,'{"osm_node_id":11861880550,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861901064','SMA 10 Denpasar 2','trans_metro_dewata','bali',-8.7157793,115.2090975,'{"osm_node_id":11861901064,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861901065','Titi Banda','trans_metro_dewata','bali',-8.6473372,115.2573126,'{"osm_node_id":11861901065,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861901066','SMA 10 Denpasar 1','trans_metro_dewata','bali',-8.7159827,115.2093072,'{"osm_node_id":11861901066,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861901067','Sunset Barat','trans_metro_dewata','bali',-8.7122793,115.186036,'{"osm_node_id":11861901067,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11861901068','Bypass Ngurah Rai 1','trans_metro_dewata','bali',-8.7303964,115.1789899,'{"osm_node_id":11861901068,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792316','Simpang Nangka Timur','trans_metro_dewata','bali',-8.6354841,115.2259844,'{"osm_node_id":11865792316,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792317','Living World','trans_metro_dewata','bali',-8.6356392,115.2314439,'{"osm_node_id":11865792317,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792318','Simpang Noja','trans_metro_dewata','bali',-8.6358855,115.2341272,'{"osm_node_id":11865792318,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792319','Simpang Trengguli Timur','trans_metro_dewata','bali',-8.6357707,115.2420917,'{"osm_node_id":11865792319,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792320','Dishub Provinsi Bali','trans_metro_dewata','bali',-8.6668573,115.2257822,'{"osm_node_id":11865792320,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792322','Dinas Pariwisata Bali 1','trans_metro_dewata','bali',-8.6701998,115.2308041,'{"osm_node_id":11865792322,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865792323','Kantor Gubernur Bali 1','trans_metro_dewata','bali',-8.6691926,115.2346938,'{"osm_node_id":11865792323,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865914729','Kantor Gubernur Bali 2','trans_metro_dewata','bali',-8.6693031,115.2346923,'{"osm_node_id":11865914729,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865914730','Dinas Pariwisata Bali 2','trans_metro_dewata','bali',-8.6702546,115.2307999,'{"osm_node_id":11865914730,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11865914731','Kejaksaan Bali','trans_metro_dewata','bali',-8.6709586,115.228428,'{"osm_node_id":11865914731,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11866198436','Sakah Barat','trans_metro_dewata','bali',-8.5697379,115.2752006,'{"osm_node_id":11866198436,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11866198437','RS Kenak Medika Barat','trans_metro_dewata','bali',-8.532477,115.2719298,'{"osm_node_id":11866198437,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11866414263','RS Kenak Medika Timur','trans_metro_dewata','bali',-8.5335662,115.2721486,'{"osm_node_id":11866414263,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11866414264','Sakah Timur','trans_metro_dewata','bali',-8.5695812,115.2752439,'{"osm_node_id":11866414264,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:11866414265','RSU Ganesha Selatan','trans_metro_dewata','bali',-8.6013416,115.2641775,'{"osm_node_id":11866414265,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14452485033','RS Manuaba Barat 1','trans_metro_dewata','bali',-8.6437165,115.2092636,'{"osm_node_id":14452485033,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14452485034','Ubung RS Surya Husada Barat','trans_metro_dewata','bali',-8.6228245,115.1988308,'{"osm_node_id":14452485034,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14452485035','Lukluk RS Hermina Barat','trans_metro_dewata','bali',-8.5946484,115.1863674,'{"osm_node_id":14452485035,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14452485037','Lukluk RS Hermina Timur','trans_metro_dewata','bali',-8.5944645,115.1865147,'{"osm_node_id":14452485037,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14452485038','Ubung RS Surya Husada Timur','trans_metro_dewata','bali',-8.6228748,115.1989602,'{"osm_node_id":14452485038,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454259066','Gatsu Timur 2','trans_metro_dewata','bali',-8.6358507,115.2515862,'{"osm_node_id":14454259066,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454259067','Simpang Trengguli Selatan','trans_metro_dewata','bali',-8.6358147,115.243221,'{"osm_node_id":14454259067,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454259068','Living World Denpasar Luar','trans_metro_dewata','bali',-8.6357935,115.2316929,'{"osm_node_id":14454259068,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454259069','Simpang Nangka Selatan','trans_metro_dewata','bali',-8.6355908,115.2257647,'{"osm_node_id":14454259069,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454873300','Gatsu Timur 1','trans_metro_dewata','bali',-8.6352014,115.2506461,'{"osm_node_id":14454873300,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454874801','Tohpati 4','trans_metro_dewata','bali',-8.6350093,115.2555118,'{"osm_node_id":14454874801,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:tmd:14454874802','SMPN 5 Sukawati Barat','trans_metro_dewata','bali',-8.6070212,115.2529304,'{"osm_node_id":14454874802,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:3168062161','Unud Sudirman 1','trans_sarbagita','bali',-8.6717282,115.218262,'{"osm_node_id":3168062161,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:3207293991','Fakultas Teknik Timur','trans_sarbagita','bali',-8.7956833,115.1756629,'{"osm_node_id":3207293991,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:3294348265','Fakulltas MIPA Timur','trans_sarbagita','bali',-8.7994881,115.1710332,'{"osm_node_id":3294348265,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:3299653461','Fakultas Ekonomi dan Bisnis Selatan','trans_sarbagita','bali',-8.8000486,115.1694661,'{"osm_node_id":3299653461,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:4384843789','Indonesia Power/Pensanggeran 1','trans_sarbagita','bali',-8.7168645,115.2133078,'{"osm_node_id":4384843789,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:4865498321','Simpang Dewa Ruci','trans_sarbagita','bali',-8.7217939,115.1856848,'{"osm_node_id":4865498321,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:4865498521','Kelan TImur','trans_sarbagita','bali',-8.7502699,115.1821839,'{"osm_node_id":4865498521,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:4865498522','Jimbaran 2','trans_sarbagita','bali',-8.7724121,115.177929,'{"osm_node_id":4865498522,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:4865498621','Bypass Ngurah Rai 3','trans_sarbagita','bali',-8.7615262,115.1789107,'{"osm_node_id":4865498621,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:5224161426','GOR Ngurah Rai','trans_sarbagita','bali',-8.6493574,115.2233626,'{"osm_node_id":5224161426,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:5618877223','Politeknik Negeri Bali Selatan','trans_sarbagita','bali',-8.7983921,115.1618223,'{"osm_node_id":5618877223,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:5618877224','GWK Luar 1','trans_sarbagita','bali',-8.8059875,115.1590707,'{"osm_node_id":5618877224,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:8185559637','SMAN 7 Denpasar','trans_sarbagita','bali',-8.6511375,115.2245294,'{"osm_node_id":8185559637,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:8185559638','Kayu Mas','trans_sarbagita','bali',-8.6565875,115.2207185,'{"osm_node_id":8185559638,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:8277429328','Jimbaran 1','trans_sarbagita','bali',-8.767648,115.1782962,'{"osm_node_id":8277429328,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10597792245','Perum Komplek Burung Utara','trans_sarbagita','bali',-8.7438092,115.1724036,'{"osm_node_id":10597792245,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10597792246','Perum Komplek Burung Selatan','trans_sarbagita','bali',-8.7439822,115.1726712,'{"osm_node_id":10597792246,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10600430259','Kepaon 1','trans_sarbagita','bali',-8.7188292,115.2004762,'{"osm_node_id":10600430259,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601172804','Alfamart Sesetan','trans_sarbagita','bali',-8.6823061,115.2154173,'{"osm_node_id":10601172804,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175505','Circle K Sesetan','trans_sarbagita','bali',-8.6926021,115.218233,'{"osm_node_id":10601175505,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175506','Mc Donalds Sesetan','trans_sarbagita','bali',-8.7035394,115.2197725,'{"osm_node_id":10601175506,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175507','Praja Raksaka Selatan','trans_sarbagita','bali',-8.7170358,115.2053329,'{"osm_node_id":10601175507,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175508','Bypass Ngurah Rai 2','trans_sarbagita','bali',-8.7385923,115.1801596,'{"osm_node_id":10601175508,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175511','Simpang Unud Timur','trans_sarbagita','bali',-8.7830952,115.1787842,'{"osm_node_id":10601175511,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175514','RS Udayana Timur','trans_sarbagita','bali',-8.7899272,115.1773472,'{"osm_node_id":10601175514,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175515','Fakultas Pertanian Timur','trans_sarbagita','bali',-8.792831,115.1769757,'{"osm_node_id":10601175515,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175517','Rektorat Udayana 1','trans_sarbagita','bali',-8.7975598,115.1717615,'{"osm_node_id":10601175517,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175518','Perum Puri Gading 1','trans_sarbagita','bali',-8.8013405,115.1604206,'{"osm_node_id":10601175518,"source":"OpenStreetMap"}'::jsonb,TRUE),
+('bali:ts:10601175521','Garuda Wisnu Kencana','trans_sarbagita','bali',-8.8089465,115.1646613,'{"osm_node_id":10601175521,"source":"OpenStreetMap"}'::jsonb,TRUE)
+ON CONFLICT (external_id) DO UPDATE SET name=EXCLUDED.name,mode=EXCLUDED.mode,region_code=EXCLUDED.region_code,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,metadata=EXCLUDED.metadata,is_active=TRUE,updated_at=NOW();
+
+INSERT INTO routes (external_id,code,name,mode,region_code,color_hex,avg_headway_minutes,avg_stop_minutes,is_active) VALUES
+('bali:tmd:k1','K1','Trans Metro Dewata K1 Pesiapan - Kuta','trans_metro_dewata','bali','#6B2F73',20,3,TRUE),
+('bali:tmd:k2','K2','Trans Metro Dewata K2 Bandara - Ubung','trans_metro_dewata','bali','#6B2F73',20,3,TRUE),
+('bali:tmd:k3','K3','Trans Metro Dewata K3 Sanur - Ubung','trans_metro_dewata','bali','#6B2F73',20,3,TRUE),
+('bali:tmd:k4','K4','Trans Metro Dewata K4 Ubung - Monkey Forest','trans_metro_dewata','bali','#6B2F73',20,3,TRUE),
+('bali:tmd:k5','K5','Trans Metro Dewata K5 Kuta - Politeknik Negeri Bali','trans_metro_dewata','bali','#6B2F73',20,3,TRUE),
+('bali:ts:ts1','TS1','Trans Sarbagita TS1 GOR Ngurah Rai - GWK','trans_sarbagita','bali','#7A3B0A',20,3,TRUE)
+ON CONFLICT (external_id) DO UPDATE SET name=EXCLUDED.name,mode=EXCLUDED.mode,region_code=EXCLUDED.region_code,color_hex=EXCLUDED.color_hex,is_active=TRUE,updated_at=NOW();
+
+DELETE FROM route_stops WHERE route_id IN (SELECT id FROM routes WHERE external_id IN ('bali:tmd:k1','bali:tmd:k2','bali:tmd:k3','bali:tmd:k4','bali:tmd:k5','bali:ts:ts1'));
+
+WITH directions(route_ext,direction_id,osm_relation,operator_code,osm_nodes) AS (VALUES
+('bali:tmd:k1',0,15412461,'tmd',ARRAY[10595428152,11837661277,10595428153,10595428155,10595428157,10595428159,10595428161,8185515075,10595428164,10595428166,10595428168,10595428169,10595428170,10595428173,10595428174,10595428176,11837661279,10595428178,11837661281,14452485038,10595428180,14452485037,10595428182,11837661283,10595428184,10595428185,11837661285,10595428187,10595428188,10595428189,10595428190,10595428191,11837661286,10595428193,10595428195,10595428196,11837661288,10595428197,10595428198,10595428199,10600430254,10595428200]::bigint[]),
+('bali:tmd:k1',1,15412634,'tmd',ARRAY[10595428200,10600430253,10595428201,10595428202,11837661289,10595428203,10595428194,11837661287,10595428192,2491822808,10595428204,10595434505,14452485033,10595428186,10595428184,11837661284,10595428183,14452485034,10595428181,11837661282,10595428179,14452485035,11837661280,10595428177,10595428175,10595428172,10595428171,10595428168,10595428167,10595428165,10595428163,10595428162,10595428160,10595428158,10595428156,10595428154,11837661278,10595428152]::bigint[]),
+('bali:tmd:k2',0,15417092,'tmd',ARRAY[4665302989,10597792245,10597792247,10597792249,11838829531,10597792252,10597792253,11838829532,10597792257,10600430253,10595428201,10595428202,11837661289,10595428203,11838829533,11838829534,11838829535,11838829536,3168062161,9756301250,10600262555,10597792260,5224161426,8185559637,11838829528,8185559638,10600430281,10600430282,10600430283,10600355605,10600339103,10595428184]::bigint[]),
+('bali:tmd:k2',1,15417285,'tmd',ARRAY[10595428184,10595428185,11837661285,10595428187,10595428188,10597792260,5224161426,8185559637,11838829528,10600430280,8185559638,8185559639,3168062161,9756301250,8185559640,11838829529,10597792261,10597792262,10597792263,10595428195,10595428196,11837661288,10595428197,10595428198,10595428199,10600430254,10597792258,11838829530,10597792254,10597792255,10597792256,10597792251,10597792250,10597792248,10597792246,4665302989]::bigint[]),
+('bali:tmd:k3',0,15421166,'tmd',ARRAY[4384843289,10600262549,10600262551,11865914729,11865914730,11865914731,10600262554,8185559640,10600262555,10595428189,10595428204,10595434505,10595428186,10600262557,10600262558,10600262560,10600262559,10600262564,10595428184]::bigint[]),
+('bali:tmd:k3',1,15421213,'tmd',ARRAY[10595428184,10600339102,10600339104,10600430285,11865792316,11865792317,11865792318,11865792319,10600355612,10600430270,10600430272,10600430274,10600430275,10600430277,8185559637,11838829528,8185559638,8185559639,10600262565,10600262566,11865792320,10600262567,11865792322,11865792323,10600262552,10600262550,10600262568,4384843289]::bigint[]),
+('bali:tmd:k4',0,15421343,'tmd',ARRAY[10595428184,10600339102,10600339104,11865792316,11865792317,11865792318,11865792319,10600355612,14454873300,4794536922,10600430268,11861901065,4384843090,14454874801,4384843189,10600355614,10600355616,10600355618,10600355620,14454874802,10600355622,10600355624,10600355626,10600355627,10600355629,10600355631,10600355634,11866198436,10600355636,10600355638,10600355639,11866198437,10600355642,10600355643,10600355646,10600355647,10600355648,6197947273,10600355649]::bigint[]),
+('bali:tmd:k4',1,17538157,'tmd',ARRAY[10600355649,10600355650,10600355651,10600355645,10600355644,10600355641,11866414263,10600355640,10600355637,10600355635,11866414264,10600355633,10600355632,10600355630,10600355628,10600355625,11866414265,10600355623,10600355621,10600355619,10600355617,10600355615,4868908495,4794536922,10600430268,11861901065,4384843090,14454259066,10600355613,14454259067,14454259068,14454259069,10600355605,10600339103,10595428184]::bigint[]),
+('bali:tmd:k5',0,15421491,'tmd',ARRAY[10595428200,5336309522,4791117723,10600430257,10600430260,10601175522,11861901064,4384843989,10600430263,4556804806,4556804805,4556804759,10600430265,4556804765,4384842989,10600262568,4794542921,11861901065,4868908494,7148351785,4384843289,4556804762,4556804764,10600430266,4384841990,4384843190,4556804807,10600430264,4384843789,11861901066,10601175507,10600430259,10600430258,4865498321,11861901067,10597792258,11838829530,11861901068,10601175508,4865498521,4865498621,8277429328,4865498522,10601175511,10601175514,10601175515,3207293991,10601175517,3294348265,3299653461,5618877223]::bigint[]),
+('bali:tmd:k5',1,17530739,'tmd',ARRAY[10558552030,3214503738,3207882109,11861880550,3207882107,10601175516,10601175513,10601175510,10601175509,8277423912,10597792247,10597792249,11838829531,10597792252,10597792253,11838829532,10595428200]::bigint[]),
+('bali:ts:ts1',0,15425938,'ts',ARRAY[5224161426,8185559637,8185559638,3168062161,10601172804,10601175505,10601175506,4384843789,10601175507,10600430259,4865498321,10601175508,10597792246,10597792245,4865498521,4865498621,8277429328,4865498522,10601175511,10601175514,10601175515,3207293991,10601175517,3294348265,3299653461,5618877223,10601175518,5618877224,10601175521]::bigint[])), ordered AS (
+SELECT r.id route_id,d.direction_id,n.seq,s.id stop_id,s.latitude,s.longitude,
+LAG(s.latitude) OVER w prev_lat,LAG(s.longitude) OVER w prev_lon
+FROM directions d JOIN routes r ON r.external_id=d.route_ext
+CROSS JOIN LATERAL unnest(d.osm_nodes) WITH ORDINALITY n(osm_node,seq)
+JOIN stops s ON s.external_id='bali:'||d.operator_code||':'||n.osm_node
+WINDOW w AS (PARTITION BY r.id,d.direction_id ORDER BY n.seq)
+), distances AS (SELECT *,CASE WHEN prev_lat IS NULL THEN 0 ELSE 2*6371*ASIN(LEAST(1.0,SQRT(
+POWER(SIN(RADIANS(latitude-prev_lat)/2),2)+COS(RADIANS(prev_lat))*COS(RADIANS(latitude))*POWER(SIN(RADIANS(longitude-prev_lon)/2),2)))) END km FROM ordered)
+INSERT INTO route_stops (route_id,stop_id,direction_id,stop_sequence,distance_from_prev_km,cumulative_distance_km,est_minutes_from_prev)
+SELECT route_id,stop_id,direction_id,seq,ROUND(km::numeric,2),ROUND(SUM(km) OVER(PARTITION BY route_id,direction_id ORDER BY seq)::numeric,2),CASE WHEN seq=1 THEN 0 ELSE ROUND(GREATEST(1,km*60/22)::numeric,2) END FROM distances;
+
+WITH w(route_ext,start_minute,end_minute) AS (VALUES ('bali:tmd:k1',270,1110),('bali:tmd:k2',300,1120),('bali:tmd:k3',300,1110),('bali:tmd:k4',300,1100),('bali:tmd:k5',300,1110))
+INSERT INTO route_service_windows (route_id,day_type,start_minute,end_minute,headway_minutes,is_assumed,source_name,source_url,verified_at,notes) SELECT r.id,'all',w.start_minute,w.end_minute,r.avg_headway_minutes,TRUE,'Trans Metro Dewata via IDN Times','https://bali.idntimes.com/news/bali/daftar-koridor-dan-jadwal-operasional-bus-trans-metro-dewata-2026-00-pfsg1-5q6npn',DATE '2026-12-09','WITA; jam operasi terbit, headway estimasi.' FROM w JOIN routes r ON r.external_id=w.route_ext ON CONFLICT(route_id,day_type,start_minute,end_minute) DO UPDATE SET headway_minutes=EXCLUDED.headway_minutes,notes=EXCLUDED.notes;
+
+-- Every transfer is measured against stored OSM points; no cross-island edge.
+WITH p AS (SELECT a.id from_id,b.id to_id,ST_Distance(a.geom,b.geom) distance_m
+FROM stops a JOIN stops b ON a.id<>b.id AND a.region_code='bali' AND b.region_code='bali'
+AND a.mode IN ('trans_metro_dewata','trans_sarbagita') AND b.mode IN ('trans_metro_dewata','trans_sarbagita')
+AND ST_DWithin(a.geom,b.geom,300)
+WHERE EXISTS (SELECT 1 FROM route_stops x JOIN route_stops y ON x.route_id<>y.route_id AND y.stop_id=b.id WHERE x.stop_id=a.id))
+INSERT INTO transfers(from_stop_id,to_stop_id,walk_distance_m,walk_minutes,is_bidirectional,notes)
+SELECT from_id,to_id,ROUND(distance_m)::int,ROUND(GREATEST(1,distance_m/75)::numeric,1),FALSE,'Bali bus transfer verified with PostGIS <=300 m' FROM p
+ON CONFLICT(from_stop_id,to_stop_id) DO UPDATE SET walk_distance_m=EXCLUDED.walk_distance_m,walk_minutes=EXCLUDED.walk_minutes,notes=EXCLUDED.notes;
+
+INSERT INTO route_shapes(route_id,direction_id,geom,source_type,source_ref,source_url,license,original_vertices,simplified_vertices,verified_at) SELECT r.id,0,ST_GeomFromText('LINESTRING(115.2058645 -8.6350325,115.2067816 -8.6349631,115.2070053 -8.6369368,115.2075315 -8.6389496,115.2159235 -8.6361340,115.2181287 -8.6357842,115.2213225 -8.6357794,115.2244617 -8.6354638,115.2274837 -8.6356669,115.2301497 -8.6356104,115.2344338 -8.6359998,115.2379869 -8.6361813,115.2491722 -8.6351892,115.2501042 -8.6351823,115.2507297 -8.6353090,115.2513912 -8.6355966,115.2524433 -8.6365620,115.2535828 -8.6384420,115.2553113 -8.6428784,115.2572639 -8.6466584,115.2574919 -8.6487069,115.2573390 -8.6490887,115.2570852 -8.6493012,115.2563526 -8.6494024,115.2554799 -8.6493153,115.2550487 -8.6489688,115.2549492 -8.6484271,115.2554440 -8.6446922,115.2554447 -8.6437812,115.2549894 -8.6422247,115.2537402 -8.6391245,115.2543867 -8.6385367,115.2553850 -8.6366692,115.2557076 -8.6341049,115.2559874 -8.6339451,115.2566021 -8.6338775,115.2590710 -8.6332292,115.2599971 -8.6323415,115.2600957 -8.6321101,115.2589943 -8.6294041,115.2584806 -8.6284285,115.2564024 -8.6226372,115.2557148 -8.6215187,115.2547958 -8.6191599,115.2542641 -8.6172607,115.2539453 -8.6157905,115.2534125 -8.6120980,115.2528718 -8.6057600,115.2528745 -8.6043836,115.2544368 -8.6042512,115.2589591 -8.6032160,115.2637180 -8.6014915,115.2663673 -8.6002875,115.2696763 -8.5997660,115.2706113 -8.5998838,115.2714676 -8.6001960,115.2735545 -8.6012033,115.2738256 -8.6018891,115.2739659 -8.6031952,115.2741738 -8.6034375,115.2770851 -8.6033064,115.2799360 -8.6029432,115.2814568 -8.6029853,115.2825822 -8.6025730,115.2830574 -8.6021685,115.2824414 -8.5875919,115.2820602 -8.5830850,115.2819067 -8.5826921,115.2814244 -8.5821867,115.2803865 -8.5814214,115.2798887 -8.5813651,115.2780516 -8.5816261,115.2779780 -8.5814353,115.2735168 -8.5624714,115.2724022 -8.5570501,115.2723518 -8.5560340,115.2725038 -8.5539449,115.2723648 -8.5469656,115.2718002 -8.5456965,115.2727805 -8.5381621,115.2720604 -8.5333645,115.2713284 -8.5267757,115.2713817 -8.5241101,115.2712818 -8.5239781,115.2682900 -8.5238056,115.2683861 -8.5215283,115.2685639 -8.5201739,115.2698835 -8.5144914,115.2708857 -8.5119488,115.2712745 -8.5093137,115.2710820 -8.5090814,115.2691083 -8.5090375,115.2676713 -8.5088225,115.2664985 -8.5085922,115.2653576 -8.5081510,115.2640666 -8.5137347,115.2636336 -8.5171956,115.2634420 -8.5178885,115.2630766 -8.5182896,115.2615043 -8.5181833,115.2610973 -8.5188167,115.2609828 -8.5195805,115.2606277 -8.5205164)',4326),'osm_relation','relation/15421343','https://api.openstreetmap.org/api/0.6/relation/15421343/full.json','ODbL 1.0',1201,103,DATE '2026-12-09' FROM routes r WHERE r.external_id='bali:tmd:k4' ON CONFLICT(route_id,direction_id) DO UPDATE SET geom=EXCLUDED.geom,original_vertices=EXCLUDED.original_vertices,simplified_vertices=EXCLUDED.simplified_vertices,verified_at=EXCLUDED.verified_at;
+
+INSERT INTO route_shapes(route_id,direction_id,geom,source_type,source_ref,source_url,license,original_vertices,simplified_vertices,verified_at) SELECT r.id,1,ST_GeomFromText('LINESTRING(115.2606277 -8.5205164,115.2603699 -8.5206828,115.2602160 -8.5205646,115.2602084 -8.5203365,115.2607629 -8.5198225,115.2608179 -8.5189249,115.2612611 -8.5183489,115.2610901 -8.5182449,115.2603390 -8.5182406,115.2599016 -8.5177689,115.2593705 -8.5175959,115.2596528 -8.5171676,115.2602875 -8.5153497,115.2610321 -8.5122090,115.2610607 -8.5114424,115.2614391 -8.5095517,115.2624757 -8.5068724,115.2664985 -8.5085922,115.2691083 -8.5090375,115.2710820 -8.5090814,115.2712745 -8.5093137,115.2708857 -8.5119488,115.2698835 -8.5144914,115.2685639 -8.5201739,115.2683861 -8.5215283,115.2682900 -8.5238056,115.2712818 -8.5239781,115.2713817 -8.5241101,115.2713284 -8.5267757,115.2720604 -8.5333645,115.2727805 -8.5381621,115.2718002 -8.5456965,115.2723648 -8.5469656,115.2725038 -8.5539449,115.2723518 -8.5560340,115.2724022 -8.5570501,115.2735168 -8.5624714,115.2779780 -8.5814353,115.2780516 -8.5816261,115.2798887 -8.5813651,115.2803865 -8.5814214,115.2814244 -8.5821867,115.2820033 -8.5828645,115.2822987 -8.5851991,115.2826439 -8.5923031,115.2839326 -8.5919921,115.2844025 -8.5940432,115.2846449 -8.5988620,115.2829230 -8.5989237,115.2830844 -8.6021062,115.2825822 -8.6025730,115.2814568 -8.6029853,115.2799360 -8.6029432,115.2770851 -8.6033064,115.2741738 -8.6034375,115.2739659 -8.6031952,115.2738256 -8.6018891,115.2735545 -8.6012033,115.2714676 -8.6001960,115.2706113 -8.5998838,115.2696763 -8.5997660,115.2663673 -8.6002875,115.2637180 -8.6014915,115.2593929 -8.6030907,115.2567161 -8.6037875,115.2533561 -8.6043642,115.2529429 -8.6045374,115.2528470 -8.6047920,115.2528718 -8.6057600,115.2534125 -8.6120980,115.2540236 -8.6161994,115.2547645 -8.6190665,115.2557148 -8.6215187,115.2564024 -8.6226372,115.2585661 -8.6286090,115.2605436 -8.6283750,115.2607150 -8.6291459,115.2610928 -8.6299893,115.2612886 -8.6311919,115.2617057 -8.6317289,115.2616943 -8.6318893,115.2603753 -8.6323232,115.2599971 -8.6323415,115.2590710 -8.6332292,115.2566021 -8.6338775,115.2559874 -8.6339451,115.2557076 -8.6341049,115.2554039 -8.6366188,115.2543524 -8.6386704,115.2539488 -8.6391328,115.2539861 -8.6394670,115.2553113 -8.6428784,115.2572639 -8.6466584,115.2574919 -8.6487069,115.2573390 -8.6490887,115.2570852 -8.6493012,115.2563526 -8.6494024,115.2554799 -8.6493153,115.2550487 -8.6489688,115.2549492 -8.6484271,115.2554708 -8.6441963,115.2552040 -8.6428518,115.2530372 -8.6374278,115.2525419 -8.6366778,115.2520371 -8.6361593,115.2512807 -8.6355220,115.2507297 -8.6353090,115.2501042 -8.6351823,115.2491722 -8.6351892,115.2379869 -8.6361813,115.2296088 -8.6356261,115.2274837 -8.6356669,115.2244617 -8.6354638,115.2213225 -8.6357794,115.2181287 -8.6357842,115.2169710 -8.6359372,115.2152207 -8.6364085,115.2075315 -8.6389496,115.2070664 -8.6372473,115.2068436 -8.6355470,115.2058927 -8.6353614,115.2058645 -8.6350325)',4326),'osm_relation','relation/17538157','https://api.openstreetmap.org/api/0.6/relation/17538157/full.json','ODbL 1.0',1288,122,DATE '2026-12-09' FROM routes r WHERE r.external_id='bali:tmd:k4' ON CONFLICT(route_id,direction_id) DO UPDATE SET geom=EXCLUDED.geom,original_vertices=EXCLUDED.original_vertices,simplified_vertices=EXCLUDED.simplified_vertices,verified_at=EXCLUDED.verified_at;
+
+INSERT INTO route_shapes(route_id,direction_id,geom,source_type,source_ref,source_url,license,original_vertices,simplified_vertices,verified_at) SELECT r.id,0,ST_GeomFromText('LINESTRING(115.1808018 -8.7130932,115.1809527 -8.7129534,115.1811147 -8.7129907,115.1811925 -8.7102931,115.1826053 -8.7102957,115.1845132 -8.7091974,115.1861540 -8.7121237,115.1864066 -8.7131106,115.1863975 -8.7140666,115.1860865 -8.7151182,115.1846237 -8.7180400,115.1845479 -8.7186478,115.1839524 -8.7193828,115.1830849 -8.7212209,115.1831080 -8.7214385,115.1837151 -8.7217418,115.1875761 -8.7215793,115.1904327 -8.7219651,115.1912427 -8.7219717,115.1926495 -8.7216390,115.2081862 -8.7158673,115.2093610 -8.7158567,115.2159834 -8.7173001,115.2172132 -8.7172989,115.2180331 -8.7169664,115.2255673 -8.7125123,115.2263187 -8.7121721,115.2271706 -8.7119884,115.2298475 -8.7121612,115.2314264 -8.7119567,115.2416236 -8.7083241,115.2429599 -8.7075540,115.2458139 -8.7049565,115.2467791 -8.7044304,115.2478467 -8.7042441,115.2569555 -8.7042044,115.2575845 -8.7040599,115.2580525 -8.7037695,115.2584796 -8.7032267,115.2586721 -8.7024969,115.2586131 -8.6878540,115.2592362 -8.6815578,115.2585252 -8.6784420,115.2595804 -8.6745035,115.2563751 -8.6687112,115.2555638 -8.6670414,115.2540781 -8.6614930,115.2535813 -8.6594687,115.2535058 -8.6586783,115.2554122 -8.6449845,115.2558124 -8.6446581,115.2563935 -8.6449102,115.2573294 -8.6468899,115.2574790 -8.6487856,115.2573390 -8.6490887,115.2570852 -8.6493012,115.2553274 -8.6494182,115.2550435 -8.6495455,115.2547847 -8.6498774,115.2535831 -8.6587788,115.2537838 -8.6599983,115.2556104 -8.6668521,115.2564080 -8.6685852,115.2597060 -8.6744817,115.2586190 -8.6783936,115.2587276 -8.6792157,115.2592723 -8.6809784,115.2593630 -8.6818162,115.2587184 -8.6874536,115.2587780 -8.7023856,115.2584804 -8.7034069,115.2579975 -8.7039353,115.2571070 -8.7042759,115.2478853 -8.7043408,115.2468235 -8.7045104,115.2458889 -8.7050156,115.2430038 -8.7076217,115.2418961 -8.7083128,115.2314588 -8.7120308,115.2301655 -8.7122388,115.2277112 -8.7120509,115.2263689 -8.7122440,115.2251372 -8.7128543,115.2174658 -8.7173263,115.2168496 -8.7174571,115.2159521 -8.7173985,115.2096802 -8.7160039,115.2089466 -8.7159005,115.2082922 -8.7159508,115.1919964 -8.7219439,115.1904115 -8.7220639,115.1899673 -8.7221958,115.1893128 -8.7218829,115.1873632 -8.7216670,115.1829203 -8.7219501,115.1824048 -8.7222322,115.1819737 -8.7227658,115.1810915 -8.7249049,115.1809901 -8.7248394,115.1810027 -8.7246488,115.1814891 -8.7234020,115.1825879 -8.7213434,115.1832440 -8.7205580,115.1836567 -8.7197852,115.1860033 -8.7148615,115.1863143 -8.7136221,115.1862515 -8.7127995,115.1860228 -8.7120669,115.1844174 -8.7092531,115.1826053 -8.7102957,115.1811925 -8.7102931,115.1810865 -8.7138643,115.1811401 -8.7168443,115.1809055 -8.7179819,115.1802151 -8.7202224,115.1829218 -8.7207363,115.1832192 -8.7204390,115.1842996 -8.7185616,115.1844043 -8.7185296,115.1844490 -8.7186468,115.1833308 -8.7205679,115.1826616 -8.7213852,115.1817919 -8.7229494,115.1812796 -8.7243001,115.1812045 -8.7248599,115.1807633 -8.7255959,115.1790081 -8.7301977,115.1786520 -8.7314590,115.1787232 -8.7325885,115.1804859 -8.7402387,115.1809712 -8.7415336,115.1818900 -8.7426675,115.1824838 -8.7436583,115.1828528 -8.7450231,115.1829558 -8.7465710,115.1829178 -8.7475390,115.1825579 -8.7491455,115.1799303 -8.7556690,115.1795000 -8.7569778,115.1792136 -8.7585699,115.1779738 -8.7700255,115.1777545 -8.7777127,115.1777405 -8.7794054,115.1778478 -8.7800131,115.1782360 -8.7808103,115.1788244 -8.7814681,115.1788385 -8.7821206,115.1784254 -8.7844425,115.1785010 -8.7854641,115.1774871 -8.7875123,115.1771327 -8.7890734,115.1775148 -8.7907212,115.1774652 -8.7918123,115.1756512 -8.7955225,115.1750703 -8.7973455,115.1744489 -8.7975866,115.1729967 -8.7974182,115.1724556 -8.7977665,115.1713767 -8.7973508,115.1710902 -8.7974654,115.1709165 -8.7999182,115.1710128 -8.8001253,115.1661545 -8.7997124,115.1613141 -8.7981984)',4326),'osm_relation','relation/15421491','https://api.openstreetmap.org/api/0.6/relation/15421491/full.json','ODbL 1.0',1778,164,DATE '2026-12-09' FROM routes r WHERE r.external_id='bali:tmd:k5' ON CONFLICT(route_id,direction_id) DO UPDATE SET geom=EXCLUDED.geom,original_vertices=EXCLUDED.original_vertices,simplified_vertices=EXCLUDED.simplified_vertices,verified_at=EXCLUDED.verified_at;
+
+DO $$ BEGIN
+IF EXISTS (WITH p AS (
+ SELECT sh.route_id,sh.direction_id,rs.stop_sequence,
+ ST_Distance(sh.geom::geography,s.geom::geography) distance_m,
+ ST_LineLocatePoint(sh.geom,s.geom::geometry) fraction,
+ LAG(ST_LineLocatePoint(sh.geom,s.geom::geometry)) OVER
+   (PARTITION BY sh.route_id,sh.direction_id ORDER BY rs.stop_sequence) prev_fraction
+ FROM route_shapes sh JOIN routes r ON r.id=sh.route_id
+ JOIN route_stops rs ON rs.route_id=sh.route_id AND rs.direction_id=sh.direction_id
+ JOIN stops s ON s.id=rs.stop_id
+ WHERE r.region_code='bali'
+) SELECT 1 FROM p WHERE distance_m>250 OR fraction<prev_fraction) THEN
+ RAISE EXCEPTION 'Bali route shape failed 250 m or monotonic stop validation';
+END IF;
+END $$;
+
+INSERT INTO data_sources(code,mode,region_code,service_label,source_name,source_url,license,verified_at,coverage_notes,doc_path,status) VALUES ('bali-tmd','trans_metro_dewata','bali','Trans Metro Dewata K1-K5','OpenStreetMap contributors', 'https://www.openstreetmap.org/relation/15412461','ODbL 1.0',DATE '2026-12-09','Mapped OSM directions only; see source documentation','data/bali_transit_sources.md','partial') ON CONFLICT(code) DO UPDATE SET coverage_notes=EXCLUDED.coverage_notes,updated_at=NOW();
+
+INSERT INTO data_sources(code,mode,region_code,service_label,source_name,source_url,license,verified_at,coverage_notes,doc_path,status) VALUES ('bali-ts1','trans_sarbagita','bali','Trans Sarbagita TS1','OpenStreetMap contributors', 'https://www.openstreetmap.org/relation/15425938','ODbL 1.0',DATE '2026-12-09','Mapped OSM directions only; see source documentation','data/bali_transit_sources.md','partial') ON CONFLICT(code) DO UPDATE SET coverage_notes=EXCLUDED.coverage_notes,updated_at=NOW();
+
+COMMIT;

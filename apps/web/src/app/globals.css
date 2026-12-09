@@ -72,8 +72,12 @@
   --color-transit-trans-banyumas: #7e22ce;
   --color-transit-suroboyo-bus: #962e36;
   --color-transit-trans-jatim: #365b12;
+  --color-transit-tmd: #6b2f73;
+  --color-transit-sarbagita: #7a3b0a;
   --color-transit-suroboyo-bus-accent: var(--color-transit-suroboyo-bus);
   --color-transit-trans-jatim-accent: var(--color-transit-trans-jatim);
+  --color-transit-tmd-accent: var(--color-transit-tmd);
+  --color-transit-sarbagita-accent: var(--color-transit-sarbagita);
 
   --space-xs: 4px;
   --space-sm: 8px;
@@ -96,6 +100,8 @@
   --surface: #121B22;
   --color-transit-suroboyo-bus-accent: #fb8790;
   --color-transit-trans-jatim-accent: #a7cf66;
+  --color-transit-tmd-accent: #db9ce3;
+  --color-transit-sarbagita-accent: #f2ac70;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
   --ink-muted: #94A3B8;

@@ -19,6 +19,8 @@ export const TRANSIT_MODES = Object.freeze({
   TRANS_BANYUMAS: 'trans_banyumas',
   SUROBOYO_BUS: 'suroboyo_bus',
   TRANS_JATIM: 'trans_jatim',
+  TRANS_METRO_DEWATA: 'trans_metro_dewata',
+  TRANS_SARBAGITA: 'trans_sarbagita',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));

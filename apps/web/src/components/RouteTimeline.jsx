@@ -41,7 +41,7 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (leg.mode === 'suroboyo_bus' || leg.mode === 'trans_jatim') return MODE_COLORS[leg.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita'].includes(leg.mode)) return MODE_COLORS[leg.mode];
   return MODE_COLORS.transjakarta;
 }
 
@@ -558,6 +558,10 @@ export default function RouteTimeline({
                                     ? 'Rp0 (gratis pemegang tiket Whoosh)'
                                     : leg.mode === 'mjt'
                                       ? 'Rp0 (integrasi MJT 120 mnt)'
+                                      : leg.mode === 'trans_metro_dewata'
+                                        ? 'Rp0 (integrasi Bali 180 mnt)'
+                                        : leg.mode === 'trans_sarbagita'
+                                          ? 'Rp0 (TS1 gratis / integrasi Bali)'
                                       : 'Gratis (transit BRT)'
                             : formatRupiah(leg.est_fare_idr)}
                       </span>

@@ -48,7 +48,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
              COUNT(*) FILTER (WHERE NOT ST_IsValid(geom) OR ST_NPoints(geom) < 2)::int AS invalid_geometry
       FROM route_shapes
     `);
-    expect(counts).toEqual({ directions: 121, routes: 66, invalid_source: 0, invalid_geometry: 0 });
+    expect(counts).toEqual({ directions: 124, routes: 68, invalid_source: 0, invalid_geometry: 0 });
     const { rows: [audit] } = await pool.query(`
       SELECT COUNT(*) FILTER (
         WHERE ST_Distance(sh.geom::geography, s.geom::geography) > 250
@@ -96,7 +96,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(detail.body.route.shapes).toHaveLength(2);
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
-    expect(list.body.shapes).toHaveLength(121);
+    expect(list.body.shapes).toHaveLength(124);
 
     const [from, to] = await endpoints('krl:basoetta', 0);
     const fallback = await request(app).get('/api/routes/plan').query({

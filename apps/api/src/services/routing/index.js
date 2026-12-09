@@ -23,6 +23,7 @@ import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
 import { summarizePath } from './summarize/index.js';
 
 export { invalidateNetworkCache, VALID_ROUTE_SORTS };
+const regionTimeZones = new Map([['bali', 'Asia/Makassar']]);
 
 const COMMERCIAL_2026_ROUTE_CODES = new Set([
   'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
@@ -31,14 +32,14 @@ const COMMERCIAL_2026_ROUTE_CODES = new Set([
 const ROUTING_ASSUMPTIONS_TEXT =
   'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Hari libur nasional mengikuti pola akhir pekan.';
 
-function resolveDepartInfo(departAt) {
+function resolveDepartInfo(departAt, timeZone = 'Asia/Jakarta') {
   if (departAt && typeof departAt === 'object' && departAt.date instanceof Date) {
     return departAt;
   }
   if (departAt instanceof Date) {
-    return parseDepartAt(departAt.toISOString());
+    return parseDepartAt(departAt.toISOString(), new Date(), timeZone);
   }
-  return parseDepartAt(departAt);
+  return parseDepartAt(departAt, new Date(), timeZone);
 }
 
 function collectPathModes(pathEdges, routesById) {
@@ -158,14 +159,15 @@ function runCheapestModeExclusionPasses(
  * producing identical user-visible behavior to querying stops directly:
  * - missing/inactive stop -> 404
  * - origin and destination in different regions (either direction) -> 400
- * - region status 'coming_soon' or timezone !== 'Asia/Jakarta' -> 422
+ * - region status 'coming_soon' or timezone outside WIB/WITA -> 422
  */
 async function networkForEndpoints(network, fromStopId, toStopId) {
   const stopIds = [fromStopId, toStopId];
   if (!network.regionCodes && stopIds.some((id) => network.intercityStopIds?.has(id))) {
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
-  return { regionCode: network.regionCode, network };
+  return { regionCode: network.regionCode, network,
+    timeZone: regionTimeZones.get(network.regionCode) || 'Asia/Jakarta' };
 }
 
 async function resolveRegionForStops(fromStopId, toStopId) {
@@ -208,8 +210,8 @@ async function resolveRegionForStops(fromStopId, toStopId) {
     if (
       fromRow.region_status === 'coming_soon' ||
       toRow.region_status === 'coming_soon' ||
-      fromRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE ||
-      toRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE
+      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(fromRow.region_timezone) ||
+      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(toRow.region_timezone)
     ) {
       return {
         error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
@@ -219,12 +221,12 @@ async function resolveRegionForStops(fromStopId, toStopId) {
 
     const connectedRegions = getConnectedRegionCodes(fromRow.region_code);
     const combinedNetwork = await getCombinedNetwork(connectedRegions);
-    return { regionCode: combinedNetwork.regionCode, network: combinedNetwork };
+    return { regionCode: combinedNetwork.regionCode, network: combinedNetwork, timeZone: fromRow.region_timezone };
   }
 
   if (
     fromRow.region_status === 'coming_soon' ||
-    fromRow.region_timezone !== SUPPORTED_ROUTING_TIMEZONE
+    ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(fromRow.region_timezone)
   ) {
     return {
       error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
@@ -233,6 +235,7 @@ async function resolveRegionForStops(fromStopId, toStopId) {
   }
 
   const network = await getNetwork(fromRow.region_code);
+  regionTimeZones.set(fromRow.region_code, fromRow.region_timezone);
   return networkForEndpoints(network, fromStopId, toStopId);
 }
 
@@ -257,7 +260,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     return { error: 'Origin and destination must be different', status: 400 };
   }
 
-  const departInfo = resolveDepartInfo(options?.departAt);
+  const departInfo = resolveDepartInfo(options?.departAt, resolved.timeZone);
   if (departInfo?.error) {
     return { error: departInfo.error, status: 400 };
   }

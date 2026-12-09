@@ -252,3 +252,7 @@ Item backlog lanjutan lainnya:
 - Seluruh suite tes otomatis (unit + integrasi PostgreSQL/PostGIS) dan build frontend lulus di CI.
 - README & PRD mencerminkan cakupan data, sumber, atribusi, dan keterbatasan yang sebenarnya.
 - Tidak ada kunci rahasia di repositori; input pengguna divalidasi.
+
+## Cakupan Bali (042)
+
+Nusantra mencari dan memetakan 157 rute serta 3.404 titik aktif di enam region Jawa dan Bali dengan 22 moda. Bali/Sarbagita menyumbang 6 rute dan 294 halte per moda; Trans Metro Dewata K1–K5 dan Trans Sarbagita TS1 mengikuti data OSM yang tersedia. Tarif TMD Rp4.400, TS1 Rp0 selama program gratis wajib tap kartu, dan transfer terintegrasi 180 menit. Waktu Bali ditampilkan dalam WITA (`Asia/Makassar`). Jawa–Bali belum dapat dirutekan sebelum feri tersedia. [Sumber](../data/bali_transit_sources.md).

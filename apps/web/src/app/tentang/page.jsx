@@ -216,6 +216,14 @@ const MODE_DESCRIPTIONS_BY_REGION = {
         'Sancaka, Ambarawa Ekspres, Penataran, Probowangi, dan Jenggala terhubung dengan layanan GAPEKA 2026. Dhoho melayani Surabaya → Kediri → Blitar → Malang via Kertosono, Supas melayani Surabaya–Pasuruan, Blorasura melayani Surabaya–Cepu, dan Pandanwangi melayani Jember–Ketapang.',
     },
   ],
+  bali: [
+    { key: 'trans_metro_dewata', label: 'Trans Metro Dewata K1–K5', unit: 'halte',
+      badgeClass: 'bg-transit-tmd text-white',
+      details: '265 platform OSM pada K1–K5; K6 belum terpetakan. Tarif umum Rp4.400 dan integrasi antarkoridor 180 menit. Jam layanan WITA.' },
+    { key: 'trans_sarbagita', label: 'Trans Sarbagita TS1', unit: 'halte',
+      badgeClass: 'bg-transit-sarbagita text-white',
+      details: '29 platform OSM pada arah GOR Ngurah Rai → GWK. Program gratis Rp0 sejak 9 November 2026, wajib tap kartu; tarif dasar Rp4.400. Arah balik belum terpetakan.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -224,6 +232,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'semarang_raya', label: 'Semarang Raya / Jawa Tengah' },
   { code: 'diy_solo', label: 'Yogyakarta–Solo' },
   { code: 'surabaya_raya', label: 'Surabaya Raya / Jawa Timur' },
+  { code: 'bali', label: 'Bali / Sarbagita' },
 ];
 
 const STATUS_BADGES = {
@@ -358,7 +367,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 5 wilayah aktif angkutan darat yang <strong>saling terhubung lintas Pulau Jawa</strong> — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 6 wilayah aktif angkutan darat: lima <strong>terhubung lintas Pulau Jawa</strong> dan Bali masih terpisah — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. Perjalanan antarkota ke wilayah yang belum terhubung, moda laut, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
@@ -371,7 +380,7 @@ export default function TentangPage() {
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber lintas Pulau Jawa (agregat 5 wilayah):
+              Statistik &amp; sumber Jawa dan Bali (agregat 6 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">
@@ -400,7 +409,7 @@ export default function TentangPage() {
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            Angka moda di bawah adalah agregat seluruh jaringan terhubung Pulau Jawa.
+            Angka moda di bawah adalah agregat pencarian Jawa dan Bali; routing antarpulau belum tersedia.
           </p>
           <div className="mt-3.5 space-y-5">
             {TENTANG_REGION_GROUPS.map((region) => (

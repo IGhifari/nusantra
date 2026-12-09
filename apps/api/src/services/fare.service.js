@@ -392,6 +392,10 @@ function computeGenericRegionFare(
   fareRules,
   { today, warn, regionCode, routeCode }
 ) {
+  if (regionCode === 'bali' && mode === 'trans_sarbagita' &&
+      (fareRules || []).some((f) => f.code === 'BALI-TS1' && f.is_active && isRuleValidOnDate(f, today))) {
+    return { fareIdr: 0, estimated: false, unavailable: false, ruleCode: 'BALI-TS1' };
+  }
   const paidForMode = (fareRules || []).filter(
     (f) => f && f.is_active && f.mode === mode && Number(f.base_fare_idr) > 0
   );
@@ -467,6 +471,10 @@ function computeGenericRegionFare(
     preferredCodes = ['SBY-SUROBOYO-BUS'];
   } else if (regionCode === 'surabaya_raya' && mode === 'trans_jatim') {
     preferredCodes = ['JTM-TRANS-JATIM'];
+  } else if (regionCode === 'bali' && mode === 'trans_metro_dewata') {
+    preferredCodes = ['BALI-TMD'];
+  } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
+    preferredCodes = ['BALI-TS1'];
   }
 
   const { rule, estimated } = pickPreferredRule(
@@ -740,6 +748,7 @@ export const JAKLINGKO_PER_KM_IDR = 250;
 export const JAKLINGKO_MAX_FARE_IDR = 10000;
 export const JAKLINGKO_MAX_DURATION_MINUTES = 180;
 export const MJT_INTEGRATION_WINDOW_MINUTES = 120;
+export const BALI_INTEGRATION_WINDOW_MINUTES = 180;
 
 // TransJakarta BRT corridors & cross-corridor/express BRT (1..14 with optional letter suffix or L prefix, e.g. 1, 6B, 13E, L13E).
 // Excludes non-BRT / TransJabodetabek / feeder / Mikrotrans codes such as P11, B*, D*, S*, T*, JAK*.
