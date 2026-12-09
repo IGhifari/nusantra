@@ -1,0 +1,132 @@
+# Cakupan Jaringan dan Sumber Data
+
+Jaringan aktif setelah migrasi `001`–`042` (9 Desember 2026): **6 wilayah**, **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda**, **176 jendela layanan**, dan **85 entri `data_sources`**. Lima wilayah Jawa terhubung; Bali dapat dicari dan dilihat di peta, tetapi routing Jawa–Bali menunggu feri.
+
+| Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
+| --- | ---: | ---: | ---: |
+| Jabodetabek | 70 | 1.013 | 799 |
+| Bandung Raya | 36 | 758 | 345 |
+| Yogyakarta–Solo | 20 | 696 | 210 |
+| Semarang Raya | 10 | 449 | 134 |
+| Surabaya Raya / Jawa Timur | 15 | 194 | 20 |
+| Bali / Sarbagita | 6 | 294 | 198 |
+| Lintas wilayah | — | — | 69 |
+| **Total** | **157** | **3.404** | **1.775** |
+
+Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.154 transfer bila 10 transfer antara keduanya ikut dihitung.
+
+## Rincian Cakupan per Wilayah
+
+Angka jaringan aktif dari database `transit_companion` per 2026-12-09 setelah migrasi `001`-`042`: **6 wilayah aktif** (lima terhubung di Jawa, Bali terpisah), **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda aktif**, **176 jendela layanan**, dan **85 entri `data_sources`**.
+
+### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.771 perhentian, 1.154 transfer
+
+- **KRL Commuter Line & KA Bandara (`mode: krl`) — 8 rute, 85 stasiun:**
+  - KRL Bogor Line (`B`, Jakarta Kota – Bogor) + Cabang Nambo (`B`, Jakarta Kota – Nambo)
+  - KRL Cikarang Line (`C`, Cikarang – Kampung Bandan via Manggarai & via Pasar Senen)
+  - KRL Rangkasbitung Line (`R`, Tanah Abang – Rangkasbitung, termasuk Stasiun Jatake)
+  - KRL Tangerang Line (`T`, Duri – Tangerang)
+  - KRL Tanjung Priok / Pink Line (`TP`, Jakarta Kota – Tanjung Priok, termasuk Stasiun JIS satu arah barat)
+  - KA Bandara Soekarno-Hatta / Basoetta (`A`, Manggarai – Bandara Soekarno-Hatta, pola reguler 6 stasiun)
+- **TransJakarta (`mode: transjakarta`) — 32 rute, 528 halte:**
+  - **31 rute & 519 halte** dari seed GTFS (`db/seeds/tj_gtfs_seed.sql`, cakupan sebagian BRT/lintas BRT)
+  - **1 rute & 9 halte baru** TransJabodetabek `P11` (Bogor – Blok M) dari migrasi `003`
+- **MRT Jakarta (`mode: mrt`) — 1 rute, 13 stasiun:**
+  - Jalur Utara–Selatan Fase 1 (`M`, Lebak Bulus Grab – Bundaran HI Bank DKI)
+- **LRT (`mode: lrt`) — 3 rute, 27 stasiun:**
+  - LRT Jabodebek Cibubur Line (`CB`, Dukuh Atas – Harjamukti, 12 stasiun) & Bekasi Line (`BK`, Dukuh Atas – Jatimulya, 14 stasiun; berbagi 8 stasiun trunk Dukuh Atas – Cawang, total 18 stasiun unik)
+  - LRT Jakarta (`LJ`, Pegangsaan Dua – Manggarai, 9 stasiun aktif Fase 1A + 1B; Matraman & Proklamasi sementara melintas langsung)
+- **Bus Bodetabek (`mode: bus_bodetabek`) — 12 rute, 317 perhentian (6 operator terpisah, non-JakLingko):**
+  - **Bus Tayo / Trans Tangerang Ayo (`TY-K1`–`TY-K4`):** 4 koridor, 100 halte, Rp2.000 (`05:00–19:00 WIB`), terhubung ke KRL Batu Ceper, Tanah Tinggi, Tangerang, & TJ CBD Ciledug
+  - **BisKita Trans Depok (`TD-K1`):** Terminal Depok – LRT Harjamukti, 45 halte, Rp0 per Des 2026 *(rencana Rp6.000 mulai Jan 2027)*, terhubung ke KRL Depok Baru, LRT Harjamukti, & TJ Buperta Cibubur
+  - **BisKita Trans Bekasi Patriot (`BK-K1`):** Summarecon Bekasi – Pasar Alam Vida, 50 halte, Rp6.000, terhubung ke LRT Bekasi Barat
+  - **Trans Beken / Trans Bekasi Keren (`TB-K1`):** Terminal Bekasi – Harapan Indah, 22 perhentian (20 halte unik baru + 2 berbagi titik dengan `BK-K1`), Rp4.500, terhubung ke KRL Kranji, Bekasi, Bekasi Timur, LRT Jatimulya, & LRT Bekasi Barat
+  - **BisKita Trans Wibawa Mukti (`WB-K1`, Kab. Bekasi):** Stasiun Cikarang – LRT Jatimulya, 51 halte unik, Rp4.300 (`05:00–21:00 WIB`)
+  - **BisKita Trans Pakuan Bogor (`TP-K1`, `TP-K2`, `TP-K5`, `TP-K6`):** 4 koridor (Bubulak–Cidangiang, Bubulak–Ciawi via SSA Kebun Raya, Ciparigi–Stasiun Bogor, Parung Banteng–Stasiun Bogor), 51 halte unik, Rp4.000 *(rencana Rp5.000 Jan 2027)*, terhubung ke KRL Stasiun Bogor & TJ P11 Botani Square
+
+#### Jawa Barat, Banten, dan Koridor Penghubung Lintas Pulau Jawa
+
+- **KA Lokal Jabodetabek (`jabodetabek`) — 4 rute, 40 stasiun:** Merak `LM` (`11` stasiun, Rp3.000), Pangrango `PG` Bogor–Sukabumi (`10`, mulai Rp45.000), Siliwangi `SL` Sukabumi–Cianjur–Cipatat (`9`, tarif 3 zona Rp2.000/Rp3.000/Rp5.000), dan Walahar `LW` Cikarang–Purwakarta (`10`, Rp4.000).
+- **KA Lokal Bandung Raya, Jawa Barat & Lintas Jawa (`bandung_raya`) — 7 rute, 77 stasiun:**
+  - **Commuter Line Bandung Raya (`B`)** Padalarang–Cicalengka (`13` stasiun aktif + Andir *pass-through*, Rp5.000), **Garut (`CG`/`GR`)** Purwakarta–Padalarang (`10`, Rp8.000) & Cicalengka–Cibatu–Garut (`9`, Rp6.000), **KA Gunungjati / Cakrabuana (`GJ`)** Gambir–Cirebon (`7`, mulai Rp150.000), serta **KA Pangandaran (`PN`)** Bandung–Tasikmalaya–Banjar (`8`, mulai Rp100.000).
+  - **KA Lodaya (`LD`, Bandung ↔ Solo Balapan via Banjar–Kroya–Kutoarjo–Yogyakarta):** `16` stasiun, ~475 mnt (~7j 55m), tarif acuan `JAVA-KA-LODAYA` mulai **Rp270.000** (`fare_estimated: true`, Access by KAI).
+  - **KA Fajar Utama Solo (`FU`, Pasar Senen ↔ Solo Balapan via Cirebon–Purwokerto–Kroya–Yogyakarta):** `14` stasiun, ~465 mnt (~7j 45m), tarif acuan Ekonomi `JAVA-KA-FAJAR-UTAMA` mulai **Rp370.000** (`fare_estimated: true`, Access by KAI).
+- **Whoosh + KA Feeder (`mode: whoosh`) — 3 rute teknis lintas region (`1` Jabodetabek + `2` Bandung Raya), 7 perhentian:** Halim–Karawang–Padalarang–Tegalluar + KA Feeder Padalarang–Cimahi–Bandung (`Rp0` gratis pemegang tiket Whoosh); operasional `06:00–21:00 WIB`, tarif dinamis Premium Economy Rp125.000–Rp250.000.
+- **Metro Jabar Trans (`mode: mjt`) — 8 rute, 396 halte:** K1–K6 + Feeder `FD1` & `FD2`; tarif umum Rp4.900 dengan integrasi gratis 120 menit (`Rp0`) antar-MJT.
+- **Trans Metro Bandung (`mode: tmb`) — 5 rute (`TMB-K1`–`TMB-K5`), 223 halte unik OSM:** tarif resmi Rp3.000 non-tunai QRIS / Rp4.000 tunai (`05:30–17:30 WIB`, non-JakLingko & tidak termasuk integrasi gratis 120 menit MJT).
+- **BRT Trans Cirebon (`mode: trans_cirebon`) — 1 rute (`TC-K2`), 44 halte** (tarif flat Rp5.000).
+- **DAMRI Bandara Kertajati & Regional Jawa Barat (`mode: damri`) — 6 rute, 8 terminal/perhentian:** 4 rute BIJB Kertajati (`DM-BDG`, `DM-CRB`, `DM-KNG`, `DM-IDM`) + 2 rute regional Jawa Barat (`DM-PND` Stasiun Banjar–Terminal Pangandaran Rp80.000 & `DM-SMD` Leuwipanjang Bandung–Ciakar Sumedang via Tol Cisumdawu Rp40.000).
+
+### 2. Yogyakarta–Solo (`diy_solo`) — 20 rute, 696 perhentian, 210 transfer dalam wilayah
+
+- **KRL Commuter Line Yogyakarta–Palur (`mode: krl_diy`) — 1 rute, 13 stasiun**, tarif flat Rp8.000 (`04:55–22:55 WIB`).
+- **KA Bandara YIA (`mode: ka_yia`) — 1 rute, 3 stasiun** *(Yogyakarta – Wates – Bandara YIA)*, tarif reguler Rp20.000 (`04:20–21:30 WIB`).
+- **Trans Jogja (`mode: trans_jogja`) — 10 koridor utama (`1A`, `1B`, `2A`, `2B`, `3A`, `3B`, `4A`, `4B`, `8`, `10`), 298 halte unik**, tarif flat non-tunai Rp2.700 (`05:30–20:30 WIB`).
+- **Batik Solo Trans (`mode: batik_solo_trans`) — 5 koridor (`BST-K1`–`K5`), 357 halte unik OSM**, tarif umum Rp3.700 cashless (`05:00–21:00 WIB`), terhubung ke Solo Balapan, Purwosari, Solo Jebres, & Palur.
+
+Migrasi `036` menambahkan Prameks hingga Kebumen, Batara Kresna hingga Wonogiri, BIAS hingga Caruban, serta Kedung Sepur Weleri–Ngrombo di Semarang Raya. [Sumber jadwal, koordinat, dan tarif](../data/java_local_rail_2026_sources.md)
+
+### 3. Surabaya Raya / Jawa Timur (`surabaya_raya`) — 15 rute, 194 perhentian, 20 transfer dalam wilayah
+
+- **KA Sancaka (`SC`, `mode: ka_lokal`) — 8 stasiun**, Yogyakarta – Klaten – Solo Balapan – Madiun – Nganjuk – Jombang – Mojokerto – Surabaya Gubeng, ~279,7 km / ~240 mnt, tarif acuan Ekonomi mulai Rp220.000 (`fare_estimated: true`).
+- **KA Ambarawa Ekspres (`AE`, `mode: ka_lokal`) — 10 stasiun**, Semarang Poncol – Semarang Tawang – Ngrombo – Kradenan – Randublatung – Cepu – Bojonegoro – Babat – Lamongan – Surabaya Pasarturi, ~264,3 km / ~265 mnt, tarif acuan Ekonomi mulai Rp100.000; jendela layanan ditandai asumsi.
+- **Commuter Line Penataran (`PN`, `mode: ka_lokal`) — 10 stasiun**, Surabaya Kota – Surabaya Gubeng – Wonokromo – Waru – Sidoarjo – Porong – Bangil – Lawang – Singosari – Malang, ~89,5 km / ~185 mnt, tarif PSO jarak Rp10.000 sampai 47 km + Rp2.000/48 km (maks Rp30.000).
+- **KA Probowangi (`PW`, `mode: ka_lokal`) — 15 stasiun**, Surabaya Gubeng – Sidoarjo – Bangil – Pasuruan – Probolinggo – Lumajang (eks-Klakah) – Tanggul – Rambipuji – Jember – Kalisat – Kalibaru – Kalisetail – Rogojampi – Banyuwangi Kota – Ketapang, ~270,8 km / ~398 mnt, tarif acuan penuh Rp56.000.
+- **Commuter Line Jenggala (`JG`, `mode: ka_lokal`) — 4 perhentian**, Surabaya Pasarturi – Surabaya Gubeng – Wonokromo – Mojokerto, ~46 km / ~84 mnt, tarif flat Rp5.000. Surabaya Kota hanya dilintasi (`Pos Surabaya Kota ls`), bukan perhentian.
+- **Suroboyo Bus (`SB-R1`)** melayani segmen Purabaya ↔ Rajawali dengan 46 halte OSM. Tarif umum Rp5.000.
+- **Trans Jatim reguler (`TJ-K1`–`TJ-K3`)** memiliki 55 halte OSM dengan satu arah terpetakan per koridor. Tarif umum Rp5.000. Rincian arah dan cakupan tersedia di [sumber data bus Surabaya Raya](../data/surabaya_bus_sources.md).
+- **GAPEKA 2026:** Dhoho beroperasi satu arah di koridor Surabaya → Kertosono → Kediri → Tulungagung → Blitar → Malang. Supas, Blorasura, dan Pandanwangi dimuat dengan pemberhentian per nomor KA. [Cakupan dan batasan](../data/java_local_rail_2026_sources.md)
+- **Konektivitas:** migrasi `035` menambah 5 tautan rel–bus (maks. 450 m) dan 3 tautan bus–bus (maks. 300 m). Jaringan rel memiliki 11 transfer internal `0 m` di Surabaya Gubeng, Surabaya Pasarturi, Wonokromo, Mojokerto, Sidoarjo, & Bangil; 11 transfer lintas region ke Yogyakarta, Solo Balapan, Semarang Poncol, & Semarang Tawang.
+
+### 4. Semarang Raya (`semarang_raya`) — 10 rute, 449 perhentian, 134 transfer internal
+
+- Rel Jawa Tengah meliputi Joglosemarkerto, Kaligung, Kedung Sepur Weleri–Ngrombo, dan layanan lintas wilayah yang berhenti di Semarang. Rincian stasiun dan keterbatasan jadwal ada di [sumber rel Jateng](../data/jateng_rail_sources.md) dan [sumber rel lokal 2026](../data/java_local_rail_2026_sources.md).
+- Bus yang terpetakan meliputi Trans Semarang, Trans Jateng, serta Trans Banyumas. Cakupan halte dan koridor yang belum tersedia di OSM dicatat di [sumber bus Semarang](../data/semarang_bus_sources.md) dan [sumber Trans Banyumas](../data/solo_banyumas_bus_sources.md).
+
+### 5. Bali / Sarbagita (`bali`) — 6 rute, 294 perhentian, 198 transfer internal
+
+Trans Metro Dewata K1–K5 dan Trans Sarbagita TS1 menggunakan 294 baris halte dari 271 node fisik OSM. Tiga arah memiliki geometri jalan tervalidasi. TMD bertarif umum Rp4.400 dengan integrasi gratis 180 menit; TS1 saat ini Rp0 selama program Dishub Bali dengan wajib tap kartu (tarif dasar Rp4.400). Waktu layanan memakai WITA (`Asia/Makassar`). Routing Jawa–Bali masih HTTP 400 sampai jembatan feri tersedia. [Sumber dan batasan Bali](../data/bali_transit_sources.md).
+
+## Data dan Atribusi
+
+Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada 29 dokumen `data/*_sources.md` berikut, ditambah seed dan lembar data awal (status verifikasi mayoritas **`partial`** karena jadwal/jarak/transit sebagian bersifat estimasi):
+
+| Lini / Layanan | Ringkasan Sumber | Tanggal Verifikasi | Dokumen Sumber |
+| --- | --- | --- | --- |
+| **TransJakarta (seed dasar)** | GTFS TransJakarta via TUMI Data Hub (`gtfs-jakarta`); memuat sebagian jaringan (**31 rute**, **519 halte**) | April 2024 | [db/seeds/tj_gtfs_seed.sql](../db/seeds/tj_gtfs_seed.sql) |
+| **TransJabodetabek P11 (Bogor – Blok M)** | GTFS resmi PT Transportasi Jakarta (`gtfs.transjakarta.co.id`, arsip `2026-11-20`) | 3 Desember 2026 | [data/p11_sources.md](../data/p11_sources.md) |
+| **KRL Bogor Line (utama)** | Wikipedia (`KAI Commuter Bogor Line`) + koordinat OpenStreetMap Nominatim (`stasiun_bogor_line.xlsx`) | 2026 (seed awal) | [data/stasiun_bogor_line.xlsx](../data/stasiun_bogor_line.xlsx) |
+| **KRL Bogor Cabang Nambo** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/nambo_branch_sources.md](../data/nambo_branch_sources.md) |
+| **KRL Cikarang Line (Blue Line)** | KAI Commuter, Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/blue_line_sources.md](../data/blue_line_sources.md) |
+| **KRL Rangkasbitung Line (Green Line)** | KAI Commuter (Gapeka 2026 & Stasiun Jatake), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/green_line_sources.md](../data/green_line_sources.md) |
+| **KRL Tangerang Line (Brown Line)** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/brown_line_sources.md](../data/brown_line_sources.md) |
+| **KRL Tanjung Priok (Pink) & KA Bandara Basoetta** | KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/pink_basoetta_sources.md](../data/pink_basoetta_sources.md) |
+| **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (Fase 1A + 1B aktif), OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/mrt_lrt_sources.md](../data/mrt_lrt_sources.md) |
+| **Jam Operasional & Headway per Periode (WIB)** | GTFS Resmi PT Transportasi Jakarta (20 Nov 2026, CC BY 4.0, per rute), PT MRT Jakarta, PT KAI / KAI Commuter (Gapeka 2026), PT LRT Jakarta | 5 Desember 2026 | [data/service_hours_sources.md](../data/service_hours_sources.md) |
+| **Tarif Integrasi JakLingko (Jabodetabek)** | PT JakLingko Indonesia — FAQ Tarif Integrasi (`Rp2.500 + Rp250/km`, maks `Rp10.000`, jendela `180 mnt` tap-out pertama → terakhir; TJ BRT + MRT + LRT Jakarta) | 5 Desember 2026 | [data/jaklingko_fare_sources.md](../data/jaklingko_fare_sources.md) |
+| **Aturan Tarif Transit TransJakarta** | PT Transjakarta (akun resmi X, balasan layanan pelanggan; BRT–BRT area berbayar gratis, keluar halte / non-BRT bayar ulang; status `partial`) | 6 Desember 2026 | [data/tj_transit_fare_sources.md](../data/tj_transit_fare_sources.md) |
+| **Bandung Raya (KA Lokal & Metro Jabar Trans)** | KAI Commuter Wilayah 2 Bandung, Dishub Jabar / Metro Jabar Trans (`K1`–`K6`), & OpenStreetMap Overpass (ODbL 1.0) | 6 Desember 2026 | [data/bandung_raya_sources.md](../data/bandung_raya_sources.md) |
+| **Yogyakarta–Solo (KRL DIY, KA YIA, & Trans Jogja)** | KAI Commuter (Gapeka Des 2026), KAI Bandara YIA, Dishub DIY (`dishub.jogjaprov.go.id/trans-jogja`), & OpenStreetMap (ODbL 1.0) | 6 Desember 2026 | [data/diy_solo_sources.md](../data/diy_solo_sources.md) |
+| **Bus Bodetabek (Tangerang, Depok, Bekasi, Bogor)** | Pemkot/Dishub Tangerang (Bus Tayo K1–K4), Depok (BisKita K1), Bekasi (BisKita Patriot K1 & Trans Beken K1), Bogor (BisKita Trans Pakuan K1/K2/K5/K6), & OpenStreetMap Overpass/Nominatim (ODbL 1.0) | 6 Desember 2026 | [data/bodetabek_bus_sources.md](../data/bodetabek_bus_sources.md) |
+| **KA Lokal Jabodetabek, Merak, Sukabumi, Siliwangi, Walahar** | KAI Commuter / PT KAI (Gapeka 2026) & OpenStreetMap | 7 Desember 2026 | [data/ka_lokal_jabodetabek_sources.md](../data/ka_lokal_jabodetabek_sources.md) |
+| **Whoosh & KA Feeder** | PT KCIC & OpenStreetMap | 6 Desember 2026 | [data/whoosh_sources.md](../data/whoosh_sources.md) |
+| **Pantura Cirebon, Priangan Timur, BRT Trans Cirebon** | Dishub Jawa Barat/Cirebon, operator layanan, & OpenStreetMap | 7 Desember 2026 | [data/jabar_pantura_priangan_sources.md](../data/jabar_pantura_priangan_sources.md) |
+| **DAMRI BIJB Kertajati** | DAMRI, BIJB Kertajati, Dishub Jawa Barat, & OpenStreetMap | 7 Desember 2026 | [data/damri_kertajati_sources.md](../data/damri_kertajati_sources.md) |
+| **DAMRI Regional Jabar (Pangandaran & Sumedang) & Trans Metro Bandung (`TMB-K1`–`K5`)** | Perum DAMRI (DAMRI Apps), Dishub Kota Bandung (UPT Angkutan / TMB, Rp3.000 QRIS non-MJT 120 mnt), & OpenStreetMap Overpass/Nominatim (ODbL 1.0) | 7 Desember 2026 | [data/jabar_expansion_sources.md](../data/jabar_expansion_sources.md) |
+| **Penghubung Lintas Pulau Jawa (KA Lodaya `LD` & KA Fajar Utama Solo `FU`)** | PT KAI (Gapeka 2025 / Access by KAI; tarif acuan `LD` Rp270.000 & `FU` Rp370.000, `fare_estimated: true`) & OpenStreetMap Nominatim/Overpass (ODbL 1.0) | 7 Desember 2026 | [data/java_intercity_sources.md](../data/java_intercity_sources.md) |
+| **Surabaya Raya / Jawa Timur (KA Sancaka `SC`, Ambarawa Ekspres `AE`, Penataran `PN`, Probowangi `PW`, Jenggala `JG`)** | PT KAI / KAI Commuter (GAPEKA 2026, jadwal & tarif PSO), Wikipedia ID/EN, & OpenStreetMap Nominatim/Overpass (ODbL 1.0) | 8 Desember 2026 | [data/jatim_rail_sources.md](../data/jatim_rail_sources.md) |
+| **Suroboyo Bus dan Trans Jatim reguler (K1–K3)** | OpenStreetMap API v0.6 dan Overpass (ODbL 1.0), Pemkot Surabaya, Pemprov Jawa Timur | 8 Desember 2026 | [data/surabaya_bus_sources.md](../data/surabaya_bus_sources.md) |
+| **Sebelas KA komersial lintas Jawa GAPEKA 2026** | KP-DJKA 116/2026, PT KAI, OpenStreetMap API v0.6 (ODbL 1.0) | 9 Desember 2026 | [data/java_executive_rail_2026_sources.md](../data/java_executive_rail_2026_sources.md) |
+| **Bali — Trans Metro Dewata dan Trans Sarbagita (migrasi 042)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/bali_transit_sources.md](../data/bali_transit_sources.md) |
+| **Sumber Data — Semarang Raya & Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/jateng_rail_sources.md](../data/jateng_rail_sources.md) |
+| **Kereta lokal, komuter, dan bandara Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_local_rail_2026_sources.md](../data/java_local_rail_2026_sources.md) |
+| **KA Ekonomi PSO lintas Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_pso_rail_2026_sources.md](../data/java_pso_rail_2026_sources.md) |
+| **Geometri jalur peta — migrasi 039** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/route_shapes_sources.md](../data/route_shapes_sources.md) |
+| **Sumber Data — Jaringan Bus Perkotaan & Aglomerasi Semarang Raya (Trans Semarang & BRT Trans Jateng)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/semarang_bus_sources.md](../data/semarang_bus_sources.md) |
+| **Sumber Data — Bus Perkotaan Solo & Purwokerto/Banyumas (Batik Solo Trans & Trans Banyumas)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/solo_banyumas_bus_sources.md](../data/solo_banyumas_bus_sources.md) |
+
+**Catatan & disclaimer:**
+- **Cakupan TransJakarta & Bus Bodetabek bersifat sebagian:** TransJakarta mencakup **31 rute BRT** + **1 rute `P11`**, sedangkan Bus Bodetabek hanya memuat halte/koridor yang memiliki koordinat nyata di OSM (beberapa halte mikro & koridor yang belum di OSM dicatat jujur di [data/bodetabek_bus_sources.md](../data/bodetabek_bus_sources.md)).
+- **Jam operasional vs jam tarif:** `route_service_windows` adalah satu-satunya sumber jam operasional routing (baris `is_assumed = TRUE` tidak memblokir rute, hanya menampilkan `"jam perkiraan"`), sedangkan `fares.active_hours` di `fare.service.js` hanya mengatur periode berlakunya aturan tarif.
+- **Disclaimer estimasi:** seluruh tarif, jam operasional, dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/Haversine koordinat OSM, headway per periode, dan durasi rata-rata segmen; bukan jadwal atau penagihan resmi operator. Hari libur nasional mengikuti pola akhir pekan.
+- **Atribusi:** data GTFS TransJakarta bersumber dari **PT Transportasi Jakarta** dengan lisensi **CC BY 4.0** (`https://gtfs.transjakarta.co.id/files/file_gtfs.zip`) dan arsip dasar TUMI Data Hub (proyek portofolio non-komersial); peta & koordinat memanfaatkan **OpenStreetMap** (`© OpenStreetMap contributors`, ODbL 1.0) serta **Wikidata** (`P625`, CC0).

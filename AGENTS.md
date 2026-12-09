@@ -8,6 +8,7 @@ Panduan ringkas untuk agen coding (Codex CLI / Antigravity) di monorepo **Nusant
 - **File terlarang**: Jangan baca/ubah/timpa `.env*` dan jangan sentuh/stage folder `.omo/`.
 - **Git**: Jangan pernah jalankan `git commit`, `git push`, `git reset`, `git rebase`, atau `git stash`. Di akhir tugas, tampilkan `git status --short`, `git diff --stat`, dan usulan pesan commit saja.
 - **Data transit**: Dilarang mengarang koordinat, halte, atau jadwal. Gunakan data nyata OpenStreetMap (ODbL 1.0, fallback OSM API v0.6 jika Overpass timeout) dan sumber resmi operator/KAI/Dishub. Transfer PostGIS ketat `<= 450 m` (rel↔bus/rel) dan `<= 300 m` (bus↔bus).
+- **Dokumentasi PR fitur**: Perbarui hanya tabel angka ringkas di `README.md`; rincian koridor/sumber masuk ke `docs/coverage-and-sources.md`, sedangkan skrip dan variabel environment masuk ke `docs/development.md`.
 
 ## Peta Cepat Arsitektur
 - **DB & Migrasi**: `db/migrations/` (idempoten, pakai `DO $$` / `ON CONFLICT DO NOTHING`) & `db/schema.sql` (sinkronkan CHECK constraint `mode`).
