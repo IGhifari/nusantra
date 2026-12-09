@@ -180,19 +180,24 @@ test.describe('Jaringan terpadu Pulau Jawa tanpa RegionSwitcher', () => {
   });
 
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
+    const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
+    expect(shapeRes.ok()).toBe(true);
+    expect((await shapeRes.json()).shapes).toHaveLength(25);
     const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
     expect(res.ok()).toBe(true);
     const { stops } = await res.json();
     const byCode = new Map(stops.map((stop) => [stop.code, stop]));
     const trips = [
-      { from: 'SB-11126772859', to: 'SB-10794188297', mode: 'suroboyo_bus', label: 'Suroboyo Bus R1', color: 'rgb(150, 46, 54)' },
-      { from: 'TJ-10965719738', to: 'TJ-10841176385', mode: 'trans_jatim', label: 'Trans Jatim K1', color: 'rgb(54, 91, 18)' },
+      { from: 'SB-11126772859', to: 'SB-10794188297', mode: 'suroboyo_bus', label: 'Suroboyo Bus R1', color: 'rgb(150, 46, 54)', code: 'sb-r1' },
+      { from: 'TJ-10965719738', to: 'TJ-10841176385', mode: 'trans_jatim', label: 'Trans Jatim K1', color: 'rgb(54, 91, 18)', code: 'tj-k1' },
     ];
     for (const trip of trips) {
       await page.goto(`/?from=${byCode.get(trip.from).id}&to=${byCode.get(trip.to).id}&modes=${trip.mode}&at=08:00`);
       const route = page.getByRole('article', { name: /Rute aktif/ });
       await expect(route.getByText(trip.label, { exact: true })).toHaveCSS('background-color', trip.color);
       await expect(route.getByText('Rp5.000', { exact: true })).toBeVisible();
+      await expect(page.locator('.tc-route-shape-leg').first()).toBeVisible();
+      await expect(page.locator(`.tc-route-shape-corridor-${trip.code}`).first()).toBeVisible();
       await expectNoPageHorizontalOverflow(page, trip.label);
     }
   });

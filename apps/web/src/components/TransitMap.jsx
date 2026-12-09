@@ -17,7 +17,7 @@ import {
   getDesktopPadding,
   prefersReducedMotion,
 } from './map/mapIcons';
-import { useRouteLayer } from './map/useRouteLayer';
+import { getLegMapCoordinates, useRouteLayer } from './map/useRouteLayer';
 import { useStopMarkersLayer } from './map/useStopMarkersLayer';
 
 function readIsDarkDocument() {
@@ -134,9 +134,7 @@ export default function TransitMap({
     const map = mapRef.current;
     const legs = activeRoute?.legs;
     if (!map || !Array.isArray(legs) || legs.length === 0) return;
-    const coords = legs.flatMap((leg) =>
-      (leg.stops || []).map((stop) => [stop.latitude, stop.longitude])
-    );
+    const coords = legs.flatMap(getLegMapCoordinates);
     if (coords.length === 0) return;
     hasFitInitialRef.current = true;
     map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
@@ -231,9 +229,7 @@ export default function TransitMap({
     const map = mapRef.current;
     if (!map) return;
     if (activeRoute?.legs?.length) {
-      const coords = activeRoute.legs.flatMap((l) =>
-        (l.stops || []).map((s) => [s.latitude, s.longitude])
-      );
+      const coords = activeRoute.legs.flatMap(getLegMapCoordinates);
       if (coords.length > 0) {
         map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
         return;

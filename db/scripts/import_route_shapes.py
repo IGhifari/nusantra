@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Build migration 039 from ordered OSM route relation ways (ODbL 1.0).
+
+Run from the repository root: python db/scripts/import_route_shapes.py --output
+db/migrations/039_add_route_shapes.sql
+"""
+
+import argparse
+import json
+import math
+import urllib.request
+from pathlib import Path
+
+
+# (route external ID, direction_id, OSM relation ID)
+RELATIONS = [
+    ("krl:rangkasbitung-line", 0, 15094546),
+    ("krl:rangkasbitung-line", 1, 2922215),
+    ("krl:tangerang-line", 0, 17193463),
+    ("krl:tangerang-line", 1, 2922235),
+    ("krl:tanjung-priok-line", 0, 17193008),
+    ("krl:tanjung-priok-line", 1, 2922237),
+    ("mrt:north-south", 0, 9677669),
+    ("mrt:north-south", 1, 9677670),
+    ("java:executive-2026:parahyangan", 0, 4808501),
+    ("java:executive-2026:parahyangan", 1, 4808500),
+    ("sby:sb", 0, 9788759),
+    ("sby:sb", 1, 9788760),
+    ("sby:tj:k1", 0, 17520665),
+    ("sby:tj:k2", 0, 17519350),
+    ("sby:tj:k3", 0, 17518647),
+    ("smg:ts:k1", 0, 17859436),
+    ("smg:ts:k1", 1, 17859437),
+    ("smg:tjg:k1", 0, 15622274),
+    ("smg:tjg:k1", 1, 17849067),
+    ("bdg:mjt:fd1", 0, 19664371),
+    ("bdg:mjt:fd1", 1, 19664372),
+    ("bdg:mjt:fd2", 0, 19757705),
+    ("bdg:mjt:fd2", 1, 19757704),
+    ("bdg:tmb:k1", 0, 18768805),
+    ("bdg:tmb:k1", 1, 18768804),
+]
+
+
+def read_relation(relation_id):
+    url = f"https://api.openstreetmap.org/api/0.6/relation/{relation_id}/full.json"
+    request = urllib.request.Request(url, headers={"User-Agent": "Nusantra-route-shapes/1.0"})
+    with urllib.request.urlopen(request, timeout=45) as response:
+        elements = json.load(response)["elements"]
+    relation = next(e for e in elements if e["type"] == "relation" and e["id"] == relation_id)
+    ways = {e["id"]: e["nodes"] for e in elements if e["type"] == "way"}
+    nodes = {e["id"]: (e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
+    member_ways = [ways[m["ref"]] for m in relation["members"] if m["type"] == "way"]
+    if len(member_ways) < 1:
+        raise ValueError(f"Relation {relation_id} has no way members")
+
+    # The relation's ordered members define travel order. Reverse each way when
+    # its shared endpoint requires it; never join a disconnected gap by a line.
+    first, second = member_ways[0], member_ways[1]
+    first = first if first[-1] in (second[0], second[-1]) else list(reversed(first))
+    ordered_ids = list(first)
+    for way in member_ways[1:]:
+        if ordered_ids[-1] == way[0]:
+            ordered_ids.extend(way[1:])
+        elif ordered_ids[-1] == way[-1]:
+            ordered_ids.extend(reversed(way[:-1]))
+        else:
+            raise ValueError(f"Disconnected way in relation {relation_id}")
+    return url, [nodes[node_id] for node_id in ordered_ids]
+
+
+def perpendicular_metres(point, start, end, mean_lat):
+    scale_x = 111_320 * math.cos(math.radians(mean_lat))
+    scale_y = 110_574
+    px, py = point[0] * scale_x, point[1] * scale_y
+    ax, ay = start[0] * scale_x, start[1] * scale_y
+    bx, by = end[0] * scale_x, end[1] * scale_y
+    dx, dy = bx - ax, by - ay
+    fraction = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0
+    return math.hypot(px - ax - fraction * dx, py - ay - fraction * dy)
+
+
+def simplify(points, tolerance_metres=8):
+    if len(points) < 3:
+        return points
+    mean_lat = sum(point[1] for point in points) / len(points)
+    keep = {0, len(points) - 1}
+    pending = [(0, len(points) - 1)]
+    while pending:
+        start, end = pending.pop()
+        if end - start < 2:
+            continue
+        index, distance = max(
+            ((i, perpendicular_metres(points[i], points[start], points[end], mean_lat))
+             for i in range(start + 1, end)),
+            key=lambda item: item[1],
+        )
+        if distance > tolerance_metres:
+            keep.add(index)
+            pending.extend(((start, index), (index, end)))
+    return [points[index] for index in sorted(keep)]
+
+
+def make_sql():
+    rows = []
+    for external_id, direction_id, relation_id in RELATIONS:
+        url, points = read_relation(relation_id)
+        # This OSM relation's way members are listed opposite to its tagged
+        # Rangkasbitung -> Tanah Abang direction; match the verified stop order.
+        if relation_id == 2922215:
+            points.reverse()
+        simplified = simplify(points)
+        if len(simplified) < 2:
+            raise ValueError(f"Collapsed route relation {relation_id}")
+        wkt = "LINESTRING(" + ",".join(f"{lon:.7f} {lat:.7f}" for lon, lat in simplified) + ")"
+        rows.append((external_id, direction_id, relation_id, url, len(points), len(simplified), wkt))
+        print(f"{external_id}/{direction_id}: {len(points)} -> {len(simplified)} vertices (rel/{relation_id})")
+
+    statements = [
+        "-- OSM API v0.6 route relation ways, ODbL 1.0. Generated by db/scripts/import_route_shapes.py.",
+        "-- Only connected ordered ways are accepted; 8 m Douglas-Peucker simplification.",
+        "BEGIN;",
+        "CREATE TABLE IF NOT EXISTS route_shapes (",
+        "  route_id BIGINT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,",
+        "  direction_id SMALLINT NOT NULL CHECK (direction_id IN (0, 1)),",
+        "  geom geometry(LineString, 4326) NOT NULL,",
+        "  source_type TEXT NOT NULL,",
+        "  source_ref TEXT NOT NULL,",
+        "  source_url TEXT NOT NULL,",
+        "  license TEXT NOT NULL,",
+        "  original_vertices INTEGER NOT NULL,",
+        "  simplified_vertices INTEGER NOT NULL,",
+        "  verified_at DATE NOT NULL,",
+        "  PRIMARY KEY (route_id, direction_id),",
+        "  CHECK (ST_IsValid(geom) AND ST_NPoints(geom) >= 2)",
+        ");",
+        "CREATE INDEX IF NOT EXISTS idx_route_shapes_geom ON route_shapes USING GIST (geom);",
+    ]
+    for external_id, direction_id, relation_id, url, original, reduced, wkt in rows:
+        statements.extend((
+            "INSERT INTO route_shapes (route_id, direction_id, geom, source_type, source_ref, source_url, license, original_vertices, simplified_vertices, verified_at)",
+            f"SELECT r.id, {direction_id}, ST_GeomFromText('{wkt}', 4326), 'osm_relation', 'relation/{relation_id}',",
+            f"       '{url}', 'ODbL 1.0', {original}, {reduced}, DATE '2026-12-09'",
+            f"FROM routes r WHERE r.external_id = '{external_id}'",
+            "ON CONFLICT (route_id, direction_id) DO UPDATE SET",
+            "  geom = EXCLUDED.geom, source_type = EXCLUDED.source_type, source_ref = EXCLUDED.source_ref,",
+            "  source_url = EXCLUDED.source_url, license = EXCLUDED.license,",
+            "  original_vertices = EXCLUDED.original_vertices, simplified_vertices = EXCLUDED.simplified_vertices,",
+            "  verified_at = EXCLUDED.verified_at;",
+        ))
+    statements.extend((
+        "INSERT INTO data_sources (code, mode, region_code, service_label, source_name, source_url, license, verified_at, coverage_notes, doc_path, status)",
+        "VALUES ('osm-route-shapes-batch1', 'all', 'jabodetabek', 'Geometri jalur peta Batch 1',",
+        "        'OpenStreetMap contributors / OSM API v0.6', 'https://www.openstreetmap.org/copyright',",
+        "        'ODbL 1.0', DATE '2026-12-09', '25 arah pada 14 rute; relasi way terhubung dan disederhanakan 8 m.',",
+        "        'data/route_shapes_sources.md', 'verified')",
+        "ON CONFLICT (code) DO UPDATE SET coverage_notes = EXCLUDED.coverage_notes,",
+        "    doc_path = EXCLUDED.doc_path, verified_at = EXCLUDED.verified_at;",
+        "COMMIT;",
+    ))
+    return "\n".join(statements) + "\n"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    args.output.write_text(make_sql(), encoding="utf-8")
