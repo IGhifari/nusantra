@@ -367,7 +367,7 @@ export default function TentangPage() {
             Sebelas KA komersial utama, termasuk Parahyangan, Purwojaya ke Cilacap, Argo Bromo Anggrek, Gajayana, dan Blambangan Ekspres, memakai 40 perjalanan reguler GAPEKA 2026. Delapan perjalanan fakultatif belum ditampilkan sebagai jadwal harian. Tarif komersial berubah menurut tanggal dan kelas; periksa harga serta kursi di Access by KAI.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Garis peta pada 38 rute (66 arah) Batch 1–2 mengikuti geometri rel atau jalan dari OpenStreetMap. Perjalanan ditampilkan hanya pada segmen naik sampai turun; arah yang belum memiliki geometri tetap memakai garis penghubung antarhalte.
+            Garis peta pada 66 rute (121 arah) Batch 1–3 mengikuti geometri rel atau jalan dari OpenStreetMap. Perjalanan ditampilkan hanya pada segmen naik sampai turun; arah yang belum memiliki geometri tetap memakai garis penghubung antarhalte.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
