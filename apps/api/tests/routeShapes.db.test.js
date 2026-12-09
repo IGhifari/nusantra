@@ -7,6 +7,11 @@ const dbUrl = process.env.DATABASE_URL_TEST?.trim();
 const describeWithDb = dbUrl ? describe : describe.skip;
 const migration = new URL('../../../db/migrations/039_add_route_shapes.sql', import.meta.url);
 const batch2Migration = new URL('../../../db/migrations/040_add_route_shapes_batch_2.sql', import.meta.url);
+const batch3Migration = new URL('../../../db/migrations/041_add_route_shapes_batch_3.sql', import.meta.url);
+const batch2Refs = [...new Set([...readFileSync(batch2Migration, 'utf8').matchAll(/relation\/\d+/g)]
+  .map(([ref]) => ref))];
+const batch3Refs = [...new Set([...readFileSync(batch3Migration, 'utf8').matchAll(/relation\/\d+/g)]
+  .map(([ref]) => ref))];
 
 describeWithDb('OSM route shapes (migration 039)', () => {
   let app;
@@ -36,14 +41,14 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     return [rows[0].id, rows.at(-1).id];
   }
 
-  it('keeps exactly 38 routes and 66 directional OSM shapes, with no distant stops', async () => {
+  it('keeps exactly 66 routes and 121 directional OSM shapes, with no distant stops', async () => {
     const { rows: [counts] } = await pool.query(`
       SELECT COUNT(*)::int AS directions, COUNT(DISTINCT route_id)::int AS routes,
              COUNT(*) FILTER (WHERE source_type <> 'osm_relation' OR license <> 'ODbL 1.0')::int AS invalid_source,
              COUNT(*) FILTER (WHERE NOT ST_IsValid(geom) OR ST_NPoints(geom) < 2)::int AS invalid_geometry
       FROM route_shapes
     `);
-    expect(counts).toEqual({ directions: 66, routes: 38, invalid_source: 0, invalid_geometry: 0 });
+    expect(counts).toEqual({ directions: 121, routes: 66, invalid_source: 0, invalid_geometry: 0 });
     const { rows: [audit] } = await pool.query(`
       SELECT COUNT(*) FILTER (
         WHERE ST_Distance(sh.geom::geography, s.geom::geography) > 250
@@ -91,7 +96,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(detail.body.route.shapes).toHaveLength(2);
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
-    expect(list.body.shapes).toHaveLength(66);
+    expect(list.body.shapes).toHaveLength(121);
 
     const [from, to] = await endpoints('krl:basoetta', 0);
     const fallback = await request(app).get('/api/routes/plan').query({
@@ -126,17 +131,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
         FROM route_shapes sh JOIN route_stops rs
           ON rs.route_id = sh.route_id AND rs.direction_id = sh.direction_id
         JOIN stops s ON s.id = rs.stop_id
-        WHERE sh.verified_at = DATE '2026-12-09'
-          AND sh.source_ref NOT IN (
-            SELECT source_ref FROM route_shapes WHERE route_id IN (
-              SELECT id FROM routes WHERE external_id IN (
-                'krl:rangkasbitung-line', 'krl:tangerang-line', 'krl:tanjung-priok-line',
-                'mrt:north-south', 'java:executive-2026:parahyangan', 'sby:sb',
-                'sby:tj:k1', 'sby:tj:k2', 'sby:tj:k3', 'smg:ts:k1', 'smg:tjg:k1',
-                'bdg:mjt:fd1', 'bdg:mjt:fd2', 'bdg:tmb:k1'
-              )
-            )
-          )
+        WHERE sh.source_ref = ANY($1)
       ), ordered AS (
         SELECT *, LAG(fraction) OVER (PARTITION BY route_id, direction_id ORDER BY stop_sequence) AS prev_fraction
         FROM positions
@@ -146,7 +141,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
              ROUND(MAX(distance_m)::numeric, 1) AS max_distance_m,
              COUNT(*) FILTER (WHERE fraction < prev_fraction)::int AS backtracks
       FROM ordered
-    `);
+    `, [batch2Refs]);
     expect(audit.directions).toBe(41);
     expect(audit.routes).toBe(24);
     expect(Number(audit.max_distance_m)).toBeLessThanOrEqual(250);
@@ -191,5 +186,52 @@ describeWithDb('OSM route shapes (migration 039)', () => {
       FROM route_shapes
     `);
     expect(after.rows[0]).toEqual(before.rows[0]);
+  });
+
+  it('validates Batch 3 graph-stitched OSM ways and remains idempotent', async () => {
+    expect(batch3Refs).toHaveLength(55);
+    const { rows: [audit] } = await pool.query(`
+      WITH positions AS (
+        SELECT sh.route_id, sh.direction_id, rs.stop_sequence,
+               ST_Distance(sh.geom::geography, s.geom::geography) AS distance_m,
+               ST_LineLocatePoint(sh.geom, s.geom::geometry) AS fraction
+        FROM route_shapes sh JOIN route_stops rs
+          ON rs.route_id = sh.route_id AND rs.direction_id = sh.direction_id
+        JOIN stops s ON s.id = rs.stop_id WHERE sh.source_ref = ANY($1)
+      ), ordered AS (
+        SELECT *, LAG(fraction) OVER (
+          PARTITION BY route_id, direction_id ORDER BY stop_sequence
+        ) AS previous_fraction FROM positions
+      )
+      SELECT COUNT(DISTINCT (route_id, direction_id))::int AS directions,
+             COUNT(DISTINCT route_id)::int AS routes,
+             ROUND(MAX(distance_m)::numeric, 1) AS max_distance_m,
+             COUNT(*) FILTER (WHERE fraction < previous_fraction)::int AS backtracks
+      FROM ordered
+    `, [batch3Refs]);
+    expect(audit.directions).toBe(55);
+    expect(audit.routes).toBe(29);
+    expect(Number(audit.max_distance_m)).toBeLessThanOrEqual(250);
+    expect(audit.backtracks).toBe(0);
+
+    const { rows: [before] } = await pool.query(`
+      SELECT COUNT(*)::int AS shapes, STRING_AGG(source_ref, ',' ORDER BY source_ref) AS refs
+      FROM route_shapes WHERE source_ref = ANY($1)
+    `, [batch3Refs]);
+    await pool.query(readFileSync(batch3Migration, 'utf8'));
+    await pool.query(readFileSync(batch3Migration, 'utf8'));
+    const { rows: [after] } = await pool.query(`
+      SELECT COUNT(*)::int AS shapes, STRING_AGG(source_ref, ',' ORDER BY source_ref) AS refs
+      FROM route_shapes WHERE source_ref = ANY($1)
+    `, [batch3Refs]);
+    expect(after).toEqual(before);
+
+    const [from, to] = await endpoints('jkt:whoosh:main', 0);
+    const result = await request(app).get('/api/routes/plan').query({
+      from, to, modes: 'whoosh', depart_at: '2026-12-08T08:00:00+07:00',
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.routes.some((route) => route.legs.some((leg) =>
+      leg.geometry_source === 'osm_relation' && leg.direction_id === 0))).toBe(true);
   });
 });

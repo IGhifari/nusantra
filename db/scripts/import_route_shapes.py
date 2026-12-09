@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Build migrations 039/040 from ordered OSM route relation ways (ODbL 1.0).
+"""Build migrations 039-041 from OSM route relation ways (ODbL 1.0).
 
 Run from the repository root: python db/scripts/import_route_shapes.py --output
 db/migrations/039_add_route_shapes.sql. For Batch 2 pass --batch 2 and output
-db/migrations/040_add_route_shapes_batch_2.sql; Docker/PostGIS validates stops.
+db/migrations/040_add_route_shapes_batch_2.sql; for Batch 3 use --batch 3.
+Docker/PostGIS validates stops before a migration can be written.
 """
 
 import argparse
+from collections import Counter, defaultdict
 import json
 import math
 import subprocess
@@ -72,6 +74,41 @@ BATCH2_RELATIONS = [
     ("tj:13", 1, 13251858),
 ]
 
+# Batch 3: relation direction follows the route_stops direction. Relations
+# with branches, disconnected way components, or backward stop projections
+# are deliberately absent (see data/route_shapes_sources.md).
+BATCH3_RELATIONS = [
+    ("bdg:ka:bandung-raya", 0, 17077466), ("bdg:ka:bandung-raya", 1, 17077467),
+    ("bdg:ka:lodaya", 0, 17907157), ("bdg:ka:lodaya", 1, 17907156),
+    ("jkt:ka:walahar", 0, 17856868), ("jkt:ka:walahar", 1, 17856867),
+    ("jkt:ka:merak", 0, 17862248), ("jkt:ka:merak", 1, 17862386),
+    ("diy:yia:reguler", 0, 17992375), ("diy:yia:reguler", 1, 17992376),
+    ("java:gapeka-2026:prameks", 0, 17990057), ("java:gapeka-2026:prameks", 1, 17990058),
+    ("java:executive-2026:malabar", 1, 17877980),
+    ("java:executive-2026:gajayana", 0, 17948368), ("java:executive-2026:gajayana", 1, 17948367),
+    ("java:executive-2026:argo-lawu", 0, 17999214), ("java:executive-2026:argo-lawu", 1, 17999215),
+    ("java:executive-2026:argo-semeru", 0, 18121188), ("java:executive-2026:argo-semeru", 1, 18121189),
+    ("java:executive-2026:argo-wilis", 0, 22424942), ("java:executive-2026:argo-wilis", 1, 22424943),
+    ("java:executive-2026:taksaka", 0, 17996125), ("java:executive-2026:taksaka", 1, 17996126),
+    ("java:pso-2026:airlangga", 0, 18024395), ("java:pso-2026:airlangga", 1, 18024394),
+    ("java:pso-2026:kahuripan", 0, 17922484), ("java:pso-2026:kahuripan", 1, 17922483),
+    ("java:gapeka-2026:pandanwangi", 0, 17371149), ("java:gapeka-2026:pandanwangi", 1, 17371150),
+    ("java:pso-2026:tawangalun", 0, 22568570), ("java:pso-2026:tawangalun", 1, 22568571),
+    ("sby:ka:ambarawa-ekspres", 0, 18024341), ("sby:ka:ambarawa-ekspres", 1, 18024340),
+    ("sby:ka:sancaka", 0, 17996477), ("sby:ka:sancaka", 1, 17996478),
+    ("sby:ka:probowangi", 0, 18320743), ("sby:ka:probowangi", 1, 18078945),
+    ("jkt:whoosh:main", 0, 12150230), ("jkt:whoosh:main", 1, 12150229),
+    ("bdg:whoosh:feeder", 0, 17571085), ("bdg:whoosh:feeder", 1, 17571086),
+    ("diy:krl:jogja-palur", 0, 17996054), ("diy:krl:jogja-palur", 1, 17996053),
+    ("java:gapeka-2026:bias", 0, 18255317), ("java:gapeka-2026:bias", 1, 18255316),
+    ("lrt:jabodebek-bekasi", 0, 16079479), ("lrt:jabodebek-bekasi", 1, 16079478),
+    ("lrt:jabodebek-cibubur", 0, 16036440), ("lrt:jabodebek-cibubur", 1, 16036441),
+    ("java:executive-2026:blambangan-ekspres", 0, 18317137),
+    ("java:executive-2026:blambangan-ekspres", 1, 18317138),
+    ("java:executive-2026:purwojaya", 0, 20591844), ("java:executive-2026:purwojaya", 1, 20591845),
+    ("bdg:mjt:k2", 0, 18766205), ("bdg:tmb:k2", 0, 15520324),
+]
+
 # Existing OSM platform nodes in relation/5332612. The relation mixes both
 # directions and appends later edits out of travel order. These two arcs keep
 # the same stops and termini while grouping nearby platforms along the OSM
@@ -126,6 +163,92 @@ def read_relation(relation_id):
         else:
             raise ValueError(f"Disconnected way in relation {relation_id}")
     return url, [nodes[node_id] for node_id in ordered_ids]
+
+
+def stitch_relation(relation_id):
+    """Euler-stitch real route ways by shared OSM endpoint node, without gaps.
+
+    Platform ways are not vehicle paths. A single connected component with
+    exactly two odd-degree endpoints is required; loops/branches that cannot
+    be represented unambiguously as one direction are rejected later by the
+    stop-order check.
+    """
+    url, elements = fetch_osm_elements(relation_id)
+    relation = next(e for e in elements if e["type"] == "relation" and e["id"] == relation_id)
+    ways = {e["id"]: e["nodes"] for e in elements if e["type"] == "way"}
+    nodes = {e["id"]: (e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
+    member_ways = [ways[m["ref"]] for m in relation["members"]
+                   if m["type"] == "way" and not m.get("role") and m["ref"] in ways]
+    if not member_ways:
+        raise ValueError(f"Relation {relation_id} has no vehicle-path ways")
+    adjacency = defaultdict(list)
+    degree = Counter()
+    for index, way in enumerate(member_ways):
+        adjacency[way[0]].append(index)
+        adjacency[way[-1]].append(index)
+        degree[way[0]] += 1
+        degree[way[-1]] += 1
+    endpoints = [node for node, count in degree.items() if count % 2]
+    if len(endpoints) != 2:
+        raise ValueError(f"Relation {relation_id} has {len(endpoints)} odd way endpoints; needs variant split")
+
+    # Hierholzer's traversal consumes each OSM way exactly once. If any way
+    # remains unused, the relation has a disconnected component.
+    stack = [(endpoints[0], None)]
+    used = set()
+    reverse_path = []
+    while stack:
+        current = stack[-1][0]
+        options = [index for index in adjacency[current] if index not in used]
+        if options:
+            index = options[0]
+            used.add(index)
+            way = member_ways[index]
+            segment = way if way[0] == current else list(reversed(way))
+            stack.append((segment[-1], segment))
+        else:
+            _, segment = stack.pop()
+            if segment:
+                reverse_path.append(segment)
+    if len(used) != len(member_ways):
+        raise ValueError(f"Relation {relation_id} has disconnected way components")
+    ordered_ids = []
+    for segment in reversed(reverse_path):
+        if ordered_ids and ordered_ids[-1] != segment[0]:
+            raise ValueError(f"Relation {relation_id} has a non-contiguous traversal")
+        ordered_ids.extend(segment if not ordered_ids else segment[1:])
+    if ordered_ids[0] != endpoints[0] or ordered_ids[-1] != endpoints[1]:
+        raise ValueError(f"Relation {relation_id} has mismatched traversal endpoints")
+    return url, [nodes[node_id] for node_id in ordered_ids]
+
+
+def route_endpoints_postgis():
+    """Read DB stop endpoints once, to orient an OSM trail for each direction."""
+    query = """
+SELECT r.external_id, rs.direction_id,
+       json_agg(json_build_array(ST_X(s.geom::geometry), ST_Y(s.geom::geometry))
+                ORDER BY rs.stop_sequence)
+FROM routes r JOIN route_stops rs ON rs.route_id = r.id
+JOIN stops s ON s.id = rs.stop_id
+GROUP BY r.external_id, rs.direction_id;
+"""
+    result = subprocess.run(
+        ["docker", "exec", "-i", "transit-db", "psql", "-U", "postgres",
+         "-d", "transit_companion", "-AtF", "|", "-v", "ON_ERROR_STOP=1"],
+        input=query, text=True, capture_output=True, check=True,
+    )
+    endpoints = {}
+    for line in result.stdout.splitlines():
+        external_id, direction_id, coordinates = line.split("|", 2)
+        points = json.loads(coordinates)
+        endpoints[(external_id, int(direction_id))] = (points[0], points[-1])
+    return endpoints
+
+
+def approximate_metres(a, b):
+    mean_lat = (a[1] + b[1]) / 2
+    return math.hypot((a[0] - b[0]) * 111_320 * math.cos(math.radians(mean_lat)),
+                      (a[1] - b[1]) * 110_574)
 
 
 def perpendicular_metres(point, start, end, mean_lat):
@@ -230,7 +353,7 @@ FROM calculated c WHERE rs.id = c.id;
 """
 
 
-def validate_stops_postgis(rows):
+def validate_stops_postgis(rows, strict_endpoints=False):
     """Reject a missing route, a stop >250 m away, or a backward stop projection."""
     values = ",\n".join(
         f"('{external_id}', {direction_id}, {relation_id}, ST_GeomFromText('{wkt}', 4326))"
@@ -242,7 +365,13 @@ located AS (
   SELECT c.external_id, c.direction_id, c.relation_id, c.geom,
          rs.stop_sequence,
          ST_Distance(c.geom::geography, s.geom::geography) AS distance_m,
-         ST_LineLocatePoint(c.geom, s.geom::geometry) AS fraction
+         ST_LineLocatePoint(c.geom, s.geom::geometry) AS fraction,
+         ROW_NUMBER() OVER (PARTITION BY c.external_id, c.direction_id
+                            ORDER BY rs.stop_sequence) AS first_rank,
+         ROW_NUMBER() OVER (PARTITION BY c.external_id, c.direction_id
+                            ORDER BY rs.stop_sequence DESC) AS last_rank,
+         ST_Distance(ST_StartPoint(c.geom)::geography, s.geom::geography) AS start_distance_m,
+         ST_Distance(ST_EndPoint(c.geom)::geography, s.geom::geography) AS end_distance_m
   FROM candidate c JOIN routes r ON r.external_id = c.external_id
   JOIN route_stops rs ON rs.route_id = r.id AND rs.direction_id = c.direction_id
   JOIN stops s ON s.id = rs.stop_id
@@ -253,7 +382,9 @@ located AS (
 )
 SELECT external_id, direction_id, relation_id, COUNT(*),
        ROUND(MAX(distance_m)::numeric, 1),
-       COUNT(*) FILTER (WHERE fraction < previous_fraction)
+       COUNT(*) FILTER (WHERE fraction < previous_fraction),
+       ROUND(MAX(start_distance_m) FILTER (WHERE first_rank = 1)::numeric, 1),
+       ROUND(MAX(end_distance_m) FILTER (WHERE last_rank = 1)::numeric, 1)
 FROM ordered GROUP BY external_id, direction_id, relation_id
 ORDER BY external_id, direction_id;
 """
@@ -264,28 +395,38 @@ ORDER BY external_id, direction_id;
     )
     observed = {}
     for line in result.stdout.splitlines():
-        external_id, direction_id, relation_id, count, max_distance, backtracks = line.split("|")
+        external_id, direction_id, relation_id, count, max_distance, backtracks, start_m, end_m = line.split("|")
         observed[(external_id, int(direction_id), int(relation_id))] = (
-            int(count), float(max_distance), int(backtracks)
+            int(count), float(max_distance), int(backtracks), float(start_m), float(end_m)
         )
     for external_id, direction_id, relation_id, *_ in rows:
         key = external_id, direction_id, relation_id
         if key not in observed:
             raise ValueError(f"Missing DB route stops for {key}")
-        count, max_distance, backtracks = observed[key]
-        if count < 2 or max_distance > 250 or backtracks:
+        count, max_distance, backtracks, start_m, end_m = observed[key]
+        if count < 2 or max_distance > 250 or backtracks or (
+            strict_endpoints and max(start_m, end_m) > 250
+        ):
             raise ValueError(
                 f"Stop validation failed for {key}: {count} stops, "
-                f"max {max_distance} m, {backtracks} backward projections"
+                f"max {max_distance} m, endpoints {start_m}/{end_m} m, "
+                f"{backtracks} backward projections"
             )
     print(f"Validated {len(rows)} OSM directions against PostGIS route stops")
 
 
 def make_sql(batch=1):
     rows = []
-    relations = RELATIONS if batch == 1 else BATCH2_RELATIONS
+    relations = {1: RELATIONS, 2: BATCH2_RELATIONS, 3: BATCH3_RELATIONS}[batch]
+    endpoints = route_endpoints_postgis() if batch == 3 else None
     for external_id, direction_id, relation_id in relations:
-        url, points = read_relation(relation_id)
+        url, points = stitch_relation(relation_id) if batch == 3 else read_relation(relation_id)
+        if batch == 3:
+            start, end = endpoints[(external_id, direction_id)]
+            reversed_score = approximate_metres(start, points[-1]) + approximate_metres(end, points[0])
+            forward_score = approximate_metres(start, points[0]) + approximate_metres(end, points[-1])
+            if reversed_score < forward_score:
+                points.reverse()
         # This OSM relation's way members are listed opposite to its tagged
         # Rangkasbitung -> Tanah Abang direction; match the verified stop order.
         if relation_id == 2922215:
@@ -297,12 +438,12 @@ def make_sql(batch=1):
         rows.append((external_id, direction_id, relation_id, url, len(points), len(simplified), wkt))
         print(f"{external_id}/{direction_id}: {len(points)} -> {len(simplified)} vertices (rel/{relation_id})")
 
-    if batch == 2:
-        validate_stops_postgis(rows)
+    if batch in (2, 3):
+        validate_stops_postgis(rows, strict_endpoints=batch == 3)
 
     statements = [
         f"-- Batch {batch}: OSM API v0.6 route relation ways, ODbL 1.0. Generated by db/scripts/import_route_shapes.py.",
-        "-- Only connected ordered ways are accepted; 8 m Douglas-Peucker simplification.",
+        "-- Only connected OSM ways are accepted; 8 m Douglas-Peucker simplification.",
         "BEGIN;",
     ]
     if batch == 1:
@@ -339,7 +480,8 @@ def make_sql(batch=1):
         statements.append(jogja_1a_sql())
     source_code = f"osm-route-shapes-batch{batch}"
     source_label = f"Geometri jalur peta Batch {batch}"
-    coverage = ("25 arah pada 14 rute" if batch == 1 else "41 arah pada 24 rute")
+    coverage = {1: "25 arah pada 14 rute", 2: "41 arah pada 24 rute",
+                3: "55 arah pada 29 rute"}[batch]
     statements.extend((
         "INSERT INTO data_sources (code, mode, region_code, service_label, source_name, source_url, license, verified_at, coverage_notes, doc_path, status)",
         f"VALUES ('{source_code}', 'all', 'jabodetabek', '{source_label}',",
@@ -356,6 +498,6 @@ def make_sql(batch=1):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--batch", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--batch", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     args.output.write_text(make_sql(args.batch), encoding="utf-8")

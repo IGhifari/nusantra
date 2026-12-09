@@ -39,7 +39,7 @@ Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut
 - **Jaringan Terpadu Pulau Jawa (`034`):** satu graf konektivitas 5 wilayah (`jabodetabek` + `bandung_raya` + `semarang_raya` + `diy_solo` + `surabaya_raya`) menghubungkan **Merak → Jakarta → Bandung → Cirebon/Banjar → Pangandaran → Purwokerto/Kroya/Cilacap → Semarang/Tegal → Yogyakarta → Solo/Palur → Surabaya → Malang/Banyuwangi/Mojokerto** melalui KA lokal, PSO, dan komersial lintas Jawa. Pemilih wilayah dihapus total: peta, pencarian, autocomplete, dan routing memakai satu jaringan 3.110 perhentian dengan `fitBounds` seluruh Pulau Jawa saat awal.
 - **KA Ekonomi PSO lintas Jawa (`037`).** Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun memakai jadwal per KA dan tarif berjenjang jarak. [Sumber PSO GAPEKA 2026](data/java_pso_rail_2026_sources.md)
 - **KA komersial utama lintas Jawa (`038`).** Parahyangan, Purwojaya, Taksaka, Argo Lawu, Argo Bromo Anggrek, Argo Semeru, Argo Wilis, Harina, Gajayana, Malabar, dan Blambangan Ekspres memakai 40 perjalanan reguler GAPEKA 2026. Tarif dinamis belum tersedia sebagai angka tetap; cek Access by KAI. [Sumber KA komersial](data/java_executive_rail_2026_sources.md)
-- **Geometri jalur nyata (`039`–`040`).** Peta mengikuti rel/jalan OpenStreetMap pada 38 rute dan 66 arah terverifikasi; planner memotong shape pada titik naik–turun, sementara arah yang belum memiliki shape tetap memakai urutan halte. Migrasi `040` juga mengoreksi urutan node halte Trans Jogja 1A yang tersisip di akhir relasi OSM. [Sumber geometri dan batasan Batch 3](data/route_shapes_sources.md)
+- **Geometri jalur nyata (`039`–`041`).** Peta mengikuti rel/jalan OpenStreetMap pada 66 rute dan 121 arah terverifikasi; planner memotong shape pada titik naik–turun, sementara arah yang belum memiliki shape tetap memakai urutan halte. Migrasi `040` mengoreksi urutan halte Trans Jogja 1A; `041` menyambung `way` OSM asli yang belum urut. [Sumber geometri dan batasan](data/route_shapes_sources.md)
 - ***Congestion-Aware Routing* (`avoid_disruptions`):** toggle aksesibel **"Hindari gangguan/padat"** di `RoutePlanner` (tersinkronisasi `?avoid_disruptions=1` dan `&avoid_disruptions=true`) memuat penalti prioritas virtual segar dari `active_reports` di luar cache graf 5 menit, memprioritaskan jalur alternatif menghindari stasiun transit yang terdampak gangguan/kepadatan **tanpa mengubah estimasi waktu tempuh nyata (`total_est_minutes`)**, lengkap dengan banner info stasiun yang berhasil dihindari.
 - **Pencarian *Server-Side* 3-Tier (`GET /api/stops?q=`):** `StopAutocomplete` memakai pencarian *server-side* ter-debounce (200 ms) dengan peringkat 3-tier (*exact* → *prefix* → *contains*, termasuk kode stasiun), pengaman *race-condition* (`AbortController` + sequence ID), pencarian lintas 5 wilayah Pulau Jawa, serta fallback mulus ke cache lokal saat offline.
 - **Perencana rute multimoda lintas wilayah:** hingga 3 alternatif dengan 20 moda aktif, termasuk Whoosh + KA Feeder, baseline non-Whoosh pada **Termurah**, **Trans Metro Bandung (`TMB-K1`–`K5`, Rp3.000 QRIS)**, **DAMRI Regional Jabar (`DM-PND` Banjar–Pangandaran Rp80.000 & `DM-SMD` Bandung–Sumedang Rp40.000)**, **DAMRI BIJB Kertajati**, **BRT Trans Cirebon**, **MJT K1–K6 + Feeder `FD1`/`FD2`**, **Bus Bodetabek** (termasuk **BisKita Trans Wibawa Mukti `WB-K1`** Rp4.300), serta **KA Lokal & Lintas Jawa** termasuk koridor Jawa Timur.
@@ -47,7 +47,7 @@ Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut
 - **Jam operasional & pilih jam berangkat (WIB):** 171 jendela untuk 151 rute. Dua puluh enam layanan GAPEKA 2026 memakai pemberhentian per nomor KA dan waktu tunggu dari jadwal. [Data GAPEKA 2026](data/java_local_rail_2026_sources.md)
 - **Laporan komunitas real-time:** kirim status kepadatan/gangguan tanpa login (`<= 3` ketukan), siaran langsung via WebSocket `/ws`, kedaluwarsa otomatis (60 mnt / 180 mnt), upvote, konfirmasi `"Sudah normal"`, batal 30 detik, auto-hide flag, dan panel moderasi `/admin` dengan audit log.
 - **PWA offline-aware & mode gelap:** banner status offline tanpa menyajikan status kepadatan basi, Service Worker terikat ID build dengan toast pembaruan ramah (`"Versi baru tersedia"`), serta tema terang/gelap/sistem tanpa FOUC.
-- **Aksesibilitas & pengujian otomatis:** **267 tes API** (37 file Vitest/Supertest, termasuk integrasi PostgreSQL/PostGIS), **77 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`), dan pipeline GitHub Actions CI.
+- **Aksesibilitas & pengujian otomatis:** **275 tes API** (39 file Vitest/Supertest, termasuk integrasi PostgreSQL/PostGIS), **77 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`), dan pipeline GitHub Actions CI.
 
 ## Arsitektur Singkat
 
@@ -98,13 +98,13 @@ npm run db:up
 npm run dev
 ```
 
-Saat volume masih kosong, container `transit-db` otomatis menjalankan `db/scripts/load-all.sh` (skema, seed dasar, dan seluruh migrasi `001`–`040`). Buka **http://localhost:3000** (API di **http://localhost:4000**, health check: `GET /api/health`).
+Saat volume masih kosong, container `transit-db` otomatis menjalankan `db/scripts/load-all.sh` (skema, seed dasar, dan seluruh migrasi `001`–`041`). Buka **http://localhost:3000** (API di **http://localhost:4000**, health check: `GET /api/health`).
 
 ---
 
 ## Cakupan Jaringan Saat Ini
 
-Angka jaringan aktif dari database `transit_companion` melalui `GET /api/regions` dan `GET /api/meta/sources?regions=`, diverifikasi **per 2026-12-09**, dengan `db/schema.sql`, seed dasar, dan migrasi **`001`–`040`**: **5 wilayah teknis aktif yang terhubung lintas Pulau Jawa** (**tanpa pemilih wilayah di UI**), **151 rute**, **3.110 perhentian**, **1.577 transfer**, **20 moda aktif**, **171 jendela layanan**, dan **82 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` melalui `GET /api/regions` dan `GET /api/meta/sources?regions=`, diverifikasi **per 2026-12-09**, dengan `db/schema.sql`, seed dasar, dan migrasi **`001`–`041`**: **5 wilayah teknis aktif yang terhubung lintas Pulau Jawa** (**tanpa pemilih wilayah di UI**), **151 rute**, **3.110 perhentian**, **1.577 transfer**, **20 moda aktif**, **171 jendela layanan**, dan **83 entri `data_sources`**.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.771 perhentian, 1.154 transfer
 
@@ -179,7 +179,7 @@ nusantra/
 │   └── shared/                               # @transit/shared — Konstanta bersama (20 moda, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 40 migrasi SQL idempoten (001–040, termasuk geometri jalur OSM)
+│   ├── migrations/                           # 41 migrasi SQL idempoten (001–041, termasuk geometri jalur OSM)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
 ├── data/                                     # 20 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
@@ -305,7 +305,7 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 
 ## Arsitektur Multi-Wilayah & Konektivitas Lintas Pulau Jawa
 
-Mulai migrasi `014_add_regions.sql` hingga `040_add_route_shapes_batch_2.sql`, kelima wilayah aktif Nusantra (`jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, dan `surabaya_raya`) kini terhubung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']]`) tanpa pemilih wilayah di UI, sementara wilayah di luar grup terhubung tetap ditolak HTTP `400`.
+Mulai migrasi `014_add_regions.sql` hingga `041_add_route_shapes_batch_3.sql`, kelima wilayah aktif Nusantra (`jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, dan `surabaya_raya`) kini terhubung dalam satu grup konektivitas Pulau Jawa (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']]`) tanpa pemilih wilayah di UI, sementara wilayah di luar grup terhubung tetap ditolak HTTP `400`.
 
 - **Model data:** tabel `regions` (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`) menjadi induk bagi kolom `region_code` (default `'jabodetabek'`) di tabel `stops`, `routes`, `fares`, dan `data_sources`. Tabel relasional (`transfers`, `route_stops`, `route_service_windows`, `reports`) menurunkan wilayahnya lewat relasi ke `stops`/`routes`.
 - **Konvensi kode tarif (`fares.code`):** unik secara global sehingga setiap wilayah/operator wajib memakai prefiks unik (mis. `BDG-KA-LOKAL`, `BDG-MJT`, `BDG-TMB`, `DIY-KRL-PALUR`, `BODETABEK-BOGOR`, `BODETABEK-DEPOK`, `BODETABEK-BEKASI`, `BODETABEK-BEKASI-TB`, `BODETABEK-BEKASI-WB`, `BODETABEK-TANGERANG`, `JBR-DAMRI-*`, `JAVA-KA-LODAYA`, `JAVA-KA-FAJAR-UTAMA`, `JTG-KA-SANCAKA`, `JTG-KA-AMBARAWA`, `JTG-CL-PENATARAN`, `JTG-KA-PROBOWANGI`, `JTG-CL-JENGGALA`).
@@ -314,7 +314,7 @@ Mulai migrasi `014_add_regions.sql` hingga `040_add_route_shapes_batch_2.sql`, k
 
 ## Pengujian
 
-Suite otomatis mencakup **267 tes API** (37 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **77 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
+Suite otomatis mencakup **275 tes API** (39 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **77 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
 
 ```powershell
 # 1. Lint seluruh workspace
