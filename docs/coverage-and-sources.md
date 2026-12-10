@@ -1,25 +1,26 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`044` (10 Desember 2026): **6 wilayah**, **159 rute**, **3.409 perhentian**, **1.779 transfer**, **24 moda**, **178 jendela layanan**, dan **89 entri `data_sources`**. Jawa dan Bali terhubung melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
+Jaringan aktif setelah migrasi `001`–`045` (10 Desember 2026): **7 wilayah**, **164 rute**, **3.453 perhentian aktif**, **1.782 transfer**, **24 moda**, **183 jendela layanan**, dan **95 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni dan DAMRI; Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
 
 | Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
 | --- | ---: | ---: | ---: |
-| Jabodetabek | 70 | 1.013 | 799 |
+| Jabodetabek | 70 | 1.014 | 800 |
 | Bandung Raya | 36 | 758 | 345 |
 | Yogyakarta–Solo | 20 | 696 | 210 |
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 7 | 298 | 201 |
-| Lintas wilayah | — | — | 70 |
-| **Total** | **159** | **3.409** | **1.779** |
+| Sumatera Bagian Selatan | 5 | 43 | 2 |
+| Lintas wilayah | — | — | 69 |
+| **Total** | **164** | **3.453** | **1.782** |
 
-Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.154 transfer bila 10 transfer antara keduanya ikut dihitung.
+Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-10 setelah migrasi `001`-`044`: **6 wilayah aktif** terhubung, **159 rute**, **3.409 perhentian**, **1.779 transfer**, **24 moda aktif**, **178 jendela layanan**, dan **89 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` per 2026-12-10 setelah migrasi `001`-`045`: **7 wilayah aktif** terhubung, **164 rute**, **3.453 perhentian**, **1.782 transfer**, **24 moda aktif**, **183 jendela layanan**, dan **95 entri `data_sources`**.
 
-### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.771 perhentian, 1.154 transfer
+### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
 - **KRL Commuter Line & KA Bandara (`mode: krl`) — 8 rute, 85 stasiun:**
   - KRL Bogor Line (`B`, Jakarta Kota – Bogor) + Cabang Nambo (`B`, Jakarta Kota – Nambo)
@@ -87,9 +88,16 @@ Migrasi `036` menambahkan Prameks hingga Kebumen, Batara Kresna hingga Wonogiri,
 
 Trans Metro Dewata K1–K5 dan Trans Sarbagita TS1 menggunakan 294 baris halte dari 271 node fisik OSM. Bus Gilimanuk–Mengwi–Ubung menambah 3 titik, sementara Pelabuhan Gilimanuk menambah satu titik. TMD bertarif umum Rp4.400 dengan integrasi gratis 180 menit; TS1 saat ini Rp0 selama program Dishub Bali dengan wajib tap kartu. Feri Ketapang–Gilimanuk memiliki dua arah shape OSM, terhubung ke Stasiun Ketapang (385 m) dan bus Gilimanuk (246 m). Jadwal dan tarif feri/bus adalah estimasi. Waktu Bali memakai WITA (`Asia/Makassar`). [Sumber Bali](../data/bali_transit_sources.md) dan [feri/bus](../data/java_bali_ferry_sources.md).
 
+### 6. Sumatera Bagian Selatan (`sumbagsel`) — 5 rute, 43 perhentian, 2 transfer internal
+
+- **KA PSO Divre III/IV (`mode: ka_lokal`) — 3 rute, 40 stasiun:** Ekspres Rajabasa `RAJ` Kertapati–Tanjungkarang (S7/S8, Rp32.000), Kuala Stabas `KSB` Tanjungkarang–Baturaja (S4–S6, Rp30.000), dan Bukit Serelo `BSR` Kertapati–Lubuk Linggau (S9/S10, Rp32.000) mengikuti GAPEKA 2026. Tanjungrambang sengaja dikecualikan dari daftar nama stasiun sumber.
+- **Feri Merak–Bakauheni (`mode: kapal_feri`) — 1 rute, 2 pelabuhan:** Pelabuhan Merak (titik administratif `jabodetabek`) ke Dermaga 2 Bakauheni, 27,36 km, tarif acuan pejalan kaki ASDP Rp22.700 (estimasi; Rp23.400 pada siaran pers 2024). Lintasan 24 jam; durasi 120 menit dan headway 60 menit adalah estimasi.
+- **DAMRI Bakauheni–Tanjung Karang (`mode: damri`) — 1 rute, 2 terminal:** Terminal Pelabuhan Bakauheni ke Pool DAMRI Tanjung Karang, 75,01 km, tarif flat Rp70.000 arah Bakauheni (Rp55.000 arah balik), estimasi.
+- **Konektivitas:** tiga transfer PostGIS ≤450 m menghubungkan `jkt:ka:LM11` ↔ Pelabuhan Merak (106 m), Dermaga 2 ↔ Terminal Bakauheni (406 m), dan Pool DAMRI ↔ Stasiun Tanjung Karang (203 m); `sumbagsel` masuk `CONNECTED_REGION_GROUPS`. Enam arah KA memiliki shape rel; feri belum memiliki relasi shape OSM. Jadwal dan tarif KA memakai WIB. [Sumber dan batasan](../data/sumatra_sunda_strait_sources.md)
+
 ## Data dan Atribusi
 
-Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada 29 dokumen `data/*_sources.md` berikut, ditambah seed dan lembar data awal (status verifikasi mayoritas **`partial`** karena jadwal/jarak/transit sebagian bersifat estimasi):
+Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat dengan URL dan tanggal verifikasi pada 30 dokumen `data/*_sources.md` berikut, ditambah seed dan lembar data awal (status verifikasi mayoritas **`partial`** karena jadwal/jarak/transit sebagian bersifat estimasi):
 
 | Lini / Layanan | Ringkasan Sumber | Tanggal Verifikasi | Dokumen Sumber |
 | --- | --- | --- | --- |
@@ -119,6 +127,7 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 | **Sebelas KA komersial lintas Jawa GAPEKA 2026** | KP-DJKA 116/2026, PT KAI, OpenStreetMap API v0.6 (ODbL 1.0) | 9 Desember 2026 | [data/java_executive_rail_2026_sources.md](../data/java_executive_rail_2026_sources.md) |
 | **Bali — Trans Metro Dewata dan Trans Sarbagita (migrasi 042)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/bali_transit_sources.md](../data/bali_transit_sources.md) |
 | **Feri Ketapang–Gilimanuk dan bus Gilimanuk–Mengwi–Ubung (migrasi 044)** | OpenStreetMap API v0.6 (ODbL 1.0), ASDP, dan Sehati; tarif/jam estimasi | 10 Desember 2026 | [data/java_bali_ferry_sources.md](../data/java_bali_ferry_sources.md) |
+| **Sumatera Bagian Selatan (migrasi 045)** | KAI/DJKA GAPEKA 2026, ASDP, DAMRI, & OpenStreetMap (ODbL 1.0); tarif feri/DAMRI estimasi | 10 Desember 2026 | [data/sumatra_sunda_strait_sources.md](../data/sumatra_sunda_strait_sources.md) |
 | **Sumber Data — Semarang Raya & Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/jateng_rail_sources.md](../data/jateng_rail_sources.md) |
 | **Kereta lokal, komuter, dan bandara Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_local_rail_2026_sources.md](../data/java_local_rail_2026_sources.md) |
 | **KA Ekonomi PSO lintas Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_pso_rail_2026_sources.md](../data/java_pso_rail_2026_sources.md) |

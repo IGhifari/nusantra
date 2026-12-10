@@ -87,8 +87,8 @@ describeDb(
     expect(jabo).toMatchObject({
       code: 'jabodetabek',
       active_routes_count: 70,
-      active_stops_count: 1013,
-      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
+      active_stops_count: 1014,
+      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh', 'kapal_feri'],
     });
 
     const stopsRes = await request(app).get('/api/stops?region=jabodetabek&mode=ka_lokal&limit=100');

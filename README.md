@@ -4,22 +4,23 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](.nvmrc)
 
-Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Enam wilayah di Jawa dan Bali terhubung melalui kereta, feri, dan bus.
+Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Tujuh wilayah di Jawa, Bali, dan Sumatra terhubung melalui kereta, feri, dan bus.
 
 ## Ringkasan Cakupan
 
 | Wilayah | Rute | Perhentian | Transfer internal |
 | --- | ---: | ---: | ---: |
-| Jabodetabek | 70 | 1.013 | 799 |
+| Jabodetabek | 70 | 1.014 | 800 |
 | Bandung Raya | 36 | 758 | 345 |
 | Yogyakarta–Solo | 20 | 696 | 210 |
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 7 | 298 | 201 |
-| Lintas wilayah | — | — | 70 |
-| **Total** | **159** | **3.409** | **1.779** |
+| Sumatera Bagian Selatan | 5 | 43 | 2 |
+| Lintas wilayah | — | — | 69 |
+| **Total** | **164** | **3.453** | **1.782** |
 
-**24 moda aktif** di 6 wilayah terhubung. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+**24 moda aktif** di 7 wilayah terhubung. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 
@@ -43,8 +44,8 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 
 ## Fitur Utama
 
-- Pencarian halte terpadu di Jawa dan Bali, dengan cache lokal saat offline.
-- Perencana rute multimoda Jawa–Bali melalui kereta, feri Ketapang–Gilimanuk, dan bus Gilimanuk–Ubung.
+- Pencarian halte terpadu di Jawa, Bali, dan Sumatra, dengan cache lokal saat offline.
+- Perencana rute multimoda Jawa–Sumatra–Bali melalui kereta, feri Merak–Bakauheni, feri Ketapang–Gilimanuk, dan bus penghubung.
 - Pilihan rute tercepat dan termurah, beserta tarif operator dan integrasi tarif yang berlaku.
 - Peta Leaflet mengikuti geometri rel dan jalan yang sudah tervalidasi dari OpenStreetMap; koridor lain memakai urutan halte.
 - Informasi waktu layanan lokal WIB dan WITA, termasuk jadwal per perjalanan untuk layanan kereta yang tersedia.
@@ -67,6 +68,7 @@ flowchart LR
   Web <-->|WebSocket laporan| API
   API --> DB[(PostgreSQL + PostGIS)]
   DB --> Java["5 wilayah Jawa; WIB"]
+  DB --> Sumatra["Sumatra bagian selatan; WIB"]
   DB --> Bali["Bali terhubung feri; WITA"]
 ```
 
@@ -90,7 +92,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **288 tes API** dan **83 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **293 tes API** dan **83 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
 npm run db:test:setup

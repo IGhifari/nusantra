@@ -230,6 +230,17 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-bus-antarkota text-white',
       details: 'Tiga terminal OSM. Harga acuan Sehati Rp55.000 (estimasi, harga dinamis); cek jadwal operator.' },
   ],
+  sumbagsel: [
+    { key: 'ka_lokal', label: 'KA Rajabasa, Kuala Stabas & Bukit Serelo', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: 'Tiga KA PSO GAPEKA 2026 di Divre III/IV: Ekspres Rajabasa Kertapati–Tanjungkarang (Rp32.000), Kuala Stabas Tanjungkarang–Baturaja (Rp30.000), dan Bukit Serelo Kertapati–Lubuk Linggau (Rp32.000). 40 stasiun unik; Tanjungrambang belum dipetakan.' },
+    { key: 'kapal_feri', label: 'Feri Merak–Bakauheni', unit: 'pelabuhan',
+      badgeClass: 'bg-transit-kapal-feri text-white',
+      details: 'Dua pelabuhan OSM (Merak dan Dermaga 2 Bakauheni) dengan lintasan 27,4 km. Tarif acuan pejalan kaki ASDP Rp22.700 (estimasi); cek Ferizy.' },
+    { key: 'damri', label: 'DAMRI Bakauheni–Tanjung Karang', unit: 'terminal',
+      badgeClass: 'bg-transit-damri text-white',
+      details: 'Terminal Pelabuhan Bakauheni dan Pool DAMRI Tanjung Karang (75 km). Tarif flat Rp70.000 arah Bakauheni ke Tanjung Karang (estimasi); halaman operator mencantumkan Rp55.000 arah balik.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -239,6 +250,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'diy_solo', label: 'Yogyakarta–Solo' },
   { code: 'surabaya_raya', label: 'Surabaya Raya / Jawa Timur' },
   { code: 'bali', label: 'Bali / Sarbagita' },
+  { code: 'sumbagsel', label: 'Sumatera Bagian Selatan' },
 ];
 
 const STATUS_BADGES = {
@@ -373,7 +385,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 6 wilayah aktif terhubung melalui rel, feri, dan bus — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 7 wilayah aktif terhubung melalui rel, feri, dan bus — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
@@ -382,11 +394,11 @@ export default function TentangPage() {
             Sebelas KA komersial utama, termasuk Parahyangan, Purwojaya ke Cilacap, Argo Bromo Anggrek, Gajayana, dan Blambangan Ekspres, memakai 40 perjalanan reguler GAPEKA 2026. Delapan perjalanan fakultatif belum ditampilkan sebagai jadwal harian. Tarif komersial berubah menurut tanggal dan kelas; periksa harga serta kursi di Access by KAI.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Garis peta pada 72 rute (131 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
+            Garis peta pada 75 rute (137 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber Jawa dan Bali (agregat 6 wilayah):
+              Statistik &amp; sumber Jawa, Bali, dan Sumatra (agregat 7 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">
@@ -415,7 +427,7 @@ export default function TentangPage() {
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            Angka moda di bawah adalah agregat Jawa dan Bali; routing antarpulau tersedia melalui feri dan bus penghubung.
+            Angka moda di bawah adalah agregat Jawa, Bali, dan Sumatra; routing antarpulau tersedia melalui feri dan bus penghubung.
           </p>
           <div className="mt-3.5 space-y-5">
             {TENTANG_REGION_GROUPS.map((region) => (

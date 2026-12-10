@@ -44,14 +44,14 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     return [rows[0].id, rows.at(-1).id];
   }
 
-  it('keeps exactly 72 routes and 131 directional OSM shapes, with no distant stops', async () => {
+  it('keeps exactly 75 routes and 137 directional OSM shapes, with no distant stops', async () => {
     const { rows: [counts] } = await pool.query(`
       SELECT COUNT(*)::int AS directions, COUNT(DISTINCT route_id)::int AS routes,
              COUNT(*) FILTER (WHERE source_type <> 'osm_relation' OR license <> 'ODbL 1.0')::int AS invalid_source,
              COUNT(*) FILTER (WHERE NOT ST_IsValid(geom) OR ST_NPoints(geom) < 2)::int AS invalid_geometry
       FROM route_shapes
     `);
-    expect(counts).toEqual({ directions: 131, routes: 72, invalid_source: 0, invalid_geometry: 0 });
+    expect(counts).toEqual({ directions: 137, routes: 75, invalid_source: 0, invalid_geometry: 0 });
     const { rows: [audit] } = await pool.query(`
       SELECT COUNT(*) FILTER (
         WHERE ST_Distance(sh.geom::geography, s.geom::geography) > 250
@@ -99,7 +99,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(detail.body.route.shapes).toHaveLength(2);
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
-    expect(list.body.shapes).toHaveLength(131);
+    expect(list.body.shapes).toHaveLength(137);
     for (const shape of list.body.shapes) {
       expect(shape.stop_points.length).toBeGreaterThanOrEqual(2);
       expect(shape.stop_points.every(([lat, lng]) =>
