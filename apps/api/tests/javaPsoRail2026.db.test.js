@@ -151,7 +151,11 @@ describeWithDb('GAPEKA 2026 Java intercity PSO rail', () => {
       return row;
     }
     const before = await counts();
-    expect(before).toEqual({ routes: 7, stations: 15, calls: 371, trips: 16, sources: 7, fares: 7, transfers: 18 });
+    // 037 owns 17 rail-to-transit transfers on a fresh 001->044 run. The valid
+    // Ketapang station <-> Pelabuhan Ketapang ferry transfer (385 m, same ordered ids)
+    // is created by migration 044, so 037 must not count it; re-running 037 stays at
+    // 17 because 044's transfer already satisfies the NOT EXISTS guard.
+    expect(before).toEqual({ routes: 7, stations: 15, calls: 371, trips: 16, sources: 7, fares: 7, transfers: 17 });
     const sql = readFileSync(migration, 'utf8');
     await pool.query(sql);
     await pool.query(sql);
