@@ -6,22 +6,22 @@ Panduan ringkas untuk agen coding (Codex CLI / Antigravity) di monorepo **Nusant
 - **Shell**: Windows PowerShell. Database lokal di Docker container `transit-db` (PostgreSQL + PostGIS, port `5434`).
 - **Stack**: JavaScript/JSX ESM. Jangan tambah dependensi npm baru tanpa izin. Jangan ubah scope `@transit/*`.
 - **File terlarang**: Jangan baca/ubah/timpa `.env*` dan jangan sentuh/stage folder `.omo/`. Semua nilai env yang dibutuhkan sudah ada di perintah verifikasi di bawah, jadi tidak perlu membuka `.env`.
-- **Git**: Jangan pernah jalankan `git commit`, `git push`, `git reset`, `git rebase`, atau `git stash`. Di akhir tugas, tampilkan `git status --short`, `git diff --stat`, dan usulan pesan commit saja.
+- **Git**: Jangan pernah jalankan `git commit`, `git push`, `git reset`, `git rebase`, atau `git stash`. Di akhir tugas, tampilkan `git status --short`, `git diff --stat`, dan usulan pesan commit satu baris saja.
 - **Data transit**: Dilarang mengarang koordinat, halte, atau jadwal. Gunakan data nyata OpenStreetMap (ODbL 1.0, fallback OSM API v0.6 jika Overpass timeout) dan sumber resmi operator/KAI/Dishub. Transfer PostGIS ketat `<= 450 m` (rel↔bus/rel) dan `<= 300 m` (bus↔bus).
 - **Dokumentasi PR fitur**: Perbarui hanya tabel angka ringkas di `README.md`. Rincian koridor/sumber masuk ke `docs/coverage-and-sources.md`; skrip dan variabel environment masuk ke `docs/development.md`.
 
 ## Hal Non-Obvious (Selebihnya Cari Sendiri dengan `rg`/`ls`)
 - **DB**: Migrasi di `db/migrations/` harus idempoten (`DO $$` / `ON CONFLICT DO NOTHING`). Sinkronkan CHECK constraint `mode` di `db/schema.sql`. Daftar mode bersama ada di `packages/shared/src/index.js`.
 - **API**: Routing modular di `apps/api/src/services/routing/`. Grup region terhubung ada di `CONNECTED_REGION_GROUPS` (`services/region.service.js`). `limit` di `routes/stops.js` maksimal `5000`.
-- **Web**: Jaringan Pulau Jawa terpadu **tanpa `RegionSwitcher`** (5 region terhubung: `jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, `surabaya_raya`). State utama di `hooks/useUnifiedNetwork.js`.
+- **Web**: Jaringan terpadu Jawa + Bali **tanpa `RegionSwitcher`** (6 region aktif: `jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, `surabaya_raya`, `bali`; mendukung WIB & WITA). State utama di `hooks/useUnifiedNetwork.js`.
 - **Tema**: `app/globals.css`, `tailwind.config.js`, `design-system/transit-companion/tokens.css`. Wajib kontras WCAG AA `>= 4.5:1` (terang/gelap) dan 0 horizontal overflow di mobile `390px`.
 - **Isolasi tes**: `semarang_fixture` (dummy region) harus tetap mengembalikan HTTP `400` untuk rute lintas region.
 
 ## Verifikasi (Exact, Jangan Menebak Env Var)
 Jalankan dari root repo di PowerShell.
 
-**Perubahan kecil**: cukup `npm run lint` + tes yang relevan.
-**Sebelum selesai** (atau jika menyentuh `apps/web`): jalankan set penuh di bawah.
+- **Perubahan kecil**: cukup `npm run lint` + tes yang relevan.
+- **Sebelum selesai** (atau jika menyentuh `apps/web`): jalankan set penuh di bawah.
 
 ```powershell
 npm run db:migrate
@@ -36,3 +36,4 @@ $env:E2E_USE_PROD_BUILD='1'; npm run test:e2e
 - Saat menjalankan tes/build/migrasi, tampilkan hanya ringkasan dan error, mis. tambahkan `2>&1 | Select-Object -Last 40`.
 - Baca hanya file yang relevan dengan tugas; hindari memindai seluruh repo.
 - Untuk tugas besar, ajukan rencana singkat dulu sebelum mengedit.
+- Hapus skrip sementara/scratch sebelum verifikasi akhir.
