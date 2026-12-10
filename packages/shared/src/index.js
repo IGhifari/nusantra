@@ -23,6 +23,7 @@ export const TRANSIT_MODES = Object.freeze({
   TRANS_SARBAGITA: 'trans_sarbagita',
   KAPAL_FERI: 'kapal_feri',
   BUS_ANTARKOTA: 'bus_antarkota',
+  TRANS_METRO_PEKANBARU: 'trans_metro_pekanbaru',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));
