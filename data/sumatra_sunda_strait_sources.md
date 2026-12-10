@@ -3,7 +3,7 @@
 Migrasi [045](../db/migrations/045_add_sumatra_sunda_strait_backbone.sql) (10 Desember 2026) menambah region `sumbagsel` beserta tulang punggung penghubung Jawa–Sumatra melalui Selat Sunda: tiga KA PSO Divre III/IV, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang. Seluruh layanan memakai WIB (`Asia/Jakarta`).
 
 - **5 rute, 44 perhentian berprefiks `sumbagsel:`** (40 stasiun KA, 2 pelabuhan feri, 2 terminal DAMRI; Pelabuhan Merak secara administratif tercatat di `jabodetabek`).
-- **115 baris `route_stops`**, **183 jendela layanan** global setelah migrasi, dan **3 transfer PostGIS ≤450 m**.
+- **115 baris `route_stops`**, **183 jendela layanan** global saat migrasi 045, dan **3 transfer PostGIS ≤450 m**.
 - **6 shape rel** dari relasi OSM. Feri belum memiliki relasi shape sehingga leg planner memakai penghubung titik halte.
 
 ## Sumber data
