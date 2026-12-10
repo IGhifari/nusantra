@@ -244,6 +244,16 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-lrt text-white',
       details: '13 stasiun dari DJKA sampai Bandara SMB II dengan dua arah OSM. Tarif Rp5.000 antar-stasiun non-bandara dan Rp10.000 bila naik/turun di bandara; operasional 05:05–20:43 WIB.' },
   ],
+  sumbar: [
+    { key: 'ka_lokal', label: 'Pariaman, Minangkabau Ekspres & Lembah Anai', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: '20 stasiun OSM; GAPEKA 2026 memuat 28 perjalanan per hari. Varian Padang-Naras dipisahkan; Minangkabau tidak berhenti di Lubuk Buaya. Tarif Pariaman Rp5.000, Pulau Aie-BIM Rp10.000, Lembah Anai Rp3.000/Rp5.000 hanya pada pasangan terverifikasi. Jam perhentian Berh/Sb tanpa angka ditandai estimasi. Sumbar belum terhubung ke jaringan antarpulau; Trans Padang masih coverage gap.' },
+  ],
+  riau: [
+    { key: 'trans_metro_pekanbaru', label: 'Trans Metro Pekanbaru K1', unit: 'halte',
+      badgeClass: 'bg-transit-tmp text-white',
+      details: '27 halte OSM arah Pandau - Ramayana STC, tarif umum Rp4.000. Arah balik dan koridor lain belum memiliki urutan halte terverifikasi. Jadwal dan waktu tunggu belum terverifikasi. Riau belum terhubung ke region lain.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -254,6 +264,8 @@ const TENTANG_REGION_GROUPS = [
   { code: 'surabaya_raya', label: 'Surabaya Raya / Jawa Timur' },
   { code: 'bali', label: 'Bali / Sarbagita' },
   { code: 'sumbagsel', label: 'Sumatera Bagian Selatan' },
+  { code: 'sumbar', label: 'Sumatera Barat' },
+  { code: 'riau', label: 'Riau / Pekanbaru' },
 ];
 
 const STATUS_BADGES = {
@@ -388,7 +400,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 7 wilayah aktif terhubung melalui rel, feri, dan bus — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 9 wilayah aktif; tujuh di antaranya terhubung melalui rel, feri, dan bus — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Sumatera Barat memiliki tiga layanan KA dan Riau memiliki TMP K1 satu arah; kedua region ini belum terhubung ke jaringan Jawa-Sumatra bagian selatan-Bali. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
@@ -397,11 +409,11 @@ export default function TentangPage() {
             Sebelas KA komersial utama, termasuk Parahyangan, Purwojaya ke Cilacap, Argo Bromo Anggrek, Gajayana, dan Blambangan Ekspres, memakai 40 perjalanan reguler GAPEKA 2026. Delapan perjalanan fakultatif belum ditampilkan sebagai jadwal harian. Tarif komersial berubah menurut tanggal dan kelas; periksa harga serta kursi di Access by KAI.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Garis peta pada 76 rute (139 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
+            Garis peta pada 81 rute (148 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber Jawa, Bali, dan Sumatra (agregat 7 wilayah):
+              Statistik &amp; sumber Jawa, Bali, dan Sumatra (agregat 9 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">

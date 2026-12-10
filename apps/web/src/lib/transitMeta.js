@@ -134,6 +134,10 @@ export const MODE_UI_META = Object.freeze({
     id: 'kapal_feri', label: 'Feri', exploreLabel: 'Kapal Feri',
     activeClass: 'bg-transit-kapal-feri text-white border-transparent',
   },
+  trans_metro_pekanbaru: {
+    id: 'trans_metro_pekanbaru', label: 'TMP', exploreLabel: 'Trans Metro Pekanbaru',
+    activeClass: 'bg-transit-tmp text-white border-transparent',
+  },
   bus_antarkota: {
     id: 'bus_antarkota', label: 'Bus AK', exploreLabel: 'Bus Antarkota',
     activeClass: 'bg-transit-bus-antarkota text-white border-transparent',
@@ -165,6 +169,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'trans_sarbagita',
   'kapal_feri',
   'bus_antarkota',
+  'trans_metro_pekanbaru',
 ];
 
 export function getRouteModeOptions(availableModes) {
@@ -209,6 +214,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'trans_sarbagita', label: 'Trans Sarbagita' },
   { id: 'kapal_feri', label: 'Kapal Feri' },
   { id: 'bus_antarkota', label: 'Bus Antarkota' },
+  { id: 'trans_metro_pekanbaru', label: 'Trans Metro Pekanbaru' },
 ]);
 
 export const MODE_COLORS = Object.freeze({
@@ -244,9 +250,11 @@ export const MODE_COLORS = Object.freeze({
   trans_sarbagita: '#7A3B0A',
   kapal_feri: '#145A73',
   bus_antarkota: '#704519',
+  trans_metro_pekanbaru: '#326451',
 });
 
 export function getModeAccent(mode) {
+  if (mode === 'trans_metro_pekanbaru') return 'var(--color-transit-tmp-accent)';
   if (mode === 'suroboyo_bus') return 'var(--color-transit-suroboyo-bus-accent)';
   if (mode === 'trans_jatim') return 'var(--color-transit-trans-jatim-accent)';
   if (mode === 'trans_metro_dewata') return 'var(--color-transit-tmd-accent)';
@@ -315,7 +323,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'trans_jateng') return 'Trans Jateng';
   if (mode === 'batik_solo_trans') return 'Batik Solo';
   if (mode === 'trans_banyumas') return 'Trans Banyumas';
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(mode)) return MODE_UI_META[mode].label;
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(mode)) return MODE_UI_META[mode].label;
   return 'TJ';
 }
 
@@ -336,7 +344,7 @@ export function getStopColor(stop) {
   if (stop.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (stop.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (stop.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(stop.mode)) return MODE_COLORS[stop.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(stop.mode)) return MODE_COLORS[stop.mode];
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
@@ -457,7 +465,7 @@ export function getStopLineLabel(stop) {
   if (stop.mode === 'trans_banyumas') {
     return 'Trans Banyumas';
   }
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(stop.mode)) {
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(stop.mode)) {
     return MODE_UI_META[stop.mode].label;
   }
   if (stop.mode === 'mrt') {
@@ -557,7 +565,7 @@ export function getStopPopupModeLabel(stop) {
   if (stop.mode === 'trans_jateng') return 'TRANS JATENG';
   if (stop.mode === 'batik_solo_trans') return 'BATIK SOLO TRANS';
   if (stop.mode === 'trans_banyumas') return 'TRANS BANYUMAS';
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(stop.mode)) return MODE_UI_META[stop.mode].label.toUpperCase();
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(stop.mode)) return MODE_UI_META[stop.mode].label.toUpperCase();
   if (stop.mode === 'mrt') return 'MRT JAKARTA';
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) return 'LRT JAKARTA';
@@ -642,7 +650,8 @@ export function formatLegModeName(leg) {
     const code = String(leg.route_code || '').trim().toUpperCase().replace(/^TBM-?/i, '');
     return code ? `Trans Banyumas ${code}` : 'Trans Banyumas';
   }
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(leg.mode)) {
+  if (leg.mode === 'trans_metro_pekanbaru') return leg.route_name || 'Trans Metro Pekanbaru';
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(leg.mode)) {
     const label = MODE_UI_META[leg.mode].label;
     const code = String(leg.route_code || '').replace(/^(SB|TJ)-/, '');
     return code ? `${label} ${code}` : label;

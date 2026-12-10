@@ -51,6 +51,7 @@ export const MODE_ORDER = [
   'trans_sarbagita',
   'kapal_feri',
   'bus_antarkota',
+  'trans_metro_pekanbaru',
 ];
 
 export function isValidRegionSlug(value) {

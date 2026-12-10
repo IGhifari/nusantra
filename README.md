@@ -17,8 +17,10 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 7 | 298 | 201 |
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
+| Sumatera Barat | 4 | 20 | 0 |
+| Riau / Pekanbaru | 1 | 27 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **165** | **3.466** | **1.782** |
+| **Total** | **170** | **3.513** | **1.782** |
 
 **24 moda aktif** di 7 wilayah terhubung. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 

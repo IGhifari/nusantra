@@ -68,6 +68,7 @@ module.exports = {
         'transit-sarbagita': 'var(--color-transit-sarbagita)',
         'transit-kapal-feri': 'var(--color-transit-kapal-feri)',
         'transit-bus-antarkota': 'var(--color-transit-bus-antarkota)',
+        'transit-tmp': 'var(--color-transit-tmp)',
       },
       fontFamily: {
         sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel'];
+const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau'];
 const UNIFIED_REGIONS_PARAM = JAVA_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -60,12 +60,12 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await resetTestCommunityData();
   });
 
-  test('tujuh wilayah digabung dengan 24 filter moda dan URL wilayah lama dibersihkan', async ({
+  test('sembilan wilayah digabung dengan 25 filter moda dan URL wilayah lama dibersihkan', async ({
     page,
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3466);
+    expect(totalStops).toBe(3513);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -76,7 +76,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     ).toBeVisible();
 
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(24);
+    await expect(routeModeGroup.getByRole('button')).toHaveCount(25);
     for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal', 'Suroboyo Bus', 'Trans Jatim', 'TMD', 'Sarbagita']) {
       await expect(routeModeGroup.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
@@ -84,12 +84,12 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await page.getByRole('tab', { name: /Halte \(\d+\)/ }).click();
     const exploreModeGroup = page.getByRole('group', { name: 'Filter moda dan laporan' });
     // The two additional controls are “Semua” and the report filter.
-    await expect(exploreModeGroup.getByRole('button')).toHaveCount(26);
+    await expect(exploreModeGroup.getByRole('button')).toHaveCount(27);
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Jateng' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Banyumas' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Metro Dewata' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Sarbagita' })).toBeVisible();
-    for (const [label, count] of [['Suroboyo Bus', 46], ['Trans Jatim', 55], ['Trans Metro Dewata', 265], ['Trans Sarbagita', 29]]) {
+    for (const [label, count] of [['Suroboyo Bus', 46], ['Trans Jatim', 55], ['Trans Metro Dewata', 265], ['Trans Sarbagita', 29], ['Trans Metro Pekanbaru', 27]]) {
       const button = exploreModeGroup.getByRole('button', { name: label, exact: true });
       await button.click();
       await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -248,7 +248,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
     const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(shapeRes.ok()).toBe(true);
-    expect((await shapeRes.json()).shapes).toHaveLength(139);
+    expect((await shapeRes.json()).shapes).toHaveLength(148);
     const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
     expect(res.ok()).toBe(true);
     const { stops } = await res.json();
@@ -308,6 +308,33 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
   });
 
   for (const theme of ['light', 'dark']) {
+    test(`Sumbar dan TMP tersedia pada mobile 390px (tema ${theme})`, async ({ page, request }) => {
+      const response = await request.get(`${API_BASE_URL}/api/stops?regions=sumbar,riau&limit=5000`);
+      expect(response.ok()).toBe(true);
+      const { stops } = await response.json();
+      expect(stops).toHaveLength(47);
+      const byExternal = new Map(stops.map((stop) => [stop.external_id, stop]));
+      const padang = byExternal.get('sumbar:ka:PD');
+      const pandau = byExternal.get('riau:tmp:12799691487');
+      const ramayana = byExternal.get('riau:tmp:12372750877');
+      const isolated = await request.get(`${API_BASE_URL}/api/routes/plan?from=${padang.id}&to=${pandau.id}`);
+      expect(isolated.status()).toBe(400);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/?from=${pandau.id}&to=${ramayana.id}&modes=trans_metro_pekanbaru&at=08:00`);
+      await setTheme(page, theme);
+      const route = page.getByRole('article', { name: /Rute aktif/ });
+      await expect(route.getByText('TMP K1 (Pandau - Ramayana STC)', { exact: true }).first()).toBeVisible();
+      await expect(route.getByText('Rp4.000', { exact: true })).toBeVisible();
+      await expectNoPageHorizontalOverflow(page, `TMP ${theme}`);
+      await expectNoA11yViolations(page, `TMP ${theme}`);
+
+      const pauh = byExternal.get('sumbar:ka:IMA');
+      const naras = byExternal.get('sumbar:ka:NRS');
+      await page.goto(`/?from=${pauh.id}&to=${naras.id}&modes=ka_lokal&at=08:39`);
+      await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText('Rp5.000', { exact: true })).toBeVisible();
+      await expectNoPageHorizontalOverflow(page, `Pariaman ${theme}`);
+    });
+
     test(`audit Axe WCAG 2A/2AA jaringan terpadu (tema ${theme})`, async ({ page }) => {
       await page.goto('/');
       await setTheme(page, theme);

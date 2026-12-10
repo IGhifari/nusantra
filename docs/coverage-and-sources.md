@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`046` (10 Desember 2026): **7 wilayah**, **165 rute**, **3.466 perhentian aktif**, **1.782 transfer**, **24 moda**, **184 jendela layanan**, dan **98 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni dan DAMRI; Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
+Jaringan aktif setelah migrasi `001`–`047` (10 Desember 2026): **9 wilayah**, **170 rute**, **3.513 perhentian aktif**, **1.782 transfer**, **25 moda**, **184 jendela layanan**, dan **103 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni dan DAMRI; Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
 
 | Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -11,14 +11,16 @@ Jaringan aktif setelah migrasi `001`–`046` (10 Desember 2026): **7 wilayah**, 
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 7 | 298 | 201 |
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
+| Sumatera Barat | 4 | 20 | 0 |
+| Riau / Pekanbaru | 1 | 27 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **165** | **3.466** | **1.782** |
+| **Total** | **170** | **3.513** | **1.782** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-10 setelah migrasi `001`-`046`: **7 wilayah aktif** terhubung, **165 rute**, **3.466 perhentian**, **1.782 transfer**, **24 moda aktif**, **184 jendela layanan**, dan **98 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` per 2026-12-10 setelah migrasi `001`-`047`: **9 wilayah aktif** (Sumbar dan Riau terisolasi), **170 rute**, **3.513 perhentian**, **1.782 transfer**, **25 moda aktif**, **184 jendela layanan**, dan **103 entri `data_sources`**.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
@@ -142,3 +144,9 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 - **Jam operasional vs jam tarif:** `route_service_windows` adalah satu-satunya sumber jam operasional routing (baris `is_assumed = TRUE` tidak memblokir rute, hanya menampilkan `"jam perkiraan"`), sedangkan `fares.active_hours` di `fare.service.js` hanya mengatur periode berlakunya aturan tarif.
 - **Disclaimer estimasi:** seluruh tarif, jam operasional, dan durasi di aplikasi bersifat **estimasi** berdasarkan aturan tarif statis, jarak PostGIS/Haversine koordinat OSM, headway per periode, dan durasi rata-rata segmen; bukan jadwal atau penagihan resmi operator. Hari libur nasional mengikuti pola akhir pekan.
 - **Atribusi:** data GTFS TransJakarta bersumber dari **PT Transportasi Jakarta** dengan lisensi **CC BY 4.0** (`https://gtfs.transjakarta.co.id/files/file_gtfs.zip`) dan arsip dasar TUMI Data Hub (proyek portofolio non-komersial); peta & koordinat memanfaatkan **OpenStreetMap** (`© OpenStreetMap contributors`, ODbL 1.0) serta **Wikidata** (`P625`, CC0).
+
+### Sumatera Barat dan Riau - migrasi 047
+
+Sumbar (`sumbar`, WIB) memuat 20 stasiun dan empat rute/varian: Pariaman Ekspres Pauh Lima-Naras serta Padang-Naras, Minangkabau Ekspres Pulau Aie-BIM (tanpa berhenti Lubuk Buaya), dan Lembah Anai Padang-Kayutanam. Sebanyak 28 perjalanan memakai jadwal per-trip KP-DJKA 118/2026. Panggilan Berh/Sb tanpa angka jam ditandai estimasi; jam terminal tetap persis sumber. Tarif hanya pada pasangan terverifikasi, selainnya `fare_unavailable`.
+
+Riau (`riau`, WIB) memuat TMP K1 satu arah Pandau - Ramayana STC: 27 halte, Rp4.000, mode `trans_metro_pekanbaru`. Delapan shape kereta dan satu bus berasal dari OSM. Kedua region di luar `CONNECTED_REGION_GROUPS`; tidak ada transfer baru. Trans Padang, TMP balik K1, dan koridor TMP lainnya adalah coverage gap. [Inventaris, jadwal, tarif, dan batasan lengkap](../data/sumbar_riau_sources.md).

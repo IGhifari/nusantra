@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
-// Unified discovery spans Java and Bali; routing groups remain isolated until ferry links exist.
-// in the database/API contract, but the UI always works against this connected group.
+// Discover all active networks together; the API keeps unconnected regions isolated.
 export const JAVA_REGION_CODES = Object.freeze([
   'jabodetabek',
   'bandung_raya',
@@ -13,6 +12,8 @@ export const JAVA_REGION_CODES = Object.freeze([
   'surabaya_raya',
   'bali',
   'sumbagsel',
+  'sumbar',
+  'riau',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -42,6 +43,7 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'trans_sarbagita',
   'kapal_feri',
   'bus_antarkota',
+  'trans_metro_pekanbaru',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
@@ -52,8 +54,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 164,
-  active_stops_count: 3453,
+  active_routes_count: 170,
+  active_stops_count: 3513,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });
