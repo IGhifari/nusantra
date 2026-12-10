@@ -331,14 +331,14 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       [codes]
     );
     const { routes, stops, transfers } = expected.rows[0];
-    expect({ routes, stops, transfers }).toEqual({ routes: 151, stops: 3110, transfers: 1577 });
+    expect({ routes, stops, transfers }).toEqual({ routes: 152, stops: 3111, transfers: 1578 });
 
     const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
     expect(metaRes.status).toBe(200);
     expect(metaRes.body.coverage.total_routes).toBe(routes);
     expect(metaRes.body.coverage.total_stops).toBe(stops);
     expect(metaRes.body.coverage.total_transfers).toBe(transfers);
-    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(22);
+    expect(Object.keys(metaRes.body.coverage.by_mode)).toHaveLength(24);
     expect(metaRes.body.sources.filter((source) => source.code.startsWith('gapeka-2026-'))).toHaveLength(26);
     expect(metaRes.body.coverage.by_mode.suroboyo_bus).toEqual({ routes: 1, stops: 46 });
     expect(metaRes.body.coverage.by_mode.trans_jatim).toEqual({ routes: 3, stops: 55 });

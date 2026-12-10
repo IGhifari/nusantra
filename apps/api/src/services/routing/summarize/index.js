@@ -3,7 +3,7 @@ import {
   JAKLINGKO_MAX_DURATION_MINUTES,
 } from '../../fare.service.js';
 import { DEFAULT_REGION_CODE } from '../../region.service.js';
-import { formatMinuteOfDayWib } from '../../../utils/wibTime.js';
+import { formatMinuteOfDayWib, getZoneParts } from '../../../utils/wibTime.js';
 import { buildRouteLegs } from './buildLegs.js';
 import { priceRouteLegs } from './legFares.js';
 import { collectRouteWarnings } from './warnings.js';
@@ -63,6 +63,11 @@ export function summarizePath(pathEdges, network, departInfo, disruptionContext 
   const estArrivalWib = departInfo
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
     : null;
+  const lastStop = pathEdges[pathEdges.length - 1]?.edge?.toStopId;
+  const destinationZone = stopsById.get(lastStop)?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+  const arrivalLocal = departInfo?.date
+    ? getZoneParts(new Date(departInfo.date.getTime() + roundedMinutes * 60_000), destinationZone)
+    : null;
 
   const disruptionAvoidance = disruptionContext?.enabled
     ? evaluateRouteDisruptions(legs, disruptionContext)
@@ -79,6 +84,9 @@ export function summarizePath(pathEdges, network, departInfo, disruptionContext 
     has_assumed_hours: hasAssumedHours,
     warnings,
     est_arrival_wib: estArrivalWib,
+    est_arrival_local: arrivalLocal?.hhmm || null,
+    est_arrival_at: arrivalLocal?.isoWib || null,
+    arrival_zone_label: arrivalLocal?.zoneLabel || null,
     total_distance_km: Number(totalDistanceKm.toFixed(1)),
     transfer_count: legs.filter((l) => l.type === 'transfer').length + sameStopTransfers,
     ...(disruptionAvoidance ? { disruption_avoidance: disruptionAvoidance } : {}),

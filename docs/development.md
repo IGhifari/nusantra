@@ -13,7 +13,7 @@ nusantra/
 │   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
 │   └── web/                                  # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                               # @transit/shared — Konstanta bersama (22 moda, kategori/severity, TTL)
+│   └── shared/                               # @transit/shared — Konstanta bersama (24 moda, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
 │   ├── migrations/                           # 43 migrasi SQL idempoten (001–043, termasuk geometri jalur OSM)
@@ -105,7 +105,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Pengujian
 
-Suite otomatis mencakup **281 tes API** (40 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **79 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
+Suite otomatis mencakup **281 tes API** (40 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **83 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
 
 ```powershell
 # 1. Lint seluruh workspace

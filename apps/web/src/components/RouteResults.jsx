@@ -154,7 +154,7 @@ export default function RouteResults({
             </span>
             {planResult.depart_time_wib && (
               <span className="rounded-pill border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
-                {planResult.depart_time_wib} WIB
+                {planResult.depart_time_wib} {planResult.depart_zone_label || 'WIB'}
               </span>
             )}
           </div>
@@ -250,7 +250,7 @@ export default function RouteResults({
           }
           actionLabel={
             planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
-              ? `Coba jam ${planResult.next_service_at} WIB`
+              ? `Coba jam ${planResult.next_service_at} ${planResult.depart_zone_label || 'WIB'}`
               : isFilteredByMode
                 ? 'Aktifkan semua moda'
                 : 'Reset pilihan'

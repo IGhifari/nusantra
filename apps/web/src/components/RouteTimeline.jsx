@@ -41,7 +41,7 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita'].includes(leg.mode)) return MODE_COLORS[leg.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(leg.mode)) return MODE_COLORS[leg.mode];
   return MODE_COLORS.transjakarta;
 }
 
@@ -192,6 +192,7 @@ export default function RouteTimeline({
               <span className="font-mono text-[13.5px] font-bold tabular-nums text-foreground">
                 ~{route.total_est_minutes} mnt
               </span>
+              {route.est_arrival_local && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">Tiba ~{route.est_arrival_local} {route.arrival_zone_label || 'WIB'}</span>}
               <span className="font-mono text-[12px] font-semibold tabular-nums text-muted-foreground">
                 · {formatRupiah(route.total_est_fare_idr)}
               </span>
@@ -346,6 +347,7 @@ export default function RouteTimeline({
           <div className="mt-0.5 font-mono text-[12px] font-bold tabular-nums text-foreground">
             ~{route.total_est_minutes} mnt
           </div>
+          {route.est_arrival_local && <div className="text-[10px] text-label">Tiba ~{route.est_arrival_local} {route.arrival_zone_label || 'WIB'}</div>}
         </div>
         <div>
           <div className="text-[11px] font-medium text-label">Tarif</div>

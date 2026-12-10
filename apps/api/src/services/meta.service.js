@@ -48,6 +48,8 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
           WHEN 'trans_jatim' THEN 20
           WHEN 'trans_metro_dewata' THEN 21
           WHEN 'trans_sarbagita' THEN 22
+          WHEN 'kapal_feri' THEN 23
+          WHEN 'bus_antarkota' THEN 24
           ELSE 23
         END,
         code

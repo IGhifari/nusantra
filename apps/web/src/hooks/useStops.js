@@ -170,6 +170,8 @@ export function useStops({
     let trans_jatim = 0;
     let trans_metro_dewata = 0;
     let trans_sarbagita = 0;
+    let kapal_feri = 0;
+    let bus_antarkota = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -193,6 +195,8 @@ export function useStops({
       else if (s.mode === 'trans_jatim') trans_jatim++;
       else if (s.mode === 'trans_metro_dewata') trans_metro_dewata++;
       else if (s.mode === 'trans_sarbagita') trans_sarbagita++;
+      else if (s.mode === 'kapal_feri') kapal_feri++;
+      else if (s.mode === 'bus_antarkota') bus_antarkota++;
       else tj++;
     }
     return {
@@ -219,6 +223,8 @@ export function useStops({
       trans_jatim,
       trans_metro_dewata,
       trans_sarbagita,
+      kapal_feri,
+      bus_antarkota,
       total: allStops.length,
     };
   }, [allStops]);
@@ -314,6 +320,14 @@ export function useStops({
       tone: 'tmd',
       from: findByMode('trans_metro_dewata', 'bandara ngurah rai'),
       to: findByMode('trans_metro_dewata', 'sentral parkir monkey forest'),
+    });
+    items.push({
+      label: 'Surabaya Gubeng → Terminal Ubung',
+      sub: 'Kereta ke Ketapang, feri ke Gilimanuk, lalu bus ke Ubung',
+      badge: 'JAWA–BALI',
+      tone: 'kapal-feri',
+      from: byCode.get('SGU'),
+      to: findByMode('bus_antarkota', 'terminal ubung'),
     });
     return items.filter((p) => p.from && p.to);
   }, [allStops]);

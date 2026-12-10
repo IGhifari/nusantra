@@ -69,10 +69,14 @@
   --color-transit-trans-jatim: #365b12;
   --color-transit-tmd: #6b2f73;
   --color-transit-sarbagita: #7a3b0a;
+  --color-transit-kapal-feri: #145a73;
+  --color-transit-bus-antarkota: #704519;
   --color-transit-suroboyo-bus-accent: var(--color-transit-suroboyo-bus);
   --color-transit-trans-jatim-accent: var(--color-transit-trans-jatim);
   --color-transit-tmd-accent: var(--color-transit-tmd);
   --color-transit-sarbagita-accent: var(--color-transit-sarbagita);
+  --color-transit-kapal-feri-accent: var(--color-transit-kapal-feri);
+  --color-transit-bus-antarkota-accent: var(--color-transit-bus-antarkota);
 
   /* Wayfinding Typography */
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -104,6 +108,8 @@
   --color-transit-trans-jatim-accent: #a7cf66;
   --color-transit-tmd-accent: #db9ce3;
   --color-transit-sarbagita-accent: #f2ac70;
+  --color-transit-kapal-feri-accent: #8bd3e5;
+  --color-transit-bus-antarkota-accent: #e9b774;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
   --ink-muted: #94A3B8;

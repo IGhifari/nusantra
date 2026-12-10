@@ -1,6 +1,6 @@
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
-import { evaluateRouteService } from '../../utils/wibTime.js';
+import { evaluateRouteService, getZoneParts } from '../../utils/wibTime.js';
 
 const MINUTES_PER_DAY = 1440;
 const MINUTE_EPSILON = 1e-8;
@@ -25,11 +25,15 @@ function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, op
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
     const toleranceMinutes = edgeRoute?.mode === 'krl' ? krlTol : 0;
+    const routeZone = edgeRoute?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+    const local = routeZone === departInfo.timeZone
+      ? { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin }
+      : getZoneParts(new Date(departInfo.date.getTime() + curr.elapsedMin * 60_000), routeZone);
     serviceEval = evaluateRouteService(
       windows,
       {
-        dayOfWeek: departInfo.dayOfWeek,
-        minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin,
+        dayOfWeek: local.dayOfWeek,
+        minuteOfDay: local.minuteOfDay,
       },
       fallbackHw,
       { toleranceMinutes }
@@ -91,16 +95,6 @@ export function runDijkstra(
     excludedRouteIds = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
-  const seconds = departInfo?.date?.getUTCSeconds() ?? 0;
-  const milliseconds = departInfo?.date?.getUTCMilliseconds() ?? 0;
-  const departMinute = (departInfo?.minuteOfDay ?? 0) + seconds / 60 + milliseconds / 60_000;
-  const serviceDates = new Map();
-  if (departInfo?.isoDate) {
-    const day = Date.parse(`${departInfo.isoDate}T00:00:00Z`);
-    for (const offset of [-1, 0, 1]) {
-      serviceDates.set(offset, new Date(day + offset * 86_400_000).toISOString().slice(0, 10));
-    }
-  }
   const startKey = `${fromStopId}:none`;
 
   const dist = new Map([[startKey, { cost: 0, scheduledBoardings: 0 }]]);
@@ -175,12 +169,16 @@ export function runDijkstra(
       let tripDay = null;
       let dwellOrWait = 0;
       if (tripKey !== null && enforceServiceHours && departInfo) {
-        const readyMinute = departMinute + curr.elapsedMin;
+        const routeZone = edgeRoute?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+        const local = getZoneParts(departInfo.date, routeZone);
+        const readyMinute = local.minuteOfDay + departInfo.date.getUTCSeconds() / 60 +
+          departInfo.date.getUTCMilliseconds() / 60_000 + curr.elapsedMin;
         tripDay = staysOnTrip ? curr.tripDay : Math.ceil(
           (readyMinute - edge.departure - MINUTE_EPSILON) / MINUTES_PER_DAY
         );
+        const serviceDate = new Date(Date.parse(`${local.isoDate}T00:00:00Z`) + tripDay * 86_400_000).toISOString().slice(0, 10);
         if (tripDay < -1 || tripDay > 1 || tripDay > Math.floor(readyMinute / MINUTES_PER_DAY) ||
-            serviceDates.get(tripDay) < edge.validFrom) continue;
+            serviceDate < edge.validFrom) continue;
         dwellOrWait = edge.departure + tripDay * MINUTES_PER_DAY - readyMinute;
         if (dwellOrWait < -MINUTE_EPSILON) continue;
         dwellOrWait = Math.max(0, dwellOrWait);

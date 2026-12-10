@@ -151,7 +151,7 @@ describeWithDb('GAPEKA 2026 Java intercity PSO rail', () => {
       return row;
     }
     const before = await counts();
-    expect(before).toEqual({ routes: 7, stations: 15, calls: 371, trips: 16, sources: 7, fares: 7, transfers: 17 });
+    expect(before).toEqual({ routes: 7, stations: 15, calls: 371, trips: 16, sources: 7, fares: 7, transfers: 18 });
     const sql = readFileSync(migration, 'utf8');
     await pool.query(sql);
     await pool.query(sql);

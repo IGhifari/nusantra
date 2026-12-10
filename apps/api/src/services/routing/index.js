@@ -167,7 +167,7 @@ async function networkForEndpoints(network, fromStopId, toStopId) {
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
   return { regionCode: network.regionCode, network,
-    timeZone: regionTimeZones.get(network.regionCode) || 'Asia/Jakarta' };
+    timeZone: regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code) || 'Asia/Jakarta' };
 }
 
 async function resolveRegionForStops(fromStopId, toStopId) {
@@ -445,6 +445,8 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     destination: network.stopsById.get(toStopId),
     depart_at: departInfo.isoWib,
     depart_time_wib: departInfo.hhmm,
+    depart_timezone: departInfo.timeZone,
+    depart_zone_label: departInfo.zoneLabel,
     day_type: departInfo.dayType,
     service_notice: serviceNotice,
     next_service_at: nextServiceAt,
