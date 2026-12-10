@@ -41,7 +41,7 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota'].includes(leg.mode)) return MODE_COLORS[leg.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru'].includes(leg.mode)) return MODE_COLORS[leg.mode];
   return MODE_COLORS.transjakarta;
 }
 

@@ -86,7 +86,7 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
     ...(edge.fareDistanceKm != null ? { fare_distance_km: edge.fareDistanceKm } : {}),
     est_wait_minutes: effectiveWait,
     est_ride_minutes: Number(rideMinutes.toFixed(1)),
-    hours_assumed: Boolean(serviceEval?.isAssumed || edge.departureEstimated || edge.arrivalEstimated),
+    hours_assumed: Boolean((!edge.tripCode && !serviceEval) || serviceEval?.isAssumed || edge.departureEstimated || edge.arrivalEstimated),
     service_warning: serviceEval?.lastServiceWarning || null,
     stops: [toRideStop(fromStop), toRideStop(toStop)],
   });

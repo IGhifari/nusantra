@@ -59,3 +59,7 @@ Audit seluruh 124 shape sebelumnya menemukan **10 LineString tidak sederhana**: 
 ## Batch 6 — migrasi 046
 
 [Migrasi 046](../db/migrations/046_add_sumbagsel_urban_transit.sql) menambah **2 arah pada 1 rute** LRT Sumatera Selatan: DJKA → Bandara SMB II [9732461](https://www.openstreetmap.org/relation/9732461) dan arah balik [9732463](https://www.openstreetmap.org/relation/9732463). Generator `--batch 6` menyusun way dan memvalidasi kedua arah terhadap seluruh 13 stasiun di PostGIS: jarak halte dan kedua ujung ≤250 m, proyeksi tidak mundur, serta tidak ada lompatan garis lurus; geometri asli 387/389 vertex disederhanakan Douglas–Peucker 8 m menjadi 63/67 vertex. Cakupan menjadi **139 arah pada 76 dari 165 rute**. Ini adalah shape transit perkotaan pertama di region `sumbagsel`; feri Merak–Bakauheni tetap tanpa shape karena belum ada relasi OSM yang sesuai. © OpenStreetMap contributors, ODbL 1.0; diperiksa 10 Desember 2026.
+
+## Batch 7 ? migrasi 047
+
+Sembilan arah pada lima rute/varian menambah cakupan menjadi **148 arah pada 81 dari 170 rute**. Relasi Pariaman 21520606/21520607 dipakai juga untuk potongan Padang-Naras; Lembah Anai 21522278/21522279; Minangkabau 21522496/21522497 (arah balik dibalik orientasinya); TMP Pandau?Ramayana STC 19442437. Semua urutan, jarak stop dan endpoint <=250 m lolos PostGIS. [Sumber dan detail pemotongan](sumbar_riau_sources.md).

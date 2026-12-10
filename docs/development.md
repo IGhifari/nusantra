@@ -13,7 +13,7 @@ nusantra/
 │   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
 │   └── web/                                  # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                               # @transit/shared — Konstanta bersama (24 moda, kategori/severity, TTL)
+│   └── shared/                               # @transit/shared — Konstanta bersama (25 moda, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
 │   ├── migrations/                           # 43 migrasi SQL idempoten (001–043, termasuk geometri jalur OSM)
@@ -155,3 +155,5 @@ npm run screenshots
 Variabel yang **wajib** disetel di lingkungan production:
 - **API (`@transit/api`):** `NODE_ENV=production`, `DATABASE_URL`, `CORS_ORIGIN` (HTTPS origin frontend), `ADMIN_KEY` (`>= 24` karakter acak), dan `TRUST_PROXY` (`1` / jumlah hop proxy jika di balik reverse proxy).
 - **Web (`@transit/web`):** `NEXT_PUBLIC_API_URL` (URL HTTPS publik backend API).
+
+Migrasi 047 memakai `python db/scripts/import_route_shapes.py --batch 7 --output <path.sql>` setelah rute/stasiunnya tersedia di database lokal. Batch ini memvalidasi sembilan arah termasuk pemotongan varian pendek Pariaman; lihat `data/sumbar_riau_sources.md`.

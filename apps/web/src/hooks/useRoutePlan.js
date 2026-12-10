@@ -37,6 +37,7 @@ const KNOWN_TRANSIT_MODES = Object.freeze([
   'trans_sarbagita',
   'kapal_feri',
   'bus_antarkota',
+  'trans_metro_pekanbaru',
 ]);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([
