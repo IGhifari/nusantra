@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali'];
+const JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel'];
 const UNIFIED_REGIONS_PARAM = JAVA_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -60,12 +60,12 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await resetTestCommunityData();
   });
 
-  test('enam wilayah digabung dengan 24 filter moda dan URL wilayah lama dibersihkan', async ({
+  test('tujuh wilayah digabung dengan 24 filter moda dan URL wilayah lama dibersihkan', async ({
     page,
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3409);
+    expect(totalStops).toBe(3453);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -248,7 +248,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
     const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(shapeRes.ok()).toBe(true);
-    expect((await shapeRes.json()).shapes).toHaveLength(131);
+    expect((await shapeRes.json()).shapes).toHaveLength(137);
     const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
     expect(res.ok()).toBe(true);
     const { stops } = await res.json();

@@ -12,6 +12,7 @@ export const JAVA_REGION_CODES = Object.freeze([
   'diy_solo',
   'surabaya_raya',
   'bali',
+  'sumbagsel',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -39,18 +40,20 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'trans_jatim',
   'trans_metro_dewata',
   'trans_sarbagita',
+  'kapal_feri',
+  'bus_antarkota',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
 
 export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   code: NETWORK_REGION_CODE,
-  name: 'Jawa dan Bali',
-  center: { lat: -7.45, lng: 111.0 },
-  default_zoom: 6,
+  name: 'Jawa, Bali, dan Sumatra',
+  center: { lat: -5.4, lng: 106.8 },
+  default_zoom: 5,
   status: 'active',
-  active_routes_count: 157,
-  active_stops_count: 3404,
+  active_routes_count: 164,
+  active_stops_count: 3453,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

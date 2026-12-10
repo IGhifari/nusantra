@@ -92,6 +92,7 @@ describeWithDb(
         'diy_solo',
         'jabodetabek',
         'semarang_raya',
+        'sumbagsel',
         'surabaya_raya',
       ]);
 

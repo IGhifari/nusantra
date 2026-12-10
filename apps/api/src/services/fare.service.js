@@ -323,6 +323,9 @@ const GAPEKA_2026_FARE_CODES = {
   'bandung_raya/SRY': 'JAVA-PSO-SERAYU',
   'bandung_raya/KJS': 'JAVA-PSO-KUTOJAYA-SELATAN',
   'surabaya_raya/TAL': 'JAVA-PSO-TAWANG-ALUN',
+  'sumbagsel/RAJ': 'SMB-KA-RAJABASA',
+  'sumbagsel/KSB': 'SMB-KA-KUALA-STABAS',
+  'sumbagsel/BSR': 'SMB-KA-BUKIT-SERELO',
 };
 
 const GAPEKA_2026_COMMERCIAL_FARE_CODES = {
@@ -382,6 +385,9 @@ function resolveDamriFareSpec(routeCode) {
   }
   if (normalized === 'DM-SMD') {
     return { code: 'JBR-DAMRI-SMD', forceEstimated: true };
+  }
+  if (normalized === 'DM-BKH') {
+    return { code: 'DAMRI-BAKAUHENI-TANJUNGKARANG', forceEstimated: true };
   }
   return { code: null, forceEstimated: true };
 }
@@ -476,7 +482,9 @@ function computeGenericRegionFare(
   } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
     preferredCodes = ['BALI-TS1'];
   } else if (mode === 'kapal_feri') {
-    preferredCodes = ['ASDP-KETAPANG-GILIMANUK'];
+    preferredCodes = regionCode === 'sumbagsel'
+      ? ['ASDP-MERAK-BAKAUHENI']
+      : ['ASDP-KETAPANG-GILIMANUK'];
     forceEstimated = true;
   } else if (mode === 'bus_antarkota') {
     preferredCodes = ['SEHATI-GILIMANUK-UBUNG'];

@@ -237,8 +237,8 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       default_zoom: 11,
       status: 'active',
       active_routes_count: 70,
-      active_stops_count: 1013,
-      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh'],
+      active_stops_count: 1014,
+      available_modes: ['krl', 'transjakarta', 'mrt', 'lrt', 'bus_bodetabek', 'ka_lokal', 'whoosh', 'kapal_feri'],
     });
 
     const smg = byCode.get('semarang_fixture');
@@ -291,7 +291,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     // /api/meta/sources scoped by region
     const defaultMeta = await request(app).get('/api/meta/sources');
     expect(defaultMeta.status).toBe(200);
-    expect(defaultMeta.body.coverage.total_stops).toBe(1013);
+    expect(defaultMeta.body.coverage.total_stops).toBe(1014);
     expect(defaultMeta.body.sources.some((s) => s.code === 'SMG-TEST-SRC')).toBe(false);
 
     const smgMeta = await request(app).get('/api/meta/sources?region=semarang_fixture');
@@ -331,7 +331,7 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       [codes]
     );
     const { routes, stops, transfers } = expected.rows[0];
-    expect({ routes, stops, transfers }).toEqual({ routes: 152, stops: 3111, transfers: 1578 });
+    expect({ routes, stops, transfers }).toEqual({ routes: 152, stops: 3112, transfers: 1579 });
 
     const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
     expect(metaRes.status).toBe(200);

@@ -149,6 +149,8 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
       SELECT
         sf.external_id AS from_ext,
         st.external_id AS to_ext,
+        sf.mode AS from_mode,
+        st.mode AS to_mode,
         t.walk_distance_m,
         ROUND(ST_Distance(sf.geom, st.geom))::int AS actual_m
       FROM transfers t
@@ -156,13 +158,17 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
       JOIN stops st ON st.id = t.to_stop_id
       WHERE sf.mode = 'damri' OR st.mode = 'damri'
     `);
-    expect(distCheck.rowCount).toBe(8);
+    expect(distCheck.rowCount).toBe(10);
     for (const row of distCheck.rows) {
       expect(row.actual_m).toBeLessThanOrEqual(450);
       expect(row.walk_distance_m).toBeLessThanOrEqual(450);
-      expect(['bdg:damri:DM02', 'bdg:damri:DM03', 'bdg:damri:DM06']).toContain(
-        row.from_ext.startsWith('bdg:damri:') ? row.from_ext : row.to_ext
-      );
+      expect([
+        'bdg:damri:DM02',
+        'bdg:damri:DM03',
+        'bdg:damri:DM06',
+        'sumbagsel:damri:14136699501',
+        'sumbagsel:damri:154318847',
+      ]).toContain(row.from_mode === 'damri' ? row.from_ext : row.to_ext);
     }
 
     // Connected Java spine: BIJB Kertajati -> Yogyakarta now routes via Bandung + KA Lodaya
@@ -187,6 +193,6 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 8, routes: 6, fares: 6, sources: 2 });
+    expect(after.rows[0]).toEqual({ stops: 10, routes: 7, fares: 7, sources: 3 });
   });
 });
