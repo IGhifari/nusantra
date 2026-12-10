@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`042` (9 Desember 2026): **6 wilayah**, **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda**, **176 jendela layanan**, dan **85 entri `data_sources`**. Lima wilayah Jawa terhubung; Bali dapat dicari dan dilihat di peta, tetapi routing Jawa–Bali menunggu feri.
+Jaringan aktif setelah migrasi `001`–`043` (10 Desember 2026): **6 wilayah**, **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda**, **176 jendela layanan**, dan **86 entri `data_sources`**. Lima wilayah Jawa terhubung; Bali dapat dicari dan dilihat di peta, tetapi routing Jawa–Bali menunggu feri.
 
 | Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -17,7 +17,7 @@ Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. 
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-09 setelah migrasi `001`-`042`: **6 wilayah aktif** (lima terhubung di Jawa, Bali terpisah), **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda aktif**, **176 jendela layanan**, dan **85 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` per 2026-12-10 setelah migrasi `001`-`043`: **6 wilayah aktif** (lima terhubung di Jawa, Bali terpisah), **157 rute**, **3.404 perhentian**, **1.775 transfer**, **22 moda aktif**, **176 jendela layanan**, dan **86 entri `data_sources`**.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.771 perhentian, 1.154 transfer
 

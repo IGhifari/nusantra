@@ -151,6 +151,7 @@ export default function TransitMap({
     stops,
     selectedStop,
     activeRoute,
+    isDark: isDarkMap,
     skipInitialFit,
     onSelectStop,
   });

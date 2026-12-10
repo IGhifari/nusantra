@@ -215,16 +215,19 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
       expect(sample, `Shape ${mode}/${code} tersedia`).toBeTruthy();
       await expect(page.locator(`.tc-route-shape-route-${sample.route_id}`)).toHaveCount(1);
     }
-    for (const corridor of ['krl-bogor', 'krl-nambo', 'ka-lokal-merak']) {
-      await expect(page.locator(`.tc-stop-corridor-${corridor}`),
-        `${corridor} tidak boleh mempunyai garis stop-to-stop`).toHaveCount(0);
-    }
+    await expect(page.locator('.tc-stop-corridor'),
+      'Seluruh koridor latar hanya berasal dari route_shapes').toHaveCount(0);
+    const idle = page.locator('.tc-route-shape-corridor').first();
+    expect(Number(await idle.getAttribute('stroke-opacity'))).toBeCloseTo(0.31, 2);
+    await setTheme(page, 'dark');
+    expect(Number(await idle.getAttribute('stroke-opacity'))).toBeCloseTo(0.38, 2);
+    await setTheme(page, 'light');
   });
 
   test('deep-link bus Surabaya menampilkan lencana koridor dan tarif Rp5.000', async ({ page, request }) => {
     const shapeRes = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(shapeRes.ok()).toBe(true);
-    expect((await shapeRes.json()).shapes).toHaveLength(124);
+    expect((await shapeRes.json()).shapes).toHaveLength(129);
     const res = await request.get(`${API_BASE_URL}/api/stops?region=surabaya_raya&limit=200`);
     expect(res.ok()).toBe(true);
     const { stops } = await res.json();
@@ -240,6 +243,10 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
       await expect(route.getByText('Rp5.000', { exact: true })).toBeVisible();
       await expect(page.locator('.tc-route-shape-leg').first()).toBeVisible();
       await expect(page.locator(`.tc-route-shape-corridor-${trip.code}`).first()).toBeVisible();
+      expect(Number(await page.locator('.tc-route-shape-corridor').first()
+        .getAttribute('stroke-opacity'))).toBeCloseTo(0.13, 2);
+      expect(Number(await page.locator('.tc-route-shape-leg').first()
+        .getAttribute('stroke-opacity'))).toBe(1);
       await expectNoPageHorizontalOverflow(page, trip.label);
     }
   });

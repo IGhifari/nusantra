@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { getStatusMeta } from '../../lib/statusStyles';
-import { API_URL, MODE_COLORS, RAIL_CORRIDORS, getModeAccent, getStopColor } from '../../lib/transitMeta';
+import { API_URL, MODE_COLORS, getModeAccent, getStopColor } from '../../lib/transitMeta';
 import {
   buildPopupHtml,
   createPulseIcon,
@@ -30,6 +30,7 @@ export function useStopMarkersLayer({
   stops,
   selectedStop,
   activeRoute,
+  isDark = false,
   skipInitialFit = false,
   onSelectStop,
 }) {
@@ -44,7 +45,7 @@ export function useStopMarkersLayer({
     fetch(`${API_URL}/api/routes/shapes`, { signal: controller.signal })
       .then((response) => response.ok ? response.json() : null)
       .then((body) => { if (body?.shapes) setRouteShapes(body.shapes); })
-      .catch(() => { /* The existing stop-based corridors remain available offline. */ });
+      .catch(() => { /* Markers remain usable when shapes are unavailable. */ });
     return () => controller.abort();
   }, []);
 
@@ -53,7 +54,7 @@ export function useStopMarkersLayer({
     return `${Boolean(activeRoute?.legs?.length)}:${stops.map((stop) => stop.id).join(',')}`;
   }, [stops, activeRoute]);
 
-  // Draw base rail corridors only when corridor set or activeRoute presence changes
+  // Only verified OSM shapes appear in the background. No stop-to-stop lines.
   useEffect(() => {
     const corridorLayer = corridorsLayerRef.current;
     if (!corridorLayer) return;
@@ -61,32 +62,20 @@ export function useStopMarkersLayer({
     corridorLayer.clearLayers();
     const hasActiveRoute = Boolean(activeRoute?.legs?.length);
 
-    const { shapes, fallback } = buildBackgroundCorridors(stops, routeShapes, RAIL_CORRIDORS);
+    const shapes = buildBackgroundCorridors(stops, routeShapes);
     for (const shape of shapes) {
-      L.polyline(shape.coords, {
+      L.polyline(shape.runs, {
         color: getModeAccent(shape.mode) || shape.color_hex || MODE_COLORS[shape.mode] || MODE_COLORS.krl,
-        weight: hasActiveRoute ? 2 : 3,
-        opacity: hasActiveRoute ? 0.18 : 0.48,
+        weight: hasActiveRoute ? 1.5 : 2,
+        opacity: hasActiveRoute ? (isDark ? 0.16 : 0.13) : (isDark ? 0.38 : 0.31),
         className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()} tc-route-shape-route-${shape.route_id} tc-route-shape-direction-${shape.direction_id}`,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
       }).addTo(corridorLayer);
     }
-    for (const { corridor, coords } of fallback) {
-      L.polyline(coords, {
-        color: corridor.color,
-        weight: hasActiveRoute ? 2 : corridor.weight,
-        opacity: hasActiveRoute ? 0.25 : corridor.opacity,
-        dashArray: corridor.dashArray,
-        className: `tc-stop-corridor tc-stop-corridor-${corridor.id}`,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-      }).addTo(corridorLayer);
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [corridorKey, routeShapes]);
+  }, [corridorKey, routeShapes, isDark]);
 
   // Incremental diffing sync: WebSocket reports mutate ONLY the single affected marker
   useEffect(() => {
