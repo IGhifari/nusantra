@@ -16,7 +16,7 @@ nusantra/
 │   └── shared/                               # @transit/shared — Konstanta bersama (22 moda, kategori/severity, TTL)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 42 migrasi SQL idempoten (001–042, termasuk geometri jalur OSM)
+│   ├── migrations/                           # 43 migrasi SQL idempoten (001–043, termasuk geometri jalur OSM)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
 ├── data/                                     # 29 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor

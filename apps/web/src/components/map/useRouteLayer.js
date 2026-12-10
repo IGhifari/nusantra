@@ -93,7 +93,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
         // High-contrast outer casing (#FFFFFF light / #0B1116 dark)
         L.polyline(coords, {
           color: casingColor,
-          weight: isRailLeg ? 8.5 : 7.5,
+          weight: isRailLeg ? 9.5 : 8.5,
           opacity: 0.96,
           lineCap: 'round',
           lineJoin: 'round',
@@ -102,7 +102,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
         // Mode-colored inner wayfinding polyline
         L.polyline(coords, {
           color: strokeColor,
-          weight: isRailLeg ? 4.6 : 3.9,
+          weight: isRailLeg ? 5.2 : 4.5,
           opacity: 1,
           className: leg.geometry_source ? 'tc-route-shape-leg' : undefined,
           lineCap: 'round',

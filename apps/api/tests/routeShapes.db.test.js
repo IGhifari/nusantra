@@ -8,9 +8,12 @@ const describeWithDb = dbUrl ? describe : describe.skip;
 const migration = new URL('../../../db/migrations/039_add_route_shapes.sql', import.meta.url);
 const batch2Migration = new URL('../../../db/migrations/040_add_route_shapes_batch_2.sql', import.meta.url);
 const batch3Migration = new URL('../../../db/migrations/041_add_route_shapes_batch_3.sql', import.meta.url);
+const batch4Migration = new URL('../../../db/migrations/043_add_route_shapes_batch_4.sql', import.meta.url);
 const batch2Refs = [...new Set([...readFileSync(batch2Migration, 'utf8').matchAll(/relation\/\d+/g)]
   .map(([ref]) => ref))];
 const batch3Refs = [...new Set([...readFileSync(batch3Migration, 'utf8').matchAll(/relation\/\d+/g)]
+  .map(([ref]) => ref))];
+const batch4Refs = [...new Set([...readFileSync(batch4Migration, 'utf8').matchAll(/relation\/\d+/g)]
   .map(([ref]) => ref))];
 
 describeWithDb('OSM route shapes (migration 039)', () => {
@@ -41,14 +44,14 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     return [rows[0].id, rows.at(-1).id];
   }
 
-  it('keeps exactly 68 routes and 124 directional OSM shapes, with no distant stops', async () => {
+  it('keeps exactly 71 routes and 129 directional OSM shapes, with no distant stops', async () => {
     const { rows: [counts] } = await pool.query(`
       SELECT COUNT(*)::int AS directions, COUNT(DISTINCT route_id)::int AS routes,
              COUNT(*) FILTER (WHERE source_type <> 'osm_relation' OR license <> 'ODbL 1.0')::int AS invalid_source,
              COUNT(*) FILTER (WHERE NOT ST_IsValid(geom) OR ST_NPoints(geom) < 2)::int AS invalid_geometry
       FROM route_shapes
     `);
-    expect(counts).toEqual({ directions: 124, routes: 68, invalid_source: 0, invalid_geometry: 0 });
+    expect(counts).toEqual({ directions: 129, routes: 71, invalid_source: 0, invalid_geometry: 0 });
     const { rows: [audit] } = await pool.query(`
       SELECT COUNT(*) FILTER (
         WHERE ST_Distance(sh.geom::geography, s.geom::geography) > 250
@@ -96,7 +99,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(detail.body.route.shapes).toHaveLength(2);
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
-    expect(list.body.shapes).toHaveLength(124);
+    expect(list.body.shapes).toHaveLength(129);
     for (const shape of list.body.shapes) {
       expect(shape.stop_points.length).toBeGreaterThanOrEqual(2);
       expect(shape.stop_points.every(([lat, lng]) =>
@@ -238,5 +241,37 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(result.status).toBe(200);
     expect(result.body.routes.some((route) => route.legs.some((leg) =>
       leg.geometry_source === 'osm_relation' && leg.direction_id === 0))).toBe(true);
+  });
+
+  it('validates Batch 4 rail shapes and remains idempotent', async () => {
+    expect(batch4Refs).toHaveLength(5);
+    const { rows: [audit] } = await pool.query(`
+      WITH positions AS (
+        SELECT sh.route_id, sh.direction_id, rs.stop_sequence,
+               ST_Distance(sh.geom::geography, s.geom::geography) AS distance_m,
+               ST_LineLocatePoint(sh.geom, s.geom::geometry) AS fraction
+        FROM route_shapes sh JOIN route_stops rs
+          ON rs.route_id = sh.route_id AND rs.direction_id = sh.direction_id
+        JOIN stops s ON s.id = rs.stop_id WHERE sh.source_ref = ANY($1)
+      ), ordered AS (
+        SELECT *, LAG(fraction) OVER (
+          PARTITION BY route_id, direction_id ORDER BY stop_sequence
+        ) AS previous_fraction FROM positions
+      )
+      SELECT COUNT(DISTINCT (route_id, direction_id))::int AS directions,
+             COUNT(DISTINCT route_id)::int AS routes,
+             ROUND(MAX(distance_m)::numeric, 1) AS max_distance_m,
+             COUNT(*) FILTER (WHERE fraction < previous_fraction)::int AS backtracks
+      FROM ordered
+    `, [batch4Refs]);
+    expect(audit.directions).toBe(5);
+    expect(audit.routes).toBe(3);
+    expect(Number(audit.max_distance_m)).toBeLessThanOrEqual(250);
+    expect(audit.backtracks).toBe(0);
+    const { rows: [before] } = await pool.query('SELECT COUNT(*)::int AS shapes FROM route_shapes');
+    await pool.query(readFileSync(batch4Migration, 'utf8'));
+    await pool.query(readFileSync(batch4Migration, 'utf8'));
+    const { rows: [after] } = await pool.query('SELECT COUNT(*)::int AS shapes FROM route_shapes');
+    expect(after).toEqual(before);
   });
 });
