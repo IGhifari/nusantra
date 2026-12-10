@@ -396,7 +396,7 @@ function computeGenericRegionFare(
   mode,
   distanceKm,
   fareRules,
-  { today, warn, regionCode, routeCode }
+  { today, warn, regionCode, routeCode, fromCode, toCode }
 ) {
   if (regionCode === 'bali' && mode === 'trans_sarbagita' &&
       (fareRules || []).some((f) => f.code === 'BALI-TS1' && f.is_active && isRuleValidOnDate(f, today))) {
@@ -481,6 +481,12 @@ function computeGenericRegionFare(
     preferredCodes = ['BALI-TMD'];
   } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
     preferredCodes = ['BALI-TS1'];
+  } else if (regionCode === 'sumbagsel' && mode === 'lrt') {
+    // LRT Sumatera Selatan: tarif datar 2 tingkat, terisolasi dari LRT Jakarta/Jabodebek.
+    const touchesAirport =
+      String(fromCode ?? '').trim().toUpperCase() === 'BDR' ||
+      String(toCode ?? '').trim().toUpperCase() === 'BDR';
+    preferredCodes = [touchesAirport ? 'SMB-LRT-BANDARA' : 'SMB-LRT-REG'];
   } else if (mode === 'kapal_feri') {
     preferredCodes = regionCode === 'sumbagsel'
       ? ['ASDP-MERAK-BAKAUHENI']
@@ -553,6 +559,8 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
       warn,
       regionCode,
       routeCode: options.routeCode,
+      fromCode: options.fromCode,
+      toCode: options.toCode,
     });
   }
 

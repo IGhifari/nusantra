@@ -66,7 +66,7 @@ describeWithDb('Sumatra southern backbone (Sunda Strait)', () => {
     expect(byPair.get('sumbagsel:damri:154318847|sumbagsel:ka:TNK')).toBe(203);
   });
 
-  it('menyimpan 6 shape rel dan tetap idempoten saat migrasi diulang', async () => {
+  it('menyimpan 8 shape rel dan tetap idempoten saat migrasi diulang', async () => {
     const count = () => pool.query(`SELECT
       (SELECT count(*) FROM stops WHERE external_id LIKE 'sumbagsel:%') stops,
       (SELECT count(*) FROM routes WHERE region_code='sumbagsel') routes,
@@ -77,11 +77,11 @@ describeWithDb('Sumatra southern backbone (Sunda Strait)', () => {
     const before = (await count()).rows[0];
     await pool.query(await readFile(migration, 'utf8'));
     expect((await count()).rows[0]).toEqual(before);
-    expect(Number(before.stops)).toBe(44);
-    expect(Number(before.routes)).toBe(5);
-    expect(Number(before.route_stops)).toBe(115);
+    expect(Number(before.stops)).toBe(57);
+    expect(Number(before.routes)).toBe(6);
+    expect(Number(before.route_stops)).toBe(141);
     expect(Number(before.transfers)).toBe(3);
-    expect(Number(before.shapes)).toBe(6);
+    expect(Number(before.shapes)).toBe(8);
   });
 
   it('menghubungkan sumbagsel ke jaringan lain tetapi semarang_fixture tetap terisolasi', async () => {

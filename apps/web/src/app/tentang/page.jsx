@@ -240,6 +240,9 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     { key: 'damri', label: 'DAMRI Bakauheni–Tanjung Karang', unit: 'terminal',
       badgeClass: 'bg-transit-damri text-white',
       details: 'Terminal Pelabuhan Bakauheni dan Pool DAMRI Tanjung Karang (75 km). Tarif flat Rp70.000 arah Bakauheni ke Tanjung Karang (estimasi); halaman operator mencantumkan Rp55.000 arah balik.' },
+    { key: 'lrt', label: 'LRT Sumatera Selatan', unit: 'stasiun',
+      badgeClass: 'bg-transit-lrt text-white',
+      details: '13 stasiun dari DJKA sampai Bandara SMB II dengan dua arah OSM. Tarif Rp5.000 antar-stasiun non-bandara dan Rp10.000 bila naik/turun di bandara; operasional 05:05–20:43 WIB.' },
   ],
 };
 
@@ -394,7 +397,7 @@ export default function TentangPage() {
             Sebelas KA komersial utama, termasuk Parahyangan, Purwojaya ke Cilacap, Argo Bromo Anggrek, Gajayana, dan Blambangan Ekspres, memakai 40 perjalanan reguler GAPEKA 2026. Delapan perjalanan fakultatif belum ditampilkan sebagai jadwal harian. Tarif komersial berubah menurut tanggal dan kelas; periksa harga serta kursi di Access by KAI.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Garis peta pada 75 rute (137 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
+            Garis peta pada 76 rute (139 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">

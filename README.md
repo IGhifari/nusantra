@@ -16,9 +16,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 7 | 298 | 201 |
-| Sumatera Bagian Selatan | 5 | 43 | 2 |
+| Sumatera Bagian Selatan | 6 | 56 | 2 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **164** | **3.453** | **1.782** |
+| **Total** | **165** | **3.466** | **1.782** |
 
 **24 moda aktif** di 7 wilayah terhubung. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
@@ -92,7 +92,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **293 tes API** dan **83 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **297 tes API** dan **83 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
 npm run db:test:setup
