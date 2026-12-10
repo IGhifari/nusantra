@@ -641,10 +641,14 @@ JOIN pso_points b ON b.station_code = p.destination
 ON CONFLICT (code) DO UPDATE SET base_fare_idr = EXCLUDED.base_fare_idr,
     pricing_details = EXCLUDED.pricing_details, valid_from = EXCLUDED.valid_from, notes = EXCLUDED.notes, is_active = TRUE;
 
+-- Ferry and antarkota-bus modes only exist after 044. Excluding them keeps 037
+-- blind to those later stops, so a re-run after 044 matches a fresh 001->044 pass
+-- (044 owns the Java-Bali bridge transfers).
 WITH candidate AS (
     SELECT DISTINCT LEAST(p.id, s.id) AS a, GREATEST(p.id, s.id) AS b, ST_Distance(p.geom, s.geom) AS metres
     FROM pso_points p JOIN stops s ON p.id <> s.id AND s.is_active
       AND s.region_code IN ('jabodetabek', 'bandung_raya', 'diy_solo', 'semarang_raya', 'surabaya_raya')
+      AND s.mode NOT IN ('kapal_feri', 'bus_antarkota')
       AND ST_DWithin(p.geom, s.geom, 450)
 )
 INSERT INTO transfers (from_stop_id, to_stop_id, walk_distance_m, walk_minutes, is_bidirectional, notes)

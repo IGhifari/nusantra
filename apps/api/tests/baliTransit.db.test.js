@@ -19,7 +19,7 @@ describeWithDb('Bali transit network', () => {
     ({ pool } = await import('../src/config/db.js'));
     const { createApp } = await import('../src/app.js');
     app = createApp();
-    const { rows } = await pool.query("SELECT external_id,id FROM stops WHERE region_code='bali' OR external_id='sby:sb:11126772859'");
+    const { rows } = await pool.query("SELECT external_id,id FROM stops WHERE region_code='bali' OR external_id IN ('sby:sb:11126772859','sby:ferry:10288593417')");
     ids = new Map(rows.map(({ external_id, id }) => [external_id, id]));
   });
 
@@ -86,9 +86,9 @@ describeWithDb('Bali transit network', () => {
     expect(priced.totalFareIdr).toBe(8800);
   });
 
-  it('keeps Java and the fixture isolated from Bali', async () => {
-    const response = await plan('bali:tmd:10595428152', 'sby:sb:11126772859', 'trans_metro_dewata,suroboyo_bus');
-    expect(response.status).toBe(400);
+  it('connects Bali to Java while keeping the fixture isolated', async () => {
+    const response = await plan('bali:bus:10595428184', 'sby:ferry:10288593417', 'bus_antarkota,kapal_feri');
+    expect(response.status).toBe(200);
     const fixture = await request(app).get('/api/stops').query({ region: 'semarang_fixture' });
     if (fixture.status === 200 && fixture.body.stops?.length) {
       const result = await request(app).get('/api/routes/plan').query({
@@ -103,7 +103,7 @@ describeWithDb('Bali transit network', () => {
     await pool.query(await readFile(migration, 'utf8'));
     const after = await pool.query("SELECT (SELECT COUNT(*) FROM stops WHERE region_code='bali') stops,(SELECT COUNT(*) FROM route_stops rs JOIN routes r ON r.id=rs.route_id WHERE r.region_code='bali') calls,(SELECT COUNT(*) FROM route_shapes sh JOIN routes r ON r.id=sh.route_id WHERE r.region_code='bali') shapes");
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(Number(after.rows[0].stops)).toBe(294);
+    expect(Number(after.rows[0].stops)).toBe(298);
     expect(Number(after.rows[0].shapes)).toBe(3);
     const gates = await pool.query("SELECT MAX(t.walk_distance_m) max_m FROM transfers t JOIN stops s ON s.id=t.from_stop_id WHERE s.region_code='bali'");
     expect(Number(gates.rows[0].max_m)).toBeLessThanOrEqual(300);

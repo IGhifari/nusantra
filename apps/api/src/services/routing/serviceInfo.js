@@ -3,7 +3,7 @@ import { evaluateRouteService, formatMinuteOfDayWib, getZoneParts } from '../../
 import { runDijkstra } from './pathfinder.js';
 
 /**
- * When no routes operate at `departInfo`, compute the earliest WIB time the
+ * When no routes operate at `departInfo`, compute the next time the
  * physical route becomes available (based on official route_service_windows).
  */
 export function findNextServiceInfo(fromStopId, toStopId, network, allowedModes, departInfo) {
@@ -42,37 +42,42 @@ export function findNextServiceInfo(fromStopId, toStopId, network, allowedModes,
   const routeIds = [
     ...new Set(unconstrained.filter((s) => s.edge.kind === 'ride').map((s) => s.edge.routeId)),
   ];
-  let latestOpeningMinute = null;
+  let latestOpeningAt = null;
 
   for (const rid of routeIds) {
     const windows = network.serviceWindowsByRouteId?.get(rid) || [];
     if (windows.length === 0) continue;
     const route = network.routesById.get(rid);
+    const routeZone = route?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+    const local = getZoneParts(departInfo.date, routeZone);
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
     const toleranceMinutes = route?.mode === 'krl' ? krlTol : 0;
     const evalRes = evaluateRouteService(
       windows,
-      { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay },
+      { dayOfWeek: local.dayOfWeek, minuteOfDay: local.minuteOfDay },
       route?.avg_headway_minutes || 10,
       { toleranceMinutes }
     );
     if (!evalRes.operating && evalRes.nextServiceMinute !== null) {
-      if (latestOpeningMinute === null || evalRes.nextServiceMinute > latestOpeningMinute) {
-        latestOpeningMinute = evalRes.nextServiceMinute;
+      const offsetMinutes = routeZone === 'Asia/Makassar' ? 480 : 420;
+      const openingAt = Date.parse(`${local.isoDate}T00:00:00Z`) - offsetMinutes * 60_000 + evalRes.nextServiceMinute * 60_000;
+      if (latestOpeningAt === null || openingAt > latestOpeningAt) {
+        latestOpeningAt = openingAt;
       }
     }
   }
 
-  if (latestOpeningMinute === null) {
+  if (latestOpeningAt === null) {
     return {
       service_notice: `Tidak ada layanan beroperasi pada pukul ${departInfo.hhmm} ${zoneLabel} untuk rute ini. Coba pilih jam keberangkatan lain.`,
       next_service_at: null,
     };
   }
 
-  const nextHhmm = formatMinuteOfDayWib(latestOpeningMinute);
-  const isNextDay = latestOpeningMinute >= 1440;
+  const nextOrigin = getZoneParts(new Date(latestOpeningAt), timeZone);
+  const nextHhmm = nextOrigin.hhmm;
+  const isNextDay = nextOrigin.isoDate > departInfo.isoDate;
   const dayHint = isNextDay ? ' besok' : '';
   return {
     service_notice: `Tidak ada layanan beroperasi pada pukul ${departInfo.hhmm} ${zoneLabel}. Layanan pertama untuk rute ini tersedia sekitar ${nextHhmm} ${zoneLabel}${dayHint} (perkiraan, cek aplikasi operator).`,

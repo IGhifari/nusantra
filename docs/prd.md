@@ -19,7 +19,7 @@ Versi 0.4 · 6 Desember 2026 · Proyek portofolio, dikerjakan solo
 
 Produk ini dirancang agar tidak bergantung pada data real-time resmi dari operator. Kesan "real-time" datang dari laporan komunitas, sedangkan perencanaan rute memakai data jaringan statis di database sendiri.
 
-Migrasi `036` menambah layanan Prameks, Batara Kresna, BIAS, Kedung Sepur, Dhoho, Supas, Blorasura, dan Pandanwangi ke moda kereta lokal. Perencana menggunakan jadwal dan pemberhentian per nomor KA, termasuk perpanjangan Prameks ke Kebumen dan Dhoho satu arah di koridor barat–selatan. Jaringan terpadu kini mencakup 151 rute dan 3.110 titik aktif. [Sumber GAPEKA 2026](../data/java_local_rail_2026_sources.md)
+Migrasi `036` menambah layanan Prameks, Batara Kresna, BIAS, Kedung Sepur, Dhoho, Supas, Blorasura, dan Pandanwangi ke moda kereta lokal. Perencana menggunakan jadwal dan pemberhentian per nomor KA, termasuk perpanjangan Prameks ke Kebumen dan Dhoho satu arah di koridor barat–selatan. Pada tahap migrasi tersebut jaringan mencakup 151 rute dan 3.110 titik aktif. [Sumber GAPEKA 2026](../data/java_local_rail_2026_sources.md)
 
 Migrasi `037` menambah tujuh KA Ekonomi PSO lintas Jawa dengan jadwal lintas tengah malam, sambungan nomor KA tembus, dan tarif resmi berdasarkan jarak lintas. [Sumber KA Ekonomi PSO](../data/java_pso_rail_2026_sources.md)
 
@@ -31,7 +31,7 @@ Migrasi `040` menambah 41 shape OSM pada 24 rute, menjadi 66 arah pada 38 rute k
 
 Migrasi `041` menambah 55 shape OSM pada 29 rute memakai penyambungan ujung `way` nyata, sehingga cakupan menjadi 121 arah pada 66 rute. Importer tetap menolak garis yang terputus, halte lebih dari 250 m, atau proyeksi halte yang mundur; rute loop dan cabang kompleks menunggu shape per varian/perjalanan. [Sumber dan batasan](../data/route_shapes_sources.md).
 
-Migrasi `043` menambah 5 arah rel tervalidasi pada 3 rute, sehingga 129 arah pada 71 rute memiliki shape OSM. Peta latar hanya menggambar geometri shape yang tersedia, satu arah per rute dan tanpa ruas identik yang berulang; rute tanpa shape tidak menampilkan garis lurus latar. Saat rute dipilih, latar meredup dan segmen perjalanan diberi stroke tegas dengan casing kontras. [Audit dan sumber](../data/route_shapes_sources.md).
+Migrasi `043` menambah 5 arah rel tervalidasi pada 3 rute, sehingga bersama feri migrasi `044` terdapat 131 arah pada 72 rute dengan shape OSM. Peta latar hanya menggambar geometri shape yang tersedia, satu arah per rute dan tanpa ruas identik yang berulang; rute tanpa shape tidak menampilkan garis lurus latar. Saat rute dipilih, latar meredup dan segmen perjalanan diberi stroke tegas dengan casing kontras. [Audit dan sumber](../data/route_shapes_sources.md).
 
 Migrasi `035` menyediakan 20 moda di jaringan terpadu, termasuk Suroboyo Bus dua arah pada segmen Purabaya–Rajawali dan Trans Jatim K1–K3 pada arah yang terpetakan. Tarif umum kedua operator Rp5.000. Transfer rel–bus memakai ambang PostGIS 450 m dan transfer bus–bus 300 m. [Cakupan, tarif, dan keterbatasan data OSM](../data/surabaya_bus_sources.md)
 
@@ -257,4 +257,4 @@ Item backlog lanjutan lainnya:
 
 ## Cakupan Bali (042)
 
-Nusantra mencari dan memetakan 157 rute serta 3.404 titik aktif di enam region Jawa dan Bali dengan 22 moda. Bali/Sarbagita menyumbang 6 rute dan 294 halte per moda; Trans Metro Dewata K1–K5 dan Trans Sarbagita TS1 mengikuti data OSM yang tersedia. Tarif TMD Rp4.400, TS1 Rp0 selama program gratis wajib tap kartu, dan transfer terintegrasi 180 menit. Waktu Bali ditampilkan dalam WITA (`Asia/Makassar`). Jawa–Bali belum dapat dirutekan sebelum feri tersedia. [Sumber](../data/bali_transit_sources.md).
+Nusantra mencari dan memetakan 159 rute serta 3.409 titik aktif di enam region Jawa dan Bali dengan 24 moda. Bali/Sarbagita menyumbang 7 rute dan 298 titik; Trans Metro Dewata K1–K5, Trans Sarbagita TS1, serta bus Gilimanuk–Mengwi–Ubung mengikuti titik OSM yang tersedia. Tarif TMD Rp4.400, TS1 Rp0 selama program gratis wajib tap kartu, dan transfer terintegrasi 180 menit. Feri Ketapang–Gilimanuk menghubungkan Jawa dan Bali dengan dua arah shape OSM; tarif feri dan bus antarkota merupakan estimasi. Waktu keberangkatan dan kedatangan mengikuti WIB (`Asia/Jakarta`) atau WITA (`Asia/Makassar`) sesuai lokasi. [Sumber Bali](../data/bali_transit_sources.md) dan [feri/bus](../data/java_bali_ferry_sources.md).

@@ -9,7 +9,7 @@ export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 //              <-> Surabaya Raya (SC/AE/PN/PW/JG).
 // Any other unconnected region (e.g., dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
-  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya']),
+  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali']),
 ]);
 
 export function areRegionsConnected(regionA, regionB) {
@@ -49,6 +49,8 @@ export const MODE_ORDER = [
   'trans_jatim',
   'trans_metro_dewata',
   'trans_sarbagita',
+  'kapal_feri',
+  'bus_antarkota',
 ];
 
 export function isValidRegionSlug(value) {

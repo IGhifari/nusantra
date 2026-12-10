@@ -33,6 +33,10 @@ const KNOWN_TRANSIT_MODES = Object.freeze([
   'trans_banyumas',
   'suroboyo_bus',
   'trans_jatim',
+  'trans_metro_dewata',
+  'trans_sarbagita',
+  'kapal_feri',
+  'bus_antarkota',
 ]);
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([

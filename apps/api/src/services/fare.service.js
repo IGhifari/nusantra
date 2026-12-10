@@ -475,6 +475,12 @@ function computeGenericRegionFare(
     preferredCodes = ['BALI-TMD'];
   } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
     preferredCodes = ['BALI-TS1'];
+  } else if (mode === 'kapal_feri') {
+    preferredCodes = ['ASDP-KETAPANG-GILIMANUK'];
+    forceEstimated = true;
+  } else if (mode === 'bus_antarkota') {
+    preferredCodes = ['SEHATI-GILIMANUK-UBUNG'];
+    forceEstimated = true;
   }
 
   const { rule, estimated } = pickPreferredRule(

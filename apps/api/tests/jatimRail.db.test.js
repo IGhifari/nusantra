@@ -104,22 +104,22 @@ describeWithDb(
         center: { lat: -7.2575, lng: 112.7521 },
         default_zoom: 11,
         status: 'active',
-        active_routes_count: 15,
-        active_stops_count: 194,
-        available_modes: ['ka_lokal', 'suroboyo_bus', 'trans_jatim'],
+        active_routes_count: 16,
+        active_stops_count: 195,
+        available_modes: ['ka_lokal', 'suroboyo_bus', 'trans_jatim', 'kapal_feri'],
       });
     });
 
     it('GET /api/meta/sources?region=surabaya_raya preserves rail coverage alongside the bus network', async () => {
       const res = await request(app).get('/api/meta/sources?region=surabaya_raya');
       expect(res.status).toBe(200);
-      expect(res.body.coverage.total_routes).toBe(15);
-      expect(res.body.coverage.total_stops).toBe(194);
-      expect(res.body.coverage.total_transfers).toBe(20);
+      expect(res.body.coverage.total_routes).toBe(16);
+      expect(res.body.coverage.total_stops).toBe(195);
+      expect(res.body.coverage.total_transfers).toBe(21);
       expect(res.body.coverage.by_mode.ka_lokal).toEqual({ routes: 11, stops: 93 });
       expect(res.body.service_hours).toEqual({
-        routes_with_windows: 15,
-        assumed_routes: 5,
+        routes_with_windows: 16,
+        assumed_routes: 6,
       });
       expect(res.body.sources.filter((s) => s.mode === 'ka_lokal').map((s) => s.code).sort()).toEqual([
         'gapeka-2026-blorasura',
