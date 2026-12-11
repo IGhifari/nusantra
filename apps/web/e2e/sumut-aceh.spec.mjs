@@ -12,9 +12,9 @@ test.describe('Sumatera Utara dan Aceh tanpa koneksi lintas region', () => {
     const stopsRes = await request.get(`${API_BASE_URL}/api/stops?regions=${REGIONS}&limit=5000`);
     expect(stopsRes.ok()).toBe(true);
     const stops = await stopsRes.json();
-    expect(stops.count).toBe(38);
+    expect(stops.count).toBe(43);
     expect(stops.stops.filter((s) => s.mode === 'ka_bandara')).toHaveLength(1);
-    expect(stops.stops.filter((s) => s.region_code === 'aceh')).toHaveLength(6);
+    expect(stops.stops.filter((s) => s.region_code === 'aceh')).toHaveLength(8);
 
     const fromRes = await request.get(`${API_BASE_URL}/api/stops?regions=${REGIONS}&q=Kualanamu&limit=25`);
     const from = (await fromRes.json()).stops.find((s) => s.code === 'KNM');

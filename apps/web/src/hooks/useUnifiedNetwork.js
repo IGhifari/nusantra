@@ -57,8 +57,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 178,
-  active_stops_count: 3551,
+  active_routes_count: 180,
+  active_stops_count: 3557,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

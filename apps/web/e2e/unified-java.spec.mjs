@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3551);
+    expect(totalStops).toBe(3557);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -312,7 +312,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
       const response = await request.get(`${API_BASE_URL}/api/stops?regions=sumbar,riau&limit=5000`);
       expect(response.ok()).toBe(true);
       const { stops } = await response.json();
-      expect(stops).toHaveLength(47);
+      expect(stops).toHaveLength(48);
       const byExternal = new Map(stops.map((stop) => [stop.external_id, stop]));
       const padang = byExternal.get('sumbar:ka:PD');
       const pandau = byExternal.get('riau:tmp:12799691487');
