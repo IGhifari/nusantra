@@ -33,6 +33,7 @@ export const MODE_ORDER = [
   'lrt',
   'bus_bodetabek',
   'ka_lokal',
+  'ka_bandara',
   'mjt',
   'tmb',
   'whoosh',

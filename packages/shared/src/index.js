@@ -5,6 +5,7 @@ export const TRANSIT_MODES = Object.freeze({
   LRT: 'lrt',
   BUS_BODETABEK: 'bus_bodetabek',
   KA_LOKAL: 'ka_lokal',
+  KA_BANDARA: 'ka_bandara',
   MJT: 'mjt',
   TMB: 'tmb',
   WHOOSH: 'whoosh',

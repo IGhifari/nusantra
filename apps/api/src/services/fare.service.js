@@ -342,11 +342,22 @@ const GAPEKA_2026_COMMERCIAL_FARE_CODES = {
   'jabodetabek/BEX': 'JAVA-EXEC-BLAMBANGAN-EKSPRES',
 };
 
+const SUMATRA_RAIL_FARE_CODES = {
+  'sumut/SU-BA': 'SUMUT-BANDARA',
+  'sumut/SU-SL': 'SUMUT-SRI-LELAWANGSA',
+  'sumut/SU-SLB': 'SUMUT-SRI-LELAWANGSA',
+  'sumut/SU-SR': 'SUMUT-SRIBILAH',
+  'sumut/SU-PD': 'SUMUT-PUTRI-DELI',
+  'sumut/SU-SE': 'SUMUT-SIANTAR',
+  'aceh/AC-CM': 'ACEH-CUT-MEUTIA',
+};
+
 function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, fareDistanceKm }) {
   const rule = fareRules.find((row) => row?.code === ruleCode && row.is_active &&
     isRuleValidOnDate(row, today));
   const from = String(fromCode ?? '').trim().toUpperCase();
   const to = String(toCode ?? '').trim().toUpperCase();
+  const forceEstimated = rule?.pricing_details?.estimated === true;
   let fareIdr = null;
 
   if (rule) {
@@ -363,7 +374,7 @@ function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, f
     }
   }
 
-  return { fareIdr, estimated: fareIdr === null, unavailable: fareIdr === null, ruleCode };
+  return { fareIdr, estimated: fareIdr === null || forceEstimated, unavailable: fareIdr === null, ruleCode };
 }
 
 function resolveDamriFareSpec(routeCode) {
@@ -398,6 +409,14 @@ function computeGenericRegionFare(
   fareRules,
   { today, warn, regionCode, routeCode, fromCode, toCode }
 ) {
+  if ((regionCode === 'sumut' || regionCode === 'aceh') && (mode === 'ka_lokal' || mode === 'ka_bandara')) {
+    const route = String(routeCode || '').trim().toUpperCase();
+    const code = SUMATRA_RAIL_FARE_CODES[`${regionCode}/${route}`] ?? null;
+    if (!code) {
+      return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+    }
+    return computeGapeka2026Fare(fareRules, code, today, { fromCode, toCode, fareDistanceKm: distanceKm });
+  }
   if (regionCode === 'sumbar' && mode === 'ka_lokal') {
     const route = String(routeCode || '').toUpperCase();
     const pair = [fromCode, toCode].map((code) => String(code || '').toUpperCase()).sort().join(':');

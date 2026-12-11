@@ -87,6 +87,7 @@ describeWithDb(
         .map((r) => r.code)
         .sort();
       expect(activeCodes).toEqual([
+        'aceh',
         'bali',
         'bandung_raya',
         'diy_solo',
@@ -95,6 +96,7 @@ describeWithDb(
         'semarang_raya',
         'sumbagsel',
         'sumbar',
+        'sumut',
         'surabaya_raya',
       ]);
 

@@ -14,6 +14,8 @@ export const JAVA_REGION_CODES = Object.freeze([
   'sumbagsel',
   'sumbar',
   'riau',
+  'sumut',
+  'aceh',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -25,6 +27,7 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'lrt',
   'bus_bodetabek',
   'ka_lokal',
+  'ka_bandara',
   'mjt',
   'tmb',
   'whoosh',
@@ -54,8 +57,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 170,
-  active_stops_count: 3513,
+  active_routes_count: 178,
+  active_stops_count: 3551,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

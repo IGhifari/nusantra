@@ -50,6 +50,7 @@ module.exports = {
         'transit-lrt-jakarta': 'var(--color-transit-lrt-jakarta)',
         'transit-bus-bodetabek': 'var(--color-transit-bus-bodetabek)',
         'transit-ka-lokal': 'var(--color-transit-ka-lokal)',
+        'transit-ka-bandara': 'var(--color-transit-ka-bandara)',
         'transit-mjt': 'var(--color-transit-mjt)',
         'transit-tmb': 'var(--color-transit-tmb)',
         'transit-whoosh': 'var(--color-transit-whoosh)',
