@@ -261,7 +261,7 @@ INSERT INTO fares (code, mode, region_code, service_name, scheme, base_fare_idr,
    '{"estimated": false}'::jsonb,
    'Tarif jarak jauh Rp4.500 berlaku 6 Des 2026 (PMK 79/2026 / arusbawah).'),
   ('KSL-BANJARBAKULA', 'trans_banjarbakula', 'kalsel', 'Trans Banjarbakula', 'flat',
-   5000, 0, 5000, DATE '2026-12-11', TRUE,
+   5000, 0, 5000, DATE '2026-12-10', TRUE,
    '{"estimated": false}'::jsonb,
    'Tarif umum Rp5.000 (Wikipedia/temanbus 2026).'),
   ('KTI-DAMRI-IKN', 'damri', 'kaltim', 'DAMRI Batu Ampar–IKN', 'flat',
@@ -278,6 +278,7 @@ INSERT INTO fares (code, mode, region_code, service_name, scheme, base_fare_idr,
    'redBus Des 2026: Rp310.000 (~20 jam); harga dinamis → fare_estimated.')
 ON CONFLICT (code) DO UPDATE SET
   base_fare_idr = EXCLUDED.base_fare_idr, max_fare_idr = EXCLUDED.max_fare_idr,
+  valid_from = EXCLUDED.valid_from,
   pricing_details = EXCLUDED.pricing_details, notes = EXCLUDED.notes,
   is_active = TRUE, updated_at = NOW();
 

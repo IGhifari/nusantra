@@ -54,7 +54,14 @@ function lookupMrtMatrixFareIdr(fromCode, toCode) {
 
 function toIsoDate(val) {
   if (!val) return null;
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (val instanceof Date) {
+    // node-pg parses DATE columns as local-midnight Dates; format with local
+    // components so timezones ahead of UTC (WIB/WITA) do not shift the day back.
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
   return String(val).slice(0, 10);
 }
 
