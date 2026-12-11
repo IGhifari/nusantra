@@ -1,5 +1,6 @@
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { evaluateRouteService, formatMinuteOfDayWib, getZoneParts } from '../../utils/wibTime.js';
+import { regionTimeZone } from '../region.service.js';
 import { runDijkstra } from './pathfinder.js';
 
 /**
@@ -48,7 +49,7 @@ export function findNextServiceInfo(fromStopId, toStopId, network, allowedModes,
     const windows = network.serviceWindowsByRouteId?.get(rid) || [];
     if (windows.length === 0) continue;
     const route = network.routesById.get(rid);
-    const routeZone = route?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+    const routeZone = regionTimeZone(route?.region_code);
     const local = getZoneParts(departInfo.date, routeZone);
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;

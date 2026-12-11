@@ -400,6 +400,15 @@ function resolveDamriFareSpec(routeCode) {
   if (normalized === 'DM-BKH') {
     return { code: 'DAMRI-BAKAUHENI-TANJUNGKARANG', forceEstimated: true };
   }
+  if (normalized === 'DM-IKN') {
+    return { code: 'KTI-DAMRI-IKN', forceEstimated: true };
+  }
+  if (normalized === 'DM-SMQ') {
+    return { code: 'KTI-DAMRI-SMQ', forceEstimated: true };
+  }
+  if (normalized === 'DM-BJM') {
+    return { code: 'KTI-DAMRI-BJM', forceEstimated: true };
+  }
   return { code: null, forceEstimated: true };
 }
 
@@ -518,6 +527,13 @@ function computeGenericRegionFare(
     preferredCodes = ['BALI-TMD'];
   } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
     preferredCodes = ['BALI-TS1'];
+  } else if (regionCode === 'kaltim' && mode === 'bacitra') {
+    // K1 = jarak dekat (Rp2.000); K2A/K2B = jarak jauh (Rp4.500) — tarif resmi, bukan estimasi.
+    preferredCodes = String(routeCode || '').trim().toUpperCase() === 'K1'
+      ? ['KTI-BACITRA-SHRT']
+      : ['KTI-BACITRA-LONG'];
+  } else if (regionCode === 'kalsel' && mode === 'trans_banjarbakula') {
+    preferredCodes = ['KSL-BANJARBAKULA'];
   } else if (regionCode === 'sumbagsel' && mode === 'lrt') {
     // LRT Sumatera Selatan: tarif datar 2 tingkat, terisolasi dari LRT Jakarta/Jabodebek.
     const touchesAirport =
@@ -808,6 +824,8 @@ export const JAKLINGKO_MAX_FARE_IDR = 10000;
 export const JAKLINGKO_MAX_DURATION_MINUTES = 180;
 export const MJT_INTEGRATION_WINDOW_MINUTES = 120;
 export const BALI_INTEGRATION_WINDOW_MINUTES = 180;
+export const BACITRA_INTEGRATION_WINDOW_MINUTES = 90;
+export const TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES = 90;
 
 // TransJakarta BRT corridors & cross-corridor/express BRT (1..14 with optional letter suffix or L prefix, e.g. 1, 6B, 13E, L13E).
 // Excludes non-BRT / TransJabodetabek / feeder / Mikrotrans codes such as P11, B*, D*, S*, T*, JAK*.

@@ -174,6 +174,8 @@ export function useStops({
     let kapal_feri = 0;
     let bus_antarkota = 0;
     let trans_metro_pekanbaru = 0;
+    let bacitra = 0;
+    let trans_banjarbakula = 0;
     for (const s of allStops) {
       if (s.live_status) reported++;
       if (s.mode === 'krl') krl++;
@@ -201,6 +203,8 @@ export function useStops({
       else if (s.mode === 'kapal_feri') kapal_feri++;
       else if (s.mode === 'bus_antarkota') bus_antarkota++;
       else if (s.mode === 'trans_metro_pekanbaru') trans_metro_pekanbaru++;
+      else if (s.mode === 'bacitra') bacitra++;
+      else if (s.mode === 'trans_banjarbakula') trans_banjarbakula++;
       else tj++;
     }
     return {
@@ -231,6 +235,8 @@ export function useStops({
       kapal_feri,
       bus_antarkota,
       trans_metro_pekanbaru,
+      bacitra,
+      trans_banjarbakula,
       total: allStops.length,
     };
   }, [allStops]);

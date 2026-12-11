@@ -55,7 +55,21 @@ export const MODE_ORDER = [
   'kapal_feri',
   'bus_antarkota',
   'trans_metro_pekanbaru',
+  'bacitra',
+  'trans_banjarbakula',
 ];
+
+// Regions that observe WITA (Asia/Makassar, UTC+8). Extend when a new
+// WITA network region is activated — keep in sync with `regions.timezone`.
+export const WITA_REGION_CODES = Object.freeze(new Set(['bali', 'kaltim', 'kalsel']));
+
+export function isWitaRegion(regionCode) {
+  return WITA_REGION_CODES.has(regionCode);
+}
+
+export function regionTimeZone(regionCode) {
+  return isWitaRegion(regionCode) ? 'Asia/Makassar' : SUPPORTED_ROUTING_TIMEZONE;
+}
 
 export function isValidRegionSlug(value) {
   return typeof value === 'string' && REGION_SLUG_RE.test(value);

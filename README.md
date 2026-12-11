@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](.nvmrc)
 
-Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Sebelas wilayah di Jawa, Bali, dan Sumatra aktif; sepuluh di antaranya terhubung melalui kereta, feri, dan bus.
+Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Tiga belas wilayah di Jawa, Bali, Sumatra, dan Kalimantan aktif; sepuluh di antaranya terhubung melalui kereta, feri, dan bus.
 
 ## Ringkasan Cakupan
 
@@ -21,10 +21,12 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Riau / Pekanbaru | 1 | 28 | 0 |
 | Sumatera Utara | 8 | 35 | 2 |
 | Aceh | 2 | 8 | 0 |
+| Kalimantan Timur | 5 | 23 | 0 |
+| Kalimantan Selatan | 3 | 7 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **180** | **3.557** | **1.784** |
+| **Total** | **188** | **3.587** | **1.784** |
 
-**26 moda aktif** di 11 wilayah (10 wilayah terhubung, 1 region terisolasi). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+**28 moda aktif** di 13 wilayah (10 wilayah terhubung, 3 region terisolasi: Sumbar, Kaltim, Kalsel). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 
@@ -74,6 +76,7 @@ flowchart LR
   DB --> Java["5 wilayah Jawa; WIB"]
   DB --> Sumatra["Sumatra bagian selatan; WIB"]
   DB --> Bali["Bali terhubung feri; WITA"]
+  DB --> Kalimantan["Kaltim & Kalsel terisolasi; WITA"]
 ```
 
 Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
@@ -96,7 +99,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **311 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **320 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
 npm run db:test:setup
