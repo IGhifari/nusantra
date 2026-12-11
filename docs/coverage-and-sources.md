@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`048` (11 Desember 2026): **11 wilayah**, **178 rute**, **3.551 perhentian aktif**, **1.782 transfer**, **26 moda**, **184 jendela layanan**, dan **109 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni dan DAMRI; Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
+Jaringan aktif setelah migrasi `001`–`049` (11 Desember 2026): **11 wilayah**, **180 rute**, **3.557 perhentian aktif**, **1.784 transfer**, **26 moda**, **186 jendela layanan**, dan **111 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni, DAMRI, serta bus antarkota Aceh–Medan–Pekanbaru (migrasi `049`); Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung.
 
 | Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -12,17 +12,17 @@ Jaringan aktif setelah migrasi `001`–`048` (11 Desember 2026): **11 wilayah**,
 | Bali / Sarbagita | 7 | 298 | 201 |
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
 | Sumatera Barat | 4 | 20 | 0 |
-| Riau / Pekanbaru | 1 | 27 | 0 |
-| Sumatera Utara | 7 | 32 | 0 |
-| Aceh | 1 | 6 | 0 |
+| Riau / Pekanbaru | 1 | 28 | 0 |
+| Sumatera Utara | 8 | 35 | 2 |
+| Aceh | 2 | 8 | 0 |
 | Lintas wilayah | - | - | 69 |
-| **Total** | **178** | **3.551** | **1.782** |
+| **Total** | **180** | **3.557** | **1.784** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-11 setelah migrasi `001`-`048`: **11 wilayah aktif** (Sumbar, Riau, Sumut, dan Aceh terisolasi), **178 rute**, **3.551 perhentian**, **1.782 transfer**, **26 moda aktif**, **184 jendela layanan**, dan **109 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` per 2026-12-11 setelah migrasi `001`-`049`: **11 wilayah aktif** (hanya Sumbar terisolasi; Aceh–Sumut–Riau terhubung bus antarkota `049`), **180 rute**, **3.557 perhentian**, **1.784 transfer**, **26 moda aktif**, **186 jendela layanan**, dan **111 entri `data_sources`**.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
@@ -135,6 +135,7 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 | **Sumatera Bagian Selatan (migrasi 045)** | KAI/DJKA GAPEKA 2026, ASDP, DAMRI, & OpenStreetMap (ODbL 1.0); tarif feri/DAMRI estimasi | 10 Desember 2026 | [data/sumatra_sunda_strait_sources.md](../data/sumatra_sunda_strait_sources.md) |
 | **Transit perkotaan Palembang — LRT Sumatera Selatan (migrasi 046)** | OpenStreetMap relation/9732461 & 9732463 (ODbL 1.0); tarif KAI Divre III/BPKARSS; jam & waktu tempuh estimasi | 10 Desember 2026 | [data/sumbagsel_urban_sources.md](../data/sumbagsel_urban_sources.md) |
 | **Sumatera Utara dan Aceh (migrasi 048)** | KP-DJKA 117/2026 GAPEKA SUMBAGUT, Railink, Dishub Aceh, & OpenStreetMap API v0.6 (ODbL 1.0); tarif Sribilah estimasi | 10 Desember 2026 | [data/sumut_aceh_sources.md](../data/sumut_aceh_sources.md) |
+| **Jembatan bus antarkota Sumatra — Aceh–Medan–Pekanbaru (migrasi 049)** | OpenStreetMap API v0.6 (ODbL 1.0); tarif operator estimasi dari pola pasar/redBus; transfer PostGIS ≤450/300 m | 11 Desember 2026 | [data/sumatra_intercity_bridge_sources.md](../data/sumatra_intercity_bridge_sources.md) |
 | **Sumber Data — Semarang Raya & Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/jateng_rail_sources.md](../data/jateng_rail_sources.md) |
 | **Kereta lokal, komuter, dan bandara Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_local_rail_2026_sources.md](../data/java_local_rail_2026_sources.md) |
 | **KA Ekonomi PSO lintas Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_pso_rail_2026_sources.md](../data/java_pso_rail_2026_sources.md) |
@@ -152,10 +153,14 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 
 Sumbar (`sumbar`, WIB) memuat 20 stasiun dan empat rute/varian: Pariaman Ekspres Pauh Lima-Naras serta Padang-Naras, Minangkabau Ekspres Pulau Aie-BIM (tanpa berhenti Lubuk Buaya), dan Lembah Anai Padang-Kayutanam. Sebanyak 28 perjalanan memakai jadwal per-trip KP-DJKA 118/2026. Panggilan Berh/Sb tanpa angka jam ditandai estimasi; jam terminal tetap persis sumber. Tarif hanya pada pasangan terverifikasi, selainnya `fare_unavailable`.
 
-Riau (`riau`, WIB) memuat TMP K1 satu arah Pandau - Ramayana STC: 27 halte, Rp4.000, mode `trans_metro_pekanbaru`. Delapan shape kereta dan satu bus berasal dari OSM. Kedua region di luar `CONNECTED_REGION_GROUPS`; tidak ada transfer baru. Trans Padang, TMP balik K1, dan koridor TMP lainnya adalah coverage gap. [Inventaris, jadwal, tarif, dan batasan lengkap](../data/sumbar_riau_sources.md).
+Riau (`riau`, WIB) memuat TMP K1 satu arah Pandau - Ramayana STC: 27 halte, Rp4.000, mode `trans_metro_pekanbaru`. Delapan shape kereta dan satu bus berasal dari OSM. Sejak migrasi `049`, Riau terhubung ke Sumut/Aceh lewat bus Medan–Pekanbaru; Sumbar tetap di luar `CONNECTED_REGION_GROUPS` dan tidak memiliki transfer baru. Trans Padang, TMP balik K1, dan koridor TMP lainnya adalah coverage gap. [Inventaris, jadwal, tarif, dan batasan lengkap](../data/sumbar_riau_sources.md).
 
 ### Sumatera Utara dan Aceh - migrasi 048
 
 Sumut (`sumut`, WIB) memuat 32 stasiun dan tujuh rute GAPEKA 2026: KA Bandara Kualanamu-Meden (mode `ka_bandara`, 24 perjalanan, Rp50.000), Sribilah Utama, Putri Deli, Siantar Ekspres, dua varian Sri Lelawangsa, dan Datuk Belambangan. Putri Deli memakai tarif pasangan Tanjungbalai/Kisaran-Meden Rp27.000 dengan relasi dekat Rp24.000; Sribilah Rp60.000 Ekonomi ditandai estimasi dengan rentang kelas di `pricing_details`; Datuk Belambangan belum bertarif sehingga `fare_unavailable`.
 
-Aceh (`aceh`, WIB) memuat Cut Meutia Kutablang-Muara Satu: enam stasiun, delapan perjalanan fakultatif GAPEKA 2026, tarif Rp2.000. Satu perjalanan tanpa tabel rinci diturunkan dari perjalanan pasangannya dan ditandai estimasi; layanan sempat berhenti pascabanjir sehingga status sumber `partial`. Delapan rute memakai 16 shape (14 relasi OSM dan rantai 22 way Cut Meutia, celah 0 m). Kedua region di luar `CONNECTED_REGION_GROUPS`; tidak ada transfer baru. Trans Koetaradja, Bus Listrik Medan, dan angkot adalah coverage gap. [Inventaris, jadwal, tarif, dan batasan lengkap](../data/sumut_aceh_sources.md).
+Aceh (`aceh`, WIB) memuat Cut Meutia Kutablang-Muara Satu: enam stasiun, delapan perjalanan fakultatif GAPEKA 2026, tarif Rp2.000. Satu perjalanan tanpa tabel rinci diturunkan dari perjalanan pasangannya dan ditandai estimasi; layanan sempat berhenti pascabanjir sehingga status sumber `partial`. Delapan rute memakai 16 shape (14 relasi OSM dan rantai 22 way Cut Meutia, celah 0 m). Sejak migrasi `049`, Aceh–Sumut–Riau terhubung dalam grup `CONNECTED_REGION_GROUPS` via bus antarkota; lihat [jembatan bus Sumatra](../data/sumatra_intercity_bridge_sources.md). Trans Koetaradja, Bus Listrik Medan, dan angkot adalah coverage gap. [Inventaris, jadwal, tarif, dan batasan lengkap](../data/sumut_aceh_sources.md).
+
+### Jembatan bus antarkota Sumatra - migrasi 049
+
+Migrasi `049` menambah dua koridor `bus_antarkota` tanpa `route_shapes` (Overpass tidak mengembalikan `route=bus` AKAP): Banda Aceh–Medan via Langsa (`aceh:bus:banda-aceh-medan`) dan Medan–Pekanbaru via Binjai (`sumut:bus:medan-pekanbaru`). Enam terminal OSM, 12 `route_stops` Haversine, dua jendela layanan (`is_assumed`), dua transfer PostGIS yang lolos ambang (Binjai 141 m rel↔bus; Sempati Star↔Medan–Banda Aceh 38 m bus↔bus), dan dua tarif `pricing_details.estimated: true`. Opsi B Padang ditunda: seluruh kandidat >450 m. [Sumber, jarak, dan celah lengkap](../data/sumatra_intercity_bridge_sources.md).
