@@ -144,7 +144,7 @@ const migration = new URL('../../../db/migrations/047_add_sumbar_riau_transit.sq
       (SELECT count(*)::int FROM route_trip_stops s JOIN routes r ON r.id=s.route_id WHERE r.region_code='sumbar') calls,
       (SELECT count(*)::int FROM route_shapes s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumbar','riau')) shapes`)).rows[0];
     const before = await snapshot();
-    expect(before).toEqual({ stops: 47, routes: 5, route_stops: 119, calls: 298, shapes: 9 });
+    expect(before).toEqual({ stops: 48, routes: 5, route_stops: 119, calls: 298, shapes: 9 });
     await pool.query(await readFile(migration, 'utf8'));
     expect(await snapshot()).toEqual(before);
   });

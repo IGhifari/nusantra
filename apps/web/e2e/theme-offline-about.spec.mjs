@@ -121,8 +121,8 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
       )
     ).toBeVisible();
     await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();
-    await expect(page.getByText('178 rute')).toBeVisible();
-    await expect(page.getByText('3551 titik')).toBeVisible();
+    await expect(page.getByText('180 rute')).toBeVisible();
+    await expect(page.getByText('3557 titik')).toBeVisible();
     await expect(page.getByText('data/java_pso_rail_2026_sources.md').first()).toBeVisible();
     await expect(page.getByText('data/java_executive_rail_2026_sources.md').first()).toBeVisible();
     await expect(page.getByText(/Sebelas KA komersial utama/)).toBeVisible();
