@@ -190,6 +190,12 @@ export function createStopMarkerIcon(
     const label = stop.mode === 'trans_banyumas' ? 'TBM' : getShortStopCode(stop);
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">${label}</text>`;
+  } else if (stop.mode === 'bacitra') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BCA</text>`;
+  } else if (stop.mode === 'trans_banjarbakula') {
+    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BBK</text>`;
   } else {
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">T</text>`;

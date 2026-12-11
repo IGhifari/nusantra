@@ -25,6 +25,8 @@ export const TRANSIT_MODES = Object.freeze({
   KAPAL_FERI: 'kapal_feri',
   BUS_ANTARKOTA: 'bus_antarkota',
   TRANS_METRO_PEKANBARU: 'trans_metro_pekanbaru',
+  BACITRA: 'bacitra',
+  TRANS_BANJARBAKULA: 'trans_banjarbakula',
 });
 
 export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));

@@ -16,6 +16,8 @@ export const JAVA_REGION_CODES = Object.freeze([
   'riau',
   'sumut',
   'aceh',
+  'kaltim',
+  'kalsel',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -47,6 +49,8 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
   'kapal_feri',
   'bus_antarkota',
   'trans_metro_pekanbaru',
+  'bacitra',
+  'trans_banjarbakula',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
@@ -57,8 +61,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 180,
-  active_stops_count: 3557,
+  active_routes_count: 188,
+  active_stops_count: 3587,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

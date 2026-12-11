@@ -5,6 +5,7 @@ import {
   areRegionsConnected,
   DEFAULT_REGION_CODE,
   getConnectedRegionCodes,
+  regionTimeZone,
   SUPPORTED_ROUTING_TIMEZONE,
 } from '../region.service.js';
 import {
@@ -23,7 +24,7 @@ import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
 import { summarizePath } from './summarize/index.js';
 
 export { invalidateNetworkCache, VALID_ROUTE_SORTS };
-const regionTimeZones = new Map([['bali', 'Asia/Makassar']]);
+const regionTimeZones = new Map();
 
 const COMMERCIAL_2026_ROUTE_CODES = new Set([
   'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
@@ -167,7 +168,8 @@ async function networkForEndpoints(network, fromStopId, toStopId) {
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
   return { regionCode: network.regionCode, network,
-    timeZone: regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code) || 'Asia/Jakarta' };
+    timeZone: regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code)
+      || regionTimeZone(network.stopsById.get(fromStopId)?.region_code) };
 }
 
 async function resolveRegionForStops(fromStopId, toStopId) {
@@ -221,6 +223,8 @@ async function resolveRegionForStops(fromStopId, toStopId) {
 
     const connectedRegions = getConnectedRegionCodes(fromRow.region_code);
     const combinedNetwork = await getCombinedNetwork(connectedRegions);
+    regionTimeZones.set(fromRow.region_code, fromRow.region_timezone);
+    regionTimeZones.set(toRow.region_code, toRow.region_timezone);
     return { regionCode: combinedNetwork.regionCode, network: combinedNetwork, timeZone: fromRow.region_timezone };
   }
 

@@ -74,6 +74,8 @@
   --color-transit-bus-antarkota: #704519;
   --color-transit-tmp: #326451;
   --color-transit-tmp-accent: #326451;
+  --color-transit-bacitra: #92400e;
+  --color-transit-trans-banjarbakula: #5b21b6;
   --color-transit-suroboyo-bus-accent: var(--color-transit-suroboyo-bus);
   --color-transit-trans-jatim-accent: var(--color-transit-trans-jatim);
   --color-transit-tmd-accent: var(--color-transit-tmd);
@@ -115,6 +117,8 @@
   --color-transit-sarbagita-accent: #f2ac70;
   --color-transit-kapal-feri-accent: #8bd3e5;
   --color-transit-bus-antarkota-accent: #e9b774;
+  --color-transit-bacitra-accent: #f0b27a;
+  --color-transit-trans-banjarbakula-accent: #c4b5fd;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
   --ink-muted: #94A3B8;

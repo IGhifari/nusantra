@@ -2,7 +2,7 @@ import {
   calculateJakLingkoIntegration,
   JAKLINGKO_MAX_DURATION_MINUTES,
 } from '../../fare.service.js';
-import { DEFAULT_REGION_CODE } from '../../region.service.js';
+import { DEFAULT_REGION_CODE, regionTimeZone } from '../../region.service.js';
 import { formatMinuteOfDayWib, getZoneParts } from '../../../utils/wibTime.js';
 import { buildRouteLegs } from './buildLegs.js';
 import { priceRouteLegs } from './legFares.js';
@@ -64,7 +64,7 @@ export function summarizePath(pathEdges, network, departInfo, disruptionContext 
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
     : null;
   const lastStop = pathEdges[pathEdges.length - 1]?.edge?.toStopId;
-  const destinationZone = stopsById.get(lastStop)?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+  const destinationZone = regionTimeZone(stopsById.get(lastStop)?.region_code);
   const arrivalLocal = departInfo?.date
     ? getZoneParts(new Date(departInfo.date.getTime() + roundedMinutes * 60_000), destinationZone)
     : null;

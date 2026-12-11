@@ -1,6 +1,7 @@
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
 import { evaluateRouteService, getZoneParts } from '../../utils/wibTime.js';
+import { regionTimeZone } from '../region.service.js';
 
 const MINUTES_PER_DAY = 1440;
 const MINUTE_EPSILON = 1e-8;
@@ -25,7 +26,7 @@ function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, op
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
     const toleranceMinutes = edgeRoute?.mode === 'krl' ? krlTol : 0;
-    const routeZone = edgeRoute?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+    const routeZone = regionTimeZone(edgeRoute?.region_code);
     const local = routeZone === departInfo.timeZone
       ? { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin }
       : getZoneParts(new Date(departInfo.date.getTime() + curr.elapsedMin * 60_000), routeZone);
@@ -169,7 +170,7 @@ export function runDijkstra(
       let tripDay = null;
       let dwellOrWait = 0;
       if (tripKey !== null && enforceServiceHours && departInfo) {
-        const routeZone = edgeRoute?.region_code === 'bali' ? 'Asia/Makassar' : 'Asia/Jakarta';
+        const routeZone = regionTimeZone(edgeRoute?.region_code);
         const local = getZoneParts(departInfo.date, routeZone);
         const readyMinute = local.minuteOfDay + departInfo.date.getUTCSeconds() / 60 +
           departInfo.date.getUTCMilliseconds() / 60_000 + curr.elapsedMin;

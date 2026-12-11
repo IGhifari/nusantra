@@ -3,6 +3,8 @@ import {
   isTransJakartaBrtRoute,
   MJT_INTEGRATION_WINDOW_MINUTES,
   BALI_INTEGRATION_WINDOW_MINUTES,
+  BACITRA_INTEGRATION_WINDOW_MINUTES,
+  TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES,
 } from '../../fare.service.js';
 import { DEFAULT_REGION_CODE } from '../../region.service.js';
 
@@ -246,6 +248,56 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
   state.bali.active = false;
   state.bali.elapsedMin = 0;
 
+  if (regionCode === 'kaltim' && leg.mode === 'bacitra') {
+    const duration = (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
+    if (state.bacitra.active && state.bacitra.elapsedMin <= BACITRA_INTEGRATION_WINDOW_MINUTES) {
+      leg.est_fare_idr = 0;
+      state.bacitra.elapsedMin += duration;
+    } else {
+      const result = computeFare(leg.mode, leg.distance_km, fareRules, {
+        ...fareOptsBase, regionCode, routeCode: leg.route_code,
+      });
+      leg.est_fare_idr = result.fareIdr;
+      if (result.estimated) state.fareEstimated = true;
+      state.bacitra.active = result.fareIdr !== null && result.fareIdr > 0;
+      state.bacitra.elapsedMin = duration;
+    }
+    state.prevOperator = leg.mode;
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    state.mjt.active = false;
+    state.mjt.elapsedMin = 0;
+    state.banjarbakula.active = false;
+    state.banjarbakula.elapsedMin = 0;
+    return;
+  }
+  state.bacitra.active = false;
+  state.bacitra.elapsedMin = 0;
+
+  if (regionCode === 'kalsel' && leg.mode === 'trans_banjarbakula') {
+    const duration = (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
+    if (state.banjarbakula.active && state.banjarbakula.elapsedMin <= TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES) {
+      leg.est_fare_idr = 0;
+      state.banjarbakula.elapsedMin += duration;
+    } else {
+      const result = computeFare(leg.mode, leg.distance_km, fareRules, {
+        ...fareOptsBase, regionCode, routeCode: leg.route_code,
+      });
+      leg.est_fare_idr = result.fareIdr;
+      if (result.estimated) state.fareEstimated = true;
+      state.banjarbakula.active = result.fareIdr !== null && result.fareIdr > 0;
+      state.banjarbakula.elapsedMin = duration;
+    }
+    state.prevOperator = leg.mode;
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    state.mjt.active = false;
+    state.mjt.elapsedMin = 0;
+    return;
+  }
+  state.banjarbakula.active = false;
+  state.banjarbakula.elapsedMin = 0;
+
   // Official Dishub Jabar / Metro Jabar Trans 120-minute free transfer integration
   // across MJT corridors (K1-K6) and Feeders (FD1/FD2) in bandung_raya.
   if (regionCode === 'bandung_raya' && leg.mode === 'mjt') {
@@ -338,6 +390,8 @@ export function priceRouteLegs(
     lrtJb: { distanceKm: 0, paidSoFar: 0 },
     mjt: { active: false, elapsedMin: 0 },
     bali: { active: false, elapsedMin: 0 },
+    bacitra: { active: false, elapsedMin: 0 },
+    banjarbakula: { active: false, elapsedMin: 0 },
     fareEstimated: false,
     fareUnavailable: false,
     tjTransitFareUncertain: false,
@@ -364,6 +418,10 @@ export function priceRouteLegs(
         state.mjt.elapsedMin = 0;
         state.bali.active = false;
         state.bali.elapsedMin = 0;
+        state.bacitra.active = false;
+        state.bacitra.elapsedMin = 0;
+        state.banjarbakula.active = false;
+        state.banjarbakula.elapsedMin = 0;
         priceJabodetabekRideLeg(leg, legFareRules, fareOptsBase, state);
       } else {
         priceGenericRegionRideLeg(leg, legFareRules, fareOptsBase, legRegion, state);
@@ -380,6 +438,12 @@ export function priceRouteLegs(
       }
       if (state.bali.active) {
         state.bali.elapsedMin += Number(leg.est_minutes) || 0;
+      }
+      if (state.bacitra.active) {
+        state.bacitra.elapsedMin += Number(leg.est_minutes) || 0;
+      }
+      if (state.banjarbakula.active) {
+        state.banjarbakula.elapsedMin += Number(leg.est_minutes) || 0;
       }
       const isInternalBrtTransfer =
         state.prevOperator === 'transjakarta' &&

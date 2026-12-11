@@ -92,6 +92,8 @@ describeWithDb(
         'bandung_raya',
         'diy_solo',
         'jabodetabek',
+        'kalsel',
+        'kaltim',
         'riau',
         'semarang_raya',
         'sumbagsel',
