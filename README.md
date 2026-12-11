@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](.nvmrc)
 
-Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Tujuh wilayah di Jawa, Bali, dan Sumatra terhubung melalui kereta, feri, dan bus.
+Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Sebelas wilayah di Jawa, Bali, dan Sumatra aktif; tujuh di antaranya terhubung melalui kereta, feri, dan bus.
 
 ## Ringkasan Cakupan
 
@@ -19,10 +19,12 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
 | Sumatera Barat | 4 | 20 | 0 |
 | Riau / Pekanbaru | 1 | 27 | 0 |
+| Sumatera Utara | 7 | 32 | 0 |
+| Aceh | 1 | 6 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **170** | **3.513** | **1.782** |
+| **Total** | **178** | **3.551** | **1.782** |
 
-**24 moda aktif** di 7 wilayah terhubung. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+**26 moda aktif** di 11 wilayah (7 wilayah terhubung, 4 region terisolasi). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 
@@ -94,7 +96,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **297 tes API** dan **83 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **311 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
 npm run db:test:setup

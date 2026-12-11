@@ -38,6 +38,12 @@ export const MODE_UI_META = Object.freeze({
     exploreLabel: 'KA Lokal',
     activeClass: 'bg-transit-ka-lokal text-white border-transparent',
   },
+  ka_bandara: {
+    id: 'ka_bandara',
+    label: 'KA Bandara',
+    exploreLabel: 'KA Bandara Kualanamu',
+    activeClass: 'bg-transit-ka-bandara text-white border-transparent',
+  },
   mjt: {
     id: 'mjt',
     label: 'MJT',
@@ -151,6 +157,7 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'transjakarta',
   'bus_bodetabek',
   'ka_lokal',
+  'ka_bandara',
   'mjt',
   'tmb',
   'whoosh',
@@ -203,6 +210,7 @@ export const MODE_FILTERS = Object.freeze([
   { id: 'transjakarta', label: 'TransJakarta' },
   { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
   { id: 'ka_lokal', label: 'KA Lokal' },
+  { id: 'ka_bandara', label: 'KA Bandara' },
   { id: 'mjt', label: 'MJT' },
   { id: 'tmb', label: 'TMB' },
   { id: 'whoosh', label: 'Whoosh' },
@@ -232,6 +240,7 @@ export const MODE_COLORS = Object.freeze({
   transjakarta: '#0055A5',
   bus_bodetabek: '#A21CAF',
   ka_lokal: '#1D4ED8',
+  ka_bandara: '#0E7490',
   mjt: '#047857',
   tmb: '#075985',
   whoosh: '#9F1239',
@@ -254,6 +263,7 @@ export const MODE_COLORS = Object.freeze({
 });
 
 export function getModeAccent(mode) {
+  if (mode === 'ka_bandara') return 'var(--color-transit-ka-bandara-accent)';
   if (mode === 'trans_metro_pekanbaru') return 'var(--color-transit-tmp-accent)';
   if (mode === 'suroboyo_bus') return 'var(--color-transit-suroboyo-bus-accent)';
   if (mode === 'trans_jatim') return 'var(--color-transit-trans-jatim-accent)';
@@ -311,6 +321,7 @@ export function getShortModeBadge(mode) {
   if (mode === 'lrt') return 'LRT';
   if (mode === 'bus_bodetabek') return 'Bus Bodetabek';
   if (mode === 'ka_lokal') return 'KA Lokal';
+  if (mode === 'ka_bandara') return 'KA Bandara';
   if (mode === 'mjt') return 'MJT';
   if (mode === 'tmb') return 'TMB';
   if (mode === 'whoosh') return 'Whoosh';
@@ -332,6 +343,7 @@ export function getStopColor(stop) {
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
   if (stop.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
+  if (stop.mode === 'ka_bandara') return MODE_COLORS.ka_bandara;
   if (stop.mode === 'mjt') return MODE_COLORS.mjt;
   if (stop.mode === 'tmb') return MODE_COLORS.tmb;
   if (stop.mode === 'whoosh') return MODE_COLORS.whoosh;
@@ -380,6 +392,9 @@ export function getStopLineLabel(stop) {
     }
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
     return 'Bus Bodetabek';
+  }
+  if (stop.mode === 'ka_bandara') {
+    return 'KA Bandara Kualanamu – Medan';
   }
   if (stop.mode === 'ka_lokal') {
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) {
@@ -525,6 +540,7 @@ export function getStopPopupModeLabel(stop) {
     if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'TRANS PAKUAN';
     return 'BUS BODETABEK';
   }
+  if (stop.mode === 'ka_bandara') return 'KA BANDARA';
   if (stop.mode === 'ka_lokal') {
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) return 'COMMUTER LINE MERAK';
     if (stop.metadata?.line === 'pangrango' || /^PG\d+/i.test(code)) return 'KA PANGRANGO';
@@ -599,6 +615,7 @@ export function formatLegModeName(leg) {
     if (code.startsWith('TP-')) return `Trans Pakuan ${code.slice(3)}`;
     return `Bus Bodetabek ${code}`.trim();
   }
+  if (leg.mode === 'ka_bandara') return leg.route_name || 'KA Bandara';
   if (leg.mode === 'ka_lokal') {
     if (leg.trip_code && leg.route_name) return leg.route_name;
     const code = String(leg.route_code || '').trim().toUpperCase();

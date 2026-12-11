@@ -53,6 +53,7 @@
   --color-transit-lrt-jakarta: #b45309;
   --color-transit-bus-bodetabek: #a21caf;
   --color-transit-ka-lokal: #1d4ed8;
+  --color-transit-ka-bandara: #0e7490;
   --color-transit-mjt: #047857;
   --color-transit-tmb: #075985;
   --color-transit-whoosh: #9f1239;
@@ -79,6 +80,7 @@
   --color-transit-sarbagita-accent: var(--color-transit-sarbagita);
   --color-transit-kapal-feri-accent: var(--color-transit-kapal-feri);
   --color-transit-bus-antarkota-accent: var(--color-transit-bus-antarkota);
+  --color-transit-ka-bandara-accent: #0e7490;
 
   /* Wayfinding Typography */
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

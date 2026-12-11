@@ -254,6 +254,19 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-tmp text-white',
       details: '27 halte OSM arah Pandau - Ramayana STC, tarif umum Rp4.000. Arah balik dan koridor lain belum memiliki urutan halte terverifikasi. Jadwal dan waktu tunggu belum terverifikasi. Riau belum terhubung ke region lain.' },
   ],
+  sumut: [
+    { key: 'ka_bandara', label: 'KA Bandara Kualanamu - Medan', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-bandara text-white',
+      details: '24 perjalanan Railink dua arah pada 5 stasiun, tarif flat Rp50.000. Jadwal per jam mengikuti GAPEKA 2026; waktu berhenti stasiun antara ditandai estimasi.' },
+    { key: 'ka_lokal', label: 'Sribilah, Putri Deli, Siantar Ekspres, Sri Lelawangsa & Datuk Belambangan', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: '32 stasiun unik, 7 rute, dan 56 perjalanan GAPEKA 2026. Sribilah Ekonomi Rp60.000 (estimasi, rentang kelas di pricing_details); Putri Deli Rp27.000; Siantar Ekspres Rp22.000; Sri Lelawangsa Rp2.000-7.000; Datuk Belambangan tarif belum tersedia. Pemberhentian tanpa jam eksplisit ditandai estimasi.' },
+  ],
+  aceh: [
+    { key: 'ka_lokal', label: 'Cut Meutia Kutablang - Muara Satu', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: '6 stasiun dan 8 perjalanan fakultatif GAPEKA 2026, tarif Rp2.000. Layanan sempat berhenti pascabanjir; jadwal mengikuti terbitan Dishub Aceh dan ditandai estimasi. Aceh belum terhubung ke region lain.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -266,6 +279,8 @@ const TENTANG_REGION_GROUPS = [
   { code: 'sumbagsel', label: 'Sumatera Bagian Selatan' },
   { code: 'sumbar', label: 'Sumatera Barat' },
   { code: 'riau', label: 'Riau / Pekanbaru' },
+  { code: 'sumut', label: 'Sumatera Utara' },
+  { code: 'aceh', label: 'Aceh' },
 ];
 
 const STATUS_BADGES = {
@@ -409,11 +424,11 @@ export default function TentangPage() {
             Sebelas KA komersial utama, termasuk Parahyangan, Purwojaya ke Cilacap, Argo Bromo Anggrek, Gajayana, dan Blambangan Ekspres, memakai 40 perjalanan reguler GAPEKA 2026. Delapan perjalanan fakultatif belum ditampilkan sebagai jadwal harian. Tarif komersial berubah menurut tanggal dan kelas; periksa harga serta kursi di Access by KAI.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Garis peta pada 81 rute (148 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
+            Garis peta pada 89 rute (164 arah) termasuk feri mengikuti geometri rel atau jalan dari OpenStreetMap. Latar peta hanya menggambar shape terverifikasi; perjalanan ditampilkan pada segmen naik sampai turun. Leg yang belum memiliki geometri memakai penghubung antarhalte.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber Jawa, Bali, dan Sumatra (agregat 9 wilayah):
+              Statistik &amp; sumber Jawa, Bali, dan Sumatra (agregat 11 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">

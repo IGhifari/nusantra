@@ -154,6 +154,7 @@ export function useStops({
     let tj = 0;
     let bus_bodetabek = 0;
     let ka_lokal = 0;
+    let ka_bandara = 0;
     let mjt = 0;
     let tmb = 0;
     let whoosh = 0;
@@ -180,6 +181,7 @@ export function useStops({
       else if (s.mode === 'lrt') lrt++;
       else if (s.mode === 'bus_bodetabek') bus_bodetabek++;
       else if (s.mode === 'ka_lokal') ka_lokal++;
+      else if (s.mode === 'ka_bandara') ka_bandara++;
       else if (s.mode === 'mjt') mjt++;
       else if (s.mode === 'tmb') tmb++;
       else if (s.mode === 'whoosh') whoosh++;
@@ -209,6 +211,7 @@ export function useStops({
       tj,
       bus_bodetabek,
       ka_lokal,
+      ka_bandara,
       mjt,
       tmb,
       whoosh,

@@ -58,6 +58,7 @@
   --color-transit-lrt-jakarta: #b45309;
   --color-transit-bus-bodetabek: #a21caf;
   --color-transit-ka-lokal: #1d4ed8;
+  --color-transit-ka-bandara: #0e7490;
   --color-transit-mjt: #047857;
   --color-transit-tmb: #075985;
   --color-transit-whoosh: #9f1239;
@@ -84,6 +85,7 @@
   --color-transit-sarbagita-accent: var(--color-transit-sarbagita);
   --color-transit-kapal-feri-accent: var(--color-transit-kapal-feri);
   --color-transit-bus-antarkota-accent: var(--color-transit-bus-antarkota);
+  --color-transit-ka-bandara-accent: #0e7490;
 
   --space-xs: 4px;
   --space-sm: 8px;
@@ -111,6 +113,7 @@
   --color-transit-sarbagita-accent: #f2ac70;
   --color-transit-kapal-feri-accent: #8bd3e5;
   --color-transit-bus-antarkota-accent: #e9b774;
+  --color-transit-ka-bandara-accent: #67c9de;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
   --ink-muted: #94A3B8;
