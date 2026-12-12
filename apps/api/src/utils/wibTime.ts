@@ -6,7 +6,72 @@ const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const ISO_DATETIME_RE =
   /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,3})?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
 
-function pad2(n) {
+export type DayType = 'weekday' | 'weekend';
+
+export interface ZoneParts {
+  year: number;
+  month: number;
+  day: number;
+  dayOfWeek: number;
+  hour: number;
+  minute: number;
+  minuteOfDay: number;
+  dayType: DayType;
+  hhmm: string;
+  isoDate: string;
+  isoWib: string;
+  timeZone: string;
+  zoneLabel: 'WIB' | 'WITA';
+}
+
+export interface ServiceWindowLike {
+  day_type: string;
+  start_minute: number | string;
+  end_minute: number | string;
+  headway_minutes: number | string;
+  is_assumed?: boolean | null;
+}
+
+export interface ServiceEvaluationContext {
+  dayOfWeek: number;
+  minuteOfDay: number;
+}
+
+export interface ServiceEvaluationOptions {
+  toleranceMinutes?: number;
+}
+
+export interface ServiceEvaluationResult {
+  operating: boolean;
+  headwayMinutes: number;
+  isAssumed: boolean;
+  lastServiceWarning: string | null;
+  assumedWarning: string | null;
+  nextServiceMinute: number | null;
+}
+
+export interface ParseDepartAtSuccess extends ZoneParts {
+  date: Date;
+  explicit: boolean;
+}
+
+export interface ParseDepartAtError {
+  error: string;
+}
+
+export type ParseDepartAtResult = ParseDepartAtSuccess | ParseDepartAtError;
+
+export interface FormatMinuteOptions {
+  formatEndBoundary?: boolean;
+}
+
+interface WindowMatch {
+  win: ServiceWindowLike;
+  effectiveEnd: number;
+  span: number;
+}
+
+function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
@@ -14,7 +79,7 @@ function pad2(n) {
  * Convert any JS Date to explicit WIB (UTC+7) calendar & clock components,
  * completely independent of the host/server local timezone.
  */
-export function getZoneParts(date = new Date(), timeZone = 'Asia/Jakarta') {
+export function getZoneParts(date: Date = new Date(), timeZone: string = 'Asia/Jakarta'): ZoneParts {
   const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
   const shifted = new Date(date.getTime() + offset);
   const year = shifted.getUTCFullYear();
@@ -24,7 +89,7 @@ export function getZoneParts(date = new Date(), timeZone = 'Asia/Jakarta') {
   const hour = shifted.getUTCHours();
   const minute = shifted.getUTCMinutes();
   const minuteOfDay = hour * 60 + minute;
-  const dayType = dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'weekday';
+  const dayType: DayType = dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'weekday';
   const hhmm = `${pad2(hour)}:${pad2(minute)}`;
   const isoDate = `${year}-${pad2(month)}-${pad2(day)}`;
   const isoWib = `${isoDate}T${hhmm}:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`;
@@ -46,7 +111,7 @@ export function getZoneParts(date = new Date(), timeZone = 'Asia/Jakarta') {
   };
 }
 
-export function getWibParts(date = new Date()) {
+export function getWibParts(date: Date = new Date()): ZoneParts {
   return getZoneParts(date, 'Asia/Jakarta');
 }
 
@@ -54,7 +119,10 @@ export function getWibParts(date = new Date()) {
  * Format minute-of-day (0..2880) as HH:MM WIB.
  * Preserves "24:00" when formatEndBoundary=true and minute === 1440.
  */
-export function formatMinuteOfDayWib(minute, { formatEndBoundary = false } = {}) {
+export function formatMinuteOfDayWib(
+  minute: number | string,
+  { formatEndBoundary = false }: FormatMinuteOptions = {}
+): string {
   const rounded = Math.round(Number(minute));
   if (formatEndBoundary && rounded === 1440) return '24:00';
   const normalized = ((rounded % 1440) + 1440) % 1440;
@@ -69,9 +137,13 @@ export function formatMinuteOfDayWib(minute, { formatEndBoundary = false } = {})
  * - "HH:MM" -> today's WIB calendar date at HH:MM WIB
  * - ISO 8601 datetime (with Z / ±HH:MM, or without offset treated as WIB)
  */
-export function parseDepartAt(raw, referenceNow = new Date(), timeZone = 'Asia/Jakarta') {
+export function parseDepartAt(
+  raw: unknown,
+  referenceNow: Date = new Date(),
+  timeZone: string = 'Asia/Jakarta'
+): ParseDepartAtResult {
   const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
-  const zoneParts = (date) => getZoneParts(date, timeZone);
+  const zoneParts = (date: Date): ZoneParts => getZoneParts(date, timeZone);
   if (raw === undefined || raw === null) {
     return { date: referenceNow, explicit: false, ...zoneParts(referenceNow) };
   }
@@ -129,19 +201,22 @@ export function parseDepartAt(raw, referenceNow = new Date(), timeZone = 'Asia/J
   };
 }
 
-function getEffectiveDayTypeForOffset(baseDayOfWeek, dayOffset) {
+function getEffectiveDayTypeForOffset(baseDayOfWeek: number, dayOffset: number): DayType {
   const dow = ((baseDayOfWeek + dayOffset) % 7 + 7) % 7;
   return dow === 0 || dow === 6 ? 'weekend' : 'weekday';
 }
 
-function windowMatchesDayType(win, dayType) {
+function windowMatchesDayType(win: ServiceWindowLike, dayType: DayType): boolean {
   return win.day_type === 'all' || win.day_type === dayType;
 }
 
 /**
  * Determine whether a route operates continuously across a 24h cycle for a given dayType.
  */
-function computeContinuousEndMinute(windowsForDay, matchedEndMinute) {
+function computeContinuousEndMinute(
+  windowsForDay: readonly ServiceWindowLike[],
+  matchedEndMinute: number
+): number {
   let end = matchedEndMinute;
   // Walk up to 4 contiguous handoffs (e.g. peak -> off-peak -> AMARI)
   for (let i = 0; i < 4; i++) {
@@ -155,9 +230,9 @@ function computeContinuousEndMinute(windowsForDay, matchedEndMinute) {
   return end;
 }
 
-function isFullDay24h(windowsForDay) {
+function isFullDay24h(windowsForDay: readonly ServiceWindowLike[]): boolean {
   // Check coverage of [0, 1440) using intervals modulo 1440
-  const intervals = [];
+  const intervals: Array<[number, number]> = [];
   for (const w of windowsForDay) {
     const s = Number(w.start_minute);
     const e = Number(w.end_minute);
@@ -187,14 +262,15 @@ function isFullDay24h(windowsForDay) {
  * - Only verified official schedules (no assumed windows) may mark a route as not operating.
  */
 export function evaluateRouteService(
-  windows = [],
-  { dayOfWeek, minuteOfDay },
-  fallbackHeadwayMinutes = 10,
-  { toleranceMinutes = 0 } = {}
-) {
+  windows: readonly ServiceWindowLike[] | null | undefined = [],
+  { dayOfWeek, minuteOfDay }: ServiceEvaluationContext,
+  fallbackHeadwayMinutes: number = 10,
+  { toleranceMinutes = 0 }: ServiceEvaluationOptions = {}
+): ServiceEvaluationResult {
   const safeFallbackHw = Number(fallbackHeadwayMinutes) > 0 ? Number(fallbackHeadwayMinutes) : 10;
+  const windowList: readonly ServiceWindowLike[] = Array.isArray(windows) ? windows : [];
 
-  if (!Array.isArray(windows) || windows.length === 0) {
+  if (windowList.length === 0) {
     return {
       operating: true,
       headwayMinutes: safeFallbackHw,
@@ -210,14 +286,14 @@ export function evaluateRouteService(
   const dayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset);
   const prevDayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset - 1);
 
-  const hasAnyAssumed = windows.some((w) => Boolean(w.is_assumed));
-  const todayWindows = windows.filter((w) => windowMatchesDayType(w, dayType));
-  const prevDayOvernight = windows.filter(
+  const hasAnyAssumed = windowList.some((w) => Boolean(w.is_assumed));
+  const todayWindows = windowList.filter((w) => windowMatchesDayType(w, dayType));
+  const prevDayOvernight = windowList.filter(
     (w) => windowMatchesDayType(w, prevDayType) && Number(w.end_minute) > 1440
   );
 
   // Collect all active matches for clockMin
-  const matches = [];
+  const matches: WindowMatch[] = [];
   for (const w of todayWindows) {
     const start = Number(w.start_minute);
     const end = Number(w.end_minute);
@@ -248,7 +324,7 @@ export function evaluateRouteService(
     const hw = Number(chosen.win.headway_minutes) || safeFallbackHw;
     const isAssumed = Boolean(chosen.win.is_assumed);
 
-    let lastServiceWarning = null;
+    let lastServiceWarning: string | null = null;
     if (!isFullDay24h(todayWindows)) {
       const continuousEnd = computeContinuousEndMinute(todayWindows, chosen.effectiveEnd);
       const remainingMin = continuousEnd - clockMin;
@@ -288,32 +364,40 @@ export function evaluateRouteService(
   const safeTolerance = Number(toleranceMinutes) > 0 ? Number(toleranceMinutes) : 0;
   if (safeTolerance > 0) {
     const nextDayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset + 1);
-    const nextDayWindows = windows.filter((w) => windowMatchesDayType(w, nextDayType));
-    const prevDayWindows = windows.filter((w) => windowMatchesDayType(w, prevDayType));
+    const nextDayWindows = windowList.filter((w) => windowMatchesDayType(w, nextDayType));
+    const prevDayWindows = windowList.filter((w) => windowMatchesDayType(w, prevDayType));
 
-    let nearestToleranceWin = null;
-    let nearestGap = Infinity;
-
-    const considerWindow = (w, start, end) => {
-      let gap = Infinity;
-      if (clockMin < start) gap = start - clockMin;
-      else if (clockMin >= end) gap = clockMin - end;
-      if (gap <= safeTolerance && gap < nearestGap) {
-        nearestGap = gap;
-        nearestToleranceWin = w;
-      }
-    };
-
+    const toleranceWindows: Array<{ win: ServiceWindowLike; start: number; end: number }> = [];
     for (const w of todayWindows) {
-      considerWindow(w, Number(w.start_minute), Number(w.end_minute));
+      toleranceWindows.push({ win: w, start: Number(w.start_minute), end: Number(w.end_minute) });
     }
     for (const w of prevDayWindows) {
       // Previous day's window ending near midnight (e.g. 23:55 -> end - 1440 = -5; at 00:10 gap = 15)
-      considerWindow(w, Number(w.start_minute) - 1440, Number(w.end_minute) - 1440);
+      toleranceWindows.push({
+        win: w,
+        start: Number(w.start_minute) - 1440,
+        end: Number(w.end_minute) - 1440,
+      });
     }
     for (const w of nextDayWindows) {
       // Next day's window starting just after midnight (e.g. 00:10 -> start + 1440 = 1450)
-      considerWindow(w, Number(w.start_minute) + 1440, Number(w.end_minute) + 1440);
+      toleranceWindows.push({
+        win: w,
+        start: Number(w.start_minute) + 1440,
+        end: Number(w.end_minute) + 1440,
+      });
+    }
+
+    let nearestToleranceWin: ServiceWindowLike | null = null;
+    let nearestGap = Infinity;
+    for (const candidate of toleranceWindows) {
+      let gap = Infinity;
+      if (clockMin < candidate.start) gap = candidate.start - clockMin;
+      else if (clockMin >= candidate.end) gap = clockMin - candidate.end;
+      if (gap <= safeTolerance && gap < nearestGap) {
+        nearestGap = gap;
+        nearestToleranceWin = candidate.win;
+      }
     }
 
     if (nearestToleranceWin) {
@@ -329,7 +413,7 @@ export function evaluateRouteService(
   }
 
   // Official verified schedule and currently outside operating hours -> compute next start_minute
-  let nextStart = null;
+  let nextStart: number | null = null;
   const upcomingToday = todayWindows
     .map((w) => Number(w.start_minute))
     .filter((s) => s > clockMin)
@@ -341,7 +425,7 @@ export function evaluateRouteService(
     // Check next 7 days (handles weekday-only or weekend-only routes cleanly)
     for (let d = 1; d <= 7; d++) {
       const futureType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset + d);
-      const futureStarts = windows
+      const futureStarts = windowList
         .filter((w) => windowMatchesDayType(w, futureType))
         .map((w) => Number(w.start_minute))
         .sort((a, b) => a - b);

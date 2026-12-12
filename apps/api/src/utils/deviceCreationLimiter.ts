@@ -2,13 +2,23 @@ import { DEFAULT_RATE_LIMITS, env } from '../config/env.js';
 
 const DEFAULT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
+export interface DeviceCreationLimiterOptions {
+  windowMs?: number;
+  maxDevices?: number;
+}
+
+export interface DeviceCreationLimiter {
+  consume(ip: string | undefined | null): boolean;
+  reset(): void;
+}
+
 export function createDeviceCreationLimiter({
   windowMs = DEFAULT_WINDOW_MS,
   maxDevices = env.rateLimits?.newDevicesPerIpHour ?? DEFAULT_RATE_LIMITS.newDevicesPerIpHour,
-} = {}) {
-  const buckets = new Map(); // ip -> number[] (timestamps)
+}: DeviceCreationLimiterOptions = {}): DeviceCreationLimiter {
+  const buckets = new Map<string, number[]>(); // ip -> number[] (timestamps)
 
-  function consume(ip) {
+  function consume(ip: string | undefined | null): boolean {
     const key = ip || 'unknown';
     const now = Date.now();
     const cutoff = now - windowMs;
@@ -25,7 +35,7 @@ export function createDeviceCreationLimiter({
     return true;
   }
 
-  function reset() {
+  function reset(): void {
     buckets.clear();
   }
 

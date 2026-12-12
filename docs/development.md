@@ -40,8 +40,8 @@ nusantra/
 | --- | --- |
 | `npm run dev` | Menjalankan `@transit/web` (`:3000`) dan `@transit/api` (`:4000`) bersamaan |
 | `npm run dev:web` | Menjalankan Next.js dev server saja (`@transit/web`) |
-| `npm run dev:api` | Menjalankan Express API dev server (`node --watch`, `@transit/api`) saja |
-| `npm run build` | Build seluruh workspace yang memiliki script `build` (`@transit/web`) |
+| `npm run dev:api` | Menjalankan Express API dev server (`tsx watch`, `@transit/api`) saja |
+| `npm run build` | Build `@transit/shared` lalu `@transit/web`; API dibangun terpisah dengan `npm run build --workspace=@transit/api` atau otomatis lewat `prestart` |
 | `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
 | `npm run test:e2e` | Menjalankan suite E2E Playwright + uji aksesibilitas Axe (WCAG 2A/2AA) terhadap `transit_companion_test` |
@@ -59,7 +59,7 @@ nusantra/
 
 ### Backend (`apps/api/.env`)
 
-Seluruh variabel yang dibaca oleh `apps/api/src/config/env.js` dan suite tes API:
+Seluruh variabel yang dibaca oleh `apps/api/src/config/env.ts` dan suite tes API:
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |

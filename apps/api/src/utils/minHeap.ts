@@ -2,26 +2,32 @@
  * Simple binary min-heap for Dijkstra priority queue.
  * Uses an explicit comparator (defaults to ascending numeric comparison).
  */
-export class MinHeap {
-  constructor(compare = (a, b) => a - b) {
+export type Comparator<T> = (a: T, b: T) => number;
+
+export class MinHeap<T> {
+  private readonly _items: T[];
+  private readonly _compare: Comparator<T>;
+
+  constructor(compare: Comparator<T> = (a, b) => Number(a) - Number(b)) {
     this._items = [];
     this._compare = compare;
   }
 
-  get size() {
+  get size(): number {
     return this._items.length;
   }
 
-  push(item) {
+  push(item: T): void {
     this._items.push(item);
     this._siftUp(this._items.length - 1);
   }
 
-  pop() {
+  pop(): T | undefined {
     const len = this._items.length;
     if (len === 0) return undefined;
     const top = this._items[0];
-    const last = this._items.pop();
+    const last = this._items[len - 1];
+    this._items.length = len - 1;
     if (len > 1) {
       this._items[0] = last;
       this._siftDown(0);
@@ -29,7 +35,7 @@ export class MinHeap {
     return top;
   }
 
-  _siftUp(index) {
+  private _siftUp(index: number): void {
     let i = index;
     while (i > 0) {
       const parent = (i - 1) >> 1;
@@ -42,7 +48,7 @@ export class MinHeap {
     }
   }
 
-  _siftDown(index) {
+  private _siftDown(index: number): void {
     let i = index;
     const len = this._items.length;
     while (true) {

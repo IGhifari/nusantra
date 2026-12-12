@@ -1,7 +1,43 @@
 import rateLimit from 'express-rate-limit';
+import type { RateLimitRequestHandler } from 'express-rate-limit';
 import { DEFAULT_RATE_LIMITS, env } from '../config/env.js';
 
-function buildLimiter({ windowMs, limit, errorMessage, skipSuccessfulRequests = false }) {
+export interface LimiterOverride {
+  windowMs?: number;
+  limit?: number;
+}
+
+export interface RateLimiterOverrides {
+  global?: LimiterOverride;
+  createReport?: LimiterOverride;
+  vote?: LimiterOverride;
+  resolve?: LimiterOverride;
+  routePlan?: LimiterOverride;
+  admin?: LimiterOverride;
+}
+
+export interface RateLimiters {
+  globalLimiter: RateLimitRequestHandler;
+  createReportLimiter: RateLimitRequestHandler;
+  voteLimiter: RateLimitRequestHandler;
+  resolveLimiter: RateLimitRequestHandler;
+  routePlanLimiter: RateLimitRequestHandler;
+  adminLimiter: RateLimitRequestHandler;
+}
+
+interface LimiterConfig {
+  windowMs: number;
+  limit: number;
+  errorMessage: string;
+  skipSuccessfulRequests?: boolean;
+}
+
+function buildLimiter({
+  windowMs,
+  limit,
+  errorMessage,
+  skipSuccessfulRequests = false,
+}: LimiterConfig): RateLimitRequestHandler {
   return rateLimit({
     windowMs,
     limit,
@@ -12,7 +48,7 @@ function buildLimiter({ windowMs, limit, errorMessage, skipSuccessfulRequests = 
   });
 }
 
-export function createRateLimiters(overrides = {}) {
+export function createRateLimiters(overrides: RateLimiterOverrides = {}): RateLimiters {
   const configured = env.rateLimits || DEFAULT_RATE_LIMITS;
 
   const globalLimiter = buildLimiter({
@@ -35,7 +71,11 @@ export function createRateLimiters(overrides = {}) {
 
   const resolveLimiter = buildLimiter({
     windowMs: overrides.resolve?.windowMs ?? 60 * 60 * 1000,
-    limit: overrides.resolve?.limit ?? configured.resolvePerIpHour ?? DEFAULT_RATE_LIMITS.resolvePerIpHour ?? 20,
+    limit:
+      overrides.resolve?.limit ??
+      configured.resolvePerIpHour ??
+      DEFAULT_RATE_LIMITS.resolvePerIpHour ??
+      20,
     errorMessage: 'Terlalu banyak konfirmasi normal dari IP ini. Coba lagi nanti.',
   });
 

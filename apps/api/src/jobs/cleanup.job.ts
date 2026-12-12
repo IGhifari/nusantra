@@ -1,7 +1,35 @@
+import type { Pool, PoolClient } from 'pg';
 import { pool } from '../config/db.js';
 import { DEFAULT_CLEANUP, env } from '../config/env.js';
 
 export const CLEANUP_ADVISORY_LOCK_KEY = 741852963;
+
+export interface CleanupLogger {
+  log?: (message: string) => void;
+  error?: (...args: unknown[]) => void;
+}
+
+export interface CleanupResult {
+  skipped: boolean;
+  deletedReports: number;
+  deletedDevices: number;
+}
+
+export interface RunCleanupOptions {
+  reportRetentionDays?: number;
+  deviceRetentionDays?: number;
+  dbPool?: Pick<Pool, 'connect'>;
+  logger?: CleanupLogger;
+}
+
+export interface StartCleanupJobOptions extends RunCleanupOptions {
+  intervalMin?: number;
+}
+
+export interface CleanupJob {
+  tick: () => Promise<void>;
+  stop: () => void;
+}
 
 /**
  * Deletes expired reports older than reportRetentionDays (report_votes cascades via FK)
@@ -13,13 +41,14 @@ export async function runCleanupOnce({
   deviceRetentionDays = env.cleanup?.deviceRetentionDays ?? DEFAULT_CLEANUP.deviceRetentionDays,
   dbPool = pool,
   logger = console,
-} = {}) {
-  const client = await dbPool.connect();
+}: RunCleanupOptions = {}): Promise<CleanupResult> {
+  const client: PoolClient = await dbPool.connect();
   let lockAcquired = false;
   try {
-    const lockRes = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [
-      CLEANUP_ADVISORY_LOCK_KEY,
-    ]);
+    const lockRes = await client.query<{ locked: boolean }>(
+      'SELECT pg_try_advisory_lock($1) AS locked',
+      [CLEANUP_ADVISORY_LOCK_KEY]
+    );
     lockAcquired = Boolean(lockRes.rows?.[0]?.locked);
     if (!lockAcquired) {
       return { skipped: true, deletedReports: 0, deletedDevices: 0 };
@@ -66,17 +95,17 @@ export function startCleanupJob({
   deviceRetentionDays = env.cleanup?.deviceRetentionDays ?? DEFAULT_CLEANUP.deviceRetentionDays,
   dbPool = pool,
   logger = console,
-} = {}) {
+}: StartCleanupJobOptions = {}): CleanupJob {
   const intervalMs = intervalMin * 60 * 1000;
   let running = false;
 
-  const tick = async () => {
+  const tick = async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       await runCleanupOnce({ reportRetentionDays, deviceRetentionDays, dbPool, logger });
     } catch (err) {
-      logger.error?.('[cleanup] Periodic housekeeping failed:', err?.message || err);
+      logger.error?.('[cleanup] Periodic housekeeping failed:', err instanceof Error ? err.message : err);
     } finally {
       running = false;
     }
@@ -89,7 +118,7 @@ export function startCleanupJob({
 
   return {
     tick,
-    stop() {
+    stop(): void {
       clearInterval(timer);
     },
   };

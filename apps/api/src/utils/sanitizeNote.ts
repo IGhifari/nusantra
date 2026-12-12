@@ -22,11 +22,21 @@ const DEFAULT_PROFANITY_WORDS = Object.freeze([
 const URL_REGEX =
   /(?:https?:\/\/\S+|www\.[^\s/$.?#].\S*|\b(?:t\.me|bit\.ly|wa\.me|tinyurl\.com|s\.id)\/\S+)/gi;
 
-function escapeRegex(str) {
+export interface SanitizeReportNoteOptions {
+  profanityWords?: readonly string[];
+}
+
+export interface SanitizeReportNoteResult {
+  note: string;
+  needsReview: boolean;
+  reason: string | null;
+}
+
+function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function parseProfanityWords(rawEnv = process.env.PROFANITY_WORDS) {
+export function parseProfanityWords(rawEnv: string | null | undefined = process.env.PROFANITY_WORDS): string[] {
   const extra = String(rawEnv || '')
     .split(',')
     .map((w) => w.trim().toLowerCase())
@@ -42,7 +52,10 @@ export function parseProfanityWords(rawEnv = process.env.PROFANITY_WORDS) {
  * - enforces <= 140 character length
  * - flags (never rejects!) reports matching URL sanitization or profanity list for admin review
  */
-export function sanitizeReportNote(rawNote, { profanityWords } = {}) {
+export function sanitizeReportNote(
+  rawNote: unknown,
+  { profanityWords }: SanitizeReportNoteOptions = {}
+): SanitizeReportNoteResult {
   if (typeof rawNote !== 'string') {
     return { note: '', needsReview: false, reason: null };
   }
@@ -77,7 +90,7 @@ export function sanitizeReportNote(rawNote, { profanityWords } = {}) {
     }
   }
 
-  const reasons = [];
+  const reasons: string[] = [];
   if (hadUrl) reasons.push('url_sanitized');
   if (hadProfanity) reasons.push('profanity_match');
 
