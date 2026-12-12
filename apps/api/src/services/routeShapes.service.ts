@@ -7,7 +7,7 @@ import type {
 } from '../types/db.js';
 
 interface ShapeStopRef {
-  id: number;
+  id: number | string;
 }
 
 interface ShapeLeg {
@@ -34,8 +34,8 @@ interface LegShapeRequest {
   leg_index: number;
   route_id: number;
   direction_id: number;
-  from_stop_id: number;
-  to_stop_id: number;
+  from_stop_id: number | string;
+  to_stop_id: number | string;
 }
 
 export async function listRouteShapes(routeId: number | null = null): Promise<RouteShapeListRow[]> {

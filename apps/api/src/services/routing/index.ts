@@ -1,3 +1,4 @@
+import type { DepartInfo, NetworkData, NetworkRoute, PathStep, PlanOptions, RoutingError, RoutingSuccess, StopPenalty, RouteSummary, DisruptionContext } from './types.js';
 import { pool } from '../../config/db.js';
 import { DEFAULT_ROUTING, env } from '../../config/env.js';
 import { parseDepartAt } from '../../utils/wibTime.js';
@@ -24,7 +25,7 @@ import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
 import { summarizePath } from './summarize/index.js';
 
 export { invalidateNetworkCache, VALID_ROUTE_SORTS };
-const regionTimeZones = new Map();
+const regionTimeZones = new Map<string, string>();
 
 const COMMERCIAL_2026_ROUTE_CODES = new Set([
   'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
@@ -33,9 +34,9 @@ const COMMERCIAL_2026_ROUTE_CODES = new Set([
 const ROUTING_ASSUMPTIONS_TEXT =
   'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Hari libur nasional mengikuti pola akhir pekan.';
 
-function resolveDepartInfo(departAt, timeZone = 'Asia/Jakarta') {
-  if (departAt && typeof departAt === 'object' && departAt.date instanceof Date) {
-    return departAt;
+function resolveDepartInfo(departAt: unknown, timeZone = 'Asia/Jakarta') {
+  if (departAt && typeof departAt === 'object' && (departAt as { date?: unknown }).date instanceof Date) {
+    return departAt as DepartInfo;
   }
   if (departAt instanceof Date) {
     return parseDepartAt(departAt.toISOString(), new Date(), timeZone);
@@ -43,8 +44,8 @@ function resolveDepartInfo(departAt, timeZone = 'Asia/Jakarta') {
   return parseDepartAt(departAt, new Date(), timeZone);
 }
 
-function collectPathModes(pathEdges, routesById) {
-  const modes = new Set();
+function collectPathModes(pathEdges: PathStep[] | null, routesById: Map<number, NetworkRoute>) {
+  const modes = new Set<string>();
   if (!Array.isArray(pathEdges)) return modes;
   for (const step of pathEdges) {
     if (step?.edge?.kind !== 'ride') continue;
@@ -54,9 +55,9 @@ function collectPathModes(pathEdges, routesById) {
   return modes;
 }
 
-function getEffectiveAllowedModes(network, allowedModes) {
+function getEffectiveAllowedModes(network: NetworkData, allowedModes: Set<string> | null) {
   if (allowedModes) return new Set(allowedModes);
-  const modes = new Set();
+  const modes = new Set<string>();
   for (const route of network.routesById.values()) {
     if (route?.mode) modes.add(route.mode);
   }
@@ -69,19 +70,19 @@ function getEffectiveAllowedModes(network, allowedModes) {
  * always evaluated alongside biased and unbiased passes.
  */
 function runCheapestModeExclusionPasses(
-  fromStopId,
-  toStopId,
-  network,
-  allowedModes,
-  departInfo,
-  seedPaths,
-  tryPush,
-  stopPenalties = null
+  fromStopId: number,
+  toStopId: number,
+  network: NetworkData,
+  allowedModes: Set<string> | null,
+  departInfo: DepartInfo,
+  seedPaths: (PathStep[] | null)[],
+  tryPush: (path: PathStep[] | null, penalize: boolean) => boolean,
+  stopPenalties: Map<number, StopPenalty> | null = null
 ) {
   const effectiveModes = getEffectiveAllowedModes(network, allowedModes);
   if (effectiveModes.size < 2) return;
 
-  const modesToExclude = new Set();
+  const modesToExclude = new Set<string>();
   for (const pathEdges of seedPaths) {
     for (const mode of collectPathModes(pathEdges, network.routesById)) {
       if (effectiveModes.has(mode)) modesToExclude.add(mode);
@@ -162,17 +163,17 @@ function runCheapestModeExclusionPasses(
  * - origin and destination in different regions (either direction) -> 400
  * - region status 'coming_soon' or timezone outside WIB/WITA -> 422
  */
-async function networkForEndpoints(network, fromStopId, toStopId) {
+async function networkForEndpoints(network: NetworkData, fromStopId: number, toStopId: number) {
   const stopIds = [fromStopId, toStopId];
   if (!network.regionCodes && stopIds.some((id) => network.intercityStopIds?.has(id))) {
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
   return { regionCode: network.regionCode, network,
-    timeZone: regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code)
-      || regionTimeZone(network.stopsById.get(fromStopId)?.region_code) };
+    timeZone: (regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code as string))
+      || regionTimeZone((network.stopsById.get(fromStopId)?.region_code as string)) };
 }
 
-async function resolveRegionForStops(fromStopId, toStopId) {
+async function resolveRegionForStops(fromStopId: number, toStopId: number): Promise<RoutingError | { error?: undefined; regionCode: string; network: NetworkData; timeZone: string }> {
   const cached = findCachedRegionForStops(fromStopId, toStopId);
   if (cached) {
     return networkForEndpoints(cached.network, fromStopId, toStopId);
@@ -184,7 +185,7 @@ async function resolveRegionForStops(fromStopId, toStopId) {
   }
 
   const lookupIds = fromStopId === toStopId ? [fromStopId] : [fromStopId, toStopId];
-  const res = await pool.query(
+  const res = await pool.query<{ id: string; region_code: string; region_status: string; region_timezone: string }>(
     `SELECT s.id, s.region_code, r.status AS region_status, r.timezone AS region_timezone
      FROM stops s
      JOIN regions r ON r.code = s.region_code
@@ -253,18 +254,18 @@ async function resolveRegionForStops(fromStopId, toStopId) {
  * - avoidDisruptions?: boolean (defaults to false; loads fresh active_reports penalties)
  * - cheapestMaxTimeRatio?: number (overrides CHEAPEST_MAX_TIME_RATIO; 0 = disabled)
  */
-export async function planRoutes(fromStopId, toStopId, options = {}) {
+export async function planRoutes(fromStopId: number, toStopId: number, options: PlanOptions = {}): Promise<RoutingError | RoutingSuccess> {
   const resolved = await resolveRegionForStops(fromStopId, toStopId);
-  if (resolved.error) {
+  if ('error' in resolved && resolved.error) {
     return { error: resolved.error, status: resolved.status };
   }
 
-  const { network } = resolved;
+  const { network } = resolved as { network: NetworkData };
   if (fromStopId === toStopId) {
     return { error: 'Origin and destination must be different', status: 400 };
   }
 
-  const departInfo = resolveDepartInfo(options?.departAt, resolved.timeZone);
+  const departInfo = resolveDepartInfo(options?.departAt, (resolved as { timeZone: string }).timeZone) as DepartInfo & { error?: string };
   if (departInfo?.error) {
     return { error: departInfo.error, status: 400 };
   }
@@ -273,14 +274,14 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     Array.isArray(options?.modes) && options.modes.length > 0
       ? new Set(options.modes)
       : null;
-  const sort = VALID_ROUTE_SORTS.has(options?.sort) ? options.sort : 'fastest';
+  const sort = VALID_ROUTE_SORTS.has((options?.sort as string)) ? options.sort : 'fastest';
   const avoidDisruptions = Boolean(options?.avoidDisruptions);
 
-  let stopPenalties = null;
-  let disruptionContext = null;
+  let stopPenalties: Map<number, StopPenalty> | null = null;
+  let disruptionContext: DisruptionContext | null = null;
   if (avoidDisruptions) {
     stopPenalties = await loadActiveStopPenalties(network.stopsById);
-    let baselineAffectedIds = [];
+    let baselineAffectedIds: number[] = [];
     if (stopPenalties.size > 0) {
       const baselinePath = runDijkstra(fromStopId, toStopId, network, new Map(), {
         allowedModes,
@@ -293,7 +294,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
         baselinePath,
         fromStopId,
         toStopId
-      ).filter((id) => stopPenalties.has(id));
+      ).filter((id) => stopPenalties!.has(id));
     }
     disruptionContext = {
       enabled: true,
@@ -304,11 +305,11 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     };
   }
 
-  const results = [];
+  const results: RouteSummary[] = [];
   const seenSignatures = new Set();
-  const penaltyEdgeCounts = new Map();
+  const penaltyEdgeCounts = new Map<string, number>();
 
-  const tryPush = (pathEdges, penalize = true) => {
+  const tryPush = (pathEdges: PathStep[] | null, penalize = true) => {
     if (!pathEdges) return false;
     const sig = pathEdges.map((p) => p.edgeSig).join('|');
     if (!seenSignatures.has(sig)) {
@@ -371,7 +372,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
     // Commercial tickets have no fixed amount. Keep a priced local/PSO alternative
     // even if a faster commercial train dominates the time-based graph search.
     const commercialRouteIds = new Set([...network.routesById.entries()]
-      .filter(([, route]) => COMMERCIAL_2026_ROUTE_CODES.has(route.code))
+      .filter(([, route]) => COMMERCIAL_2026_ROUTE_CODES.has(route.code as string))
       .map(([id]) => id));
     if (commercialRouteIds.size > 0) {
       tryPush(runDijkstra(fromStopId, toStopId, network, new Map(), {
@@ -398,7 +399,7 @@ export async function planRoutes(fromStopId, toStopId, options = {}) {
         ? Number(options.cheapestMaxTimeRatio)
         : (env.routing?.cheapestMaxTimeRatio ?? DEFAULT_ROUTING.cheapestMaxTimeRatio);
     if (Number.isFinite(maxTimeRatio) && maxTimeRatio > 0) {
-      const routeUsesWhoosh = (r) =>
+      const routeUsesWhoosh = (r: RouteSummary) =>
         Array.isArray(r?.legs) && r.legs.some((l) => l.type === 'ride' && l.mode === 'whoosh');
       const fastestMinutes = Math.min(...results.map((r) => r.total_est_minutes));
       const nonWhooshRoutes = results.filter((r) => !routeUsesWhoosh(r));

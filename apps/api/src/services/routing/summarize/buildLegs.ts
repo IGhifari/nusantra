@@ -1,4 +1,5 @@
-function toTransferStop(stop) {
+import type { NetworkStop, NetworkRoute, PathStep, RideEdge, TransferEdge, RouteLeg } from '../types.js';
+function toTransferStop(stop: NetworkStop) {
   return {
     id: stop.id,
     name: stop.name,
@@ -7,7 +8,7 @@ function toTransferStop(stop) {
   };
 }
 
-function toRideStop(stop) {
+function toRideStop(stop: NetworkStop) {
   return {
     id: stop.id,
     code: stop.code,
@@ -17,7 +18,7 @@ function toRideStop(stop) {
   };
 }
 
-function appendTransferStep(legs, edge, fromStop, toStop) {
+function appendTransferStep(legs: RouteLeg[], edge: TransferEdge, fromStop: NetworkStop, toStop: NetworkStop) {
   const lastLeg = legs[legs.length - 1];
   if (lastLeg && lastLeg.type === 'transfer') {
     lastLeg.to_stop = toTransferStop(toStop);
@@ -39,11 +40,11 @@ function appendTransferStep(legs, edge, fromStop, toStop) {
   });
 }
 
-function appendRideStep(legs, step, fromStop, toStop, routesById) {
+function appendRideStep(legs: RouteLeg[], step: PathStep<RideEdge>, fromStop: NetworkStop, toStop: NetworkStop, routesById: Map<number, NetworkRoute>) {
   const { edge, waitMin, serviceEval } = step;
   const rideMinutes = step.rideMinutes ?? edge.minutes;
   const lastLeg = legs[legs.length - 1];
-  const route = routesById.get(edge.routeId);
+  const route = routesById.get(edge.routeId)!;
   const closesCirebonLoop = route?.code === 'TC-K2' && lastLeg?.direction_id !== edge.directionId;
   if (lastLeg?.type === 'ride' && lastLeg.route_id === edge.routeId &&
       (lastLeg.direction_id === edge.directionId || closesCirebonLoop) &&
@@ -95,17 +96,17 @@ function appendRideStep(legs, step, fromStop, toStop, routesById) {
 /**
  * Collapses raw Dijkstra path edges into merged ride and walk-transfer legs.
  */
-export function buildRouteLegs(pathEdges, stopsById, routesById) {
-  const legs = [];
+export function buildRouteLegs(pathEdges: PathStep[], stopsById: Map<number, NetworkStop>, routesById: Map<number, NetworkRoute>) {
+  const legs: RouteLeg[] = [];
   for (const step of pathEdges) {
     const { edge, fromStopId } = step;
-    const fromStop = stopsById.get(fromStopId);
-    const toStop = stopsById.get(edge.toStopId);
+    const fromStop = stopsById.get(fromStopId)!;
+    const toStop = stopsById.get(edge.toStopId)!;
 
     if (edge.kind === 'transfer') {
       appendTransferStep(legs, edge, fromStop, toStop);
     } else {
-      appendRideStep(legs, step, fromStop, toStop, routesById);
+      appendRideStep(legs, step as PathStep<RideEdge>, fromStop, toStop, routesById);
     }
   }
   return legs;

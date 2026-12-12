@@ -1,3 +1,4 @@
+import type { RouteLeg } from '../types.js';
 const ASSUMED_HOURS_WARNING =
   'Sebagian layanan memakai jam perkiraan — cek aplikasi operator sebelum berangkat.';
 
@@ -38,10 +39,10 @@ const DAMRI_WARNINGS = Object.freeze({
  * Collects deduplicated service-hour warnings, assumed-hours status, scheduled local-rail
  * notices, and optional TransJakarta transit fare uncertainty notice from route legs.
  */
-export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = {}) {
-  const warnings = [];
+export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain = false } = {}) {
+  const warnings: string[] = [];
   const seenWarnings = new Set();
-  const pushWarning = (msg) => {
+  const pushWarning = (msg: string | null | undefined) => {
     if (msg && !seenWarnings.has(msg)) {
       seenWarnings.add(msg);
       warnings.push(msg);
@@ -54,11 +55,11 @@ export function collectRouteWarnings(legs, { tjTransitFareUncertain = false } = 
     const routeCode = String(leg.route_code || '').trim().toUpperCase();
     const scheduledNotice =
       leg.mode === 'ka_lokal'
-        ? SCHEDULED_RAIL_WARNINGS[routeCode] || null
+        ? SCHEDULED_RAIL_WARNINGS[routeCode as keyof typeof SCHEDULED_RAIL_WARNINGS] || null
         : leg.mode === 'whoosh'
-          ? WHOOSH_WARNINGS[routeCode] || null
+          ? WHOOSH_WARNINGS[routeCode as keyof typeof WHOOSH_WARNINGS] || null
           : leg.mode === 'damri'
-            ? DAMRI_WARNINGS[routeCode] || DAMRI_DEFAULT_WARNING
+            ? DAMRI_WARNINGS[routeCode as keyof typeof DAMRI_WARNINGS] || DAMRI_DEFAULT_WARNING
             : null;
     if (scheduledNotice && !leg.service_warning) {
       leg.service_warning = scheduledNotice;

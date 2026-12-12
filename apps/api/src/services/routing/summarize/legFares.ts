@@ -1,3 +1,9 @@
+import type { FareRow } from '../../../types/db.js';
+import type { FareOptions } from '../../fare.service.js';
+import type { NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
+interface RailGroup { distanceKm: number; paidSoFar: number | null }
+interface IntegrationGroup { active: boolean; elapsedMin: number }
+interface FareState { stopsById: Map<number, NetworkStop>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
 import {
   computeFare,
   isTransJakartaBrtRoute,
@@ -15,7 +21,7 @@ const AIRPORT_OUTER_CODES = new Set(['T06', 'T09']);
  * Computes separate non-subsidized KA Bandara Soekarno-Hatta (Basoetta, route code 'A') partial fare.
  * Airport rail uses separate ticket gates and is never merged into KRL-REG distance integration.
  */
-export function computeBasoettaFareIdr(leg) {
+export function computeBasoettaFareIdr(leg: RideLeg) {
   const fromCode = String(leg.from_stop?.code || '').toUpperCase();
   const toCode = String(leg.to_stop?.code || '').toUpperCase();
   const touchesAirport = fromCode === 'A05' || toCode === 'A05';
@@ -29,14 +35,14 @@ export function computeBasoettaFareIdr(leg) {
   return 35000;
 }
 
-function hasEstimatedStopDistance(leg, stopsById) {
+function hasEstimatedStopDistance(leg: RideLeg, stopsById: Map<number, NetworkStop>) {
   return (leg.stops || []).some((st) => {
     const fullStop = stopsById.get(Number(st.id));
     return fullStop?.metadata?.distance_source === 'postgis_estimated';
   });
 }
 
-function priceIntegratedRailLeg(leg, mode, operatorKey, group, fareRules, computeOpts, state) {
+function priceIntegratedRailLeg(leg: RideLeg, mode: string, operatorKey: string, group: RailGroup, fareRules: FareRow[], computeOpts: FareOptions, state: FareState) {
   if (hasEstimatedStopDistance(leg, state.stopsById)) {
     state.fareEstimated = true;
   }
@@ -44,7 +50,7 @@ function priceIntegratedRailLeg(leg, mode, operatorKey, group, fareRules, comput
   if (state.prevOperator === operatorKey) {
     group.distanceKm = Number((group.distanceKm + leg.distance_km).toFixed(2));
     const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
-    leg.est_fare_idr = Math.max(0, fareResult.fareIdr - group.paidSoFar);
+    leg.est_fare_idr = Math.max(0, (fareResult.fareIdr as number) - (group.paidSoFar as number));
     group.paidSoFar = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
   } else {
@@ -57,7 +63,7 @@ function priceIntegratedRailLeg(leg, mode, operatorKey, group, fareRules, comput
   state.prevOperator = operatorKey;
 }
 
-function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
+function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBase: FareOptions, state: FareState) {
   const resetRailGroups = () => {
     state.krl.distanceKm = 0;
     state.krl.paidSoFar = 0;
@@ -221,7 +227,7 @@ function priceJabodetabekRideLeg(leg, fareRules, fareOptsBase, state) {
   state.prevTjWalkTransfer = false;
 }
 
-function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, state) {
+function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBase: FareOptions, regionCode: string, state: FareState) {
   if (!leg.trip_code && hasEstimatedStopDistance(leg, state.stopsById)) {
     state.fareEstimated = true;
   }
@@ -373,15 +379,15 @@ function priceGenericRegionRideLeg(leg, fareRules, fareOptsBase, regionCode, sta
  * when `regionCode === 'jabodetabek'`.
  */
 export function priceRouteLegs(
-  legs,
-  stopsById,
-  fareRules,
-  departInfo,
+  legs: RouteLeg[],
+  stopsById: Map<number, NetworkStop>,
+  fareRules: FareRow[],
+  departInfo: DepartInfo | null,
   regionCode = DEFAULT_REGION_CODE
 ) {
   const isJabodetabek = regionCode === DEFAULT_REGION_CODE;
   const fareOptsBase = departInfo?.date ? { now: departInfo.date } : {};
-  const state = {
+  const state: FareState = {
     stopsById,
     prevOperator: null,
     prevTjRouteCode: null,

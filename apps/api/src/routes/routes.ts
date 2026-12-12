@@ -1,15 +1,16 @@
+import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import { VALID_MODES } from '@transit/shared';
 import { planRoutes, VALID_ROUTE_SORTS } from '../services/routing.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 import { attachLegShapes, getRouteWithShapes, listRouteShapes } from '../services/routeShapes.service.js';
 
-export function createRoutesRouter(routePlanLimiter) {
+export function createRoutesRouter(routePlanLimiter?: RequestHandler) {
   const router = Router();
   const middlewares = routePlanLimiter ? [routePlanLimiter] : [];
 
   // FR-4..FR-8: GET /api/routes/plan?from=<stopId>&to=<stopId>[&modes=krl,mrt][&sort=fastest|cheapest|fewest_transfers][&depart_at=HH:MM|ISO][&avoid_disruptions=true|1]
-  const handlePlan = async (req, res, next) => {
+  const handlePlan: RequestHandler<Record<string, string>, unknown, Record<string, unknown>> = async (req, res, next) => {
     try {
       const input = req.method === 'POST' ? req.body || {} : req.query;
       const fromId = parsePositiveIntId(input.from);
@@ -18,13 +19,13 @@ export function createRoutesRouter(routePlanLimiter) {
         return res.status(400).json({ error: 'Query parameters "from" and "to" must be valid stop IDs' });
       }
 
-      let modes = null;
+      let modes: string[] | null = null;
       if (input.modes != null && String(input.modes).trim() !== '') {
         const parsedModes = (Array.isArray(input.modes) ? input.modes.join(',') : String(input.modes))
           .split(',')
           .map((m) => m.trim().toLowerCase())
           .filter(Boolean);
-        if (parsedModes.length === 0 || parsedModes.some((m) => !VALID_MODES.has(m))) {
+        if (parsedModes.length === 0 || parsedModes.some((m) => !VALID_MODES.has(m as import("@transit/shared").TransitMode))) {
           return res.status(400).json({
             error: `Query parameter "modes" must be a comma-separated list of valid modes (${[...VALID_MODES].join(', ')})`,
           });
@@ -65,7 +66,7 @@ export function createRoutesRouter(routePlanLimiter) {
         departAt,
         avoidDisruptions,
       });
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status || 400).json({ error: result.error });
       }
       res.json(await attachLegShapes(result));

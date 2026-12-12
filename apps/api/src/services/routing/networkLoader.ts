@@ -1,16 +1,18 @@
+import type { FareRow } from '../../types/db.js';
+import type { NetworkData, NetworkCacheEntry, NetworkStop, NetworkStopRow, NetworkRoute, NetworkWindow, NetworkRouteStopRow, NetworkTransferRow, GraphEdge, AddEdge } from './types.js';
 import { pool } from '../../config/db.js';
 import { DEFAULT_REGION_CODE } from '../region.service.js';
 
 const NETWORK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 // Map<regionCode, { data: NetworkData | null, expiresAt: number, inFlight: Promise<NetworkData> | null }>
-const networkCache = new Map();
+const networkCache = new Map<string, NetworkCacheEntry>();
 
 /**
  * Clears cached transit network data.
  * - With `regionCode`: invalidates only that region's cache entry.
  * - Without arguments: invalidates all cached regions.
  */
-export function invalidateNetworkCache(regionCode) {
+export function invalidateNetworkCache(regionCode?: string | null) {
   if (regionCode !== undefined && regionCode !== null) {
     networkCache.delete(regionCode);
     for (const key of [...networkCache.keys()]) {
@@ -33,9 +35,9 @@ export function hasCachedNetwork(regionCode = DEFAULT_REGION_CODE) {
  * Prioritizes single-region entries over combined multi-region graphs so intra-region
  * planning stays fast and isolated.
  */
-export function findCachedRegionForStops(fromStopId, toStopId) {
+export function findCachedRegionForStops(fromStopId: number, toStopId: number) {
   const now = Date.now();
-  let combinedMatch = null;
+  let combinedMatch: { regionCode: string; network: NetworkData } | null = null;
   for (const [regionCode, entry] of networkCache.entries()) {
     if (!entry?.data || now >= entry.expiresAt) continue;
     if (entry.data.stopsById.has(fromStopId) && entry.data.stopsById.has(toStopId)) {
@@ -55,12 +57,12 @@ export function findCachedRegionForStops(fromStopId, toStopId) {
  * inactive (is_active=FALSE) pass-through stops: trains/buses pass through inactive
  * stops with accumulated time & distance, but passengers never board/alight/transfer there.
  */
-export function buildRideEdges(routeStopsRows, stopsById, routesById, addEdge) {
-  const seqGroups = new Map();
+export function buildRideEdges(routeStopsRows: NetworkRouteStopRow[], stopsById: Map<number, NetworkStop>, routesById: Map<number, NetworkRoute>, addEdge: AddEdge) {
+  const seqGroups = new Map<string, NetworkRouteStopRow[]>();
   for (const rs of routeStopsRows) {
     const key = `${rs.route_id}:${rs.direction_id}`;
     if (!seqGroups.has(key)) seqGroups.set(key, []);
-    seqGroups.get(key).push(rs);
+    seqGroups.get(key)!.push(rs);
   }
 
   for (const list of seqGroups.values()) {
@@ -107,13 +109,13 @@ export function buildRideEdges(routeStopsRows, stopsById, routesById, addEdge) {
   }
 }
 
-export function buildTransferEdges(transferRows, stopsById, addEdge) {
+export function buildTransferEdges(transferRows: NetworkTransferRow[], stopsById: Map<number, NetworkStop>, addEdge: AddEdge) {
   for (const tr of transferRows) {
     const fromId = Number(tr.from_stop_id);
     const toId = Number(tr.to_stop_id);
     if (!stopsById.has(fromId) || !stopsById.has(toId)) continue;
     const base = {
-      kind: 'transfer',
+      kind: 'transfer' as const,
       routeId: null,
       minutes: Number(tr.walk_minutes),
       walkDistanceM: tr.walk_distance_m,
@@ -126,8 +128,8 @@ export function buildTransferEdges(transferRows, stopsById, addEdge) {
   }
 }
 
-function loadRouteStops(regionCodes) {
-  return pool.query(
+function loadRouteStops(regionCodes: string[]) {
+  return pool.query<NetworkRouteStopRow>(
     `SELECT rs.route_id, rs.direction_id, rs.stop_id, rs.distance_from_prev_km,
             rs.est_minutes_from_prev, COALESCE(ts.cumulative_km, rs.cumulative_distance_km) AS cumulative_distance_km,
             ts.trip_code, ts.valid_from::text, ts.arrival_minute, ts.departure_minute, ts.time_estimated,
@@ -152,7 +154,7 @@ function loadRouteStops(regionCodes) {
   );
 }
 
-function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
+function buildNetworkRideEdges(routeStops: NetworkRouteStopRow[], stopsById: Map<number, NetworkStop>, routesById: Map<number, NetworkRoute>, addEdge: AddEdge) {
   const tripStops = routeStops.filter((stop) => stop.trip_code != null);
   const timetabledRoutes = new Set(tripStops.map((stop) => stop.route_id));
   buildRideEdges(
@@ -162,7 +164,7 @@ function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
     addEdge
   );
 
-  let prev = null;
+  let prev: NetworkRouteStopRow | null = null;
   for (const stop of tripStops) {
     if (!stopsById.has(Number(stop.stop_id))) continue;
     if (
@@ -176,10 +178,10 @@ function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
         toStopId: Number(stop.stop_id),
         routeId: Number(stop.route_id),
         directionId: stop.direction_id,
-        tripCode: stop.trip_code,
+        tripCode: stop.trip_code!,
         fromCall: prev.call_sequence,
         toCall: stop.call_sequence,
-        validFrom: stop.valid_from,
+        validFrom: stop.valid_from!,
         departure,
         arrival,
         departureEstimated: prev.time_estimated,
@@ -188,15 +190,15 @@ function buildNetworkRideEdges(routeStops, stopsById, routesById, addEdge) {
         fareDistanceKm: prev.fare_km != null && stop.fare_km != null
           ? Number(stop.fare_km) - Number(prev.fare_km)
           : null,
-        distanceKm: Number((stop.cumulative_distance_km - prev.cumulative_distance_km).toFixed(2)),
+        distanceKm: Number(((stop.cumulative_distance_km as unknown as number) - (prev.cumulative_distance_km as unknown as number)).toFixed(2)),
       });
     }
     prev = stop;
   }
 }
 
-function loadNetworkStops(regionCodes) {
-  return pool.query(
+function loadNetworkStops(regionCodes: string[]) {
+  return pool.query<NetworkStopRow>(
     `SELECT id, code, name, mode, region_code, latitude, longitude, metadata,
             EXISTS (SELECT 1 FROM route_trip_calls rc JOIN routes r ON r.id = rc.route_id
                     WHERE rc.stop_id = s.id AND r.is_active) AS has_intercity_timetable
@@ -205,9 +207,9 @@ function loadNetworkStops(regionCodes) {
   );
 }
 
-function indexNetworkStops(rows) {
-  const stopsById = new Map();
-  const intercityStopIds = new Set();
+function indexNetworkStops(rows: NetworkStopRow[]) {
+  const stopsById = new Map<number, NetworkStop>();
+  const intercityStopIds = new Set<number>();
   for (const { has_intercity_timetable: intercity, ...stop } of rows) {
     const id = Number(stop.id);
     stopsById.set(id, stop);
@@ -216,7 +218,7 @@ function indexNetworkStops(rows) {
   return { stopsById, intercityStopIds };
 }
 
-function freezeNetworkForTest(network) {
+function freezeNetworkForTest(network: NetworkData) {
   for (const stop of network.stopsById.values()) {
     if (stop && typeof stop === 'object') {
       if (stop.metadata && typeof stop.metadata === 'object') {
@@ -251,12 +253,12 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
       loadNetworkStops([regionCode]),
-      pool.query(
+      pool.query<NetworkRoute>(
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = $1',
         [regionCode]
       ),
       loadRouteStops([regionCode]),
-      pool.query(
+      pool.query<NetworkTransferRow>(
         `
         SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
         FROM transfers t
@@ -266,8 +268,8 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
       `,
         [regionCode]
       ),
-      pool.query('SELECT * FROM fares WHERE is_active = TRUE AND region_code = $1', [regionCode]),
-      pool.query(
+      pool.query<FareRow>('SELECT * FROM fares WHERE is_active = TRUE AND region_code = $1', [regionCode]),
+      pool.query<NetworkWindow>(
         `
         SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, rsw.source_name, rsw.notes
         FROM route_service_windows rsw
@@ -282,17 +284,17 @@ export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
   const { stopsById, intercityStopIds } = indexNetworkStops(stopsRes.rows);
   const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
 
-  const serviceWindowsByRouteId = new Map();
+  const serviceWindowsByRouteId = new Map<number, NetworkWindow[]>();
   for (const w of serviceWindowsRes?.rows || []) {
     const rid = Number(w.route_id);
     if (!serviceWindowsByRouteId.has(rid)) serviceWindowsByRouteId.set(rid, []);
-    serviceWindowsByRouteId.get(rid).push(w);
+    serviceWindowsByRouteId.get(rid)!.push(w);
   }
 
-  const adj = new Map();
-  const addEdge = (fromId, edge) => {
+  const adj = new Map<number, GraphEdge[]>();
+  const addEdge: AddEdge = (fromId, edge) => {
     if (!adj.has(fromId)) adj.set(fromId, []);
-    adj.get(fromId).push(edge);
+    adj.get(fromId)!.push(edge);
   };
 
   buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
@@ -351,19 +353,19 @@ export async function getNetwork(regionCode = DEFAULT_REGION_CODE) {
   return loadPromise;
 }
 
-export async function fetchCombinedNetworkDataFromDb(regionCodes) {
+export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
   const normalized = [...new Set(regionCodes)].sort();
   const cacheKey = normalized.join('+');
 
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
       loadNetworkStops(normalized),
-      pool.query(
+      pool.query<NetworkRoute>(
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])',
         [normalized]
       ),
       loadRouteStops(normalized),
-      pool.query(
+      pool.query<NetworkTransferRow>(
         `
         SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
         FROM transfers t
@@ -373,10 +375,10 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
       `,
         [normalized]
       ),
-      pool.query('SELECT * FROM fares WHERE is_active = TRUE AND region_code = ANY($1::text[])', [
+      pool.query<FareRow>('SELECT * FROM fares WHERE is_active = TRUE AND region_code = ANY($1::text[])', [
         normalized,
       ]),
-      pool.query(
+      pool.query<NetworkWindow>(
         `
         SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, rsw.source_name, rsw.notes
         FROM route_service_windows rsw
@@ -391,17 +393,17 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
   const { stopsById, intercityStopIds } = indexNetworkStops(stopsRes.rows);
   const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
 
-  const serviceWindowsByRouteId = new Map();
+  const serviceWindowsByRouteId = new Map<number, NetworkWindow[]>();
   for (const w of serviceWindowsRes?.rows || []) {
     const rid = Number(w.route_id);
     if (!serviceWindowsByRouteId.has(rid)) serviceWindowsByRouteId.set(rid, []);
-    serviceWindowsByRouteId.get(rid).push(w);
+    serviceWindowsByRouteId.get(rid)!.push(w);
   }
 
-  const adj = new Map();
-  const addEdge = (fromId, edge) => {
+  const adj = new Map<number, GraphEdge[]>();
+  const addEdge: AddEdge = (fromId, edge) => {
     if (!adj.has(fromId)) adj.set(fromId, []);
-    adj.get(fromId).push(edge);
+    adj.get(fromId)!.push(edge);
   };
 
   buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
@@ -425,7 +427,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes) {
  * Loads and caches a combined transit network graph for connected multi-region pairs
  * (e.g., 'bandung_raya+jabodetabek') with 5-min TTL and in-flight deduplication.
  */
-export async function getCombinedNetwork(regionCodes) {
+export async function getCombinedNetwork(regionCodes: string[]) {
   const normalized = [...new Set(regionCodes)].sort();
   if (normalized.length === 1) {
     return getNetwork(normalized[0]);

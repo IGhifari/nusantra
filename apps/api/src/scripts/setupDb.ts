@@ -21,10 +21,10 @@ adminUrl.pathname = '/postgres';
 // 1. Connect to postgres maintenance DB, check PostGIS, create target DB if needed
 const admin = new pg.Client({ connectionString: adminUrl.toString() });
 await admin.connect();
-const ver = await admin.query('SELECT version()');
+const ver = await admin.query<{ version: string }>('SELECT version()');
 console.log('Connected:', ver.rows[0].version.split(',')[0]);
 
-const ext = await admin.query(
+const ext = await admin.query<{ name: string; default_version: string }>(
   "SELECT name, default_version FROM pg_available_extensions WHERE name IN ('postgis', 'pgcrypto') ORDER BY name"
 );
 console.log('Available extensions:', ext.rows);
@@ -78,7 +78,7 @@ if (fs.existsSync(transfersPath)) {
 }
 
 // 3. Verify row counts & PostGIS nearest-station query (around Monas: -6.175392, 106.827153)
-const counts = await client.query(`
+const counts = await client.query<{ routes: number; stops: number; route_stops: number; fares: number }>(`
   SELECT
     (SELECT COUNT(*)::int FROM routes) AS routes,
     (SELECT COUNT(*)::int FROM stops) AS stops,
@@ -87,7 +87,7 @@ const counts = await client.query(`
 `);
 console.log('Row counts:', counts.rows[0]);
 
-const nearby = await client.query(`
+const nearby = await client.query<{ code: string | null; name: string; distance_m: number }>(`
   SELECT code, name,
          ROUND(ST_Distance(geom, ST_SetSRID(ST_MakePoint(106.827153, -6.175392), 4326)::geography))::int AS distance_m
   FROM stops

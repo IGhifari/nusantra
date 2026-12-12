@@ -1,3 +1,6 @@
+import type { ReportCategory } from '@transit/shared';
+import type { RateLimiters } from '../middleware/rateLimiters.js';
+import type { Broadcasters, BroadcastStopReport } from '../ws/index.js';
 import { Router } from 'express';
 import { VALID_SEVERITIES } from '@transit/shared';
 import { requireAdmin } from '../middleware/requireAdmin.js';
@@ -16,7 +19,7 @@ import {
   upvoteReport,
 } from '../services/report.service.js';
 
-export function createReportsRouter(broadcasters, limiters = {}) {
+export function createReportsRouter(broadcasters?: Broadcasters | BroadcastStopReport, limiters: Partial<RateLimiters> = {}) {
   const broadcastStopReport =
     typeof broadcasters === 'function' ? broadcasters : broadcasters?.broadcastStopReport;
   const broadcastReportRemoved =
@@ -29,7 +32,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   const adminLimit = limiters.adminLimiter ? [limiters.adminLimiter] : [];
 
   // FR-9, FR-11, FR-14, FR-15, FR-16: Submit a community report (guest device)
-  router.post('/', ...createLimit, async (req, res, next) => {
+  router.post<Record<string, string>, unknown, Record<string, unknown>>('/', ...createLimit, async (req, res, next) => {
     try {
       const stopId = parsePositiveIntId(req.body?.stop_id);
       const category = String(req.body?.category || '').trim();
@@ -39,7 +42,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
       if (stopId === null) {
         return res.status(400).json({ error: 'stop_id harus berupa angka yang valid' });
       }
-      if (!VALID_SEVERITIES[category] || !VALID_SEVERITIES[category].has(severity)) {
+      if (!VALID_SEVERITIES[category as ReportCategory] || !VALID_SEVERITIES[category as ReportCategory].has(severity)) {
         return res.status(400).json({ error: 'category atau severity tidak valid' });
       }
       if (rawNote.length > 140) {
@@ -48,13 +51,13 @@ export function createReportsRouter(broadcasters, limiters = {}) {
 
       const result = await createReport({
         stopId,
-        category,
+        category: category as ReportCategory,
         severity,
         note: rawNote,
         rawDeviceId: req.header('x-device-id'),
         clientIp: req.ip,
       });
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status).json({ error: result.error });
       }
 
@@ -77,7 +80,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
       }
 
       const result = await upvoteReport(reportId, req.header('x-device-id'), req.ip);
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status).json({ error: result.error });
       }
 
@@ -96,7 +99,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
       }
 
       const result = await flagReport(reportId, req.header('x-device-id'), req.ip);
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status).json({ error: result.error });
       }
 
@@ -123,7 +126,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
       }
 
       const result = await resolveReport(reportId, req.header('x-device-id'), req.ip);
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status).json({ error: result.error });
       }
 
@@ -151,7 +154,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
       }
 
       const result = await cancelOwnReport(reportId, req.header('x-device-id'), req.ip);
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status).json({ error: result.error });
       }
 
@@ -182,8 +185,8 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   // Audit log moderasi dengan paginasi
   router.get('/admin/log', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
-      const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
-      const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+      const limit = Math.min(Math.max(parseInt(req.query.limit as string, 10) || 50, 1), 200);
+      const offset = Math.max(parseInt(req.query.offset as string, 10) || 0, 0);
       const result = await listModerationLogs({ limit, offset });
       res.json({
         count: result.logs.length,
@@ -198,7 +201,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   });
 
   // FR-17: Simple admin moderation endpoint to hide/unhide a report
-  router.patch('/:id/hide', ...adminLimit, requireAdmin, async (req, res, next) => {
+  router.patch<Record<string, string>, unknown, Record<string, unknown>>('/:id/hide', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
       const reportId = parsePositiveIntId(req.params.id);
       if (reportId === null) {
@@ -229,7 +232,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   });
 
   // Admin reopen a resolved report (clears resolved_at, logs 'reopen', broadcasts new_report if active)
-  router.patch('/:id/reopen', ...adminLimit, requireAdmin, async (req, res, next) => {
+  router.patch<Record<string, string>, unknown, Record<string, unknown>>('/:id/reopen', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
       const reportId = parsePositiveIntId(req.params.id);
       if (reportId === null) {
@@ -238,7 +241,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
 
       const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : 'Reopened by admin';
       const result = await reopenReport(reportId, { reason });
-      if (result.error) {
+      if ('error' in result) {
         return res.status(result.status || 400).json({ error: result.error });
       }
 
@@ -257,7 +260,7 @@ export function createReportsRouter(broadcasters, limiters = {}) {
   });
 
   // Admin clears automated note review flag (logs 'clear_review')
-  router.patch('/:id/review', ...adminLimit, requireAdmin, async (req, res, next) => {
+  router.patch<Record<string, string>, unknown, Record<string, unknown>>('/:id/review', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
       const reportId = parsePositiveIntId(req.params.id);
       if (reportId === null) {

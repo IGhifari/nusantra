@@ -9,22 +9,22 @@ const router = Router();
 router.get('/', async (req, res, next) => {
   try {
     const { q, mode, has_reports, limit = 100, regions } = req.query;
-    let regionCodes = null;
+    let regionCodes: string[] | null = null;
     if (regions !== undefined && String(regions).trim() !== '') {
       const regionsRes = await resolveRegionsParam(regions);
       if (regionsRes.error) {
         return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
       }
-      regionCodes = regionsRes.regionCodes;
+      regionCodes = regionsRes.regionCodes!;
     } else {
       const regionRes = await resolveRegionParam(req.query.region);
       if (regionRes.error) {
         return res.status(regionRes.status || 400).json({ error: regionRes.error });
       }
-      regionCodes = [regionRes.regionCode];
+      regionCodes = [regionRes.regionCode!];
     }
 
-    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 5000);
+    const safeLimit = Math.min(Math.max(parseInt(limit as string, 10) || 100, 1), 5000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
     const rows = await listStops({
@@ -43,10 +43,10 @@ router.get('/', async (req, res, next) => {
 // FR-3: Nearest stops using PostGIS ST_DWithin + ST_Distance (in meters)
 router.get('/nearby', async (req, res, next) => {
   try {
-    const lat = parseFloat(req.query.lat);
-    const lng = parseFloat(req.query.lng);
-    const radius = Math.min(Math.max(parseInt(req.query.radius, 10) || 2000, 100), 10000);
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
+    const lat = parseFloat(req.query.lat as string);
+    const lng = parseFloat(req.query.lng as string);
+    const radius = Math.min(Math.max(parseInt(req.query.radius as string, 10) || 2000, 100), 10000);
+    const limit = Math.min(Math.max(parseInt(req.query.limit as string, 10) || 10, 1), 50);
 
     if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return res.status(400).json({ error: 'Invalid lat/lng query parameters' });
