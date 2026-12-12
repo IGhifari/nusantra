@@ -1,24 +1,26 @@
 'use client';
 
+import type { RefObject } from 'react';
+
 import { useEffect } from 'react';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function useFocusTrap(containerRef, isOpen, onClose) {
+export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen: boolean, onClose?: () => void) {
   useEffect(() => {
     if (!isOpen || !containerRef.current) return;
 
     const node = containerRef.current;
-    const previousFocus = document.activeElement;
-    const focusables = Array.from(node.querySelectorAll(FOCUSABLE_SELECTOR));
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusables = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
     if (focusables.length > 0) {
       focusables[0].focus();
     } else {
       node.focus();
     }
 
-    function handleKeyDown(e) {
+    function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose?.();
@@ -26,7 +28,7 @@ export function useFocusTrap(containerRef, isOpen, onClose) {
       }
       if (e.key !== 'Tab') return;
 
-      const currentFocusables = Array.from(node.querySelectorAll(FOCUSABLE_SELECTOR));
+      const currentFocusables = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       if (currentFocusables.length === 0) return;
 
       const first = currentFocusables[0];

@@ -1,8 +1,19 @@
 'use client';
 
+import type { Stop, StopsResponse, EntityId } from '../types/transit';
+import type { useGeolocation } from './useGeolocation';
+
 import { useCallback, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 import { JAVA_REGION_CODES } from './useUnifiedNetwork';
+
+interface NearbyStopsOptions {
+  regionCodes?: readonly string[] | null;
+  requestLocation: ReturnType<typeof useGeolocation>['requestLocation'];
+  onStopsLoaded?: (stops: Stop[]) => void;
+  onBeforeLocate?: () => void;
+  onStatusChange?: (message: string) => void;
+}
 
 export function useNearbyStops({
   regionCodes = null,
@@ -10,7 +21,7 @@ export function useNearbyStops({
   onStopsLoaded,
   onBeforeLocate,
   onStatusChange,
-}) {
+}: NearbyStopsOptions) {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState('');
 
@@ -38,14 +49,14 @@ export function useNearbyStops({
                 region: rCode,
               });
               const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
-              const data = await res.json();
+              const data = await res.json() as StopsResponse;
               if (!res.ok) {
                 throw new Error(data.error || 'Gagal memuat data perhentian terdekat.');
               }
               return data.stops || [];
             })
           );
-          const deduped = new Map();
+          const deduped = new Map<EntityId, Stop>();
           for (const stopsList of responses) {
             for (const stop of stopsList) {
               if (!deduped.has(stop.id)) deduped.set(stop.id, stop);
@@ -57,7 +68,7 @@ export function useNearbyStops({
           if (onStopsLoaded) onStopsLoaded(merged);
           if (onStatusChange) onStatusChange(`${merged.length} perhentian dalam radius 3 km`);
         } catch (err) {
-          const msg = err?.message || 'Gagal memuat data perhentian terdekat.';
+          const msg = (err as { message?: string } | null)?.message || 'Gagal memuat data perhentian terdekat.';
           setNearbyError(msg);
           if (onStatusChange) onStatusChange(msg);
         } finally {

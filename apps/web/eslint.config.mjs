@@ -12,7 +12,7 @@ const compat = new FlatCompat({
 
 const config = [
   {
-    ignores: ['.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['next-env.d.ts', '.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
   },
   ...compat.extends('next/core-web-vitals'),
   ...tseslint.configs.recommended,

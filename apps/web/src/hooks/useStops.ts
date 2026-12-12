@@ -1,18 +1,26 @@
 'use client';
 
+import type { Stop, StopsResponse, Report, EntityId } from '../types/transit';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 import { JAVA_REGION_CODES } from './useUnifiedNetwork';
 
 const STOPS_LIMIT = '5000';
 
+interface StopsOptions {
+  regionCodes?: readonly string[];
+  enabled?: boolean;
+  onInitialDefaults?: (from: string, to: string) => void;
+}
+
 export function useStops({
   regionCodes = JAVA_REGION_CODES,
   enabled = true,
   onInitialDefaults,
-}) {
-  const [allStops, setAllStops] = useState([]);
-  const [stops, setStops] = useState([]);
+}: StopsOptions) {
+  const [allStops, setAllStops] = useState<Stop[]>([]);
+  const [stops, setStops] = useState<Stop[]>([]);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState('all');
   const [onlyReported, setOnlyReported] = useState(false);
@@ -24,7 +32,7 @@ export function useStops({
   const defaultsAppliedRef = useRef(false);
 
   const regionsKey = useMemo(() => {
-    const list =
+    const list: readonly string[] =
       Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : JAVA_REGION_CODES;
     return [...new Set(list)].join(',');
   }, [regionCodes]);
@@ -44,7 +52,7 @@ export function useStops({
 
     fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
       .then(async (res) => {
-        const data = await res.json();
+        const data = await res.json() as StopsResponse;
         if (!res.ok) {
           throw new Error(data.error || 'Gagal memuat daftar perhentian.');
         }
@@ -91,7 +99,7 @@ export function useStops({
   // and refresh fresh data once connectivity returns.
   useEffect(() => {
     function handleOffline() {
-      const stripLive = (prev) => prev.map((s) => (s.live_status ? { ...s, live_status: null } : s));
+      const stripLive = (prev: Stop[]) => prev.map((s) => (s.live_status ? { ...s, live_status: null } : s));
       setStops(stripLive);
       setAllStops(stripLive);
     }
@@ -110,8 +118,8 @@ export function useStops({
     setReloadNonce((n) => n + 1);
   }, []);
 
-  const applyLiveReport = useCallback((rep) => {
-    const updateList = (prev) =>
+  const applyLiveReport = useCallback((rep: Report) => {
+    const updateList = (prev: Stop[]) =>
       prev.map((s) =>
         Number(s.id) === Number(rep.stop_id)
           ? {
@@ -129,8 +137,8 @@ export function useStops({
     setAllStops(updateList);
   }, []);
 
-  const removeLiveReport = useCallback((stopId) => {
-    const removeFromList = (prev) =>
+  const removeLiveReport = useCallback((stopId: EntityId) => {
+    const removeFromList = (prev: Stop[]) =>
       prev.map((s) => {
         if (Number(s.id) !== Number(stopId) || !s.live_status) return s;
         const nextCount = (s.live_status.report_count || 1) - 1;
@@ -243,13 +251,13 @@ export function useStops({
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
-    const findByMode = (mode, keyword) =>
+    const findByMode = (mode: string, keyword: string) =>
       allStops.find((s) => s.mode === mode && s.name.toLowerCase().includes(keyword));
 
-    const findTj = (keyword) => findByMode('transjakarta', keyword);
-    const findMjt = (keyword) => findByMode('mjt', keyword);
-    const findTs = (keyword) => findByMode('trans_semarang', keyword);
-    const findTbm = (keyword) => findByMode('trans_banyumas', keyword);
+    const findTj = (keyword: string) => findByMode('transjakarta', keyword);
+    const findMjt = (keyword: string) => findByMode('mjt', keyword);
+    const findTs = (keyword: string) => findByMode('trans_semarang', keyword);
+    const findTbm = (keyword: string) => findByMode('trans_banyumas', keyword);
 
     const items = [
       {

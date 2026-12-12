@@ -1,13 +1,15 @@
 'use client';
 
+import type { Coordinates } from '../types/transit';
+
 import { useCallback, useState } from 'react';
 
 export function useGeolocation() {
-  const [userLocation, setUserLocation] = useState(null);
+  const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
 
-  const requestLocation = useCallback((onSuccess, onError) => {
+  const requestLocation = useCallback((onSuccess?: (coords: Coordinates) => void, onError?: (message: string) => void) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       const msg = 'Browser tidak mendukung geolocation.';
       setGeoError(msg);

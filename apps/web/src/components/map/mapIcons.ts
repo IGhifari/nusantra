@@ -1,3 +1,7 @@
+import type { Stop, LiveStatus } from '../../types/transit';
+import type { StopCluster } from '../../types/map';
+import type { getStatusMeta } from '../../lib/statusStyles';
+type StatusMeta = ReturnType<typeof getStatusMeta>;
 import L from 'leaflet';
 import { getStopColor, getStopPopupModeLabel } from '../../lib/transitMeta';
 
@@ -31,7 +35,7 @@ export function prefersReducedMotion() {
   );
 }
 
-export function getDesktopPadding() {
+export function getDesktopPadding(): L.FitBoundsOptions {
   if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
     return {
       paddingTopLeft: [470, 56],
@@ -44,7 +48,7 @@ export function getDesktopPadding() {
   };
 }
 
-function getStatusBadgeSvg(statusMeta) {
+function getStatusBadgeSvg(statusMeta: StatusMeta) {
   if (!statusMeta) return '';
   let glyph = '<path d="M12 7v5m0 4h.01" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>';
   if (statusMeta.icon === 'check') {
@@ -59,7 +63,7 @@ function getStatusBadgeSvg(statusMeta) {
   </span>`;
 }
 
-function getShortStopCode(stop) {
+function getShortStopCode(stop: Stop) {
   if (stop?.mode === 'suroboyo_bus') return 'SB';
   if (stop?.mode === 'trans_jatim') return 'TJM';
   if (stop?.code) return String(stop.code).slice(0, 6).toUpperCase();
@@ -83,7 +87,7 @@ function getShortStopCode(stop) {
     batik_solo_trans: 'BST',
     trans_banyumas: 'TBM',
   };
-  return modeMap[stop?.mode] || 'ST';
+  return modeMap[stop?.mode as keyof typeof modeMap] || 'ST';
 }
 
 /**
@@ -92,8 +96,8 @@ function getShortStopCode(stop) {
  * - Idle stops: crisp mode-distinct ringed wayfinding marker
  */
 export function createStopMarkerIcon(
-  stop,
-  statusMeta,
+  stop: Stop,
+  statusMeta: StatusMeta,
   { isSelected = false, isOnRoute = false, dimmed = false } = {}
 ) {
   const color = getStopColor(stop);
@@ -140,7 +144,7 @@ export function createStopMarkerIcon(
 
   const stroke = '#ffffff';
   const strokeWidth = 2;
-  let shapeSvg;
+  let shapeSvg: string;
   if (stop.mode === 'krl' || stop.mode === 'krl_diy') {
     shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="var(--font-mono),monospace">K</text>`;
@@ -213,7 +217,7 @@ export function createStopMarkerIcon(
   });
 }
 
-export function createClusterIcon(cluster) {
+export function createClusterIcon(cluster: StopCluster) {
   const count = cluster.getChildCount();
   const hasReport = cluster.getAllChildMarkers().some((m) => Boolean(m.options?.tcHasReport));
   const size = count >= 100 ? 42 : count >= 20 ? 36 : 32;
@@ -226,7 +230,7 @@ export function createClusterIcon(cluster) {
   });
 }
 
-export function createPulseIcon(color, size = 34) {
+export function createPulseIcon(color: string, size = 34) {
   return L.divIcon({
     className: '',
     iconSize: [0, 0],
@@ -259,13 +263,13 @@ export function createHubIcon(accentColor = '#0F2937') {
   });
 }
 
-export function buildPopupHtml(stop, statusMeta) {
+export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
   const modeLabel = getStopPopupModeLabel(stop);
   const badgeBg = getStopColor(stop);
 
   const statusHtml = statusMeta
     ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${statusMeta.hex};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.02em;">
-         ${statusMeta.label} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${stop.live_status.report_count}</span> laporan
+         ${statusMeta.label} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${(stop.live_status as LiveStatus).report_count}</span> laporan
        </div>`
     : '';
 

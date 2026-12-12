@@ -1,5 +1,8 @@
 'use client';
 
+import type { Stop, RouteShape } from '../../types/transit';
+import type { StopMarkersOptions } from '../../types/map';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { getStatusMeta } from '../../lib/statusStyles';
@@ -10,9 +13,9 @@ import {
   createStopMarkerIcon,
   getDesktopPadding,
 } from './mapIcons';
-import { buildBackgroundCorridors } from './backgroundCorridors.mjs';
+import { buildBackgroundCorridors } from './backgroundCorridors';
 
-function getStopSignature(stop, statusMeta, isSelected, isOnRoute, dimmed) {
+function getStopSignature(stop: Stop, statusMeta: ReturnType<typeof getStatusMeta>, isSelected: boolean, isOnRoute: boolean, dimmed: boolean) {
   const statusPart = statusMeta
     ? `${stop.live_status?.severity || ''}:${stop.live_status?.report_count || 0}`
     : 'none';
@@ -33,8 +36,8 @@ export function useStopMarkersLayer({
   isDark = false,
   skipInitialFit = false,
   onSelectStop,
-}) {
-  const [routeShapes, setRouteShapes] = useState([]);
+}: StopMarkersOptions) {
+  const [routeShapes, setRouteShapes] = useState<RouteShape[]>([]);
   const onSelectStopRef = useRef(onSelectStop);
   useEffect(() => {
     onSelectStopRef.current = onSelectStop;
@@ -43,7 +46,7 @@ export function useStopMarkersLayer({
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_URL}/api/routes/shapes`, { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => response.ok ? response.json() as Promise<{ shapes?: RouteShape[] }> : null)
       .then((body) => { if (body?.shapes) setRouteShapes(body.shapes); })
       .catch(() => { /* Markers remain usable when shapes are unavailable. */ });
     return () => controller.abort();
@@ -65,7 +68,7 @@ export function useStopMarkersLayer({
     const shapes = buildBackgroundCorridors(stops, routeShapes);
     for (const shape of shapes) {
       L.polyline(shape.runs, {
-        color: getModeAccent(shape.mode) || shape.color_hex || MODE_COLORS[shape.mode] || MODE_COLORS.krl,
+        color: getModeAccent(shape.mode) || shape.color_hex || MODE_COLORS[shape.mode as keyof typeof MODE_COLORS] || MODE_COLORS.krl,
         weight: hasActiveRoute ? 1.5 : 2,
         opacity: hasActiveRoute ? (isDark ? 0.16 : 0.13) : (isDark ? 0.38 : 0.31),
         className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()} tc-route-shape-route-${shape.route_id} tc-route-shape-direction-${shape.direction_id}`,
@@ -96,7 +99,7 @@ export function useStopMarkersLayer({
     const incomingIds = new Set(stops.map((s) => Number(s.id)));
 
     // 1. Remove markers no longer present in filtered stops
-    const toRemove = [];
+    const toRemove: L.Marker<unknown>[] = [];
     for (const [id, entry] of markerMapRef.current.entries()) {
       if (!incomingIds.has(id)) {
         toRemove.push(entry.marker);
@@ -113,10 +116,10 @@ export function useStopMarkersLayer({
     }
 
     // 2. Add brand-new markers or incrementally update only changed markers
-    const toAdd = [];
-    const refreshedMarkers = [];
+    const toAdd: L.Marker<unknown>[] = [];
+    const refreshedMarkers: L.Marker<unknown>[] = [];
     let updatedCount = 0;
-    const bounds = [];
+    const bounds: L.LatLngTuple[] = [];
 
     for (const stop of stops) {
       const id = Number(stop.id);
@@ -147,7 +150,7 @@ export function useStopMarkersLayer({
           }
           if (statusMeta || isSelected) {
             const ringColor = statusMeta ? statusMeta.hex : getStopColor(stop);
-            const pulseMarker = L.marker([stop.latitude, stop.longitude], {
+            const pulseMarker = L.marker<unknown>([stop.latitude, stop.longitude], {
               icon: createPulseIcon(ringColor, isSelected ? 38 : 30),
               interactive: false,
               keyboard: false,
@@ -156,7 +159,7 @@ export function useStopMarkersLayer({
           }
         }
       } else {
-        const marker = L.marker([stop.latitude, stop.longitude], {
+        const marker = L.marker<unknown>([stop.latitude, stop.longitude], {
           icon: createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, dimmed }),
           title: stop.name,
           alt: `${stop.name} (${stop.mode.toUpperCase()})`,
@@ -178,7 +181,7 @@ export function useStopMarkersLayer({
 
         if (statusMeta || isSelected) {
           const ringColor = statusMeta ? statusMeta.hex : getStopColor(stop);
-          const pulseMarker = L.marker([stop.latitude, stop.longitude], {
+          const pulseMarker = L.marker<unknown>([stop.latitude, stop.longitude], {
             icon: createPulseIcon(ringColor, isSelected ? 38 : 30),
             interactive: false,
             keyboard: false,

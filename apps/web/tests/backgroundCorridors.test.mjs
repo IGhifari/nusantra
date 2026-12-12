@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildBackgroundCorridors } from '../src/components/map/backgroundCorridors.mjs';
+import { buildBackgroundCorridors } from '../src/components/map/backgroundCorridors.ts';
 
 const shape = (routeId, directionId, coords, mode = 'krl') => ({
   route_id: routeId,

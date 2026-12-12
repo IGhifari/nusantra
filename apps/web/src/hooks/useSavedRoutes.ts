@@ -1,5 +1,7 @@
 'use client';
 
+import type { EntityId, SavedRoute, SavedRouteInput } from '../types/transit';
+
 import { useCallback, useEffect, useState } from 'react';
 
 const FAVORITES_KEY = 'tc_route_favorites_v1';
@@ -7,19 +9,19 @@ const HISTORY_KEY = 'tc_route_history_v1';
 const MAX_FAVORITES = 10;
 const MAX_HISTORY = 6;
 
-function safeReadArray(key) {
+function safeReadArray(key: string): SavedRoute[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as SavedRoute[] : [];
   } catch {
     return [];
   }
 }
 
-function safeWriteArray(key, list) {
+function safeWriteArray(key: string, list: SavedRoute[]) {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(key, JSON.stringify(list));
@@ -28,13 +30,13 @@ function safeWriteArray(key, list) {
   }
 }
 
-export function buildRoutePairKey(fromId, toId) {
+export function buildRoutePairKey(fromId: EntityId, toId: EntityId) {
   return `${String(fromId)}->${String(toId)}`;
 }
 
 export function useSavedRoutes() {
-  const [favorites, setFavorites] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [favorites, setFavorites] = useState<SavedRoute[]>([]);
+  const [history, setHistory] = useState<SavedRoute[]>([]);
 
   useEffect(() => {
     setFavorites(safeReadArray(FAVORITES_KEY));
@@ -42,7 +44,7 @@ export function useSavedRoutes() {
   }, []);
 
   const isFavorite = useCallback(
-    (fromId, toId) => {
+    (fromId: EntityId, toId: EntityId) => {
       if (!fromId || !toId) return false;
       const key = buildRoutePairKey(fromId, toId);
       return favorites.some((f) => f.key === key);
@@ -50,7 +52,7 @@ export function useSavedRoutes() {
     [favorites]
   );
 
-  const toggleFavorite = useCallback((entry) => {
+  const toggleFavorite = useCallback((entry: SavedRouteInput) => {
     if (!entry?.fromId || !entry?.toId) return false;
     const key = buildRoutePairKey(entry.fromId, entry.toId);
     let added = false;
@@ -83,7 +85,7 @@ export function useSavedRoutes() {
     return added;
   }, []);
 
-  const removeFavorite = useCallback((key) => {
+  const removeFavorite = useCallback((key: string) => {
     setFavorites((prev) => {
       const next = prev.filter((f) => f.key !== key);
       safeWriteArray(FAVORITES_KEY, next);
@@ -91,7 +93,7 @@ export function useSavedRoutes() {
     });
   }, []);
 
-  const recordHistory = useCallback((entry) => {
+  const recordHistory = useCallback((entry: SavedRouteInput) => {
     if (!entry?.fromId || !entry?.toId) return;
     const key = buildRoutePairKey(entry.fromId, entry.toId);
     setHistory((prev) => {
@@ -119,7 +121,7 @@ export function useSavedRoutes() {
     });
   }, []);
 
-  const removeHistoryItem = useCallback((key) => {
+  const removeHistoryItem = useCallback((key: string) => {
     setHistory((prev) => {
       const next = prev.filter((h) => h.key !== key);
       safeWriteArray(HISTORY_KEY, next);

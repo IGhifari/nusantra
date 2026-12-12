@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'tc_theme';
-const MODES = ['system', 'light', 'dark'];
+type ThemeMode = 'system' | 'light' | 'dark';
 
-function resolveDark(mode) {
+const STORAGE_KEY = 'tc_theme';
+const MODES: ThemeMode[] = ['system', 'light', 'dark'];
+
+function resolveDark(mode: string) {
   if (mode === 'dark') return true;
   if (mode === 'light') return false;
   if (typeof window === 'undefined') return false;
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-function applyThemeToDom(mode) {
+function applyThemeToDom(mode: string) {
   if (typeof document === 'undefined') return;
   const isDark = resolveDark(mode);
   document.documentElement.classList.toggle('dark', isDark);
@@ -20,11 +22,11 @@ function applyThemeToDom(mode) {
 }
 
 export function useTheme() {
-  const [mode, setMode] = useState('system');
-  const [resolvedTheme, setResolvedTheme] = useState('light');
+  const [mode, setMode] = useState<ThemeMode>('system');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
-    let initial = 'system';
+    let initial: ThemeMode = 'system';
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved === 'light' || saved === 'dark' || saved === 'system') {
@@ -52,8 +54,8 @@ export function useTheme() {
     return () => mq.removeEventListener('change', sync);
   }, [mode]);
 
-  const setThemeMode = useCallback((nextMode) => {
-    const safeMode = MODES.includes(nextMode) ? nextMode : 'system';
+  const setThemeMode = useCallback((nextMode: string) => {
+    const safeMode = MODES.includes(nextMode as ThemeMode) ? nextMode as ThemeMode : 'system';
     setMode(safeMode);
     try {
       window.localStorage.setItem(STORAGE_KEY, safeMode);

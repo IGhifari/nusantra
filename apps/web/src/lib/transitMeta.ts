@@ -1,3 +1,6 @@
+import type { TransitMode } from '@transit/shared';
+import type { Stop, RideLeg, RouteLeg, Report } from '../types/transit';
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export const WS_URL = API_URL.replace(/^http/, 'ws') + '/ws';
 
@@ -158,7 +161,7 @@ export const MODE_UI_META = Object.freeze({
   },
 });
 
-const ROUTE_MODE_DISPLAY_ORDER = [
+const ROUTE_MODE_DISPLAY_ORDER: TransitMode[] = [
   'krl',
   'mrt',
   'lrt',
@@ -189,8 +192,8 @@ const ROUTE_MODE_DISPLAY_ORDER = [
   'trans_banjarbakula',
 ];
 
-export function getRouteModeOptions(availableModes) {
-  const source =
+export function getRouteModeOptions(availableModes?: readonly TransitMode[] | null) {
+  const source: readonly TransitMode[] =
     Array.isArray(availableModes) && availableModes.length > 0
       ? availableModes
       : ROUTE_MODE_DISPLAY_ORDER;
@@ -202,7 +205,7 @@ export function getRouteModeOptions(availableModes) {
   return ordered.map((m) => MODE_UI_META[m]);
 }
 
-export function getExploreModeFilters(availableModes) {
+export function getExploreModeFilters(availableModes?: readonly TransitMode[] | null) {
   return [
     { id: 'all', label: 'Semua' },
     ...getRouteModeOptions(availableModes).map((m) => ({
@@ -276,7 +279,7 @@ export const MODE_COLORS = Object.freeze({
   trans_banjarbakula: '#5B21B6',
 });
 
-export function getModeAccent(mode) {
+export function getModeAccent(mode: string) {
   if (mode === 'ka_bandara') return 'var(--color-transit-ka-bandara-accent)';
   if (mode === 'trans_metro_pekanbaru') return 'var(--color-transit-tmp-accent)';
   if (mode === 'suroboyo_bus') return 'var(--color-transit-suroboyo-bus-accent)';
@@ -290,7 +293,7 @@ export function getModeAccent(mode) {
   return null;
 }
 
-export function formatRupiah(amount) {
+export function formatRupiah(amount: number | string | null | undefined) {
   if (amount === null || amount === undefined || amount === '') {
     return 'Tarif belum tersedia';
   }
@@ -301,7 +304,7 @@ export function formatRupiah(amount) {
   return `Rp${num.toLocaleString('id-ID')}`;
 }
 
-export function formatTimeAgo(iso, nowMs = Date.now()) {
+export function formatTimeAgo(iso: string, nowMs = Date.now()) {
   if (!iso) return '';
   const diffSec = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return 'Baru saja';
@@ -311,7 +314,7 @@ export function formatTimeAgo(iso, nowMs = Date.now()) {
   return `${diffHour} jam lalu`;
 }
 
-export function formatExpiryRemaining(expiresIso, nowMs = Date.now()) {
+export function formatExpiryRemaining(expiresIso: string, nowMs = Date.now()) {
   if (!expiresIso) return '';
   const diffMs = new Date(expiresIso).getTime() - nowMs;
   if (diffMs <= 0) return 'Segera kedaluwarsa';
@@ -322,7 +325,7 @@ export function formatExpiryRemaining(expiresIso, nowMs = Date.now()) {
   return mins > 0 ? `Aktif ${hours} jam ${mins} mnt lagi` : `Aktif ${hours} jam lagi`;
 }
 
-export function isReportAging(report, nowMs = Date.now()) {
+export function isReportAging(report: Pick<Report, "created_at" | "category"> | null | undefined, nowMs = Date.now()) {
   if (!report?.created_at) return false;
   const ageMin = (nowMs - new Date(report.created_at).getTime()) / 60_000;
   if (report.category === 'disruption') {
@@ -331,7 +334,7 @@ export function isReportAging(report, nowMs = Date.now()) {
   return ageMin >= 35;
 }
 
-export function getShortModeBadge(mode) {
+export function getShortModeBadge(mode: TransitMode) {
   if (mode === 'krl') return 'KRL';
   if (mode === 'mrt') return 'MRT';
   if (mode === 'lrt') return 'LRT';
@@ -354,7 +357,7 @@ export function getShortModeBadge(mode) {
   return 'TJ';
 }
 
-export function getStopColor(stop) {
+export function getStopColor(stop: Stop | null | undefined) {
   if (!stop) return MODE_COLORS.transjakarta;
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
@@ -372,7 +375,7 @@ export function getStopColor(stop) {
   if (stop.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (stop.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (stop.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(stop.mode)) return MODE_COLORS[stop.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(stop.mode)) return MODE_COLORS[stop.mode as keyof typeof MODE_COLORS];
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {
@@ -394,7 +397,7 @@ export function getStopColor(stop) {
   return MODE_COLORS.transjakarta;
 }
 
-export function getStopLineLabel(stop) {
+export function getStopLineLabel(stop: Stop | null | undefined) {
   if (!stop) return '';
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') {
@@ -543,7 +546,7 @@ export function getStopLineLabel(stop) {
   return 'TransJakarta';
 }
 
-export function getStopPopupModeLabel(stop) {
+export function getStopPopupModeLabel(stop: Stop | null | undefined) {
   if (!stop) return 'TRANSJAKARTA';
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') {
@@ -617,7 +620,7 @@ export function getStopPopupModeLabel(stop) {
   return 'TRANSJAKARTA';
 }
 
-export function formatLegModeName(leg) {
+export function formatLegModeName(leg: RideLeg) {
   if (leg.mode === 'krl') {
     return leg.route_code === 'A' ? 'KA Bandara' : `KRL ${leg.route_code}`;
   }
@@ -699,7 +702,7 @@ export function formatLegModeName(leg) {
   return `TJ ${leg.route_code}`;
 }
 
-export function buildModeChain(legs) {
+export function buildModeChain(legs?: RouteLeg[] | null) {
   const rides = (legs || []).filter((l) => l.type === 'ride');
   if (rides.length === 0) return 'Jalan kaki';
   return rides.map(formatLegModeName).join(' → ');

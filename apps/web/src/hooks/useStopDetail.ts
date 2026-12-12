@@ -1,5 +1,7 @@
 'use client';
 
+import type { EntityId, Report, StopDetail, ReportMessage, Toast } from '../types/transit';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, WS_URL } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
@@ -21,7 +23,7 @@ import {
 const CANCEL_WINDOW_MS = 30_000;
 const WS_TOAST_THROTTLE_MS = 5_000;
 
-function friendlyActionError(status, rawError, fallback) {
+function friendlyActionError(status: number, rawError: string | undefined, fallback: string) {
   if (status === 403) return 'Perangkat ini diblokir sementara dari aksi komunitas.';
   if (status === 404) return 'Laporan tidak ditemukan.';
   if (status === 410) return 'Laporan ini sudah tidak aktif atau telah ditandai normal.';
@@ -29,7 +31,7 @@ function friendlyActionError(status, rawError, fallback) {
   return rawError || fallback;
 }
 
-function buildSummaryFromReports(reports) {
+function buildSummaryFromReports(reports: Report[]) {
   const recent30 = reports.filter(
     (r) => Date.now() - new Date(r.created_at).getTime() <= 30 * 60 * 1000
   );
@@ -42,7 +44,7 @@ function buildSummaryFromReports(reports) {
       : null;
 
   if (recent30.length === 0) return null;
-  const freq = new Map();
+  const freq = new Map<string, number>();
   for (const r of recent30) {
     freq.set(r.severity, (freq.get(r.severity) || 0) + 1 + (r.upvote_count || 0));
   }
@@ -56,23 +58,23 @@ function buildSummaryFromReports(reports) {
   };
 }
 
-export function useStopDetail(id) {
-  const [data, setData] = useState(null);
+export function useStopDetail(id: EntityId | null | undefined) {
+  const [data, setData] = useState<StopDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
 
-  const [votedIds, setVotedIds] = useState(() => new Set());
-  const [flaggedIds, setFlaggedIds] = useState(() => new Set());
-  const [resolvedIds, setResolvedIds] = useState(() => new Set());
-  const [ownReportIds, setOwnReportIds] = useState(() => new Set());
-  const [busyActionIds, setBusyActionIds] = useState(() => new Set());
-  const [toast, setToast] = useState(null);
+  const [votedIds, setVotedIds] = useState(() => new Set<number>());
+  const [flaggedIds, setFlaggedIds] = useState(() => new Set<number>());
+  const [resolvedIds, setResolvedIds] = useState(() => new Set<number>());
+  const [ownReportIds, setOwnReportIds] = useState(() => new Set<number>());
+  const [busyActionIds, setBusyActionIds] = useState(() => new Set<number>());
+  const [toast, setToast] = useState<Toast | null>(null);
 
-  const toastTimerRef = useRef(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wsBatchCountRef = useRef(0);
   const wsLastToastAtRef = useRef(0);
-  const wsBatchTimerRef = useRef(null);
+  const wsBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setVotedIds(getStoredUpvotedIds());
@@ -86,7 +88,7 @@ export function useStopDetail(id) {
     setToast(null);
   }, []);
 
-  const showToast = useCallback((nextToast, autoHideMs = 5000) => {
+  const showToast = useCallback((nextToast: Omit<Toast, "id">, autoHideMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ id: Date.now(), ...nextToast });
     if (autoHideMs > 0) {
@@ -94,7 +96,7 @@ export function useStopDetail(id) {
     }
   }, []);
 
-  const removeReportFromState = useCallback((reportId) => {
+  const removeReportFromState = useCallback((reportId: EntityId) => {
     setData((prev) => {
       if (!prev) return prev;
       const nextReports = prev.reports.filter((r) => Number(r.id) !== Number(reportId));
@@ -111,12 +113,12 @@ export function useStopDetail(id) {
     if (!id) return;
     try {
       const r = await fetch(`${API_URL}/api/stops/${id}`);
-      const json = await r.json();
+      const json = await r.json() as StopDetail & { error?: string };
       if (!r.ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
       setData(json);
       setError('');
     } catch (err) {
-      setError(err?.message || 'Tidak dapat memuat detail stasiun/halte.');
+      setError((err as { message?: string } | null)?.message || 'Tidak dapat memuat detail stasiun/halte.');
     } finally {
       setLoading(false);
     }
@@ -167,8 +169,8 @@ export function useStopDetail(id) {
   // FR-15: WebSocket live updates with 15s polling fallback
   useEffect(() => {
     if (!id) return;
-    let ws;
-    let pollTimer;
+    let ws: WebSocket;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
     let closedByCleanup = false;
 
     const startPolling = () => {
@@ -185,15 +187,15 @@ export function useStopDetail(id) {
       };
       ws.onmessage = (event) => {
         try {
-          const msg = JSON.parse(event.data);
+          const msg = JSON.parse(event.data) as ReportMessage;
           if (msg.type === 'new_report' && msg.data) {
             let added = false;
             setData((prev) => {
               if (!prev) return prev;
-              const exists = prev.reports.some((r) => Number(r.id) === Number(msg.data.id));
+              const exists = prev.reports.some((r) => Number(r.id) === Number(msg.data!.id));
               if (exists) return prev;
               added = true;
-              const nextReports = [msg.data, ...prev.reports];
+              const nextReports = [msg.data!, ...prev.reports];
               return {
                 ...prev,
                 reports: nextReports,
@@ -231,7 +233,7 @@ export function useStopDetail(id) {
   }, [id, loadStop, queueIncomingReportToast, removeReportFromState]);
 
   const cancelReport = useCallback(
-    async (reportId) => {
+    async (reportId: EntityId) => {
       const numId = Number(reportId);
       setBusyActionIds((prev) => new Set(prev).add(numId));
       setToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
@@ -241,7 +243,7 @@ export function useStopDetail(id) {
           method: 'DELETE',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json();
+        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
         if (!res.ok) {
           if (res.status === 410) {
             removeReportFromState(numId);
@@ -276,7 +278,7 @@ export function useStopDetail(id) {
   );
 
   const handleReportSubmitted = useCallback(
-    (newReport) => {
+    (newReport: Report | null | undefined) => {
       if (!newReport) return;
       const numId = Number(newReport.id);
       setOwnReportIds((prev) => new Set(prev).add(numId));
@@ -307,7 +309,7 @@ export function useStopDetail(id) {
 
   // Optimistic Upvote with rollback on error
   const upvoteReport = useCallback(
-    async (reportId) => {
+    async (reportId: EntityId) => {
       const numId = Number(reportId);
       if (votedIds.has(numId)) return;
 
@@ -350,7 +352,7 @@ export function useStopDetail(id) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json();
+        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
         if (!res.ok) {
           if (res.status === 409) {
             // Already voted on server: revert extra +1 increment, keep marked as voted
@@ -398,7 +400,7 @@ export function useStopDetail(id) {
 
   // Optimistic Flag (called after accessible confirmation dialog)
   const flagReport = useCallback(
-    async (reportId) => {
+    async (reportId: EntityId) => {
       const numId = Number(reportId);
       if (flaggedIds.has(numId)) return;
 
@@ -411,7 +413,7 @@ export function useStopDetail(id) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json();
+        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
         if (!res.ok) {
           if (res.status !== 409) {
             unmarkReportFlagged(numId);
@@ -457,7 +459,7 @@ export function useStopDetail(id) {
 
   // Community "Sudah normal" confirmation
   const resolveReport = useCallback(
-    async (reportId) => {
+    async (reportId: EntityId) => {
       const numId = Number(reportId);
       if (resolvedIds.has(numId)) return;
 
@@ -471,7 +473,7 @@ export function useStopDetail(id) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json();
+        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
         if (!res.ok) {
           if (res.status !== 409) {
             unmarkReportResolved(numId);
