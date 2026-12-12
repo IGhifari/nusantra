@@ -267,6 +267,16 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-ka-lokal text-white',
       details: '6 stasiun dan 8 perjalanan fakultatif GAPEKA 2026, tarif Rp2.000. Layanan sempat berhenti pascabanjir; jadwal mengikuti terbitan Dishub Aceh dan ditandai estimasi. Aceh belum terhubung ke region lain.' },
   ],
+  kalbar: [
+    { key: 'damri', label: 'DAMRI Sei Ambawang–Palangka Raya', unit: 'terminal',
+      badgeClass: 'bg-transit-damri text-white',
+      details: 'ALBN Sei Ambawang ↔ Terminal W.A. Gara, tarif acuan Rp725.000 (redBus/DAMRI 2026, fare_estimated). Terhubung ke Kalteng via DAMRI; tanpa route_shapes.' },
+  ],
+  kalteng: [
+    { key: 'damri', label: 'DAMRI Palangka Raya–Sampit/Banjarmasin', unit: 'terminal',
+      badgeClass: 'bg-transit-damri text-white',
+      details: 'W.A. Gara ↔ Sampit Rp130.000, ↔ Terminal KM 6 Banjarmasin Rp195.000 (fare_estimated). Transfer ≤450 m ke Trans Banjarbakula di KM6; tanpa route_shapes.' },
+  ],
   kaltim: [
     { key: 'bacitra', label: 'Bacitra Balikpapan', unit: 'halte',
       badgeClass: 'bg-transit-bacitra text-white',
@@ -294,6 +304,8 @@ const TENTANG_REGION_GROUPS = [
   { code: 'riau', label: 'Riau / Pekanbaru' },
   { code: 'sumut', label: 'Sumatera Utara' },
   { code: 'aceh', label: 'Aceh' },
+  { code: 'kalbar', label: 'Kalimantan Barat' },
+  { code: 'kalteng', label: 'Kalimantan Tengah' },
   { code: 'kaltim', label: 'Kalimantan Timur' },
   { code: 'kalsel', label: 'Kalimantan Selatan' },
 ];
@@ -430,7 +442,7 @@ export default function TentangPage() {
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 13 wilayah aktif; sepuluh di antaranya terhubung melalui rel, feri, dan bus (termasuk bus antarkota Aceh-Medan-Pekanbaru) — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Sumatera Barat memiliki tiga layanan KA; region ini bersama Kalimantan Timur (Bacitra Balikpapan K1/K2A/K2B, DAMRI antarkota ke IKN/Samarinda/Banjarmasin) dan Kalimantan Selatan (Trans Banjarbakula subset 1B/3) belum terhubung ke jaringan Jawa-Sumatra bagian selatan-Bali. Tarif DAMRI Kalimantan ditandai estimasi. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <span className="font-bold text-foreground">Cakupan saat ini:</span> 15 wilayah aktif; tiga belas di antaranya terhubung melalui rel, feri, dan bus (termasuk bus antarkota Aceh-Medan-Pekanbaru serta DAMRI Kalimantan Barat–Tengah–Selatan) — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Sumatera Barat memiliki tiga layanan KA; region ini bersama Kalimantan Timur (Bacitra Balikpapan K1/K2A/K2B, DAMRI antarkota ke IKN/Samarinda/Banjarmasin) dan Kalimantan Selatan (Trans Banjarbakula subset 1B/3) belum terhubung ke jaringan Jawa-Sumatra bagian selatan-Bali. Tarif DAMRI Kalimantan ditandai estimasi. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
@@ -443,7 +455,7 @@ export default function TentangPage() {
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber Jawa, Bali, Sumatra, dan Kalimantan (agregat 13 wilayah):
+              Statistik &amp; sumber Jawa, Bali, Sumatra, dan Kalimantan (agregat 15 wilayah):
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">

@@ -187,15 +187,21 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
     expect(pricedExpired.totalFareIdr).toBe(4000);
   });
 
-  it('keeps kaltim/kalsel isolated: no transfers and cross-region plan returns 400', async () => {
-    const { rows: [transferCount] } = await pool.query(`
+  it('keeps kaltim isolated while kalsel joins the west-central DAMRI group', async () => {
+    const { areRegionsConnected } = await import('../src/services/region.service.js');
+    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(false);
+    expect(areRegionsConnected('kaltim', 'kalbar')).toBe(false);
+    expect(areRegionsConnected('kalsel', 'kalbar')).toBe(true);
+    expect(areRegionsConnected('kalsel', 'kalteng')).toBe(true);
+
+    const { rows: [kaltimTransferCount] } = await pool.query(`
       SELECT count(*)::int AS n
       FROM transfers t
       JOIN stops a ON a.id = t.from_stop_id
       JOIN stops b ON b.id = t.to_stop_id
-      WHERE a.region_code IN ('kaltim','kalsel') OR b.region_code IN ('kaltim','kalsel')
+      WHERE a.region_code = 'kaltim' OR b.region_code = 'kaltim'
     `);
-    expect(transferCount.n).toBe(0);
+    expect(kaltimTransferCount.n).toBe(0);
 
     const cross = await plan(SEMAYANG, 'jabodetabek:krl:MRI', 'bacitra,krl');
     expect(cross.status).toBe(400);
@@ -220,12 +226,12 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       ).rows[0];
     const before = await snapshot();
     expect(before).toEqual({
-      stops: 30,
+      stops: 31,
       routes: 8,
       route_stops: 66,
       fares: 6,
       shapes: 0,
-      transfers: 0,
+      transfers: 1,
       sources: 3,
     });
     const sql = await readFile(migration, 'utf8');

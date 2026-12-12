@@ -158,7 +158,7 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
       JOIN stops st ON st.id = t.to_stop_id
       WHERE sf.mode = 'damri' OR st.mode = 'damri'
     `);
-    expect(distCheck.rowCount).toBe(10);
+    expect(distCheck.rowCount).toBe(11);
     for (const row of distCheck.rows) {
       expect(row.actual_m).toBeLessThanOrEqual(450);
       expect(row.walk_distance_m).toBeLessThanOrEqual(450);
@@ -168,6 +168,7 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
         'bdg:damri:DM06',
         'sumbagsel:damri:14136699501',
         'sumbagsel:damri:154318847',
+        'kalsel:damri:km6',
       ]).toContain(row.from_mode === 'damri' ? row.from_ext : row.to_ext);
     }
 
@@ -193,6 +194,6 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 13, routes: 10, fares: 10, sources: 4 });
+    expect(after.rows[0]).toEqual({ stops: 17, routes: 13, fares: 13, sources: 5 });
   });
 });

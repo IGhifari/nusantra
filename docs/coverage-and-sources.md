@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`050` (11 Desember 2026): **13 wilayah**, **188 rute**, **3.587 perhentian aktif**, **1.784 transfer**, **28 moda**, **194 jendela layanan**, dan **114 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni, DAMRI, serta bus antarkota Aceh–Medan–Pekanbaru (migrasi `049`); Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung. Kalimantan Timur dan Selatan (`050`) terisolasi dari Jawa–Bali–Sumatra.
+Jaringan aktif setelah migrasi `001`–`051` (12 Desember 2026): **15 wilayah**, **191 rute**, **3.591 perhentian aktif**, **1.785 transfer**, **28 moda**, **197 jendela layanan**, dan **115 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni, DAMRI, serta bus antarkota Aceh–Medan–Pekanbaru (migrasi `049`); Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung. Kalimantan Barat–Tengah–Selatan (`051`) terhubung melalui DAMRI; Kalimantan Timur tetap terisolasi dari Jawa–Bali–Sumatra.
 
 | Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -15,16 +15,18 @@ Jaringan aktif setelah migrasi `001`–`050` (11 Desember 2026): **13 wilayah**,
 | Riau / Pekanbaru | 1 | 28 | 0 |
 | Sumatera Utara | 8 | 35 | 2 |
 | Aceh | 2 | 8 | 0 |
+| Kalimantan Barat | 1 | 1 | 0 |
+| Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
-| Kalimantan Selatan | 3 | 7 | 0 |
+| Kalimantan Selatan | 3 | 8 | 1 |
 | Lintas wilayah | - | - | 69 |
-| **Total** | **188** | **3.587** | **1.784** |
+| **Total** | **191** | **3.591** | **1.785** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-11 setelah migrasi `001`-`050`: **13 wilayah aktif** (Sumbar, Kaltim, Kalsel terisolasi; Aceh–Sumut–Riau terhubung bus antarkota `049`), **188 rute**, **3.587 perhentian**, **1.784 transfer**, **28 moda aktif**, **194 jendela layanan**, dan **114 entri `data_sources`**.
+Angka jaringan aktif dari database `transit_companion` per 2026-12-12 setelah migrasi `001`-`051`: **15 wilayah aktif** (Sumbar dan Kaltim terisolasi; Aceh–Sumut–Riau terhubung bus antarkota `049`; Kalbar–Kalteng–Kalsel terhubung DAMRI `051`), **191 rute**, **3.591 perhentian**, **1.785 transfer**, **28 moda aktif**, **197 jendela layanan**, dan **115 entri `data_sources`**.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
@@ -139,6 +141,7 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 | **Sumatera Utara dan Aceh (migrasi 048)** | KP-DJKA 117/2026 GAPEKA SUMBAGUT, Railink, Dishub Aceh, & OpenStreetMap API v0.6 (ODbL 1.0); tarif Sribilah estimasi | 10 Desember 2026 | [data/sumut_aceh_sources.md](../data/sumut_aceh_sources.md) |
 | **Jembatan bus antarkota Sumatra — Aceh–Medan–Pekanbaru (migrasi 049)** | OpenStreetMap API v0.6 (ODbL 1.0); tarif operator estimasi dari pola pasar/redBus; transfer PostGIS ≤450/300 m | 11 Desember 2026 | [data/sumatra_intercity_bridge_sources.md](../data/sumatra_intercity_bridge_sources.md) |
 | **Kalimantan Timur & Selatan — Bacitra, Trans Banjarbakula, DAMRI (migrasi 050)** | OpenStreetMap API v0.6 (ODbL 1.0), Nominatim, situs/berita resmi operator; tanpa route_shapes; DAMRI tarif estimasi | 11 Desember 2026 | [data/kalimantan_east_south_sources.md](../data/kalimantan_east_south_sources.md) |
+| **Kalimantan Barat & Tengah — DAMRI antarkota (migrasi 051)** | Nominatim/OSM (ODbL 1.0), redBus/DAMRI; tanpa route_shapes; DAMRI tarif estimasi | 12 Desember 2026 | [data/kalimantan_west_central_sources.md](../data/kalimantan_west_central_sources.md) |
 | **Sumber Data — Semarang Raya & Tulang Punggung Rel Jawa Tengah (KA Joglosemarkerto & KA Kaligung)** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/jateng_rail_sources.md](../data/jateng_rail_sources.md) |
 | **Kereta lokal, komuter, dan bandara Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_local_rail_2026_sources.md](../data/java_local_rail_2026_sources.md) |
 | **KA Ekonomi PSO lintas Jawa · GAPEKA 2026** | Rincian sumber, cakupan, dan batasan tersedia di dokumen terkait | Lihat dokumen | [data/java_pso_rail_2026_sources.md](../data/java_pso_rail_2026_sources.md) |
@@ -171,3 +174,7 @@ Migrasi `049` menambah dua koridor `bus_antarkota` tanpa `route_shapes` (Overpas
 ### Kalimantan Timur dan Kalimantan Selatan - migrasi 050
 
 Kaltim (`kaltim`, WITA) memuat lima rute / 23 stop: koridor Bacitra K1 Semayang–Sepinggan, K2A Sepinggan–Samarinda Seberang via MT Haryono, dan K2B Sepinggan–Samarinda Seberang via Ahmad Yani (mode `bacitra`, tarif Rp4.500 jarak jauh / Rp2.000 jarak dekat, jendela integrasi 90 menit, efektif 6 Desember 2026), plus DAMRI IKN–Samarinda (Rp160.000) dan DAMRI Samarinda–Balikpapan (Rp310.000) dengan `pricing_details.estimated: true` dan `fare_estimated`. Kalsel (`kalsel`, WITA) memuat tiga rute / 7 stop: Trans Banjarbakula Banjarmasin–Banjarbaru–Martapura (`trans_banjarbakula`, Rp5.000, jendela integrasi 90 menit) dan dua DAMRI Banjarmasin–Batulicin / Banjarmasin–Sampit (Rp43.000, estimasi). Overpass Kalimantan tidak mengembalikan koridor → tanpa `route_shapes` dan **tanpa transfer** (kedua region terisolasi, di luar `CONNECTED_REGION_GROUPS`). Jam operasional memakai WITA (`regionTimeZone`); paritas mode penuh (CHECK, `TRANSIT_MODES`, `MODE_ORDER`, warna WCAG AA, label UI). [Inventaris, jadwal, tarif, gap OSM, dan batasan lengkap](../data/kalimantan_east_south_sources.md).
+
+### Kalimantan Barat dan Kalimantan Tengah - migrasi 051
+
+Kalbar (`kalbar`, WIB) dan Kalteng (`kalteng`, WIB) aktif dengan tiga rute DAMRI antarkota (mode `damri`, tanpa mode baru): Sei Ambawang ↔ Terminal Tipe A W.A. Gara (Rp725.000), W.A. Gara ↔ Sampit Patih Rumbih (Rp130.000), dan W.A. Gara ↔ Terminal KM 6 Banjarmasin (Rp195.000) — semua `pricing_details.estimated: true` dan `fare_estimated`, `valid_from` 10 Desember 2026. Empat terminal terverifikasi Nominatim/OSM; `kalsel:damri:km6` berbagi koordinat dengan `kalsel:bbk:km6` sehingga transfer ≤450 m (0 m) menghubungkan grup `['kalbar','kalteng','kalsel']` di `CONNECTED_REGION_GROUPS` (rute Palangka Raya–Banjarmasin melintasi WIB↔WITA). Kaltim tetap di luar grup. Tanpa `route_shapes` (Overpass tidak mengembalikan koridor). Coverage gap: Trans Pontianak (target Teman Bus BTS Mei 2027), Trans Palangka Raya, serta terminal Natai Suka (Pangkalan Bun) dan Kedamin (Putussibau) yang koordinatnya belum terverifikasi. [Inventaris, tarif, dan batasan lengkap](../data/kalimantan_west_central_sources.md).

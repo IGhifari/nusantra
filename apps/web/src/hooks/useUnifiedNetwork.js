@@ -16,6 +16,8 @@ export const JAVA_REGION_CODES = Object.freeze([
   'riau',
   'sumut',
   'aceh',
+  'kalbar',
+  'kalteng',
   'kaltim',
   'kalsel',
 ]);
@@ -61,8 +63,8 @@ export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 188,
-  active_stops_count: 3587,
+  active_routes_count: 191,
+  active_stops_count: 3591,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...JAVA_REGION_CODES],
 });

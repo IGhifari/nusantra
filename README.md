@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](.nvmrc)
 
-Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Tiga belas wilayah di Jawa, Bali, Sumatra, dan Kalimantan aktif; sepuluh di antaranya terhubung melalui kereta, feri, dan bus.
+Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Lima belas wilayah di Jawa, Bali, Sumatra, dan Kalimantan aktif; tiga belas di antaranya terhubung melalui kereta, feri, dan bus.
 
 ## Ringkasan Cakupan
 
@@ -21,12 +21,14 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Riau / Pekanbaru | 1 | 28 | 0 |
 | Sumatera Utara | 8 | 35 | 2 |
 | Aceh | 2 | 8 | 0 |
+| Kalimantan Barat | 1 | 1 | 0 |
+| Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
-| Kalimantan Selatan | 3 | 7 | 0 |
+| Kalimantan Selatan | 3 | 8 | 1 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **188** | **3.587** | **1.784** |
+| **Total** | **191** | **3.591** | **1.785** |
 
-**28 moda aktif** di 13 wilayah (10 wilayah terhubung, 3 region terisolasi: Sumbar, Kaltim, Kalsel). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+**28 moda aktif** di 15 wilayah (13 wilayah terhubung, 2 region terisolasi: Sumbar, Kaltim). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 
@@ -50,8 +52,8 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 
 ## Fitur Utama
 
-- Pencarian halte terpadu di Jawa, Bali, dan Sumatra, dengan cache lokal saat offline.
-- Perencana rute multimoda Jawa–Sumatra–Bali melalui kereta, feri Merak–Bakauheni, feri Ketapang–Gilimanuk, dan bus penghubung.
+- Pencarian halte terpadu di Jawa, Bali, Sumatra, dan Kalimantan, dengan cache lokal saat offline.
+- Perencana rute multimoda Jawa–Sumatra–Bali–Kalimantan melalui kereta, feri Merak–Bakauheni, feri Ketapang–Gilimanuk, dan bus penghubung.
 - Pilihan rute tercepat dan termurah, beserta tarif operator dan integrasi tarif yang berlaku.
 - Peta Leaflet mengikuti geometri rel dan jalan yang sudah tervalidasi dari OpenStreetMap; koridor lain memakai urutan halte.
 - Informasi waktu layanan lokal WIB dan WITA, termasuk jadwal per perjalanan untuk layanan kereta yang tersedia.
@@ -76,7 +78,7 @@ flowchart LR
   DB --> Java["5 wilayah Jawa; WIB"]
   DB --> Sumatra["Sumatra bagian selatan; WIB"]
   DB --> Bali["Bali terhubung feri; WITA"]
-  DB --> Kalimantan["Kaltim & Kalsel terisolasi; WITA"]
+  DB --> Kalimantan["Kalbar-Kalteng-Kalsel terhubung; Kaltim terisolasi; WIB/WITA"]
 ```
 
 Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
@@ -99,7 +101,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **320 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **329 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
 npm run db:test:setup
