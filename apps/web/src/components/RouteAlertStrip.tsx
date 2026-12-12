@@ -1,10 +1,12 @@
 'use client';
+import type { RouteAlert } from '../types/components';
+
 
 import Link from 'next/link';
 import { getStatusMeta } from '../lib/statusStyles';
 import { StatusIcon } from './StatusBadge';
 
-export default function RouteAlertStrip({ alert, onDismiss }) {
+export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAlert | null; onDismiss: () => void }) {
   if (!alert) return null;
   const meta = getStatusMeta({ severity: alert.severity });
 

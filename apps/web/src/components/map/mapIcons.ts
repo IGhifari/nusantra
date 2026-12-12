@@ -5,13 +5,13 @@ type StatusMeta = ReturnType<typeof getStatusMeta>;
 import L from 'leaflet';
 import { getStopColor, getStopPopupModeLabel } from '../../lib/transitMeta';
 
-export const JABODETABEK_CENTER = [-6.26, 106.82];
+export const JABODETABEK_CENTER: L.LatLngTuple = [-6.26, 106.82];
 export const JABODETABEK_ZOOM = 11;
-export const JABODETABEK_BOUNDS = [
+export const JABODETABEK_BOUNDS: L.LatLngBoundsExpression = [
   [-6.85, 106.2],
   [-5.9, 107.4],
 ];
-export const INDONESIA_BOUNDS = [
+export const INDONESIA_BOUNDS: L.LatLngBoundsExpression = [
   [-11.5, 94.5],
   [6.5, 141.5],
 ];

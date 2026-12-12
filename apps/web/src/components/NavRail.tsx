@@ -1,5 +1,6 @@
 'use client';
 
+
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
@@ -11,7 +12,7 @@ export default function NavRail({
   onSelectExploreTab,
   onSelectReportedTab,
   onNearby,
-}) {
+}: { activeTab: string; onlyReported: boolean; reportedCount: number; onSelectRouteTab: () => void; onSelectExploreTab: () => void; onSelectReportedTab: () => void; onNearby: () => void }) {
   return (
     <nav
       aria-label="Navigasi utama"

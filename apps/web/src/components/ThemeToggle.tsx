@@ -1,5 +1,6 @@
 'use client';
 
+
 import { useTheme } from '../hooks/useTheme';
 
 const MODE_LABELS = {
@@ -14,7 +15,7 @@ const NEXT_LABELS = {
   dark: 'Ikuti tema sistem',
 };
 
-function ThemeIcon({ mode }) {
+function ThemeIcon({ mode }: { mode: string }) {
   if (mode === 'light') {
     return (
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -38,7 +39,7 @@ function ThemeIcon({ mode }) {
   );
 }
 
-export default function ThemeToggle({ variant = 'icon' }) {
+export default function ThemeToggle({ variant = 'icon' }: { variant?: string }) {
   const { mode, setThemeMode, cycleTheme } = useTheme();
 
   if (variant === 'segmented') {

@@ -1,5 +1,8 @@
 'use client';
 
+import type { ReportListProps } from '../../types/components';
+
+
 import { useMemo, useState } from 'react';
 import ReportCard from './ReportCard';
 import { EmptyState } from '../StateFeedback';
@@ -18,7 +21,7 @@ export default function ReportList({
   onResolve,
   onCancelOwn,
   onOpenReport,
-}) {
+}: ReportListProps) {
   // Default 'newest': commuters primarily need the most recent condition at the platform right now
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'upvoted'
 

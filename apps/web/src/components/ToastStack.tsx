@@ -1,8 +1,11 @@
 'use client';
 
+import type { ToastStackProps } from '../types/components';
+
+
 import { useEffect, useState } from 'react';
 
-export default function ToastStack({ toast, onDismiss }) {
+export default function ToastStack({ toast, onDismiss }: ToastStackProps) {
   const [remainingSec, setRemainingSec] = useState(0);
 
   useEffect(() => {
@@ -11,7 +14,7 @@ export default function ToastStack({ toast, onDismiss }) {
       return;
     }
     const update = () => {
-      const left = Math.max(0, Math.ceil((toast.undoExpiresAt - Date.now()) / 1000));
+      const left = Math.max(0, Math.ceil((toast.undoExpiresAt! - Date.now()) / 1000));
       setRemainingSec(left);
     };
     update();

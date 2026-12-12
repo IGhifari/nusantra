@@ -1,5 +1,8 @@
 'use client';
 
+import type { RoutePlannerProps } from '../types/components';
+
+
 import StopAutocomplete from './StopAutocomplete';
 import { ErrorState } from './StateFeedback';
 import { ROUTE_SORT_OPTIONS } from '../hooks/useRoutePlan';
@@ -72,7 +75,7 @@ export default function RoutePlanner({
   onRemoveHistoryItem,
   onClearHistory,
   children,
-}) {
+}: RoutePlannerProps) {
   const clockLabel = allStops?.find((stop) => String(stop.id) === String(fromId))?.region_code === 'bali' ? 'WITA' : 'WIB';
   const modeOptions = getRouteModeOptions(availableModes);
 
@@ -456,7 +459,7 @@ export default function RoutePlanner({
                   </div>
                   <span
                     className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wide tabular-nums ${
-                      PRESET_BADGE_CLASSES[p.tone] || PRESET_BADGE_CLASSES.lime
+                      PRESET_BADGE_CLASSES[p.tone as keyof typeof PRESET_BADGE_CLASSES] || PRESET_BADGE_CLASSES.lime
                     }`}
                   >
                     {p.badge}

@@ -79,6 +79,7 @@ export interface RouteShape {
   geometry: LineGeometry;
 }
 export interface LegStop {
+  mode?: TransitMode;
   id: EntityId;
   code?: string | null;
   name: string;
@@ -105,6 +106,9 @@ export interface RideLeg extends LegBase {
   distance_km: number;
   est_wait_minutes: number;
   est_ride_minutes: number;
+  stop_count: number;
+  hours_assumed?: boolean | null;
+  service_warning?: string | null;
 }
 export interface TransferLeg extends LegBase {
   type: 'transfer';
@@ -119,12 +123,27 @@ export interface PlannedRoute {
   total_est_fare_idr: number | null;
   transfer_count: number;
   total_distance_km: number;
+  normal_est_fare_idr: number | null;
+  fare_estimated: boolean;
+  fare_unavailable?: boolean;
+  warnings: string[];
+  est_arrival_local?: string | null;
+  arrival_zone_label?: string | null;
+  jaklingko: { applied: boolean; savings_idr: number; max_duration_minutes?: number };
+  disruption_avoidance?: { avoided_stops: DisruptedStop[]; affected_stops: DisruptedStop[]; virtual_penalty_minutes: number };
 }
+export interface DisruptedStop { stop_id: number; stop_name: string; category: string; severity: string; report_count: number; penalty_minutes: number }
 export interface RoutePlan {
   origin: Stop;
   destination: Stop;
   routes: PlannedRoute[];
   error?: string;
+  assumptions?: string;
+  depart_time_wib?: string;
+  depart_zone_label?: string;
+  next_service_at?: string | null;
+  service_notice?: string | null;
+  disruption_avoidance?: { enabled: boolean; avoided_stops: DisruptedStop[]; affected_stops_on_route: DisruptedStop[] };
 }
 /** These are wire payloads; consumers retain their existing runtime checks. */
 export type ReportMessage =
@@ -137,9 +156,10 @@ export interface Toast {
   id: number;
   tone: 'neutral' | 'success' | 'error';
   message: string;
+  subtext?: string;
   undoExpiresAt?: number;
   undoBusy?: boolean;
-  onUndo?: () => void | Promise<boolean>;
+  onUndo?: () => void | Promise<boolean | void>;
 }
 export interface SavedRouteInput {
   fromId: EntityId;

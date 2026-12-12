@@ -1,4 +1,9 @@
 'use client';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+
+
+import type { Stop, RouteLeg, RideLeg, LegStop, PlannedRoute } from '../types/transit';
+
 
 import Link from 'next/link';
 import { useState } from 'react';
@@ -11,7 +16,7 @@ import {
   MODE_COLORS,
 } from '../lib/transitMeta';
 
-function resolveLegColor(leg) {
+function resolveLegColor(leg: RideLeg) {
   const code = String(leg.route_code || '').trim().toUpperCase();
   if (leg.mode === 'krl') {
     if (code === 'A') return MODE_COLORS.krl_basoetta;
@@ -41,11 +46,11 @@ function resolveLegColor(leg) {
   if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'ka_bandara', 'bacitra', 'trans_banjarbakula'].includes(leg.mode)) return MODE_COLORS[leg.mode];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'ka_bandara', 'bacitra', 'trans_banjarbakula'].includes(leg.mode)) return MODE_COLORS[leg.mode as keyof typeof MODE_COLORS];
   return MODE_COLORS.transjakarta;
 }
 
-function getLegWeightMinutes(leg) {
+function getLegWeightMinutes(leg: RouteLeg | null | undefined) {
   if (!leg) return 2;
   if (leg.type === 'transfer') {
     return Math.max(2, Number(leg.est_minutes) || 2);
@@ -58,7 +63,7 @@ function getLegWeightMinutes(leg) {
 /**
  * Proportional horizontal Visual Journey Bar (solid mode colors for ride legs, dashed track for walk legs)
  */
-function VisualJourneyBar({ legs }) {
+function VisualJourneyBar({ legs }: { legs: RouteLeg[] }) {
   if (!Array.isArray(legs) || legs.length === 0) return null;
   return (
     <div
@@ -98,7 +103,7 @@ function VisualJourneyBar({ legs }) {
 /**
  * Wayfinding Line Shields strip (high-contrast mode shields with monospace codes)
  */
-function LineShieldStrip({ legs }) {
+function LineShieldStrip({ legs }: { legs: RouteLeg[] }) {
   const rides = (legs || []).filter((l) => l.type === 'ride');
   if (rides.length === 0) {
     return (
@@ -137,9 +142,9 @@ export default function RouteTimeline({
   isSelected,
   onSelect,
   onReportStop,
-}) {
+}: { route: PlannedRoute; index: number; origin: Stop; destination: Stop; sortBy?: string; isSelected: boolean; onSelect: () => void; onReportStop: (stop: LegStop) => void }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [expandedLegs, setExpandedLegs] = useState({});
+  const [expandedLegs, setExpandedLegs] = useState<Record<number, boolean>>({});
 
   const firstStop = origin || route.legs?.[0]?.from_stop;
   const lastStop = destination || route.legs?.[route.legs.length - 1]?.to_stop;
@@ -169,7 +174,7 @@ export default function RouteTimeline({
       ? 'bg-brand text-brand-ink'
       : 'border border-border bg-card text-foreground';
 
-  function toggleLeg(legIdx, e) {
+  function toggleLeg(legIdx: number, e: ReactMouseEvent) {
     e.stopPropagation();
     setExpandedLegs((prev) => ({ ...prev, [legIdx]: !prev[legIdx] }));
   }

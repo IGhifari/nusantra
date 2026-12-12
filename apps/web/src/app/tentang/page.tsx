@@ -1,4 +1,5 @@
 'use client';
+import type { SourceMetadata } from '../../types/pages';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -328,7 +329,7 @@ const STATUS_BADGES = {
   },
 };
 
-function formatDateId(isoDate) {
+function formatDateId(isoDate: string | null | undefined) {
   if (!isoDate) return '-';
   const parsed = new Date(`${isoDate}T00:00:00+07:00`);
   if (Number.isNaN(parsed.getTime())) return isoDate;
@@ -340,7 +341,7 @@ function formatDateId(isoDate) {
   });
 }
 
-function StatusMiniIcon({ icon }) {
+function StatusMiniIcon({ icon }: { icon: string }) {
   if (icon === 'check') {
     return (
       <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -367,7 +368,7 @@ function StatusMiniIcon({ icon }) {
 }
 
 export default function TentangPage() {
-  const [meta, setMeta] = useState(null);
+  const [meta, setMeta] = useState<SourceMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -379,7 +380,7 @@ export default function TentangPage() {
     const query = `?regions=${encodeURIComponent(JAVA_REGION_CODES.join(','))}`;
     fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
-        const json = await res.json();
+        const json = await res.json() as SourceMetadata;
         if (!res.ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
         return json;
       })
@@ -491,7 +492,7 @@ export default function TentangPage() {
               <div key={region.code} className="space-y-3">
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{region.label}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {(MODE_DESCRIPTIONS_BY_REGION[region.code] || []).map((item) => {
+                  {(MODE_DESCRIPTIONS_BY_REGION[region.code as keyof typeof MODE_DESCRIPTIONS_BY_REGION] || []).map((item) => {
                     const stats = coverage?.by_mode?.[item.key];
                     const summaryText = stats
                       ? `${stats.routes} rute · ${stats.stops} ${item.unit}`
@@ -544,7 +545,7 @@ export default function TentangPage() {
                   </thead>
                   <tbody className="divide-y divide-border bg-card text-foreground">
                     {sources.map((row) => {
-                      const badge = STATUS_BADGES[row.status] || STATUS_BADGES.partial;
+                      const badge = STATUS_BADGES[row.status as keyof typeof STATUS_BADGES] || STATUS_BADGES.partial;
                       return (
                         <tr key={row.code}>
                           <td className="px-3 py-2.5 align-top">

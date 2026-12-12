@@ -1,8 +1,9 @@
 'use client';
 
+
 import { useEffect, useState } from 'react';
 
-export default function OfflineBanner({ isStaleData = false, message }) {
+export default function OfflineBanner({ isStaleData = false, message }: { isStaleData?: boolean; message?: string }) {
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {

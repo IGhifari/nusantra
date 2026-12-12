@@ -1,12 +1,13 @@
 'use client';
 
+
 export default function MapControls({
   onOpenSearch,
   onNearby,
   onZoomIn,
   onZoomOut,
   onRecenter,
-}) {
+}: { onOpenSearch?: () => void; onNearby?: () => void; onZoomIn: () => void; onZoomOut: () => void; onRecenter: () => void }) {
   return (
     <>
       {/* Top-right compact search, zoom, and recenter stack */}

@@ -1,4 +1,7 @@
 'use client';
+import type { FormEvent } from 'react';
+import type { Stop, Report, EntityId, RoutePlan, Toast, LegStop, SavedRoute, StopsResponse } from '../types/transit';
+import type { RouteAlert, Preset } from '../types/components';
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -38,16 +41,16 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
-  const [selectedStop, setSelectedStop] = useState(null);
-  const [reportSheetStop, setReportSheetStop] = useState(null);
-  const [homeToast, setHomeToast] = useState(null);
-  const [routeAlert, setRouteAlert] = useState(null);
+  const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
+  const [reportSheetStop, setReportSheetStop] = useState<(LegStop & Partial<Stop>) | null>(null);
+  const [homeToast, setHomeToast] = useState<Toast | null>(null);
+  const [routeAlert, setRouteAlert] = useState<RouteAlert | null>(null);
   const [locatingOrigin, setLocatingOrigin] = useState(false);
   const [originLocationHint, setOriginLocationHint] = useState('');
   const [originLocationError, setOriginLocationError] = useState('');
-  const searchInputRef = useRef(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredUrlRef = useRef(false);
-  const toastTimerRef = useRef(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAlertAtRef = useRef(0);
 
   const { network, availableModes, regionCodes, ready: networkReady } = useUnifiedNetwork();
@@ -79,7 +82,7 @@ export default function HomePage() {
     setHomeToast(null);
   }, []);
 
-  const showToast = useCallback((nextToast, autoHideMs = 5000) => {
+  const showToast = useCallback((nextToast: Omit<Toast, "id">, autoHideMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setHomeToast({ id: Date.now(), ...nextToast });
     if (autoHideMs > 0) {
@@ -88,7 +91,7 @@ export default function HomePage() {
   }, []);
 
   const handlePlanSuccess = useCallback(
-    (data, meta) => {
+    (data: RoutePlan, meta: { modes?: string[]; sortBy?: string }) => {
       setSelectedStop(null);
       if (data?.origin && data?.destination) {
         const first = data.routes?.[0];
@@ -126,7 +129,7 @@ export default function HomePage() {
   } = routePlan;
 
   const handleInitialDefaults = useCallback(
-    (srcId, dstId) => {
+    (srcId: string, dstId: string) => {
       const urlParams = parseRouteUrlParams(availableModes);
       if (urlParams && !hasRestoredUrlRef.current) {
         hasRestoredUrlRef.current = true;
@@ -210,7 +213,7 @@ export default function HomePage() {
 
   // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
   const handleIncomingWsReport = useCallback(
-    (rep) => {
+    (rep: Report) => {
       applyLiveReport(rep);
       const stopId = Number(rep.stop_id);
       const isUrgent = rep.category === 'disruption' || rep.severity === 'penuh_sesak';
@@ -240,7 +243,7 @@ export default function HomePage() {
   );
 
   const handleIncomingWsRemoved = useCallback(
-    (stopId) => {
+    (stopId: EntityId) => {
       removeLiveReport(stopId);
       setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
     },
@@ -267,7 +270,7 @@ export default function HomePage() {
   });
 
   const handleOpenReportSheet = useCallback(
-    (stopLike) => {
+    (stopLike: (LegStop & Partial<Stop>) | null | undefined) => {
       if (!stopLike) return;
       const full =
         stopsState.allStops.find((s) => Number(s.id) === Number(stopLike.id)) || stopLike;
@@ -277,14 +280,14 @@ export default function HomePage() {
   );
 
   const handleCancelOwnReport = useCallback(
-    async (reportId, stopId) => {
+    async (reportId: EntityId, stopId: EntityId) => {
       setHomeToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
       try {
         const res = await fetch(`${API_URL}/api/reports/${Number(reportId)}/own`, {
           method: 'DELETE',
           headers: { 'X-Device-Id': getOrCreateDeviceId() },
         });
-        const json = await res.json();
+        const json = await res.json() as { error?: string };
         if (!res.ok) {
           showToast(
             { tone: 'error', message: json.error || 'Gagal membatalkan laporan.' },
@@ -303,7 +306,7 @@ export default function HomePage() {
   );
 
   const handleSheetReportSubmitted = useCallback(
-    (newReport, targetStop) => {
+    (newReport: Report | undefined, targetStop: LegStop) => {
       if (!newReport) return;
       applyLiveReport(newReport);
       const undoExpiresAt = new Date(newReport.created_at).getTime() + CANCEL_WINDOW_MS;
@@ -339,7 +342,7 @@ export default function HomePage() {
               });
               const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
               if (!res.ok) return [];
-              const data = await res.json();
+              const data = await res.json() as StopsResponse;
               return data.stops || [];
             })
           );
@@ -366,7 +369,7 @@ export default function HomePage() {
             `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
           );
         } catch (err) {
-          setOriginLocationError(err?.message || 'Gagal mendeteksi titik keberangkatan terdekat.');
+          setOriginLocationError((err as { message?: string } | null)?.message || 'Gagal mendeteksi titik keberangkatan terdekat.');
         } finally {
           setLocatingOrigin(false);
         }
@@ -380,7 +383,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!selectedStop) return;
-    const onKeyDown = (e) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !reportSheetStop) setSelectedStop(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -394,7 +397,7 @@ export default function HomePage() {
   }, [setOnlyReported]);
 
   const handlePlanSubmit = useCallback(
-    (e) => {
+    (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       routePlan.executePlan(routePlan.fromId, routePlan.toId);
     },
@@ -402,9 +405,9 @@ export default function HomePage() {
   );
 
   const handleSelectPreset = useCallback(
-    (preset) => {
-      const src = String(preset.from.id);
-      const dst = String(preset.to.id);
+    (preset: Preset) => {
+      const src = String(preset.from!.id);
+      const dst = String(preset.to!.id);
       setActiveTab('route');
       routePlan.setFromId(src);
       routePlan.setToId(dst);
@@ -414,10 +417,10 @@ export default function HomePage() {
   );
 
   const handleSelectSavedRoute = useCallback(
-    (saved) => {
+    (saved: SavedRoute) => {
       const src = String(saved.fromId);
       const dst = String(saved.toId);
-      const allowedSet = new Set(availableModes);
+      const allowedSet = new Set<string>(availableModes);
       const filteredSavedModes = Array.isArray(saved.modes)
         ? saved.modes.filter((m) => allowedSet.has(m))
         : [];
@@ -464,7 +467,7 @@ export default function HomePage() {
 
   const plannerAllStops = useMemo(() => {
     const base = stopsState.allStops || [];
-    const extras = [planResult?.origin, planResult?.destination].filter(Boolean);
+    const extras = [planResult?.origin, planResult?.destination].filter(Boolean) as Stop[];
     if (extras.length === 0) return base;
     const seen = new Set(base.map((s) => Number(s.id)));
     const merged = [...base];

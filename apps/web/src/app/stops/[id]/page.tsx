@@ -1,4 +1,5 @@
 'use client';
+import type { EntityId } from '../../../types/transit';
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -15,12 +16,12 @@ import { useStopDetail } from '../../../hooks/useStopDetail';
 import { useNowTick } from '../../../hooks/useNowTick';
 
 export default function StopDetailPage() {
-  const params = useParams();
+  const params = useParams<{ id: string }>();
   const id = params?.id;
   const nowMs = useNowTick(60_000);
 
   const [reportSheetOpen, setReportSheetOpen] = useState(false);
-  const [flagTargetId, setFlagTargetId] = useState(null);
+  const [flagTargetId, setFlagTargetId] = useState<EntityId | null>(null);
   const [flagBusy, setFlagBusy] = useState(false);
 
   const {
@@ -55,10 +56,10 @@ export default function StopDetailPage() {
   }
 
   const latestReportAt =
-    data?.reports?.length > 0
-      ? data.reports.reduce(
+    (data?.reports?.length as number) > 0
+      ? data!.reports.reduce(
           (max, r) => (new Date(r.created_at).getTime() > new Date(max).getTime() ? r.created_at : max),
-          data.reports[0].created_at
+          data!.reports[0].created_at
         )
       : null;
 
