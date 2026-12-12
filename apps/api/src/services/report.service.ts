@@ -1,16 +1,109 @@
 import crypto from 'node:crypto';
 import { EXPIRY_MINUTES } from '@transit/shared';
+import type { ReportCategory } from '@transit/shared';
 import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { defaultDeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
+import type { DeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
 import { defaultResolveIpDeduper } from '../utils/resolveIpDeduper.js';
+import type { ResolveIpDeduper } from '../utils/resolveIpDeduper.js';
 import { sanitizeReportNote } from '../utils/sanitizeNote.js';
+import type {
+  AdminReportRow,
+  DeviceBasicRow,
+  ModerationLogRow,
+  ReportCancelStateRow,
+  ReportCreateRow,
+  ReportDeleteRow,
+  ReportFlagStateRow,
+  ReportFlagUpdateRow,
+  ReportHideRow,
+  ReportRateRow,
+  ReportReopenRow,
+  ReportResolveStateRow,
+  ReportResolveUpdateRow,
+  ReportReviewUpdateRow,
+  ReportUpvoteRow,
+} from '../types/db.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function ensureDevice(rawDeviceId, clientIp, deviceLimiter = defaultDeviceCreationLimiter) {
+function isForeignKeyViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === '23503'
+  );
+}
+
+export interface ReportServiceError {
+  status: number;
+  error: string;
+}
+
+interface EnsureDeviceSuccess {
+  device: DeviceBasicRow;
+}
+
+type EnsureDeviceResult = EnsureDeviceSuccess | ReportServiceError;
+
+export interface CreateReportInput {
+  stopId: number;
+  category: ReportCategory;
+  severity: string;
+  note?: unknown;
+  rawDeviceId?: unknown;
+  clientIp?: unknown;
+}
+
+interface CreateReportSuccess {
+  device_id: string;
+  report: ReportCreateRow;
+}
+
+type CreateReportResult = CreateReportSuccess | ReportServiceError;
+
+export interface FlagReportOptions {
+  autoHideThreshold?: number;
+}
+
+export interface ResolveReportOptions {
+  resolveThreshold?: number;
+  ipDedupMin?: number;
+  ipDeduper?: ResolveIpDeduper;
+}
+
+export interface CancelOwnReportOptions {
+  cancelWindowSec?: number;
+}
+
+export interface ReopenReportOptions {
+  reason?: string;
+}
+
+export interface ClearReportReviewOptions {
+  reason?: string;
+}
+
+export interface HideReportOptions {
+  isHidden: boolean;
+  reason?: string;
+}
+
+export interface ListModerationLogsOptions {
+  limit?: number;
+  offset?: number;
+}
+
+export async function ensureDevice(
+  rawDeviceId: unknown,
+  clientIp: unknown,
+  deviceLimiter: DeviceCreationLimiter = defaultDeviceCreationLimiter
+): Promise<EnsureDeviceResult> {
   const hasValidUuid = typeof rawDeviceId === 'string' && UUID_RE.test(rawDeviceId.trim());
-  const deviceId = hasValidUuid ? rawDeviceId.trim() : crypto.randomUUID();
+  const deviceId =
+    hasValidUuid && typeof rawDeviceId === 'string' ? rawDeviceId.trim() : crypto.randomUUID();
 
   if (hasValidUuid) {
     const existing = await pool.query(
@@ -20,12 +113,13 @@ export async function ensureDevice(rawDeviceId, clientIp, deviceLimiter = defaul
        RETURNING id, is_blocked`,
       [deviceId]
     );
-    if (existing.rowCount > 0) {
+    if ((existing.rowCount ?? 0) > 0) {
       return { device: existing.rows[0] };
     }
   }
 
-  if (deviceLimiter && !deviceLimiter.consume(clientIp)) {
+  const limiterIp = typeof clientIp === 'string' ? clientIp : undefined;
+  if (deviceLimiter && !deviceLimiter.consume(limiterIp)) {
     return {
       status: 429,
       error: 'Terlalu banyak perangkat baru dari IP ini. Coba lagi nanti.',
@@ -42,23 +136,30 @@ export async function ensureDevice(rawDeviceId, clientIp, deviceLimiter = defaul
   return { device: rows[0] };
 }
 
-export async function createReport({ stopId, category, severity, note, rawDeviceId, clientIp }) {
+export async function createReport({
+  stopId,
+  category,
+  severity,
+  note,
+  rawDeviceId,
+  clientIp,
+}: CreateReportInput): Promise<CreateReportResult> {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
+  if ('error' in deviceRes) return deviceRes;
   const { device } = deviceRes;
   if (device.is_blocked) {
     return { status: 403, error: 'Perangkat ini diblokir' };
   }
 
   // FR-14: Rate limit — max 5 reports per device per hour
-  const rateRes = await pool.query(
+  const rateRes = await pool.query<ReportRateRow>(
     `SELECT COUNT(*)::int AS cnt
      FROM reports
      WHERE device_id = $1::uuid
        AND created_at > NOW() - INTERVAL '1 hour'`,
     [device.id]
   );
-  if (rateRes.rows[0].cnt >= 5) {
+  if ((rateRes.rows[0]?.cnt ?? 0) >= 5) {
     return {
       status: 429,
       error: 'Batas maksimal 5 laporan per jam tercapai. Coba lagi nanti.',
@@ -67,7 +168,7 @@ export async function createReport({ stopId, category, severity, note, rawDevice
 
   // Verify stop exists
   const stopCheck = await pool.query('SELECT id FROM stops WHERE id = $1 AND is_active = TRUE', [stopId]);
-  if (stopCheck.rowCount === 0) {
+  if ((stopCheck.rowCount ?? 0) === 0) {
     return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
   }
 
@@ -117,9 +218,16 @@ export async function createReport({ stopId, category, severity, note, rawDevice
   }
 }
 
-export async function upvoteReport(reportId, rawDeviceId, clientIp) {
+export async function upvoteReport(
+  reportId: number,
+  rawDeviceId: unknown,
+  clientIp: unknown
+): Promise<
+  | { device_id: string; report: ReportUpvoteRow }
+  | ReportServiceError
+> {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
+  if ('error' in deviceRes) return deviceRes;
   const { device } = deviceRes;
   if (device.is_blocked) {
     return { status: 403, error: 'Perangkat ini diblokir' };
@@ -174,7 +282,7 @@ export async function upvoteReport(reportId, rawDeviceId, clientIp) {
     return { device_id: device.id, report: updRes.rows[0] };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (err?.code === '23503') {
+    if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     throw err;
@@ -184,16 +292,24 @@ export async function upvoteReport(reportId, rawDeviceId, clientIp) {
 }
 
 export async function flagReport(
-  reportId,
-  rawDeviceId,
-  clientIp,
+  reportId: number,
+  rawDeviceId: unknown,
+  clientIp: unknown,
   {
     autoHideThreshold = env.moderation?.autoHideFlagThreshold ??
       DEFAULT_MODERATION.autoHideFlagThreshold,
-  } = {}
-) {
+  }: FlagReportOptions = {}
+): Promise<
+  | {
+      device_id: string;
+      report: ReportFlagUpdateRow;
+      auto_hidden: boolean;
+      stop_id: ReportFlagStateRow['stop_id'];
+    }
+  | ReportServiceError
+> {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
+  if ('error' in deviceRes) return deviceRes;
   const { device } = deviceRes;
   if (device.is_blocked) {
     return { status: 403, error: 'Perangkat ini diblokir' };
@@ -214,7 +330,7 @@ export async function flagReport(
       await client.query('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
-    const reportRow = reportRes.rows[0];
+    const reportRow = reportRes.rows[0] as ReportFlagStateRow;
     if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
       await client.query('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
@@ -282,7 +398,7 @@ export async function flagReport(
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (err?.code === '23503') {
+    if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     throw err;
@@ -292,9 +408,9 @@ export async function flagReport(
 }
 
 export async function resolveReport(
-  reportId,
-  rawDeviceId,
-  clientIp,
+  reportId: number,
+  rawDeviceId: unknown,
+  clientIp: unknown,
   {
     resolveThreshold = env.moderation?.resolveThreshold ??
       DEFAULT_MODERATION.resolveThreshold ??
@@ -303,10 +419,19 @@ export async function resolveReport(
       DEFAULT_MODERATION.resolveIpDedupMin ??
       10,
     ipDeduper = defaultResolveIpDeduper,
-  } = {}
-) {
+  }: ResolveReportOptions = {}
+): Promise<
+  | {
+      device_id: string;
+      report: ReportResolveUpdateRow;
+      resolved: boolean;
+      threshold: number;
+      stop_id: ReportResolveStateRow['stop_id'];
+    }
+  | ReportServiceError
+> {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
+  if ('error' in deviceRes) return deviceRes;
   const { device } = deviceRes;
   if (device.is_blocked) {
     return { status: 403, error: 'Perangkat ini diblokir' };
@@ -327,7 +452,7 @@ export async function resolveReport(
       await client.query('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
-    const reportRow = reportRes.rows[0];
+    const reportRow = reportRes.rows[0] as ReportResolveStateRow;
     if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
       await client.query('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau sudah ditandai normal' };
@@ -409,7 +534,7 @@ export async function resolveReport(
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (err?.code === '23503') {
+    if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     throw err;
@@ -419,17 +544,25 @@ export async function resolveReport(
 }
 
 export async function cancelOwnReport(
-  reportId,
-  rawDeviceId,
-  clientIp,
+  reportId: number,
+  rawDeviceId: unknown,
+  clientIp: unknown,
   {
     cancelWindowSec = env.moderation?.reportCancelWindowSec ??
       DEFAULT_MODERATION.reportCancelWindowSec ??
       30,
-  } = {}
-) {
+  }: CancelOwnReportOptions = {}
+): Promise<
+  | {
+      device_id: string;
+      cancelled: true;
+      id: number;
+      stop_id: ReportCancelStateRow['stop_id'];
+    }
+  | ReportServiceError
+> {
   const deviceRes = await ensureDevice(rawDeviceId, clientIp);
-  if (deviceRes.error) return deviceRes;
+  if ('error' in deviceRes) return deviceRes;
   const { device } = deviceRes;
   if (device.is_blocked) {
     return { status: 403, error: 'Perangkat ini diblokir' };
@@ -453,7 +586,7 @@ export async function cancelOwnReport(
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
 
-    const reportRow = reportRes.rows[0];
+    const reportRow = reportRes.rows[0] as ReportCancelStateRow;
     if (String(reportRow.device_id) !== String(device.id)) {
       await client.query('ROLLBACK');
       return { status: 403, error: 'Hanya pembuat laporan yang dapat membatalkan laporan ini' };
@@ -499,7 +632,10 @@ export async function cancelOwnReport(
   }
 }
 
-export async function reopenReport(reportId, { reason = 'Reopened by admin' } = {}) {
+export async function reopenReport(
+  reportId: number,
+  { reason = 'Reopened by admin' }: ReopenReportOptions = {}
+): Promise<{ report: ReportReopenRow; is_active: boolean } | ReportServiceError> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -549,7 +685,10 @@ export async function reopenReport(reportId, { reason = 'Reopened by admin' } = 
   }
 }
 
-export async function clearReportReview(reportId, { reason = 'Reviewed by admin' } = {}) {
+export async function clearReportReview(
+  reportId: number,
+  { reason = 'Reviewed by admin' }: ClearReportReviewOptions = {}
+): Promise<ReportReviewUpdateRow | null> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -581,7 +720,7 @@ export async function clearReportReview(reportId, { reason = 'Reviewed by admin'
   }
 }
 
-export async function listAdminReports() {
+export async function listAdminReports(): Promise<AdminReportRow[]> {
   const { rows } = await pool.query(
     `SELECT r.id, r.stop_id, s.name AS stop_name, s.mode AS stop_mode,
             r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count, r.resolve_count,
@@ -595,7 +734,10 @@ export async function listAdminReports() {
   return rows;
 }
 
-export async function hideReport(reportId, { isHidden, reason }) {
+export async function hideReport(
+  reportId: number,
+  { isHidden, reason }: HideReportOptions
+): Promise<ReportHideRow | null> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -637,7 +779,10 @@ export async function hideReport(reportId, { isHidden, reason }) {
   }
 }
 
-export async function deleteReport(reportId, { reason = 'Deleted by admin' } = {}) {
+export async function deleteReport(
+  reportId: number,
+  { reason = 'Deleted by admin' }: ReopenReportOptions = {}
+): Promise<ReportDeleteRow | null> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -667,7 +812,15 @@ export async function deleteReport(reportId, { reason = 'Deleted by admin' } = {
   }
 }
 
-export async function listModerationLogs({ limit = 50, offset = 0 } = {}) {
+export async function listModerationLogs({
+  limit = 50,
+  offset = 0,
+}: ListModerationLogsOptions = {}): Promise<{
+  total: number;
+  limit: number;
+  offset: number;
+  logs: ModerationLogRow[];
+}> {
   const [countRes, rowsRes] = await Promise.all([
     pool.query('SELECT COUNT(*)::int AS total FROM moderation_log'),
     pool.query(

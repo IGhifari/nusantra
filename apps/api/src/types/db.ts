@@ -151,6 +151,14 @@ export interface TransferRow {
   created_at: PgTimestamp;
 }
 
+export interface FarePricingDetails {
+  estimated?: boolean;
+  pairs?: Array<[string, string, number]>;
+  track_km?: Record<string, number>;
+  bands?: Array<[number | null, number]>;
+  [key: string]: unknown;
+}
+
 export interface FareRow {
   id: PgBigInt;
   code: string;
@@ -163,7 +171,7 @@ export interface FareRow {
   step_fare_idr: number;
   step_distance_km: PgNumeric | null;
   max_fare_idr: number | null;
-  pricing_details: PgJson;
+  pricing_details: FarePricingDetails;
   active_hours: string;
   valid_from: PgDate;
   valid_to: PgDate | null;
@@ -181,6 +189,11 @@ export interface DeviceRow {
   last_seen_at: PgTimestamp;
 }
 
+export interface DeviceBasicRow {
+  id: string;
+  is_blocked: boolean;
+}
+
 export interface ReportRow {
   id: PgBigInt;
   stop_id: PgBigInt;
@@ -193,11 +206,294 @@ export interface ReportRow {
   resolve_count: number;
   is_hidden: boolean;
   hidden_reason: string | null;
+  admin_reviewed: boolean;
   needs_review: boolean;
   needs_review_reason: string | null;
   resolved_at: PgTimestamp | null;
   created_at: PgTimestamp;
   expires_at: PgTimestamp;
+}
+
+export interface StopIdRow {
+  id: PgBigInt;
+}
+
+export interface LiveStatusRow {
+  category: string | null;
+  severity: string | null;
+  report_count: number;
+  latest_at: string;
+}
+
+export interface StopListRow {
+  id: PgBigInt;
+  external_id: string;
+  code: string | null;
+  name: string;
+  mode: string;
+  region_code: string;
+  latitude: number;
+  longitude: number;
+  metadata: PgJson;
+  live_status: LiveStatusRow | null;
+}
+
+export interface StopNearbyRow extends StopListRow {
+  distance_m: number;
+}
+
+export interface StopDetailRow {
+  id: PgBigInt;
+  external_id: string;
+  code: string | null;
+  name: string;
+  mode: string;
+  region_code: string;
+  latitude: number;
+  longitude: number;
+  metadata: PgJson;
+}
+
+export interface StopReportRow {
+  id: PgBigInt;
+  category: string;
+  severity: string;
+  note: string | null;
+  upvote_count: number;
+  abuse_flag_count: number;
+  resolve_count: number;
+  created_at: PgTimestamp;
+  expires_at: PgTimestamp;
+}
+
+export interface RegionLookupRow {
+  code: string;
+  name: string;
+  island: string;
+  timezone: string;
+  status: string;
+}
+
+export interface RegionCodeRow {
+  code: string;
+}
+
+export interface RegionListRow {
+  code: string;
+  name: string;
+  island: string;
+  timezone: string;
+  center_lat: number;
+  center_lng: number;
+  default_zoom: number;
+  status: string;
+  active_routes_count: number;
+  active_stops_count: number;
+  route_modes: string[];
+  stop_modes: string[];
+}
+
+export interface DataSourceMetadataRow {
+  code: string;
+  mode: string;
+  region_code: string;
+  service_label: string;
+  source_name: string;
+  source_url: string | null;
+  license: string | null;
+  verified_at: string;
+  coverage_notes: string | null;
+  doc_path: string | null;
+  status: string;
+}
+
+export interface ModeCountRow {
+  mode: string;
+  count: number;
+}
+
+export interface CountRow {
+  count: number;
+}
+
+export interface ServiceHoursRow {
+  routes_with_windows: number;
+  assumed_routes: number;
+}
+
+export interface GeoJsonGeometry {
+  type: string;
+  coordinates: unknown;
+}
+
+export interface RouteShapeListRow {
+  route_id: PgBigInt;
+  route_code: string | null;
+  mode: string;
+  color_hex: string | null;
+  direction_id: number;
+  source_type: string;
+  source_ref: string;
+  geometry: GeoJsonGeometry;
+  stop_points: Array<[number, number]>;
+}
+
+export interface RouteBasicRow {
+  id: PgBigInt;
+  code: string | null;
+  name: string;
+  mode: string;
+  region_code: string;
+  color_hex: string | null;
+}
+
+export interface RouteShapeLegRow {
+  route_index: number;
+  leg_index: number;
+  source_type: string;
+  geometry: GeoJsonGeometry | null;
+}
+
+export interface ReportRateRow {
+  cnt: number;
+}
+
+export interface ReportCreateRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  category: string;
+  severity: string;
+  note: string | null;
+  upvote_count: number;
+  abuse_flag_count: number;
+  resolve_count: number;
+  needs_review: boolean;
+  created_at: PgTimestamp;
+  expires_at: PgTimestamp;
+}
+
+export interface ReportVoteCreateRow {
+  report_id: PgBigInt;
+}
+
+export interface ReportVoteStateRow {
+  id: PgBigInt;
+  is_hidden: boolean;
+  resolved_at: PgTimestamp | null;
+  is_expired: boolean;
+}
+
+export interface ReportFlagStateRow extends ReportVoteStateRow {
+  stop_id: PgBigInt;
+  admin_reviewed: boolean;
+}
+
+export interface ReportResolveStateRow extends ReportVoteStateRow {
+  stop_id: PgBigInt;
+  device_id: string;
+}
+
+export interface ReportCancelStateRow extends ReportResolveStateRow {
+  within_window: boolean;
+}
+
+export interface ReportReopenStateRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  is_hidden: boolean;
+  resolved_at: PgTimestamp | null;
+  not_expired: boolean;
+}
+
+export interface ReportCountRow {
+  cnt: number;
+}
+
+export interface ReportUpvoteRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  upvote_count: number;
+}
+
+export interface ReportFlagUpdateRow {
+  id: PgBigInt;
+  abuse_flag_count: number;
+}
+
+export interface ReportResolveUpdateRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  resolve_count: number;
+  resolved_at: PgTimestamp | null;
+}
+
+export interface ReportReopenRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  category: string;
+  severity: string;
+  note: string | null;
+  upvote_count: number;
+  abuse_flag_count: number;
+  resolve_count: number;
+  is_hidden: boolean;
+  resolved_at: PgTimestamp | null;
+  created_at: PgTimestamp;
+  expires_at: PgTimestamp;
+}
+
+export interface ReportReviewUpdateRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  needs_review: boolean;
+  needs_review_reason: string | null;
+  admin_reviewed: boolean;
+}
+
+export interface AdminReportRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  stop_name: string;
+  stop_mode: string;
+  category: string;
+  severity: string;
+  note: string | null;
+  upvote_count: number;
+  abuse_flag_count: number;
+  resolve_count: number;
+  is_hidden: boolean;
+  hidden_reason: string | null;
+  admin_reviewed: boolean;
+  needs_review: boolean;
+  needs_review_reason: string | null;
+  resolved_at: PgTimestamp | null;
+  created_at: PgTimestamp;
+  expires_at: PgTimestamp;
+}
+
+export interface ReportHideRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+  is_hidden: boolean;
+  hidden_reason: string | null;
+}
+
+export interface ReportDeleteRow {
+  id: PgBigInt;
+  stop_id: PgBigInt;
+}
+
+export interface ModerationLogRow {
+  id: PgBigInt;
+  report_id: PgBigInt;
+  action: string;
+  actor: string;
+  reason: string | null;
+  created_at: PgTimestamp;
+}
+
+export interface ModerationLogCountRow {
+  total: number;
 }
 
 export interface ReportVoteRow {

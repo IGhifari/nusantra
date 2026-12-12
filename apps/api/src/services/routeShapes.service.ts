@@ -1,7 +1,45 @@
 import { pool } from '../config/db.js';
+import type {
+  GeoJsonGeometry,
+  RouteBasicRow,
+  RouteShapeLegRow,
+  RouteShapeListRow,
+} from '../types/db.js';
 
-export async function listRouteShapes(routeId = null) {
-  const { rows } = await pool.query(`
+interface ShapeStopRef {
+  id: number;
+}
+
+interface ShapeLeg {
+  type: string;
+  route_id?: number;
+  direction_id?: number;
+  from_stop?: ShapeStopRef;
+  to_stop?: ShapeStopRef;
+  geometry?: GeoJsonGeometry;
+  geometry_source?: string;
+}
+
+interface ShapeRoute {
+  legs?: ShapeLeg[];
+}
+
+interface ShapePlan {
+  routes?: ShapeRoute[];
+  [key: string]: unknown;
+}
+
+interface LegShapeRequest {
+  route_index: number;
+  leg_index: number;
+  route_id: number;
+  direction_id: number;
+  from_stop_id: number;
+  to_stop_id: number;
+}
+
+export async function listRouteShapes(routeId: number | null = null): Promise<RouteShapeListRow[]> {
+  const { rows } = await pool.query<RouteShapeListRow>(`
     SELECT r.id AS route_id, r.code AS route_code, r.mode, r.color_hex, sh.direction_id,
            sh.source_type, sh.source_ref, ST_AsGeoJSON(sh.geom)::jsonb AS geometry,
            COALESCE((
@@ -16,8 +54,10 @@ export async function listRouteShapes(routeId = null) {
   return rows;
 }
 
-export async function getRouteWithShapes(routeId) {
-  const { rows: [route] } = await pool.query(
+export async function getRouteWithShapes(
+  routeId: number
+): Promise<(RouteBasicRow & { shapes: RouteShapeListRow[] }) | null> {
+  const { rows: [route] } = await pool.query<RouteBasicRow>(
     'SELECT id, code, name, mode, region_code, color_hex FROM routes WHERE id = $1 AND is_active',
     [routeId]
   );
@@ -30,22 +70,23 @@ export async function getRouteWithShapes(routeId) {
  * farther than 250 m from the OSM path, or a reversed projection, is rejected
  * and the web map falls back to the stop sequence.
  */
-export async function attachLegShapes(plan) {
-  const requests = [];
+export async function attachLegShapes<T extends ShapePlan>(plan: T): Promise<T> {
+  const requests: LegShapeRequest[] = [];
   for (const [routeIndex, route] of (plan.routes || []).entries()) {
     for (const [legIndex, leg] of (route.legs || []).entries()) {
       if (leg.type !== 'ride' || !Number.isInteger(leg.route_id) ||
           !Number.isInteger(leg.direction_id)) continue;
+      if (!leg.from_stop || !leg.to_stop) continue;
       requests.push({
-        route_index: routeIndex, leg_index: legIndex, route_id: leg.route_id,
-        direction_id: leg.direction_id, from_stop_id: leg.from_stop.id,
+        route_index: routeIndex, leg_index: legIndex, route_id: leg.route_id as number,
+        direction_id: leg.direction_id as number, from_stop_id: leg.from_stop.id,
         to_stop_id: leg.to_stop.id,
       });
     }
   }
   if (requests.length === 0) return plan;
 
-  const { rows } = await pool.query(`
+  const { rows } = await pool.query<RouteShapeLegRow>(`
     WITH legs AS (
       SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(
         route_index int, leg_index int, route_id bigint, direction_id smallint,
@@ -69,7 +110,7 @@ export async function attachLegShapes(plan) {
       AND end_fraction - start_fraction > 0.000001
   `, [JSON.stringify(requests)]);
   for (const row of rows) {
-    const leg = plan.routes[row.route_index]?.legs[row.leg_index];
+    const leg = plan.routes?.[row.route_index]?.legs?.[row.leg_index];
     if (leg && row.geometry?.type === 'LineString') {
       leg.geometry = row.geometry;
       leg.geometry_source = row.source_type;

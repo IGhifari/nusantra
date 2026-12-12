@@ -1,14 +1,42 @@
-﻿import { pool } from '../config/db.js';
+import { pool } from '../config/db.js';
+import type {
+  CountRow,
+  DataSourceMetadataRow,
+  ModeCountRow,
+  ServiceHoursRow,
+} from '../types/db.js';
 import { DEFAULT_REGION_CODE, MODE_ORDER } from './region.service.js';
 
-export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
+interface ModeCoverage {
+  routes: number;
+  stops: number;
+}
+
+export interface DataSourcesMetadata {
+  sources: DataSourceMetadataRow[];
+  coverage: {
+    total_routes: number;
+    total_stops: number;
+    total_transfers: number;
+    by_mode: Record<string, ModeCoverage>;
+  };
+  service_hours: {
+    routes_with_windows: number;
+    assumed_routes: number;
+  };
+  last_verified_at: string | null;
+}
+
+export async function getDataSourcesMetadata(
+  regionCode: string | string[] = DEFAULT_REGION_CODE
+): Promise<DataSourcesMetadata> {
   const regionCodes =
     Array.isArray(regionCode) && regionCode.length > 0
       ? regionCode
       : [regionCode || DEFAULT_REGION_CODE];
 
   const [sourcesRes, routesRes, stopsRes, transfersRes, windowsRes] = await Promise.all([
-    pool.query(
+    pool.query<DataSourceMetadataRow>(
       `
       SELECT
         code,
@@ -60,7 +88,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     `,
       [regionCodes]
     ),
-    pool.query(
+    pool.query<ModeCountRow>(
       `
       SELECT mode, COUNT(*)::int AS count
       FROM routes
@@ -69,7 +97,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     `,
       [regionCodes]
     ),
-    pool.query(
+    pool.query<ModeCountRow>(
       `
       SELECT mode, COUNT(*)::int AS count
       FROM stops
@@ -78,7 +106,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     `,
       [regionCodes]
     ),
-    pool.query(
+    pool.query<CountRow>(
       `
       SELECT COUNT(*)::int AS count
       FROM transfers t
@@ -88,7 +116,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     `,
       [regionCodes]
     ),
-    pool.query(
+    pool.query<ServiceHoursRow>(
       `
       SELECT
         COUNT(DISTINCT rsw.route_id)::int AS routes_with_windows,
@@ -101,7 +129,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
     ),
   ]);
 
-  const byMode = Object.fromEntries(
+  const byMode: Record<string, ModeCoverage> = Object.fromEntries(
     MODE_ORDER.map((mode) => [mode, { routes: 0, stops: 0 }])
   );
 
@@ -120,7 +148,7 @@ export async function getDataSourcesMetadata(regionCode = DEFAULT_REGION_CODE) {
   }
 
   const sources = sourcesRes.rows;
-  let lastVerifiedAt = null;
+  let lastVerifiedAt: string | null = null;
   for (const src of sources) {
     if (src.verified_at && (!lastVerifiedAt || src.verified_at > lastVerifiedAt)) {
       lastVerifiedAt = src.verified_at;

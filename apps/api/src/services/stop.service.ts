@@ -1,7 +1,15 @@
 import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { VALID_MODES } from '@transit/shared';
+import type { TransitMode } from '@transit/shared';
 import { DEFAULT_REGION_CODE } from './region.service.js';
+import type {
+  PgTimestamp,
+  StopDetailRow,
+  StopListRow,
+  StopNearbyRow,
+  StopReportRow,
+} from '../types/db.js';
 
 const LIVE_STATUS_CTE = `
   WITH stop_live AS (
@@ -34,8 +42,44 @@ const LIVE_STATUS_SELECT = `
   END AS live_status
 `;
 
-function escapeLikePattern(value) {
+export interface StopSummary {
+  dominant_severity: string;
+  recent_count: number;
+  total_active_count: number;
+  latest_at: PgTimestamp | null;
+  window_minutes: number;
+}
+
+export interface StopDetail {
+  stop: StopDetailRow;
+  summary: StopSummary | null;
+  reports: StopReportRow[];
+  resolve_threshold: number;
+}
+
+export interface ListStopsOptions {
+  q?: unknown;
+  mode?: unknown;
+  hasReports?: boolean;
+  limit: number;
+  regionCode?: string;
+  regionCodes?: string[] | null;
+}
+
+export interface FindNearbyStopsOptions {
+  lat: number;
+  lng: number;
+  radius: number;
+  limit: number;
+  regionCode?: string;
+}
+
+function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function isTransitMode(value: unknown): value is TransitMode {
+  return typeof value === 'string' && VALID_MODES.has(value as TransitMode);
 }
 
 export async function listStops({
@@ -45,13 +89,13 @@ export async function listStops({
   limit,
   regionCode = DEFAULT_REGION_CODE,
   regionCodes = null,
-}) {
+}: ListStopsOptions): Promise<StopListRow[]> {
   const effectiveRegions =
     Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
-  const params = [effectiveRegions];
+  const params: Array<string | number | string[]> = [effectiveRegions];
   const where = ['s.is_active = TRUE', 's.region_code = ANY($1::text[])'];
 
-  if (VALID_MODES.has(mode)) {
+  if (isTransitMode(mode)) {
     params.push(mode);
     where.push(`s.mode = $${params.length}`);
   }
@@ -101,11 +145,17 @@ export async function listStops({
     ORDER BY ${orderBy}
     LIMIT $${params.length}
   `;
-  const { rows } = await pool.query(sql, params);
+  const { rows } = await pool.query<StopListRow>(sql, params);
   return rows;
 }
 
-export async function findNearbyStops({ lat, lng, radius, limit, regionCode = DEFAULT_REGION_CODE }) {
+export async function findNearbyStops({
+  lat,
+  lng,
+  radius,
+  limit,
+  regionCode = DEFAULT_REGION_CODE,
+}: FindNearbyStopsOptions): Promise<StopNearbyRow[]> {
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
@@ -120,12 +170,12 @@ export async function findNearbyStops({ lat, lng, radius, limit, regionCode = DE
     ORDER BY distance_m ASC
     LIMIT $4
   `;
-  const { rows } = await pool.query(sql, [lng, lat, radius, limit, regionCode]);
+  const { rows } = await pool.query<StopNearbyRow>(sql, [lng, lat, radius, limit, regionCode]);
   return rows;
 }
 
-export async function getStopDetail(id) {
-  const stopRes = await pool.query(
+export async function getStopDetail(id: number): Promise<StopDetail | null> {
+  const stopRes = await pool.query<StopDetailRow>(
     'SELECT id, external_id, code, name, mode, region_code, latitude, longitude, metadata FROM stops WHERE id = $1 AND is_active = TRUE',
     [id]
   );
@@ -133,7 +183,7 @@ export async function getStopDetail(id) {
     return null;
   }
 
-  const reportsRes = await pool.query(
+  const reportsRes = await pool.query<StopReportRow>(
     `SELECT id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, created_at, expires_at
      FROM active_reports
      WHERE stop_id = $1
@@ -153,20 +203,22 @@ export async function getStopDetail(id) {
         )
       : null;
 
-  let summary = null;
+  let summary: StopSummary | null = null;
   if (recent30.length > 0) {
-    const freq = new Map();
+    const freq = new Map<string, number>();
     for (const r of recent30) {
       freq.set(r.severity, (freq.get(r.severity) || 0) + 1 + r.upvote_count);
     }
-    const [topSeverity] = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
-    summary = {
-      dominant_severity: topSeverity,
-      recent_count: recent30.length,
-      total_active_count: reportsRes.rows.length,
-      latest_at: latestAt,
-      window_minutes: 30,
-    };
+    const top = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top) {
+      summary = {
+        dominant_severity: top[0],
+        recent_count: recent30.length,
+        total_active_count: reportsRes.rows.length,
+        latest_at: latestAt,
+        window_minutes: 30,
+      };
+    }
   }
 
   return {
