@@ -1,10 +1,86 @@
 import { getWibParts } from '../utils/wibTime.js';
+import type { FareRow } from '../types/db.js';
 
-export function getCurrentWibHour(now = new Date()) {
+export type WarnFn = (message: string) => void;
+
+export interface FareOptions {
+  now?: Date;
+  warn?: WarnFn;
+  regionCode?: string;
+  routeCode?: string;
+  fromCode?: string;
+  toCode?: string;
+  service?: string;
+}
+
+export interface FareResult {
+  fareIdr: number | null;
+  estimated: boolean;
+  unavailable?: boolean;
+  ruleCode: string | null;
+}
+
+export interface FareSpec {
+  code: string | null;
+  forceEstimated: boolean;
+  zoneMode?: string;
+}
+
+export interface FareComputationContext {
+  today: string;
+  warn?: WarnFn;
+  regionCode: string;
+  routeCode?: string;
+  fromCode?: string;
+  toCode?: string;
+}
+
+export interface GapekaOptions {
+  fromCode?: string;
+  toCode?: string;
+  fareDistanceKm?: number;
+}
+
+export interface TransitLegStop {
+  latitude?: number | string;
+  longitude?: number | string;
+}
+
+export interface TransitLeg {
+  type?: string;
+  region_code?: string | null;
+  mode?: string;
+  route_code?: string;
+  distance_km?: number | string;
+  est_fare_idr?: number | string;
+  est_minutes?: number | string;
+  est_wait_minutes?: number | string;
+  est_ride_minutes?: number | string;
+  stops?: TransitLegStop[];
+  [key: string]: unknown;
+}
+
+interface ChainItem {
+  leg: TransitLeg;
+  elMode: string | null;
+}
+
+export interface JakLingkoIntegration {
+  applied: boolean;
+  fare_idr: number | null;
+  normal_eligible_fare_idr: number;
+  savings_idr: number;
+  modes: string[];
+  distance_km: number;
+  duration_minutes: number;
+  max_duration_minutes: number;
+}
+
+export function getCurrentWibHour(now: Date = new Date()): number {
   return getWibParts(now).hour;
 }
 
-export function isLrtJabodebekPeakWib(now = new Date()) {
+export function isLrtJabodebekPeakWib(now: Date = new Date()): boolean {
   const { dayType, hour } = getWibParts(now);
   if (dayType === 'weekend') return false;
   return (hour >= 6 && hour < 9) || (hour >= 16 && hour < 20);
@@ -44,7 +120,7 @@ const MRT_NORTH_SOUTH_FARE_THOUSANDS = [
   [14, 13, 11, 10, 9, 8, 7, 6, 5, 4, 4, 3, 3], // M13 Bundaran HI Bank DKI
 ];
 
-function lookupMrtMatrixFareIdr(fromCode, toCode) {
+function lookupMrtMatrixFareIdr(fromCode?: unknown, toCode?: unknown): number | null {
   if (!fromCode || !toCode) return null;
   const i = MRT_STATION_INDEX.get(String(fromCode).toUpperCase());
   const j = MRT_STATION_INDEX.get(String(toCode).toUpperCase());
@@ -52,7 +128,7 @@ function lookupMrtMatrixFareIdr(fromCode, toCode) {
   return MRT_NORTH_SOUTH_FARE_THOUSANDS[i][j] * 1000;
 }
 
-function toIsoDate(val) {
+function toIsoDate(val: unknown): string | null {
   if (!val) return null;
   if (val instanceof Date) {
     // node-pg parses DATE columns as local-midnight Dates; format with local
@@ -65,7 +141,7 @@ function toIsoDate(val) {
   return String(val).slice(0, 10);
 }
 
-function isRuleValidOnDate(rule, isoDate) {
+function isRuleValidOnDate(rule: FareRow, isoDate: string): boolean {
   const from = toIsoDate(rule.valid_from);
   const to = toIsoDate(rule.valid_to);
   if (from && from > isoDate) return false;
@@ -73,7 +149,7 @@ function isRuleValidOnDate(rule, isoDate) {
   return true;
 }
 
-function sortLatestRuleFirst(a, b) {
+function sortLatestRuleFirst(a: FareRow, b: FareRow): number {
   const toA = toIsoDate(a.valid_to) || '9999-12-31';
   const toB = toIsoDate(b.valid_to) || '9999-12-31';
   if (toA !== toB) return toB.localeCompare(toA);
@@ -82,7 +158,11 @@ function sortLatestRuleFirst(a, b) {
   return fromB.localeCompare(fromA);
 }
 
-function calculateDistanceAmount(distanceKm, rule, defaults = { baseKm: 25, stepKm: 10 }) {
+function calculateDistanceAmount(
+  distanceKm: number,
+  rule: FareRow,
+  defaults: { baseKm: number; stepKm: number } = { baseKm: 25, stepKm: 10 }
+): number {
   const baseFare = Number(rule.base_fare_idr);
   if (!Number.isFinite(baseFare) || baseFare <= 0) {
     throw new Error(`Invalid base_fare_idr for distance rule "${rule.code}"`);
@@ -96,7 +176,7 @@ function calculateDistanceAmount(distanceKm, rule, defaults = { baseKm: 25, step
   return rule.max_fare_idr ? Math.min(Number(rule.max_fare_idr), raw) : raw;
 }
 
-function resolveBusBodetabekFareCode(routeCode) {
+function resolveBusBodetabekFareCode(routeCode?: unknown): string | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized.startsWith('TP-')) return 'BODETABEK-BOGOR';
   if (normalized.startsWith('TD-')) return 'BODETABEK-DEPOK';
@@ -107,7 +187,7 @@ function resolveBusBodetabekFareCode(routeCode) {
   return null;
 }
 
-function resolveJabodetabekKaLokalFareSpec(routeCode) {
+function resolveJabodetabekKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'LM') {
     return { code: 'JKT-KA-MERAK', forceEstimated: false };
@@ -124,12 +204,16 @@ function resolveJabodetabekKaLokalFareSpec(routeCode) {
   return null;
 }
 
-function parseSiliwangiStopIndex(code) {
+function parseSiliwangiStopIndex(code?: unknown): number | null {
   const m = /^SL0?([1-9])$/i.exec(String(code || '').trim());
   return m ? Number(m[1]) : null;
 }
 
-function computeSiliwangiZoneFareIdr(fromCode, toCode, fallbackBaseFareIdr) {
+function computeSiliwangiZoneFareIdr(
+  fromCode?: unknown,
+  toCode?: unknown,
+  fallbackBaseFareIdr: number = 0
+): number {
   const fromIdx = parseSiliwangiStopIndex(fromCode);
   const toIdx = parseSiliwangiStopIndex(toCode);
   if (fromIdx === null || toIdx === null) return fallbackBaseFareIdr;
@@ -141,7 +225,7 @@ function computeSiliwangiZoneFareIdr(fromCode, toCode, fallbackBaseFareIdr) {
   return fallbackBaseFareIdr;
 }
 
-function calculateFlatNonNegativeAmount(rule) {
+function calculateFlatNonNegativeAmount(rule: FareRow): number {
   const baseFare = Number(rule.base_fare_idr);
   if (!Number.isFinite(baseFare) || baseFare < 0) {
     throw new Error(`Invalid base_fare_idr for fare rule "${rule.code}"`);
@@ -149,7 +233,7 @@ function calculateFlatNonNegativeAmount(rule) {
   return baseFare;
 }
 
-function calculateFlatPaidAmount(rule) {
+function calculateFlatPaidAmount(rule: FareRow): number {
   const baseFare = Number(rule.base_fare_idr);
   if (!Number.isFinite(baseFare) || baseFare <= 0) {
     throw new Error(`Invalid paid base_fare_idr for fare rule "${rule.code}"`);
@@ -157,7 +241,13 @@ function calculateFlatPaidAmount(rule) {
   return baseFare;
 }
 
-function pickPreferredRule(pool, preferredCodes, today, warn, label) {
+function pickPreferredRule(
+  pool: FareRow[],
+  preferredCodes: string[],
+  today: string,
+  warn: WarnFn | undefined,
+  label: string
+): { rule: FareRow; estimated: boolean } {
   const validNow = pool.filter((f) => isRuleValidOnDate(f, today));
   for (const code of preferredCodes) {
     const match = validNow.find((f) => f.code === code);
@@ -167,7 +257,7 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
     return { rule: validNow[0], estimated: false };
   }
 
-  let fallback = null;
+  let fallback: FareRow | undefined;
   for (const code of preferredCodes) {
     const codeMatches = pool.filter((f) => f.code === code).sort(sortLatestRuleFirst);
     if (codeMatches.length > 0) {
@@ -178,6 +268,9 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
   if (!fallback) {
     fallback = pool.slice().sort(sortLatestRuleFirst)[0];
   }
+  if (!fallback) {
+    throw new Error(`No ${label} fare rule available for ${today}`);
+  }
   if (typeof warn === 'function') {
     warn(
       `[fare.service] No valid ${label} fare rule on ${today}; using latest known rule ${fallback.code} (valid_to=${toIsoDate(fallback.valid_to) || 'null'}).`
@@ -186,7 +279,11 @@ function pickPreferredRule(pool, preferredCodes, today, warn, label) {
   return { rule: fallback, estimated: true };
 }
 
-function computeWhooshPairFareIdr(fromCode, toCode, fallbackBaseFareIdr) {
+function computeWhooshPairFareIdr(
+  fromCode?: string,
+  toCode?: string,
+  fallbackBaseFareIdr: number = 0
+): number {
   const a = String(fromCode || '').trim().toUpperCase();
   const b = String(toCode || '').trim().toUpperCase();
   if (!a || !b || a === b) return fallbackBaseFareIdr;
@@ -198,7 +295,10 @@ function computeWhooshPairFareIdr(fromCode, toCode, fallbackBaseFareIdr) {
   return fallbackBaseFareIdr;
 }
 
-function computeWhooshFare(fareRules, { today, warn, regionCode, routeCode, fromCode, toCode }) {
+function computeWhooshFare(
+  fareRules: FareRow[],
+  { today, warn, regionCode, routeCode, fromCode, toCode }: FareComputationContext
+): FareResult {
   const normalizedRoute = String(routeCode || '').trim().toUpperCase();
   const activeWhoosh = (fareRules || []).filter(
     (f) => f && f.is_active && f.mode === 'whoosh' && Number.isFinite(Number(f.base_fare_idr)) && Number(f.base_fare_idr) >= 0
@@ -257,7 +357,7 @@ function computeWhooshFare(fareRules, { today, warn, regionCode, routeCode, from
   };
 }
 
-function resolveBandungRayaKaLokalFareSpec(routeCode) {
+function resolveBandungRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'CG') {
     return { code: 'BDG-KA-PURWAKARTA', forceEstimated: true };
@@ -283,7 +383,7 @@ function resolveBandungRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
-function resolveSemarangRayaKaLokalFareSpec(routeCode) {
+function resolveSemarangRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'JM') {
     return { code: 'JTG-KA-JOGLOSEMARKERTO', forceEstimated: true };
@@ -294,7 +394,7 @@ function resolveSemarangRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
-function resolveSurabayaRayaKaLokalFareSpec(routeCode) {
+function resolveSurabayaRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'SC') {
     return { code: 'JTG-KA-SANCAKA', forceEstimated: true };
@@ -314,7 +414,7 @@ function resolveSurabayaRayaKaLokalFareSpec(routeCode) {
   return null;
 }
 
-const GAPEKA_2026_FARE_CODES = {
+const GAPEKA_2026_FARE_CODES: Record<string, string> = {
   'diy_solo/PR': 'DIY-KA-PRAMEKS',
   'diy_solo/BK': 'DIY-KA-BATARA-KRESNA',
   'diy_solo/BIAS': 'DIY-KA-BIAS',
@@ -335,7 +435,7 @@ const GAPEKA_2026_FARE_CODES = {
   'sumbagsel/BSR': 'SMB-KA-BUKIT-SERELO',
 };
 
-const GAPEKA_2026_COMMERCIAL_FARE_CODES = {
+const GAPEKA_2026_COMMERCIAL_FARE_CODES: Record<string, string> = {
   'jabodetabek/ABA': 'JAVA-EXEC-ARGO-BROMO-ANGGREK',
   'jabodetabek/ASM': 'JAVA-EXEC-ARGO-SEMERU',
   'bandung_raya/AWL': 'JAVA-EXEC-ARGO-WILIS',
@@ -349,7 +449,7 @@ const GAPEKA_2026_COMMERCIAL_FARE_CODES = {
   'jabodetabek/BEX': 'JAVA-EXEC-BLAMBANGAN-EKSPRES',
 };
 
-const SUMATRA_RAIL_FARE_CODES = {
+const SUMATRA_RAIL_FARE_CODES: Record<string, string> = {
   'sumut/SU-BA': 'SUMUT-BANDARA',
   'sumut/SU-SL': 'SUMUT-SRI-LELAWANGSA',
   'sumut/SU-SLB': 'SUMUT-SRI-LELAWANGSA',
@@ -359,20 +459,31 @@ const SUMATRA_RAIL_FARE_CODES = {
   'aceh/AC-CM': 'ACEH-CUT-MEUTIA',
 };
 
-function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, fareDistanceKm }) {
+function computeGapeka2026Fare(
+  fareRules: FareRow[],
+  ruleCode: string,
+  today: string,
+  { fromCode, toCode, fareDistanceKm }: GapekaOptions
+): FareResult {
   const rule = fareRules.find((row) => row?.code === ruleCode && row.is_active &&
     isRuleValidOnDate(row, today));
   const from = String(fromCode ?? '').trim().toUpperCase();
   const to = String(toCode ?? '').trim().toUpperCase();
   const forceEstimated = rule?.pricing_details?.estimated === true;
-  let fareIdr = null;
+  let fareIdr: number | null = null;
 
   if (rule) {
-    const { pairs, track_km: trackKm, bands } = rule.pricing_details ?? {};
+    const { pairs, track_km: trackKm, bands } = rule.pricing_details;
     fareIdr = pairs?.find(([a, b]) => (a === from && b === to) || (a === to && b === from))?.[2] ?? null;
     if (fareIdr === null && bands) {
-      const distanceKm = fareDistanceKm ?? Math.abs(trackKm?.[from] - trackKm?.[to]);
-      if (Number.isFinite(distanceKm)) {
+      const fromKm = trackKm?.[from];
+      const toKm = trackKm?.[to];
+      const fallbackDistanceKm =
+        typeof fromKm === 'number' && typeof toKm === 'number'
+          ? Math.abs(fromKm - toKm)
+          : undefined;
+      const distanceKm = fareDistanceKm ?? fallbackDistanceKm;
+      if (distanceKm !== undefined && Number.isFinite(distanceKm)) {
         const distance = Math.round(distanceKm * 1000) / 1000;
         fareIdr = bands.find(([maxKm]) => maxKm === null || distance <= maxKm)?.[1] ?? null;
       }
@@ -384,7 +495,7 @@ function computeGapeka2026Fare(fareRules, ruleCode, today, { fromCode, toCode, f
   return { fareIdr, estimated: fareIdr === null || forceEstimated, unavailable: fareIdr === null, ruleCode };
 }
 
-function resolveDamriFareSpec(routeCode) {
+function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   const normalized = String(routeCode || '').trim().toUpperCase();
   if (normalized === 'DM-BDG') {
     return { code: 'JBR-DAMRI-BDG', forceEstimated: true };
@@ -429,11 +540,11 @@ function resolveDamriFareSpec(routeCode) {
 }
 
 function computeGenericRegionFare(
-  mode,
-  distanceKm,
-  fareRules,
-  { today, warn, regionCode, routeCode, fromCode, toCode }
-) {
+  mode: string,
+  distanceKm: number,
+  fareRules: FareRow[],
+  { today, warn, regionCode, routeCode, fromCode, toCode }: FareComputationContext
+): FareResult {
   if ((regionCode === 'sumut' || regionCode === 'aceh') && (mode === 'ka_lokal' || mode === 'ka_bandara')) {
     const route = String(routeCode || '').trim().toUpperCase();
     const code = SUMATRA_RAIL_FARE_CODES[`${regionCode}/${route}`] ?? null;
@@ -482,14 +593,14 @@ function computeGenericRegionFare(
   }
 
   let candidatePool = paidForMode;
-  let preferredCodes = [];
+  let preferredCodes: string[] = [];
   let forceEstimated = false;
 
   if (regionCode === 'bandung_raya' && mode === 'ka_lokal') {
     const spec = resolveBandungRayaKaLokalFareSpec(routeCode);
     if (spec) {
       const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0) {
+      if (matched.length > 0 && spec.code) {
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
@@ -499,7 +610,7 @@ function computeGenericRegionFare(
     const spec = resolveSemarangRayaKaLokalFareSpec(routeCode);
     if (spec) {
       const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0) {
+      if (matched.length > 0 && spec.code) {
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
@@ -509,7 +620,7 @@ function computeGenericRegionFare(
     const spec = resolveSurabayaRayaKaLokalFareSpec(routeCode);
     if (spec) {
       const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0) {
+      if (matched.length > 0 && spec.code) {
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
@@ -591,7 +702,12 @@ function computeGenericRegionFare(
  * Jabodetabek-specific rules (MRT matrix, LRT Jakarta/Jabodebek, TJ morning/Mikro)
  * run only when `options.regionCode` is omitted or `'jabodetabek'`.
  */
-export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
+export function computeFare(
+  mode: string,
+  distanceKm: number,
+  fareRules: FareRow[] = [],
+  options: FareOptions = {}
+): FareResult {
   const now = options.now instanceof Date ? options.now : new Date();
   const warn = options.warn ?? console.warn;
   const regionCode = options.regionCode || 'jabodetabek';
@@ -788,7 +904,7 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
 
     const { rule, estimated } = pickPreferredRule(
       routePool,
-      spec ? [spec.code] : [],
+      spec?.code ? [spec.code] : [],
       today,
       warn,
       `KA Lokal Jabodetabek (${spec?.code || 'default'})`
@@ -830,7 +946,12 @@ export function computeFare(mode, distanceKm, fareRules = [], options = {}) {
   };
 }
 
-export function computeFareIdr(mode, distanceKm, fareRules, options) {
+export function computeFareIdr(
+  mode: string,
+  distanceKm: number,
+  fareRules: FareRow[],
+  options: FareOptions
+): number | null {
   return computeFare(mode, distanceKm, fareRules, options).fareIdr;
 }
 
@@ -847,7 +968,7 @@ export const TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES = 90;
 // Excludes non-BRT / TransJabodetabek / feeder / Mikrotrans codes such as P11, B*, D*, S*, T*, JAK*.
 const TJ_BRT_ROUTE_CODE_RE = /^L?(?:[1-9]|1[0-4])[A-Z]*$/i;
 
-export function isTransJakartaBrtRoute(routeCode) {
+export function isTransJakartaBrtRoute(routeCode?: unknown): boolean {
   if (!routeCode) return false;
   return TJ_BRT_ROUTE_CODE_RE.test(String(routeCode).trim());
 }
@@ -859,7 +980,7 @@ export function isTransJakartaBrtRoute(routeCode) {
  * - TransJakarta BRT ('transjakarta_brt' — excludes non-BRT / TransJabodetabek such as 'P11')
  * - Bus Bodetabek ('bus_bodetabek') is NEVER eligible for JakLingko integration.
  */
-export function getJakLingkoEligibleMode(leg) {
+export function getJakLingkoEligibleMode(leg?: TransitLeg | null): string | null {
   if (!leg || leg.type !== 'ride') return null;
   if (leg.region_code && leg.region_code !== 'jabodetabek') return null;
   const mode = String(leg.mode || '').toLowerCase();
@@ -871,8 +992,8 @@ export function getJakLingkoEligibleMode(leg) {
   return null;
 }
 
-function haversineKm(lat1, lon1, lat2, lon2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number): number => (deg * Math.PI) / 180;
   const R = 6371;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
@@ -882,7 +1003,7 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function getLegDistanceKm(leg) {
+function getLegDistanceKm(leg?: TransitLeg | null): number {
   const explicit = Number(leg?.distance_km);
   if (Number.isFinite(explicit) && explicit > 0) {
     return explicit;
@@ -909,7 +1030,7 @@ function getLegDistanceKm(leg) {
   return Number(sum.toFixed(2));
 }
 
-function getLegDurationMinutes(leg) {
+function getLegDurationMinutes(leg?: TransitLeg | null): number {
   if (!leg) return 0;
   if (leg.type === 'transfer') {
     const walkMin = Number(leg.est_minutes);
@@ -929,13 +1050,13 @@ function getLegDurationMinutes(leg) {
  * - Formula: Math.min(10000, 2500 + Math.round(eligibleDistanceKm * 250)).
  * - Applied strictly when jaklingkoFare < normalEligibleFare.
  */
-export function calculateJakLingkoIntegration(legs = []) {
+export function calculateJakLingkoIntegration(legs: TransitLeg[] = []): JakLingkoIntegration {
   const safeLegs = Array.isArray(legs) ? legs : [];
 
   // Extract contiguous chains of eligible rides (+ walk transfers strictly between eligible rides)
-  const chains = [];
-  let activeChain = null;
-  let pendingTransfers = [];
+  const chains: ChainItem[][] = [];
+  let activeChain: ChainItem[] | null = null;
+  let pendingTransfers: ChainItem[] = [];
 
   for (const leg of safeLegs) {
     if (!leg) continue;
@@ -972,10 +1093,10 @@ export function calculateJakLingkoIntegration(legs = []) {
   let totalSavings = 0;
   let totalEligibleDistanceKm = 0;
   let totalEligibleDurationMin = 0;
-  const appliedModes = new Set();
+  const appliedModes = new Set<string>();
 
   for (const chain of chains) {
-    const modesInChain = new Set();
+    const modesInChain = new Set<string>();
     let chainDistanceKm = 0;
     let chainDurationMin = 0;
     let chainNormalFare = 0;

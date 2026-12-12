@@ -1,14 +1,15 @@
 import { pool } from '../config/db.js';
+import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.js';
 
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 
 // Connected transit corridors where cross-region links exist in the DB graph.
-// Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta–Solo (LD/FU/JM)
-//              <-> Surabaya Raya (SC/AE/PN/PW/JG) <-> Bali (feri Ketapang–Gilimanuk).
-// Sumatra bus bridge (049): Aceh <-> Sumut (Bus Banda Aceh–Medan) <-> Riau (Bus Medan–Pekanbaru).
-// Kalimantan west-central bridge (051): Kalbar <-> Kalteng (DAMRI) <-> Kalsel (DAMRI KM6 transfer ≤450 m).
+// Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta�?"Solo (LD/FU/JM)
+//              <-> Surabaya Raya (SC/AE/PN/PW/JG) <-> Bali (feri Ketapang�?"Gilimanuk).
+// Sumatra bus bridge (049): Aceh <-> Sumut (Bus Banda Aceh�?"Medan) <-> Riau (Bus Medan�?"Pekanbaru).
+// Kalimantan west-central bridge (051): Kalbar <-> Kalteng (DAMRI) <-> Kalsel (DAMRI KM6 transfer �%450 m).
 // Any other unconnected region (e.g., sumbar, kaltim, dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
   Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'sumbagsel']),
@@ -16,7 +17,47 @@ export const CONNECTED_REGION_GROUPS = Object.freeze([
   Object.freeze(['kalbar', 'kalteng', 'kalsel']),
 ]);
 
-export function areRegionsConnected(regionA, regionB) {
+export interface RegionError {
+  status: number;
+  error: string;
+  regionCode?: undefined;
+  region?: undefined;
+  regionCodes?: undefined;
+}
+
+export interface RegionParamSuccess {
+  regionCode: string;
+  region?: RegionLookupRow;
+  status?: undefined;
+  error?: undefined;
+}
+
+export interface RegionsParamSuccess {
+  regionCodes: string[];
+  status?: undefined;
+  error?: undefined;
+}
+
+export interface RegionListItem {
+  code: string;
+  name: string;
+  island: string;
+  timezone: string;
+  center: {
+    lat: number;
+    lng: number;
+  };
+  default_zoom: number;
+  status: string;
+  active_routes_count: number;
+  active_stops_count: number;
+  available_modes: string[];
+}
+
+export function areRegionsConnected(
+  regionA: string | null | undefined,
+  regionB: string | null | undefined
+): boolean {
   if (!regionA || !regionB) return false;
   if (regionA === regionB) return true;
   return CONNECTED_REGION_GROUPS.some(
@@ -24,13 +65,13 @@ export function areRegionsConnected(regionA, regionB) {
   );
 }
 
-export function getConnectedRegionCodes(regionCode) {
+export function getConnectedRegionCodes(regionCode?: string | null): string[] {
   const code = String(regionCode || DEFAULT_REGION_CODE).trim();
   const group = CONNECTED_REGION_GROUPS.find((g) => g.includes(code));
   return group ? [...group] : [code];
 }
 
-export const MODE_ORDER = [
+export const MODE_ORDER: string[] = [
   'krl',
   'transjakarta',
   'mrt',
@@ -62,18 +103,18 @@ export const MODE_ORDER = [
 ];
 
 // Regions that observe WITA (Asia/Makassar, UTC+8). Extend when a new
-// WITA network region is activated — keep in sync with `regions.timezone`.
-export const WITA_REGION_CODES = Object.freeze(new Set(['bali', 'kaltim', 'kalsel']));
+// WITA network region is activated �?" keep in sync with `regions.timezone`.
+export const WITA_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['bali', 'kaltim', 'kalsel']));
 
-export function isWitaRegion(regionCode) {
+export function isWitaRegion(regionCode: string): boolean {
   return WITA_REGION_CODES.has(regionCode);
 }
 
-export function regionTimeZone(regionCode) {
+export function regionTimeZone(regionCode: string): string {
   return isWitaRegion(regionCode) ? 'Asia/Makassar' : SUPPORTED_ROUTING_TIMEZONE;
 }
 
-export function isValidRegionSlug(value) {
+export function isValidRegionSlug(value: unknown): value is string {
   return typeof value === 'string' && REGION_SLUG_RE.test(value);
 }
 
@@ -82,7 +123,7 @@ export function isValidRegionSlug(value) {
  * - Omitted / empty -> defaults to 'jabodetabek' (backward-compatible).
  * - Non-empty -> must match strict slug format and exist in `regions` table, else 400.
  */
-export async function resolveRegionParam(rawRegion) {
+export async function resolveRegionParam(rawRegion?: unknown): Promise<RegionParamSuccess | RegionError> {
   if (rawRegion === undefined || rawRegion === null) {
     return { regionCode: DEFAULT_REGION_CODE };
   }
@@ -98,7 +139,7 @@ export async function resolveRegionParam(rawRegion) {
     };
   }
 
-  const res = await pool.query(
+  const res = await pool.query<RegionLookupRow>(
     'SELECT code, name, island, timezone, status FROM regions WHERE code = $1',
     [trimmed]
   );
@@ -115,7 +156,7 @@ export async function resolveRegionParam(rawRegion) {
  * Validates comma-separated ?regions= query parameter (e.g., ?regions=jabodetabek,bandung_raya).
  * Returns { regionCodes } or { status: 400, error }.
  */
-export async function resolveRegionsParam(rawRegions) {
+export async function resolveRegionsParam(rawRegions?: unknown): Promise<RegionsParamSuccess | RegionError> {
   const parts = String(rawRegions || '')
     .split(',')
     .map((s) => s.trim())
@@ -136,7 +177,7 @@ export async function resolveRegionsParam(rawRegions) {
     }
   }
 
-  const res = await pool.query(
+  const res = await pool.query<RegionCodeRow>(
     'SELECT code FROM regions WHERE code = ANY($1::text[])',
     [unique]
   );
@@ -154,8 +195,8 @@ export async function resolveRegionsParam(rawRegions) {
 /**
  * Lists all regions with active route/stop counts and available modes in deterministic order.
  */
-export async function listRegions() {
-  const { rows } = await pool.query(`
+export async function listRegions(): Promise<RegionListItem[]> {
+  const { rows } = await pool.query<RegionListRow>(`
     WITH active_routes AS (
       SELECT
         region_code,
