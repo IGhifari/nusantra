@@ -27,21 +27,29 @@ export const TRANSIT_MODES = Object.freeze({
   TRANS_METRO_PEKANBARU: 'trans_metro_pekanbaru',
   BACITRA: 'bacitra',
   TRANS_BANJARBAKULA: 'trans_banjarbakula',
-});
+} as const);
 
-export const VALID_MODES = new Set(Object.values(TRANSIT_MODES));
+export type TransitMode = (typeof TRANSIT_MODES)[keyof typeof TRANSIT_MODES];
+
+export const VALID_MODES: ReadonlySet<TransitMode> = new Set(Object.values(TRANSIT_MODES));
 
 export const REPORT_CATEGORIES = Object.freeze({
   CROWDING: 'crowding',
   DISRUPTION: 'disruption',
-});
+} as const);
+
+export type ReportCategory = (typeof REPORT_CATEGORIES)[keyof typeof REPORT_CATEGORIES];
 
 export const REPORT_SEVERITIES = Object.freeze({
-  crowding: Object.freeze(['lengang', 'ramai', 'penuh_sesak']),
-  disruption: Object.freeze(['keterlambatan', 'jalur_terganggu', 'lainnya']),
+  crowding: Object.freeze(['lengang', 'ramai', 'penuh_sesak'] as const),
+  disruption: Object.freeze(['keterlambatan', 'jalur_terganggu', 'lainnya'] as const),
 });
 
-export const VALID_SEVERITIES = Object.freeze({
+export type CrowdingSeverity = (typeof REPORT_SEVERITIES.crowding)[number];
+export type DisruptionSeverity = (typeof REPORT_SEVERITIES.disruption)[number];
+export type ReportSeverity = CrowdingSeverity | DisruptionSeverity;
+
+export const VALID_SEVERITIES: Readonly<Record<ReportCategory, ReadonlySet<string>>> = Object.freeze({
   crowding: new Set(REPORT_SEVERITIES.crowding),
   disruption: new Set(REPORT_SEVERITIES.disruption),
 });
@@ -49,4 +57,4 @@ export const VALID_SEVERITIES = Object.freeze({
 export const EXPIRY_MINUTES = Object.freeze({
   crowding: 60,
   disruption: 180,
-});
+} as const);
