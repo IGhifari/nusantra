@@ -5,7 +5,7 @@ const POSITIVE_INT_RE = /^[1-9]\d*$/;
  * (which is also safely within PostgreSQL BIGINT range).
  * Rejects strings like "12abc", "0", "-1", "1.5", or numbers exceeding MAX_SAFE_INTEGER.
  */
-export function parsePositiveIntId(raw) {
+export function parsePositiveIntId(raw: unknown): number | null {
   if (typeof raw === 'number') {
     if (!Number.isSafeInteger(raw) || raw < 1) return null;
     return raw;

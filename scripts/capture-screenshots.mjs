@@ -83,7 +83,8 @@ async function ensureServersRunning(apiUrl, webUrl) {
 
   if (!(await isReachable(`${apiUrl}/api/health`))) {
     console.log(`[screenshots] Menyalakan API lokal di ${apiUrl}...`);
-    const apiChild = spawnDetachedChild('node', ['src/server.js'], API_DIR, {
+    // Run through the API dev script so TypeScript sources are loaded via tsx.
+    const apiChild = spawnDetachedChild('npm', ['run', 'dev'], API_DIR, {
       PORT: apiPort,
       CORS_ORIGIN: webUrl,
     });

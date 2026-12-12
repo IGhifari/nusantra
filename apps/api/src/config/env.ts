@@ -10,7 +10,66 @@ const MIN_ADMIN_KEY_LENGTH = 24;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const NON_NEGATIVE_INT_RE = /^\d+$/;
 
-export const DEFAULT_RATE_LIMITS = Object.freeze({
+export type WarnFn = (message: string) => void;
+export type TrustProxySetting = boolean | number | string;
+
+export interface RateLimits {
+  globalPerMin: number;
+  reportsPerIpHour: number;
+  votesPerIpHour: number;
+  resolvePerIpHour: number;
+  planPerMin: number;
+  adminFailedPer15Min: number;
+  newDevicesPerIpHour: number;
+}
+
+export interface CleanupConfig {
+  intervalMin: number;
+  reportRetentionDays: number;
+  deviceRetentionDays: number;
+}
+
+export interface ModerationConfig {
+  autoHideFlagThreshold: number;
+  resolveThreshold: number;
+  resolveIpDedupMin: number;
+  reportCancelWindowSec: number;
+}
+
+export interface ServiceHoursConfig {
+  krlToleranceMin: number;
+}
+
+export interface RoutingConfig {
+  cheapestMaxTimeRatio: number;
+}
+
+export interface Env {
+  nodeEnv: string;
+  port: number;
+  databaseUrl: string | undefined;
+  corsOrigin: string;
+  adminKey: string | undefined;
+  trustProxy: TrustProxySetting;
+  rateLimits: Readonly<RateLimits>;
+  cleanup: Readonly<CleanupConfig>;
+  moderation: Readonly<ModerationConfig>;
+  serviceHours: Readonly<ServiceHoursConfig>;
+  routing: Readonly<RoutingConfig>;
+}
+
+export type EnvSource = Readonly<Record<string, string | undefined>>;
+
+export interface EnvWarningOptions {
+  warn?: WarnFn;
+}
+
+export interface ParseEnvOptions {
+  warn?: WarnFn;
+  shouldWarn?: boolean;
+}
+
+export const DEFAULT_RATE_LIMITS: Readonly<RateLimits> = Object.freeze({
   globalPerMin: 300,
   reportsPerIpHour: 30,
   votesPerIpHour: 120,
@@ -20,28 +79,28 @@ export const DEFAULT_RATE_LIMITS = Object.freeze({
   newDevicesPerIpHour: 60,
 });
 
-export const DEFAULT_CLEANUP = Object.freeze({
+export const DEFAULT_CLEANUP: Readonly<CleanupConfig> = Object.freeze({
   intervalMin: 10,
   reportRetentionDays: 7,
   deviceRetentionDays: 90,
 });
 
-export const DEFAULT_MODERATION = Object.freeze({
+export const DEFAULT_MODERATION: Readonly<ModerationConfig> = Object.freeze({
   autoHideFlagThreshold: 3,
   resolveThreshold: 2,
   resolveIpDedupMin: 10,
   reportCancelWindowSec: 30,
 });
 
-export const DEFAULT_SERVICE_HOURS = Object.freeze({
+export const DEFAULT_SERVICE_HOURS: Readonly<ServiceHoursConfig> = Object.freeze({
   krlToleranceMin: 30,
 });
 
-export const DEFAULT_ROUTING = Object.freeze({
+export const DEFAULT_ROUTING: Readonly<RoutingConfig> = Object.freeze({
   cheapestMaxTimeRatio: 2.5,
 });
 
-export function parseTrustProxy(raw) {
+export function parseTrustProxy(raw: unknown): TrustProxySetting {
   if (raw === undefined || raw === null) return false;
   const trimmed = String(raw).trim();
   if (!trimmed || trimmed.toLowerCase() === 'false' || trimmed === '0') return false;
@@ -50,7 +109,12 @@ export function parseTrustProxy(raw) {
   return trimmed;
 }
 
-export function parsePositiveIntEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+export function parsePositiveIntEnv(
+  raw: string | undefined | null,
+  defaultValue: number,
+  varName: string,
+  { warn, shouldWarn = true }: ParseEnvOptions = {}
+): number {
   if (raw === undefined || raw === null || String(raw).trim() === '') {
     return defaultValue;
   }
@@ -67,7 +131,12 @@ export function parsePositiveIntEnv(raw, defaultValue, varName, { warn, shouldWa
   return defaultValue;
 }
 
-export function parseNonNegativeIntEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+export function parseNonNegativeIntEnv(
+  raw: string | undefined | null,
+  defaultValue: number,
+  varName: string,
+  { warn, shouldWarn = true }: ParseEnvOptions = {}
+): number {
   if (raw === undefined || raw === null || String(raw).trim() === '') {
     return defaultValue;
   }
@@ -84,7 +153,12 @@ export function parseNonNegativeIntEnv(raw, defaultValue, varName, { warn, shoul
   return defaultValue;
 }
 
-export function parseNonNegativeFloatEnv(raw, defaultValue, varName, { warn, shouldWarn = true } = {}) {
+export function parseNonNegativeFloatEnv(
+  raw: string | undefined | null,
+  defaultValue: number,
+  varName: string,
+  { warn, shouldWarn = true }: ParseEnvOptions = {}
+): number {
   if (raw === undefined || raw === null || String(raw).trim() === '') {
     return defaultValue;
   }
@@ -101,9 +175,12 @@ export function parseNonNegativeFloatEnv(raw, defaultValue, varName, { warn, sho
   return defaultValue;
 }
 
-export function buildEnv(source = process.env, { warn } = {}) {
+export function buildEnv(
+  source: EnvSource = process.env,
+  { warn }: EnvWarningOptions = {}
+): Env {
   const nodeEnv = source.NODE_ENV || 'development';
-  const warnFn = warn ?? console.warn;
+  const warnFn: WarnFn = warn ?? console.warn;
   const shouldWarn = warn !== undefined || nodeEnv !== 'test';
 
   const rawPort = source.PORT || '4000';
@@ -140,7 +217,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     }
   }
 
-  const rateLimits = Object.freeze({
+  const rateLimits: Readonly<RateLimits> = Object.freeze({
     globalPerMin: parsePositiveIntEnv(
       source.RATE_LIMIT_GLOBAL_PER_MIN,
       DEFAULT_RATE_LIMITS.globalPerMin,
@@ -185,7 +262,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
-  const cleanup = Object.freeze({
+  const cleanup: Readonly<CleanupConfig> = Object.freeze({
     intervalMin: parsePositiveIntEnv(
       source.CLEANUP_INTERVAL_MIN,
       DEFAULT_CLEANUP.intervalMin,
@@ -206,7 +283,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
-  const moderation = Object.freeze({
+  const moderation: Readonly<ModerationConfig> = Object.freeze({
     autoHideFlagThreshold: parsePositiveIntEnv(
       source.AUTO_HIDE_FLAG_THRESHOLD,
       DEFAULT_MODERATION.autoHideFlagThreshold,
@@ -233,7 +310,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
-  const serviceHours = Object.freeze({
+  const serviceHours: Readonly<ServiceHoursConfig> = Object.freeze({
     krlToleranceMin: parseNonNegativeIntEnv(
       source.KRL_SERVICE_TOLERANCE_MIN,
       DEFAULT_SERVICE_HOURS.krlToleranceMin,
@@ -242,7 +319,7 @@ export function buildEnv(source = process.env, { warn } = {}) {
     ),
   });
 
-  const routing = Object.freeze({
+  const routing: Readonly<RoutingConfig> = Object.freeze({
     cheapestMaxTimeRatio: parseNonNegativeFloatEnv(
       source.CHEAPEST_MAX_TIME_RATIO,
       DEFAULT_ROUTING.cheapestMaxTimeRatio,
