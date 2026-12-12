@@ -8,19 +8,19 @@ const router = Router();
 // Supports ?regions=a,b,c for the unified Java network (backward-compatible ?region=).
 router.get('/sources', async (req, res, next) => {
   try {
-    let regionCodes = null;
+    let regionCodes: string[] | null = null;
     if (req.query.regions !== undefined && String(req.query.regions).trim() !== '') {
       const regionsRes = await resolveRegionsParam(req.query.regions);
       if (regionsRes.error) {
         return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
       }
-      regionCodes = regionsRes.regionCodes;
+      regionCodes = regionsRes.regionCodes!;
     } else {
       const regionRes = await resolveRegionParam(req.query.region);
       if (regionRes.error) {
         return res.status(regionRes.status || 400).json({ error: regionRes.error });
       }
-      regionCodes = [regionRes.regionCode];
+      regionCodes = [regionRes.regionCode!];
     }
 
     const metadata = await getDataSourcesMetadata(regionCodes);

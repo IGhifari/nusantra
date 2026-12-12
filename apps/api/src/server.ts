@@ -20,7 +20,7 @@ server.listen(env.port, () => {
 });
 
 let shuttingDown = false;
-function shutdown(signal) {
+function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`Received ${signal}, shutting down cleanly...`);

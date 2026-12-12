@@ -1,3 +1,5 @@
+import type { ServiceEvaluationResult } from '../../utils/wibTime.js';
+import type { NetworkRoute, RideEdge, RoutingState, CostLabel, PathStep, NetworkData, PathfindingOptions } from './types.js';
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
 import { evaluateRouteService, getZoneParts } from '../../utils/wibTime.js';
@@ -6,27 +8,27 @@ import { regionTimeZone } from '../region.service.js';
 const MINUTES_PER_DAY = 1440;
 const MINUTE_EPSILON = 1e-8;
 
-function isWhooshMainRoute(route) {
+function isWhooshMainRoute(route: NetworkRoute | null | undefined) {
   return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WH';
 }
 
-function isWhooshFeederRoute(route) {
+function isWhooshFeederRoute(route: NetworkRoute | null | undefined) {
   return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WF';
 }
 
-function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, options) {
+function evaluateBoardingStep(edge: RideEdge, edgeRoute: NetworkRoute | null | undefined, curr: RoutingState, serviceWindowsByRouteId: NetworkData['serviceWindowsByRouteId'], options: PathfindingOptions & { transferPenalty: number }): { blocked: true } | { blocked: false; extraCost: number; waitMin: number; serviceEval: ServiceEvaluationResult | null } {
   const { transferPenalty, preferCheapModes, departInfo, enforceServiceHours } = options;
   const windows = serviceWindowsByRouteId?.get(edge.routeId) || [];
   const fallbackHw = Number(edgeRoute?.avg_headway_minutes || 10);
 
   let waitMin = 0;
-  let serviceEval = null;
+  let serviceEval: ServiceEvaluationResult | null = null;
 
   if (departInfo && windows.length > 0) {
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
     const toleranceMinutes = edgeRoute?.mode === 'krl' ? krlTol : 0;
-    const routeZone = regionTimeZone(edgeRoute?.region_code);
+    const routeZone = regionTimeZone((edgeRoute?.region_code as string));
     const local = routeZone === departInfo.timeZone
       ? { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin }
       : getZoneParts(new Date(departInfo.date.getTime() + curr.elapsedMin * 60_000), routeZone);
@@ -61,11 +63,11 @@ function evaluateBoardingStep(edge, edgeRoute, curr, serviceWindowsByRouteId, op
   return { blocked: false, extraCost, waitMin, serviceEval };
 }
 
-function reconstructPath(prev, bestEndKey) {
-  const pathEdges = [];
+function reconstructPath(prev: Map<string, PathStep>, bestEndKey: string) {
+  const pathEdges: PathStep[] = [];
   let cursor = bestEndKey;
   while (prev.has(cursor)) {
-    const step = prev.get(cursor);
+    const step = prev.get(cursor)!;
     pathEdges.push(step);
     cursor = step.prevKey;
   }
@@ -78,11 +80,11 @@ function reconstructPath(prev, bestEndKey) {
  * services charge a headway wait. Timetabled services follow individual calls and dwell times.
  */
 export function runDijkstra(
-  fromStopId,
-  toStopId,
-  network,
-  penaltyEdgeCounts = new Map(),
-  options = {}
+  fromStopId: number,
+  toStopId: number,
+  network: NetworkData,
+  penaltyEdgeCounts = new Map<string, number>(),
+  options: PathfindingOptions = {}
 ) {
   const { routesById, serviceWindowsByRouteId, adj } = network;
   const {
@@ -99,12 +101,12 @@ export function runDijkstra(
   const startKey = `${fromStopId}:none`;
 
   const dist = new Map([[startKey, { cost: 0, scheduledBoardings: 0 }]]);
-  const prev = new Map(); // stateKey -> { prevKey, edge, fromStopId, edgeSig, waitMin, serviceEval }
-  const visited = new Set();
+  const prev = new Map<string, PathStep>(); // stateKey -> { prevKey, edge, fromStopId, edgeSig, waitMin, serviceEval }
+  const visited = new Set<string>();
 
   let seq = 0;
-  const compareCost = (a, b) => a.cost - b.cost || a.scheduledBoardings - b.scheduledBoardings;
-  const queue = new MinHeap((a, b) => compareCost(a, b) || a.seq - b.seq);
+  const compareCost = (a: CostLabel, b: CostLabel) => a.cost - b.cost || a.scheduledBoardings - b.scheduledBoardings;
+  const queue = new MinHeap<RoutingState>((a, b) => compareCost(a, b) || a.seq - b.seq);
   queue.push({
     key: startKey,
     stopId: fromStopId,
@@ -124,7 +126,7 @@ export function runDijkstra(
   let bestEndCost = Infinity;
 
   while (queue.size > 0) {
-    const curr = queue.pop();
+    const curr = queue.pop()!;
     if (visited.has(curr.key)) continue;
     visited.add(curr.key);
 
@@ -137,7 +139,7 @@ export function runDijkstra(
     const edges = adj.get(curr.stopId) || [];
     for (const edge of edges) {
       if (directRouteId !== null && (edge.kind !== 'ride' || edge.routeId !== directRouteId)) continue;
-      let edgeRoute = null;
+      let edgeRoute: NetworkRoute | null | undefined = null;
       let nextWhooshState = curr.whooshState;
       if (edge.kind === 'ride') {
         edgeRoute = routesById.get(edge.routeId);
@@ -170,17 +172,17 @@ export function runDijkstra(
       let tripDay = null;
       let dwellOrWait = 0;
       if (tripKey !== null && enforceServiceHours && departInfo) {
-        const routeZone = regionTimeZone(edgeRoute?.region_code);
+        const routeZone = regionTimeZone((edgeRoute?.region_code as string));
         const local = getZoneParts(departInfo.date, routeZone);
         const readyMinute = local.minuteOfDay + departInfo.date.getUTCSeconds() / 60 +
           departInfo.date.getUTCMilliseconds() / 60_000 + curr.elapsedMin;
         tripDay = staysOnTrip ? curr.tripDay : Math.ceil(
-          (readyMinute - edge.departure - MINUTE_EPSILON) / MINUTES_PER_DAY
+          (readyMinute - edge.departure! - MINUTE_EPSILON) / MINUTES_PER_DAY
         );
-        const serviceDate = new Date(Date.parse(`${local.isoDate}T00:00:00Z`) + tripDay * 86_400_000).toISOString().slice(0, 10);
-        if (tripDay < -1 || tripDay > 1 || tripDay > Math.floor(readyMinute / MINUTES_PER_DAY) ||
-            serviceDate < edge.validFrom) continue;
-        dwellOrWait = edge.departure + tripDay * MINUTES_PER_DAY - readyMinute;
+        const serviceDate = new Date(Date.parse(`${local.isoDate}T00:00:00Z`) + tripDay! * 86_400_000).toISOString().slice(0, 10);
+        if (tripDay! < -1 || tripDay! > 1 || tripDay! > Math.floor(readyMinute / MINUTES_PER_DAY) ||
+            serviceDate < edge.validFrom!) continue;
+        dwellOrWait = edge.departure! + tripDay! * MINUTES_PER_DAY - readyMinute;
         if (dwellOrWait < -MINUTE_EPSILON) continue;
         dwellOrWait = Math.max(0, dwellOrWait);
       }
@@ -196,7 +198,7 @@ export function runDijkstra(
       let rideMinutes = edge.minutes;
       let extraCost = 0;
       let waitMin = 0;
-      let serviceEval = null;
+      let serviceEval: ServiceEvaluationResult | null = null;
 
       if (nextTripCode !== null) {
         if (boardingRide) waitMin = dwellOrWait;
@@ -205,7 +207,7 @@ export function runDijkstra(
         if (boardingRide && preferCheapModes && edge.fromCall != null) extraCost += 300;
       } else if (edge.kind === 'ride' && boardingRide) {
         const boarding = evaluateBoardingStep(
-          edge,
+          edge as RideEdge,
           edgeRoute,
           curr,
           serviceWindowsByRouteId,

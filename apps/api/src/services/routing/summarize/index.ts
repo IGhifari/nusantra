@@ -1,3 +1,4 @@
+import type { NetworkData, PathStep, DepartInfo, DisruptionContext, RouteSummary } from '../types.js';
 import {
   calculateJakLingkoIntegration,
   JAKLINGKO_MAX_DURATION_MINUTES,
@@ -25,7 +26,7 @@ function emptyJakLingkoResult() {
 /**
  * Transforms raw Dijkstra path edges into the full public route summary object.
  */
-export function summarizePath(pathEdges, network, departInfo, disruptionContext = null) {
+export function summarizePath(pathEdges: PathStep[], network: NetworkData, departInfo: DepartInfo | null, disruptionContext: DisruptionContext | null = null): RouteSummary {
   const { stopsById, routesById, fareRules } = network;
   const regionCode = network.regionCode || DEFAULT_REGION_CODE;
   const legs = buildRouteLegs(pathEdges, stopsById, routesById);
@@ -64,7 +65,7 @@ export function summarizePath(pathEdges, network, departInfo, disruptionContext 
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
     : null;
   const lastStop = pathEdges[pathEdges.length - 1]?.edge?.toStopId;
-  const destinationZone = regionTimeZone(stopsById.get(lastStop)?.region_code);
+  const destinationZone = regionTimeZone((stopsById.get(lastStop!)?.region_code as string));
   const arrivalLocal = departInfo?.date
     ? getZoneParts(new Date(departInfo.date.getTime() + roundedMinutes * 60_000), destinationZone)
     : null;

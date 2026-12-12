@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "predev": "npm --prefix ../../packages/shared run build",
-    "dev": "tsx watch src/server.js",
+    "dev": "tsx watch src/server.ts",
     "prebuild": "npm --prefix ../../packages/shared run build",
     "build": "tsc -p tsconfig.json",
     "prestart": "npm run build",

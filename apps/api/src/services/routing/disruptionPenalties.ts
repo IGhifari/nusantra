@@ -1,3 +1,4 @@
+import type { NetworkStop, StopPenalty, PathStep, RouteLeg, DisruptionContext } from './types.js';
 import { pool } from '../../config/db.js';
 
 /**
@@ -14,9 +15,9 @@ export const DISRUPTION_PENALTY_MINUTES = Object.freeze({
   lengang: 0,
 });
 
-export function getSeverityPenaltyMinutes(severity) {
+export function getSeverityPenaltyMinutes(severity: unknown) {
   if (typeof severity !== 'string') return 0;
-  return DISRUPTION_PENALTY_MINUTES[severity] ?? 0;
+  return DISRUPTION_PENALTY_MINUTES[severity as keyof typeof DISRUPTION_PENALTY_MINUTES] ?? 0;
 }
 
 /**
@@ -33,8 +34,8 @@ export function getSeverityPenaltyMinutes(severity) {
  *   penaltyMinutes: number,
  * }>>}
  */
-export async function loadActiveStopPenalties(stopsById) {
-  const penalties = new Map();
+export async function loadActiveStopPenalties(stopsById: Map<number, NetworkStop>) {
+  const penalties = new Map<number, StopPenalty>();
   if (!stopsById || stopsById.size === 0) return penalties;
 
   const stopIds = [...stopsById.keys()];
@@ -63,7 +64,7 @@ export async function loadActiveStopPenalties(stopsById) {
     FROM stop_live
   `;
 
-  const res = await pool.query(sql, [stopIds]);
+  const res = await pool.query<{ stop_id: string; report_count: number; category: string; severity: string }>(sql, [stopIds]);
   for (const row of res?.rows || []) {
     const stopId = Number(row.stop_id);
     const penaltyMinutes = getSeverityPenaltyMinutes(row.severity);
@@ -86,8 +87,8 @@ export async function loadActiveStopPenalties(stopsById) {
 /**
  * Collects unique intermediate stop IDs along a raw Dijkstra path, excluding origin & destination.
  */
-export function extractIntermediateStopIdsFromPath(pathEdges, fromStopId, toStopId) {
-  const seen = new Set();
+export function extractIntermediateStopIdsFromPath(pathEdges: PathStep[] | null, fromStopId?: number, toStopId?: number) {
+  const seen = new Set<number>();
   if (!Array.isArray(pathEdges)) return [];
   for (const step of pathEdges) {
     const a = Number(step?.fromStopId);
@@ -101,8 +102,8 @@ export function extractIntermediateStopIdsFromPath(pathEdges, fromStopId, toStop
 /**
  * Collects unique intermediate stop IDs along summarized route legs, excluding origin & destination.
  */
-export function extractIntermediateStopIdsFromLegs(legs, fromStopId, toStopId) {
-  const seen = new Set();
+export function extractIntermediateStopIdsFromLegs(legs: RouteLeg[], fromStopId?: number, toStopId?: number) {
+  const seen = new Set<number>();
   if (!Array.isArray(legs)) return [];
   for (const leg of legs) {
     const candidates = Array.isArray(leg?.stops) && leg.stops.length > 0
@@ -118,7 +119,7 @@ export function extractIntermediateStopIdsFromLegs(legs, fromStopId, toStopId) {
   return [...seen];
 }
 
-export function toPublicDisruptedStop(entry) {
+export function toPublicDisruptedStop(entry: StopPenalty) {
   return {
     stop_id: entry.stopId,
     stop_name: entry.stopName,
@@ -133,7 +134,7 @@ export function toPublicDisruptedStop(entry) {
  * Evaluates which disrupted intermediate stops a route still passes through vs. avoided
  * relative to the baseline (unpenalized) path.
  */
-export function evaluateRouteDisruptions(legs, options = {}) {
+export function evaluateRouteDisruptions(legs: RouteLeg[], options: DisruptionContext = {}) {
   const { fromStopId, toStopId, stopPenalties, baselineAffectedIds = [] } = options;
   if (!stopPenalties || stopPenalties.size === 0) {
     return {
@@ -144,7 +145,7 @@ export function evaluateRouteDisruptions(legs, options = {}) {
   }
 
   const intermediateIds = extractIntermediateStopIdsFromLegs(legs, fromStopId, toStopId);
-  const affectedEntries = [];
+  const affectedEntries: StopPenalty[] = [];
   const affectedSet = new Set();
 
   for (const id of intermediateIds) {
@@ -155,7 +156,7 @@ export function evaluateRouteDisruptions(legs, options = {}) {
     }
   }
 
-  const avoidedEntries = [];
+  const avoidedEntries: StopPenalty[] = [];
   const avoidedSet = new Set();
   for (const id of baselineAffectedIds) {
     if (affectedSet.has(id) || avoidedSet.has(id)) continue;

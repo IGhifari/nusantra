@@ -1,3 +1,6 @@
+import type { RateLimiters } from './middleware/rateLimiters.js';
+import type { Broadcasters } from './ws/index.js';
+interface AppOptions extends Broadcasters { rateLimiters?: RateLimiters; trustProxy?: typeof env.trustProxy }
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -11,7 +14,7 @@ import { createReportsRouter } from './routes/reports.js';
 import { createRateLimiters } from './middleware/rateLimiters.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
-export function createApp({ broadcastStopReport, broadcastReportRemoved, rateLimiters, trustProxy } = {}) {
+export function createApp({ broadcastStopReport, broadcastReportRemoved, rateLimiters, trustProxy }: AppOptions = {}) {
   const app = express();
   const limiters = rateLimiters || createRateLimiters();
   const resolvedTrustProxy = trustProxy !== undefined ? trustProxy : env.trustProxy;

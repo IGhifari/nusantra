@@ -7,10 +7,11 @@ export interface FareOptions {
   now?: Date;
   warn?: WarnFn;
   regionCode?: string;
-  routeCode?: string;
-  fromCode?: string;
-  toCode?: string;
+  routeCode?: string | null;
+  fromCode?: string | null;
+  toCode?: string | null;
   service?: string;
+  fareDistanceKm?: number;
 }
 
 export interface FareResult {
@@ -30,14 +31,14 @@ export interface FareComputationContext {
   today: string;
   warn?: WarnFn;
   regionCode: string;
-  routeCode?: string;
-  fromCode?: string;
-  toCode?: string;
+  routeCode?: string | null;
+  fromCode?: string | null;
+  toCode?: string | null;
 }
 
 export interface GapekaOptions {
-  fromCode?: string;
-  toCode?: string;
+  fromCode?: string | null;
+  toCode?: string | null;
   fareDistanceKm?: number;
 }
 
@@ -50,9 +51,9 @@ export interface TransitLeg {
   type?: string;
   region_code?: string | null;
   mode?: string;
-  route_code?: string;
+  route_code?: string | null;
   distance_km?: number | string;
-  est_fare_idr?: number | string;
+  est_fare_idr?: number | string | null;
   est_minutes?: number | string;
   est_wait_minutes?: number | string;
   est_ride_minutes?: number | string;
@@ -280,8 +281,8 @@ function pickPreferredRule(
 }
 
 function computeWhooshPairFareIdr(
-  fromCode?: string,
-  toCode?: string,
+  fromCode?: string | null,
+  toCode?: string | null,
   fallbackBaseFareIdr: number = 0
 ): number {
   const a = String(fromCode || '').trim().toUpperCase();
