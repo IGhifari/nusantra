@@ -10,12 +10,15 @@
     "node": ">=20"
   },
   "scripts": {
+    "predev": "npm run build --workspace=@transit/shared",
     "dev": "concurrently -n web,api -c cyan,green \"npm run dev:web\" \"npm run dev:api\"",
     "dev:web": "npm run dev --workspace=@transit/web",
     "dev:api": "npm run dev --workspace=@transit/api",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@transit/shared && npm run build --workspace=@transit/web",
     "lint": "npm run lint --workspaces --if-present",
+    "pretest": "npm run build --workspace=@transit/shared",
     "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "test:e2e": "npm run test:e2e --workspace=@transit/web",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
@@ -31,6 +34,8 @@
     "@eslint/js": "9.39.5",
     "concurrently": "^10.0.7",
     "eslint": "9.39.4",
-    "globals": "17.14.0"
+    "globals": "17.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

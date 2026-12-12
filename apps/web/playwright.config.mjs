@@ -58,7 +58,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node src/server.js',
+      command: 'npm run start',
       cwd: apiDir,
       url: `${API_BASE_URL}/api/health`,
       reuseExistingServer: false,
