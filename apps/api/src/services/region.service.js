@@ -8,10 +8,12 @@ export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 // Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta–Solo (LD/FU/JM)
 //              <-> Surabaya Raya (SC/AE/PN/PW/JG) <-> Bali (feri Ketapang–Gilimanuk).
 // Sumatra bus bridge (049): Aceh <-> Sumut (Bus Banda Aceh–Medan) <-> Riau (Bus Medan–Pekanbaru).
-// Any other unconnected region (e.g., sumbar, dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
+// Kalimantan west-central bridge (051): Kalbar <-> Kalteng (DAMRI) <-> Kalsel (DAMRI KM6 transfer ≤450 m).
+// Any other unconnected region (e.g., sumbar, kaltim, dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
   Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'sumbagsel']),
   Object.freeze(['aceh', 'sumut', 'riau']),
+  Object.freeze(['kalbar', 'kalteng', 'kalsel']),
 ]);
 
 export function areRegionsConnected(regionA, regionB) {

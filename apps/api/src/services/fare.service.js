@@ -416,6 +416,15 @@ function resolveDamriFareSpec(routeCode) {
   if (normalized === 'DM-BJM') {
     return { code: 'KTI-DAMRI-BJM', forceEstimated: true };
   }
+  if (normalized === 'DM-PNK-PR') {
+    return { code: 'KBR-DAMRI-PR', forceEstimated: true };
+  }
+  if (normalized === 'DM-PR-SMP') {
+    return { code: 'KTG-DAMRI-SMP', forceEstimated: true };
+  }
+  if (normalized === 'DM-PR-BJM') {
+    return { code: 'KTG-DAMRI-BJM', forceEstimated: true };
+  }
   return { code: null, forceEstimated: true };
 }
 

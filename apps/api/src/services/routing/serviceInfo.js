@@ -26,9 +26,12 @@ export function findNextServiceInfo(fromStopId, toStopId, network, allowedModes,
     const serviceDate = nextDay.isoDate < scheduled.edge.validFrom
       ? getZoneParts(new Date(`${scheduled.edge.validFrom}T00:00:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`), timeZone)
       : nextDay;
+    const serviceStart = new Date(
+      `${serviceDate.isoDate}T00:00:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`
+    );
     const nextPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
       allowedModes,
-      departInfo: { ...serviceDate, minuteOfDay: 0 },
+      departInfo: { ...serviceDate, date: serviceStart, minuteOfDay: 0 },
     });
     const firstTrain = nextPath?.find((step) => step.edge.tripCode)?.edge;
     if (firstTrain) {
