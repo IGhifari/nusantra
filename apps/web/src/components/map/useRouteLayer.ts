@@ -1,11 +1,14 @@
 'use client';
 
+import type { RouteLayerOptions } from '../../types/map';
+import type { RideLeg, RouteLeg, LegStop } from '../../types/transit';
+
 import { useEffect } from 'react';
 import L from 'leaflet';
 import { getModeAccent, MODE_COLORS } from '../../lib/transitMeta';
 import { createHubIcon, createPinIcon, getDesktopPadding } from './mapIcons';
 
-function getLegStrokeColor(leg) {
+function getLegStrokeColor(leg: RideLeg) {
   const isRailLeg =
     leg.mode === 'krl' ||
     leg.mode === 'mrt' ||
@@ -16,7 +19,7 @@ function getLegStrokeColor(leg) {
     leg.mode === 'ka_yia';
 
   if (isRailLeg) {
-    return { isRailLeg, color: leg.color_hex || MODE_COLORS[leg.mode] || MODE_COLORS.krl };
+    return { isRailLeg, color: leg.color_hex || MODE_COLORS[leg.mode as keyof typeof MODE_COLORS] || MODE_COLORS.krl };
   }
   if (leg.mode === 'bus_bodetabek') return { isRailLeg, color: MODE_COLORS.bus_bodetabek };
   if (leg.mode === 'mjt') return { isRailLeg, color: MODE_COLORS.mjt };
@@ -28,27 +31,27 @@ function getLegStrokeColor(leg) {
   if (leg.mode === 'trans_jateng') return { isRailLeg, color: MODE_COLORS.trans_jateng };
   if (leg.mode === 'batik_solo_trans') return { isRailLeg, color: MODE_COLORS.batik_solo_trans };
   if (leg.mode === 'trans_banyumas') return { isRailLeg, color: MODE_COLORS.trans_banyumas };
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'ka_bandara', 'bacitra', 'trans_banjarbakula'].includes(leg.mode)) return { isRailLeg, color: getModeAccent(leg.mode) };
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'ka_bandara', 'bacitra', 'trans_banjarbakula'].includes(leg.mode)) return { isRailLeg, color: getModeAccent(leg.mode)! };
   return { isRailLeg, color: MODE_COLORS.transjakarta };
 }
 
-function formatEndpointLabel(stop) {
+function formatEndpointLabel(stop: LegStop | null | undefined) {
   if (!stop) return '';
   const code = stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;color:var(--ink-muted);margin-right:5px;">${stop.code}</span>` : '';
   return `${code}${stop.name}`;
 }
 
-export function getLegMapCoordinates(leg) {
+export function getLegMapCoordinates(leg: RouteLeg): L.LatLngTuple[] {
   const shape = leg.geometry?.type === 'LineString' && Array.isArray(leg.geometry.coordinates)
     ? leg.geometry.coordinates : null;
-  if (shape?.length >= 2 && shape.every((point) => Array.isArray(point) &&
+  if ((shape?.length as number) >= 2 && shape!.every((point) => Array.isArray(point) &&
       point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))) {
-    return shape.map(([longitude, latitude]) => [latitude, longitude]);
+    return shape!.map<L.LatLngTuple>(([longitude, latitude]) => [latitude, longitude]);
   }
   return (leg.stops || []).map((stop) => [stop.latitude, stop.longitude]);
 }
 
-export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = false }) {
+export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = false }: RouteLayerOptions) {
   useEffect(() => {
     const map = mapRef.current;
     const layer = routeLayerRef.current;
@@ -59,7 +62,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
 
     const casingColor = isDark ? '#0B1116' : '#FFFFFF';
     const walkStrokeColor = isDark ? '#94A3B8' : '#0F2937';
-    const routeBounds = [];
+    const routeBounds: L.LatLngTuple[] = [];
 
     for (let i = 0; i < activeRoute.legs.length; i++) {
       const leg = activeRoute.legs[i];
@@ -123,7 +126,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
 
       if (i > 0 && leg.from_stop) {
         const transferAccent = leg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(leg).color;
-        L.marker([leg.from_stop.latitude, leg.from_stop.longitude], {
+        L.marker<unknown>([leg.from_stop.latitude, leg.from_stop.longitude], {
           icon: createHubIcon(transferAccent),
           interactive: false,
           keyboard: false,
@@ -140,7 +143,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
       const firstColor =
         firstLeg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(firstLeg).color;
       const { latitude, longitude } = firstLeg.from_stop;
-      L.marker([latitude, longitude], {
+      L.marker<unknown>([latitude, longitude], {
         icon: createHubIcon(firstColor),
         interactive: false,
         keyboard: false,
@@ -158,7 +161,7 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
       const lastColor =
         lastLeg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(lastLeg).color;
       const { latitude, longitude } = lastLeg.to_stop;
-      L.marker([latitude, longitude], {
+      L.marker<unknown>([latitude, longitude], {
         icon: createPinIcon(lastColor),
         interactive: false,
         keyboard: false,

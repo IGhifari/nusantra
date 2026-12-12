@@ -1,7 +1,33 @@
 'use client';
 
+import type { EntityId, RoutePlan } from '../types/transit';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
+
+interface PlanOverrides {
+  modes?: string[];
+  sortBy?: string;
+  routeIdx?: number;
+  departAt?: string | null;
+  avoidDisruptions?: boolean;
+}
+
+interface UrlState {
+  fromId?: EntityId;
+  toId?: EntityId;
+  modes?: readonly string[];
+  availableModes?: readonly string[];
+  sortBy?: string;
+  routeIdx?: number;
+  departAt?: string | null;
+  avoidDisruptions?: boolean;
+  clear?: boolean;
+}
+
+interface RoutePlanOptions {
+  availableModes?: readonly string[];
+  onPlanSuccess?: (plan: RoutePlan, options: PlanOverrides) => void;
+}
 
 export const ALL_ROUTE_MODES = Object.freeze([
   'krl',
@@ -54,7 +80,7 @@ const VALID_MODES_SET = new Set(KNOWN_TRANSIT_MODES);
 const VALID_SORTS_SET = new Set(ROUTE_SORT_OPTIONS.map((o) => o.id));
 const VALID_AT_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export function isValidTimeHHMM(val) {
+export function isValidTimeHHMM(val: unknown): val is string {
   return typeof val === 'string' && VALID_AT_RE.test(val.trim());
 }
 
@@ -65,7 +91,7 @@ function getDefaultWibHHMM() {
   return `${h}:${m}`;
 }
 
-function toFriendlyRouteError(status, rawMessage) {
+function toFriendlyRouteError(status: number, rawMessage?: string) {
   const lower = String(rawMessage || '').toLowerCase();
   if (status === 404 || lower.includes('not found') || lower.includes('tidak ditemukan')) {
     return 'Rute tidak ditemukan. Coba pilih stasiun atau halte terdekat lain di koridor utama (mis. Manggarai, Dukuh Atas, atau Tanah Abang).';
@@ -88,13 +114,13 @@ export function buildShareUrl({
   routeIdx,
   departAt,
   avoidDisruptions = false,
-}) {
+}: UrlState) {
   if (typeof window === 'undefined' || !fromId || !toId) return '';
   const url = new URL(window.location.href);
   url.searchParams.set('from', String(fromId));
   url.searchParams.set('to', String(toId));
   if (Array.isArray(modes) && modes.length > 0 && modes.length < availableModes.length) {
-    url.searchParams.set('modes', modes.join(','));
+    url.searchParams.set('modes', modes!.join(','));
   } else {
     url.searchParams.delete('modes');
   }
@@ -103,7 +129,7 @@ export function buildShareUrl({
   } else {
     url.searchParams.delete('sort');
   }
-  if (Number.isInteger(routeIdx) && routeIdx > 0) {
+  if (Number.isInteger(routeIdx) && routeIdx! > 0) {
     url.searchParams.set('route', String(routeIdx));
   } else {
     url.searchParams.delete('route');
@@ -121,18 +147,18 @@ export function buildShareUrl({
   return url.toString();
 }
 
-export function parseRouteUrlParams(availableModes = ALL_ROUTE_MODES) {
+export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUTE_MODES) {
   if (typeof window === 'undefined') return null;
   const sp = new URLSearchParams(window.location.search);
   const from = sp.get('from');
   const to = sp.get('to');
   if (!from || !to) return null;
 
-  const allowedSet = new Set(
+  const allowedSet = new Set<string>(
     Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES
   );
   const rawModes = sp.get('modes');
-  let modes = [...allowedSet];
+  let modes: string[] = [...allowedSet];
   if (rawModes) {
     const parsed = rawModes
       .split(',')
@@ -168,7 +194,7 @@ function syncBrowserUrl({
   departAt,
   avoidDisruptions = false,
   clear = false,
-}) {
+}: UrlState) {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
@@ -183,8 +209,8 @@ function syncBrowserUrl({
     } else {
       url.searchParams.set('from', String(fromId));
       url.searchParams.set('to', String(toId));
-      if (modes.length > 0 && modes.length < availableModes.length) {
-        url.searchParams.set('modes', modes.join(','));
+      if (modes!.length > 0 && modes!.length < availableModes.length) {
+        url.searchParams.set('modes', modes!.join(','));
       } else {
         url.searchParams.delete('modes');
       }
@@ -193,7 +219,7 @@ function syncBrowserUrl({
       } else {
         url.searchParams.delete('sort');
       }
-      if (routeIdx > 0) {
+      if (routeIdx! > 0) {
         url.searchParams.set('route', String(routeIdx));
       } else {
         url.searchParams.delete('route');
@@ -215,36 +241,36 @@ function syncBrowserUrl({
   }
 }
 
-export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess } = {}) {
-  const normalizedAvailableModes = useMemo(
+export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }: RoutePlanOptions = {}) {
+  const normalizedAvailableModes = useMemo<readonly string[]>(
     () => (Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES),
     [availableModes]
   );
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
-  const [selectedModes, setSelectedModes] = useState(() => [...normalizedAvailableModes]);
+  const [selectedModes, setSelectedModes] = useState<string[]>(() => [...normalizedAvailableModes]);
   const [sortBy, setSortBy] = useState('fastest');
-  const [departMode, setDepartMode] = useState('now'); // 'now' | 'custom'
+  const [departMode, setDepartMode] = useState<'now' | 'custom'>('now'); // 'now' | 'custom'
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
   const [avoidDisruptions, setAvoidDisruptions] = useState(false);
-  const [planResult, setPlanResult] = useState(null);
+  const [planResult, setPlanResult] = useState<RoutePlan | null>(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
   const [planError, setPlanError] = useState('');
   const [modeHint, setModeHint] = useState('');
   const [planning, setPlanning] = useState(false);
   const [shareFeedback, setShareFeedback] = useState('');
 
-  const shareTimerRef = useRef(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const planSeqRef = useRef(0);
 
   const activeDepartAt =
     departMode === 'custom' && isValidTimeHHMM(departTime) ? departTime.trim() : null;
 
   const executePlan = useCallback(
-    async (srcId, dstId, opts = {}) => {
+    async (srcId: EntityId, dstId: EntityId, opts: PlanOverrides = {}) => {
       const activeModes = Array.isArray(opts.modes) && opts.modes.length > 0 ? opts.modes : selectedModes;
       const activeSort = opts.sortBy || sortBy;
-      const preferredRouteIdx = Number.isInteger(opts.routeIdx) ? opts.routeIdx : 0;
+      const preferredRouteIdx = Number.isInteger(opts.routeIdx) ? opts.routeIdx! : 0;
       const effectiveDepartAt =
         opts.departAt !== undefined
           ? isValidTimeHHMM(opts.departAt)
@@ -287,7 +313,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         }
 
         const res = await fetch(`${API_URL}/api/routes/plan?${params.toString()}`);
-        const data = await res.json().catch(() => ({}));
+        const data = await res.json().catch(() => ({})) as RoutePlan;
         if (seq !== planSeqRef.current) return;
         if (!res.ok) {
           setPlanError(toFriendlyRouteError(res.status, data.error));
@@ -337,7 +363,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleSelectRouteIdx = useCallback(
-    (idx) => {
+    (idx: number) => {
       setSelectedRouteIdx(idx);
       if (planResult) {
         syncBrowserUrl({
@@ -365,7 +391,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleChangeDepartMode = useCallback(
-    (nextMode) => {
+    (nextMode: string) => {
       const normalized = nextMode === 'custom' ? 'custom' : 'now';
       setDepartMode(normalized);
       const nextAt = normalized === 'custom' && isValidTimeHHMM(departTime) ? departTime.trim() : null;
@@ -377,7 +403,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleChangeDepartTime = useCallback(
-    (nextTime) => {
+    (nextTime: string) => {
       setDepartTime(nextTime);
       setDepartMode('custom');
       if (isValidTimeHHMM(nextTime) && planResult && fromId && toId) {
@@ -388,7 +414,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleApplySuggestedTime = useCallback(
-    (suggestedHHMM) => {
+    (suggestedHHMM: unknown) => {
       if (!isValidTimeHHMM(suggestedHHMM)) return;
       const clean = suggestedHHMM.trim();
       setDepartMode('custom');
@@ -401,7 +427,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleToggleMode = useCallback(
-    (modeId) => {
+    (modeId: string) => {
       setModeHint('');
       setSelectedModes((prev) => {
         const exists = prev.includes(modeId);
@@ -429,7 +455,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   }, [normalizedAvailableModes, planResult, fromId, toId, sortBy, executePlan]);
 
   const handleChangeSort = useCallback(
-    (nextSort) => {
+    (nextSort: string) => {
       if (!VALID_SORTS_SET.has(nextSort)) return;
       setSortBy(nextSort);
       if (planResult && fromId && toId) {
@@ -470,9 +496,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     syncBrowserUrl({ clear: true });
   }, []);
 
-  const resetForRegion = useCallback((nextAvailableModes) => {
+  const resetForRegion = useCallback((nextAvailableModes?: readonly string[]) => {
     planSeqRef.current += 1;
-    const modes =
+    const modes: string[] =
       Array.isArray(nextAvailableModes) && nextAvailableModes.length > 0
         ? [...nextAvailableModes]
         : [...ALL_ROUTE_MODES];

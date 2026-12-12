@@ -1,11 +1,13 @@
 'use client';
 
+import type { Report, ReportMessage, LiveEvent } from '../types/transit';
+
 import { useEffect, useRef, useState } from 'react';
 import { WS_URL } from '../lib/transitMeta';
 
-export function useLiveReports({ onNewReport, onReportRemoved }) {
+export function useLiveReports({ onNewReport, onReportRemoved }: { onNewReport?: (report: Report) => void; onReportRemoved?: (stopId: number) => void }) {
   const [wsLive, setWsLive] = useState(false);
-  const [lastLiveEvent, setLastLiveEvent] = useState(null);
+  const [lastLiveEvent, setLastLiveEvent] = useState<LiveEvent | null>(null);
   const callbacksRef = useRef({ onNewReport, onReportRemoved });
 
   useEffect(() => {
@@ -13,7 +15,7 @@ export function useLiveReports({ onNewReport, onReportRemoved }) {
   }, [onNewReport, onReportRemoved]);
 
   useEffect(() => {
-    let ws = null;
+    let ws: WebSocket | null = null;
     let disposed = false;
 
     function disconnect() {
@@ -45,7 +47,7 @@ export function useLiveReports({ onNewReport, onReportRemoved }) {
         socket.onmessage = (event) => {
           if (disposed || ws !== socket) return;
           try {
-            const msg = JSON.parse(event.data);
+            const msg = JSON.parse(event.data) as ReportMessage;
             if (msg.type === 'new_report' && msg.data) {
               callbacksRef.current.onNewReport?.(msg.data);
               setLastLiveEvent({

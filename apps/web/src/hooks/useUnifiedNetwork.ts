@@ -1,5 +1,8 @@
 'use client';
 
+import type { TransitMode } from '@transit/shared';
+import type { Region, UnifiedNetwork } from '../types/transit';
+
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
@@ -24,7 +27,7 @@ export const JAVA_REGION_CODES = Object.freeze([
 
 export const NETWORK_REGION_CODE = 'indonesia';
 
-export const MODE_DISPLAY_ORDER = Object.freeze([
+export const MODE_DISPLAY_ORDER: readonly TransitMode[] = Object.freeze([
   'krl',
   'transjakarta',
   'mrt',
@@ -57,7 +60,7 @@ export const MODE_DISPLAY_ORDER = Object.freeze([
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
 
-export const UNIFIED_NETWORK_FALLBACK = Object.freeze({
+export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   code: NETWORK_REGION_CODE,
   name: 'Jawa, Bali, dan Sumatra',
   center: { lat: -5.4, lng: 106.8 },
@@ -89,14 +92,14 @@ function stripLegacyRegionState() {
   }
 }
 
-function buildUnifiedNetwork(apiRegions) {
+function buildUnifiedNetwork(apiRegions: Region[]) {
   const byCode = new Map((apiRegions || []).map((r) => [r && r.code, r]));
   const active = JAVA_REGION_CODES.map((code) => byCode.get(code)).filter(
-    (r) => r && r.status === 'active'
+    (r): r is Region => (r && r.status === 'active') as boolean
   );
   if (active.length === 0) return UNIFIED_NETWORK_FALLBACK;
 
-  const modeSet = new Set();
+  const modeSet = new Set<TransitMode>();
   let routes = 0;
   let stops = 0;
   for (const region of active) {
@@ -130,7 +133,7 @@ export function useUnifiedNetwork() {
     fetch(`${API_URL}/api/regions`)
       .then(async (res) => {
         if (!res.ok) throw new Error('Gagal memuat jaringan wilayah.');
-        return res.json();
+        return res.json() as Promise<{ regions?: Region[] }>;
       })
       .then((data) => {
         if (!active) return;

@@ -1,17 +1,20 @@
-function isCoordinate(point) {
+import type { LatLngTuple } from 'leaflet';
+import type { Stop, RouteShape } from '../../types/transit';
+
+function isCoordinate(point: unknown): point is number[] {
   return Array.isArray(point) && point.length >= 2 &&
     Number.isFinite(point[0]) && Number.isFinite(point[1]);
 }
 
-function edgeKey(a, b) {
-  const key = ([latitude, longitude]) => `${latitude.toFixed(7)},${longitude.toFixed(7)}`;
+function edgeKey(a: LatLngTuple, b: LatLngTuple) {
+  const key = ([latitude, longitude]: LatLngTuple) => `${latitude.toFixed(7)},${longitude.toFixed(7)}`;
   return [key(a), key(b)].sort().join('|');
 }
 
 /** One OSM direction per route, with shared physical edges drawn only once. */
-export function buildBackgroundCorridors(stops, routeShapes) {
+export function buildBackgroundCorridors(stops: Pick<Stop, "mode">[], routeShapes: RouteShape[]) {
   const availableModes = new Set(stops.map((stop) => stop.mode));
-  const shapesByRoute = new Map();
+  const shapesByRoute = new Map<string, RouteShape>();
   for (const shape of routeShapes) {
     if (!availableModes.has(shape.mode) || !Number.isInteger(Number(shape.route_id)) ||
         shape.geometry?.type !== 'LineString' ||
@@ -24,11 +27,11 @@ export function buildBackgroundCorridors(stops, routeShapes) {
   }
 
   const drawnEdges = new Set();
-  const shapes = [];
+  const shapes: (RouteShape & { runs: LatLngTuple[][] })[] = [];
   for (const shape of shapesByRoute.values()) {
-    const coords = shape.geometry.coordinates.map(([longitude, latitude]) => [latitude, longitude]);
-    const runs = [];
-    let run = [];
+    const coords = shape.geometry.coordinates.map<LatLngTuple>(([longitude, latitude]) => [latitude, longitude]);
+    const runs: LatLngTuple[][] = [];
+    let run: LatLngTuple[] = [];
     for (let index = 1; index < coords.length; index++) {
       const a = coords[index - 1];
       const b = coords[index];

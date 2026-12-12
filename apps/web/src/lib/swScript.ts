@@ -8,7 +8,7 @@
  * - Do NOT call self.skipWaiting() automatically on install; wait for explicit
  *   SKIP_WAITING message from the client so active forms are never disrupted.
  */
-export function buildServiceWorkerScript(buildId) {
+export function buildServiceWorkerScript(buildId: unknown) {
   const safeVersion = String(buildId || 'dev')
     .trim()
     .replace(/[^a-zA-Z0-9._-]/g, '') || 'dev';
