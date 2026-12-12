@@ -1,5 +1,8 @@
 'use client';
 
+import type { ExplorePanelProps } from '../types/components';
+
+
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { getStatusMeta } from '../lib/statusStyles';
@@ -33,7 +36,7 @@ export default function ExplorePanel({
   onSelectStop,
   onRetry,
   onResetFilters,
-}) {
+}: ExplorePanelProps) {
   const modeFilters = getExploreModeFilters(availableModes);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const filterKeyRef = useRef(`${query}|${modeFilter}|${onlyReported}`);

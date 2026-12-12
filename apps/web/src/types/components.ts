@@ -1,0 +1,167 @@
+import type { FormEventHandler, ReactNode, RefObject } from 'react';
+import type { TransitMode } from '@transit/shared';
+import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, Stop, LegStop, LiveEvent, Toast, UnifiedNetwork } from './transit';
+
+export type Action = () => void;
+export type ReportAction = (id: EntityId) => void;
+export type StopAction = (stop: Stop) => void;
+export interface Preset { label: string; sub: string; badge: string; tone: string; from?: Stop; to?: Stop }
+export interface RouteAlert { stopId: number; stopName: string; severity: string; count: number }
+export interface TransitMapProps {
+  lastLiveEvent?: LiveEvent | null;
+  activeRegion?: UnifiedNetwork;
+  stops: Stop[];
+  selectedStop?: Stop | null;
+  activeRoute?: PlannedRoute | null;
+  skipInitialFit?: boolean;
+  userLocation?: Coordinates | null;
+  onSelectStop?: StopAction;
+  onReportStop?: StopAction;
+  onNearby?: Action;
+  onOpenSearch?: Action;
+}
+export interface StopAutocompleteProps {
+  label: string;
+  placeholder?: string;
+  stops: Stop[];
+  valueId: EntityId;
+  onSelect: (id: string) => void;
+  activeRegionCode?: string | null;
+  regionCodes?: readonly string[] | null;
+  mode?: string | null;
+  showRegionLabels?: boolean;
+  markerVariant?: string;
+}
+export interface ExplorePanelProps {
+  availableModes: readonly TransitMode[];
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  query: string;
+  modeFilter: string;
+  onlyReported: boolean;
+  reportedCount: number;
+  status: string;
+  stops: Stop[];
+  loading: boolean;
+  error: string;
+  selectedStop?: Stop | null;
+  onQueryChange: (value: string) => void;
+  onModeFilterChange: (mode: string) => void;
+  onToggleOnlyReported: Action;
+  onNearby: Action;
+  onSelectStop: StopAction;
+  onRetry: Action;
+  onResetFilters: Action;
+}
+export interface RoutePlannerProps {
+  availableModes: readonly TransitMode[];
+  activeRegionCode?: string | null;
+  regionCodes?: readonly string[] | null;
+  showRegionLabels?: boolean;
+  allStops: Stop[];
+  fromId: string;
+  toId: string;
+  selectedModes: string[];
+  isFilteredByMode: boolean;
+  modeHint: string;
+  sortBy: string;
+  departMode?: string;
+  departTime?: string;
+  avoidDisruptions?: boolean;
+  planning: boolean;
+  planError: string;
+  locatingOrigin: boolean;
+  originLocationHint: string;
+  originLocationError: string;
+  showPresets: boolean;
+  presets: Preset[];
+  favorites?: SavedRoute[];
+  history?: SavedRoute[];
+  onSelectFrom: (id: string) => void;
+  onSelectTo: (id: string) => void;
+  onUseLocationAsOrigin: Action;
+  onSwap: Action;
+  onToggleMode: (mode: string) => void;
+  onResetModes: Action;
+  onChangeSort: (sort: string) => void;
+  onToggleAvoidDisruptions: Action;
+  onChangeDepartMode: (mode: string) => void;
+  onChangeDepartTime: (time: string) => void;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  onRetry: Action;
+  onSelectPreset: (preset: Preset) => void;
+  onSelectSavedRoute: (entry: SavedRoute) => void;
+  onRemoveFavorite: (key: string) => void;
+  onRemoveHistoryItem: (key: string) => void;
+  onClearHistory: Action;
+  children?: ReactNode;
+}
+export interface RouteResultsProps {
+  planning: boolean;
+  planResult: RoutePlan | null;
+  selectedRouteIdx: number;
+  sortBy: string;
+  isFilteredByMode: boolean;
+  isCurrentFavorite: boolean;
+  shareFeedback: string;
+  onSelectRoute: (index: number) => void;
+  onResetPlan: Action;
+  onResetModes: Action;
+  onApplySuggestedTime?: (time: string) => void;
+  onToggleFavorite: Action;
+  onShareRoute: Action;
+  onReportStop: (stop: LegStop) => void;
+}
+export interface SummaryCardProps {
+  activeRegion?: UnifiedNetwork;
+  activeRoute?: PlannedRoute | null;
+  planResult: RoutePlan | null;
+  activeRouteModes: string;
+  selectedStop: Stop | null;
+  defaultReportStop?: Stop | null;
+  counts: Record<string, number>;
+  wsLive: boolean;
+  isCurrentFavorite?: boolean;
+  shareFeedback?: string;
+  onToggleFavorite: Action;
+  onShareRoute: Action;
+  onReportStop: StopAction;
+  onClearSelectedStop: Action;
+}
+export interface ReportCardProps {
+  report: Report;
+  nowMs: number;
+  resolveThreshold?: number;
+  hasVoted: boolean;
+  hasFlagged: boolean;
+  hasResolved: boolean;
+  isOwnReport: boolean;
+  isBusy: boolean;
+  onUpvote: ReportAction;
+  onRequestFlag: ReportAction;
+  onResolve: ReportAction;
+  onCancelOwn: ReportAction;
+}
+export interface ReportListProps extends Omit<ReportCardProps, 'report' | 'hasVoted' | 'hasFlagged' | 'hasResolved' | 'isOwnReport' | 'isBusy'> {
+  reports: Report[];
+  votedIds: Set<number>;
+  flaggedIds: Set<number>;
+  resolvedIds: Set<number>;
+  ownReportIds: Set<number>;
+  busyActionIds: Set<number>;
+  onOpenReport: Action;
+}
+export interface StopHeaderProps {
+  stop: Stop;
+  summary: ReportSummary | null;
+  activeCount?: number;
+  latestReportAt?: string | null;
+  nowMs: number;
+  onOpenReport: Action;
+}
+export interface ReportSheetProps {
+  isOpen: boolean;
+  stop: (LegStop & Partial<Stop>) | null;
+  onClose?: Action;
+  onSubmitted?: (report: Report | undefined, stop: LegStop & Partial<Stop>) => void;
+}
+export interface ToastStackProps { toast: Toast | null; onDismiss: Action }

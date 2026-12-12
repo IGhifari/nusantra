@@ -1,6 +1,7 @@
 'use client';
 
-export function SkeletonCardList({ count = 4 }) {
+
+export function SkeletonCardList({ count = 4 }: { count?: number }) {
   return (
     <div role="status" aria-busy="true" aria-label="Sedang memuat data" className="space-y-2.5">
       {Array.from({ length: count }).map((_, idx) => (
@@ -36,7 +37,7 @@ export function SkeletonStopDetail() {
   );
 }
 
-export function EmptyState({ title, description, actionLabel, onAction }) {
+export function EmptyState({ title, description, actionLabel, onAction }: { title: string; description?: string; actionLabel?: string; onAction?: () => void }) {
   return (
     <div className="rounded-control border border-dashed border-border bg-muted px-4 py-6 text-center">
       <p className="text-[13px] font-semibold text-foreground">{title}</p>
@@ -56,7 +57,7 @@ export function EmptyState({ title, description, actionLabel, onAction }) {
   );
 }
 
-export function ErrorState({ title = 'Terjadi kesalahan', message, onRetry, retryLabel = 'Coba Lagi' }) {
+export function ErrorState({ title = 'Terjadi kesalahan', message, onRetry, retryLabel = 'Coba Lagi' }: { title?: string; message?: string; onRetry?: () => void; retryLabel?: string }) {
   return (
     <div
       role="alert"

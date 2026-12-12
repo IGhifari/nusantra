@@ -1,5 +1,8 @@
 'use client';
 
+import type { SummaryCardProps } from '../types/components';
+
+
 import Link from 'next/link';
 import { useRef } from 'react';
 import { getStatusMeta } from '../lib/statusStyles';
@@ -27,9 +30,9 @@ export default function SummaryCard({
   onShareRoute,
   onReportStop,
   onClearSelectedStop,
-}) {
+}: SummaryCardProps) {
   const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
-  const mobileSheetRef = useRef(null);
+  const mobileSheetRef = useRef<HTMLDivElement | null>(null);
 
   const corridorCount = Number(activeRegion?.active_routes_count) || 0;
   const stopCount = Number(counts?.total || activeRegion?.active_stops_count) || 0;

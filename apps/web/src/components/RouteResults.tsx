@@ -1,14 +1,20 @@
 'use client';
+import type { DisruptedStop } from '../types/transit';
+
+
+import type { RouteResultsProps } from '../types/components';
+import type { RoutePlan } from '../types/transit';
+
 
 import RouteTimeline from './RouteTimeline';
 import { EmptyState, SkeletonCardList } from './StateFeedback';
 
-function formatStopNameList(stops) {
+function formatStopNameList(stops: DisruptedStop[]) {
   if (!Array.isArray(stops) || stops.length === 0) return '';
   return stops.map((s) => s.stop_name).filter(Boolean).join(', ');
 }
 
-function getDisruptionCategoryPhrase(stops) {
+function getDisruptionCategoryPhrase(stops: DisruptedStop[]) {
   if (!Array.isArray(stops) || stops.length === 0) return 'gangguan';
   const hasDisruption = stops.some((s) => s.category === 'disruption');
   const hasCrowding = stops.some((s) => s.category === 'crowding');
@@ -17,7 +23,7 @@ function getDisruptionCategoryPhrase(stops) {
   return 'gangguan';
 }
 
-function DisruptionAvoidanceBanner({ planResult, selectedRouteIdx }) {
+function DisruptionAvoidanceBanner({ planResult, selectedRouteIdx }: { planResult: RoutePlan; selectedRouteIdx: number }) {
   const topDa = planResult?.disruption_avoidance;
   if (!topDa?.enabled) return null;
 
@@ -136,7 +142,7 @@ export default function RouteResults({
   onToggleFavorite,
   onShareRoute,
   onReportStop,
-}) {
+}: RouteResultsProps) {
   if (planning) {
     return <SkeletonCardList count={3} />;
   }
@@ -257,7 +263,7 @@ export default function RouteResults({
           }
           onAction={
             planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
-              ? () => onApplySuggestedTime(planResult.next_service_at)
+              ? () => onApplySuggestedTime!(planResult.next_service_at!)
               : isFilteredByMode
                 ? onResetModes
                 : onResetPlan

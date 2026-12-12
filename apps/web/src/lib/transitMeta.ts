@@ -334,7 +334,7 @@ export function isReportAging(report: Pick<Report, "created_at" | "category"> | 
   return ageMin >= 35;
 }
 
-export function getShortModeBadge(mode: TransitMode) {
+export function getShortModeBadge(mode?: string) {
   if (mode === 'krl') return 'KRL';
   if (mode === 'mrt') return 'MRT';
   if (mode === 'lrt') return 'LRT';
@@ -353,11 +353,11 @@ export function getShortModeBadge(mode: TransitMode) {
   if (mode === 'trans_jateng') return 'Trans Jateng';
   if (mode === 'batik_solo_trans') return 'Batik Solo';
   if (mode === 'trans_banyumas') return 'Trans Banyumas';
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(mode)) return MODE_UI_META[mode].label;
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(mode as string)) return MODE_UI_META[mode as keyof typeof MODE_UI_META].label;
   return 'TJ';
 }
 
-export function getStopColor(stop: Stop | null | undefined) {
+export function getStopColor(stop: Partial<Stop> | null | undefined) {
   if (!stop) return MODE_COLORS.transjakarta;
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
@@ -375,7 +375,7 @@ export function getStopColor(stop: Stop | null | undefined) {
   if (stop.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (stop.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (stop.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(stop.mode)) return MODE_COLORS[stop.mode as keyof typeof MODE_COLORS];
+  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(stop.mode as string)) return MODE_COLORS[stop.mode as keyof typeof MODE_COLORS];
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {

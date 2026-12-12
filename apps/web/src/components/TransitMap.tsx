@@ -1,4 +1,9 @@
 'use client';
+import type { MarkerEntry, StopClusterGroup } from '../types/map';
+
+
+import type { TransitMapProps } from '../types/components';
+
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -35,17 +40,17 @@ export default function TransitMap({
   onReportStop,
   onNearby,
   onOpenSearch,
-}) {
-  const containerRef = useRef(null);
-  const mapRef = useRef(null);
-  const tileLayerRef = useRef(null);
-  const corridorsLayerRef = useRef(null);
-  const clusterLayerRef = useRef(null);
-  const pulseLayerRef = useRef(null);
-  const routeLayerRef = useRef(null);
-  const markerMapRef = useRef(new Map());
-  const pulseMapRef = useRef(new Map());
-  const userMarkerRef = useRef(null);
+}: TransitMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const corridorsLayerRef = useRef<L.LayerGroup<unknown> | null>(null);
+  const clusterLayerRef = useRef<StopClusterGroup | null>(null);
+  const pulseLayerRef = useRef<L.LayerGroup<unknown> | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup<unknown> | null>(null);
+  const markerMapRef = useRef(new Map<number, MarkerEntry>());
+  const pulseMapRef = useRef(new Map<number, L.Marker<unknown>>());
+  const userMarkerRef = useRef<L.CircleMarker<unknown> | null>(null);
   const hasFitInitialRef = useRef(false);
   const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
 
@@ -98,9 +103,9 @@ export default function TransitMap({
       }
     ).addTo(map);
 
-    corridorsLayerRef.current = L.layerGroup().addTo(map);
-    pulseLayerRef.current = L.layerGroup().addTo(map);
-    routeLayerRef.current = L.layerGroup().addTo(map);
+    corridorsLayerRef.current = L.layerGroup<unknown>().addTo(map);
+    pulseLayerRef.current = L.layerGroup<unknown>().addTo(map);
+    routeLayerRef.current = L.layerGroup<unknown>().addTo(map);
 
     clusterLayerRef.current = L.markerClusterGroup({
       chunkedLoading: true,
@@ -187,7 +192,7 @@ export default function TransitMap({
     }
 
     if (userLocation) {
-      userMarkerRef.current = L.circleMarker([userLocation.lat, userLocation.lng], {
+      userMarkerRef.current = L.circleMarker<unknown>([userLocation.lat, userLocation.lng], {
         radius: 7,
         color: isDarkMap ? '#0B1116' : '#FFFFFF',
         weight: 3,
@@ -204,8 +209,8 @@ export default function TransitMap({
   useEffect(() => {
     const el = containerRef.current;
     if (!el || !onReportStop) return;
-    const handleClick = (e) => {
-      const btn = e.target?.closest?.('[data-report-stop-id]');
+    const handleClick = (e: MouseEvent) => {
+      const btn = (e.target as Element | null)?.closest?.('[data-report-stop-id]');
       if (!btn) return;
       const stopId = Number(btn.getAttribute('data-report-stop-id'));
       const found = markerMapRef.current.get(stopId)?.stop;

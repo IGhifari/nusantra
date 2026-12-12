@@ -1,11 +1,12 @@
 'use client';
 
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 jam
 
 export default function PwaRegister() {
-  const [waitingWorker, setWaitingWorker] = useState(null);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [reloading, setReloading] = useState(false);
 
@@ -18,10 +19,10 @@ export default function PwaRegister() {
     }
 
     let disposed = false;
-    let registrationRef = null;
-    let intervalId = null;
+    let registrationRef: ServiceWorkerRegistration | null = null;
+    let intervalId: number | null = null;
 
-    const showUpdateIfControlled = (worker) => {
+    const showUpdateIfControlled = (worker: ServiceWorker | null) => {
       if (disposed || !worker) return;
       // Hanya tampilkan toast pembaruan jika sudah ada controller aktif (bukan instalasi pertama)
       if (!navigator.serviceWorker.controller) return;
@@ -29,7 +30,7 @@ export default function PwaRegister() {
       setDismissed(false);
     };
 
-    const watchInstalling = (installing, reg) => {
+    const watchInstalling = (installing: ServiceWorker | null, reg: ServiceWorkerRegistration) => {
       if (!installing) return;
       installing.addEventListener('statechange', () => {
         if (installing.state === 'installed' && navigator.serviceWorker.controller) {

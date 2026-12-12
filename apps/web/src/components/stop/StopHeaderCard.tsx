@@ -1,5 +1,8 @@
 'use client';
 
+import type { StopHeaderProps } from '../../types/components';
+
+
 import { getStatusMeta } from '../../lib/statusStyles';
 import { formatTimeAgo, getStopColor, getStopLineLabel } from '../../lib/transitMeta';
 import StatusBadge from '../StatusBadge';
@@ -11,7 +14,7 @@ export default function StopHeaderCard({
   latestReportAt = null,
   nowMs,
   onOpenReport,
-}) {
+}: StopHeaderProps) {
   const summaryMeta = summary
     ? getStatusMeta({ severity: summary.dominant_severity })
     : null;

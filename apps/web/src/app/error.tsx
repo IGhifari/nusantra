@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 
-export default function GlobalError({ error, reset }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     if (error && process.env.NODE_ENV !== 'production') {
       console.error('[Nusantra ErrorBoundary]', error);

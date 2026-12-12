@@ -1,10 +1,11 @@
 'use client';
 
+
 import { useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
-export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onCancel }) {
-  const dialogRef = useRef(null);
+export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onCancel }: { isOpen: boolean; busy?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, isOpen, onCancel);
 
   if (!isOpen) return null;

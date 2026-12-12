@@ -1,6 +1,8 @@
 'use client';
+import type { getStatusMeta } from '../lib/statusStyles';
 
-export function StatusIcon({ icon, size = 12 }) {
+
+export function StatusIcon({ icon, size = 12 }: { icon: string; size?: number }) {
   if (icon === 'check') {
     return (
       <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -35,7 +37,7 @@ export function StatusIcon({ icon, size = 12 }) {
   );
 }
 
-export default function StatusBadge({ meta, suffix = '', className = '' }) {
+export default function StatusBadge({ meta, suffix = '', className = '' }: { meta: ReturnType<typeof getStatusMeta>; suffix?: string; className?: string }) {
   if (!meta) return null;
   return (
     <span

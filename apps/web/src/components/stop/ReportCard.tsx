@@ -1,5 +1,8 @@
 'use client';
 
+import type { ReportCardProps } from '../../types/components';
+
+
 import { useEffect, useState } from 'react';
 import { getSeverityLabel, getStatusMeta } from '../../lib/statusStyles';
 import { formatExpiryRemaining, formatTimeAgo, isReportAging } from '../../lib/transitMeta';
@@ -20,7 +23,7 @@ export default function ReportCard({
   onRequestFlag,
   onResolve,
   onCancelOwn,
-}) {
+}: ReportCardProps) {
   const statusMeta = getStatusMeta({ severity: report.severity });
   const aging = isReportAging(report, nowMs);
   const expiryText = formatExpiryRemaining(report.expires_at, nowMs);

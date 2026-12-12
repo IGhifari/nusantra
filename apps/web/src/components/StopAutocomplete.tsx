@@ -1,4 +1,10 @@
 'use client';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+
+
+import type { StopAutocompleteProps } from '../types/components';
+import type { Stop } from '../types/transit';
+
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { API_URL, getShortModeBadge, getStopColor } from '../lib/transitMeta';
@@ -16,7 +22,7 @@ const REMOTE_SEARCH_DEBOUNCE_MS = 200;
 const REMOTE_SEARCH_LIMIT = 25;
 const LOCAL_DISPLAY_LIMIT = 12;
 
-function getLocalMatchRank(stop, queryLower) {
+function getLocalMatchRank(stop: Stop, queryLower: string) {
   const nameLower = (stop.name || '').toLowerCase();
   const codeLower = (stop.code || '').toLowerCase();
   if (codeLower === queryLower || nameLower === queryLower) return 0;
@@ -40,8 +46,8 @@ export default function StopAutocomplete({
   mode = null,
   showRegionLabels = false,
   markerVariant = 'solid', // 'solid' | 'ring'
-}) {
-  const [selectedFallback, setSelectedFallback] = useState(null);
+}: StopAutocompleteProps) {
+  const [selectedFallback, setSelectedFallback] = useState<Stop | null>(null);
   const selected = useMemo(() => {
     if (!valueId) return null;
     const fromLocal = stops.find((s) => String(s.id) === String(valueId));
@@ -58,28 +64,28 @@ export default function StopAutocomplete({
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
-  const [remoteState, setRemoteState] = useState({
+  const [remoteState, setRemoteState] = useState<{ query: string; regions: string; mode: string; stops: Stop[] | null }>({
     query: '',
     regions: '',
     mode: '',
     stops: null,
   });
 
-  const wrapperRef = useRef(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const isTypingRef = useRef(false);
   const requestSeqRef = useRef(0);
-  const abortControllerRef = useRef(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const pendingEnterQueryRef = useRef('');
   const listboxId = useId();
 
   const orderedRegions = useMemo(() => {
-    const base =
+    const base: readonly string[] =
       Array.isArray(regionCodes) && regionCodes.length > 0
         ? regionCodes
         : activeRegionCode
           ? [activeRegionCode]
           : [];
-    const ordered = [];
+    const ordered: string[] = [];
     if (activeRegionCode && base.includes(activeRegionCode)) {
       ordered.push(activeRegionCode);
     }
@@ -101,8 +107,8 @@ export default function StopAutocomplete({
   }, [selectedName]);
 
   useEffect(() => {
-    function handleOutside(e) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+    function handleOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         isTypingRef.current = false;
         pendingEnterQueryRef.current = '';
         setIsFocused(false);
@@ -174,7 +180,7 @@ export default function StopAutocomplete({
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        const data = await res.json();
+        const data = await res.json() as { stops?: Stop[]; error?: string; cached?: boolean };
         if (controller.signal.aborted || seq !== requestSeqRef.current) {
           return;
         }
@@ -191,7 +197,7 @@ export default function StopAutocomplete({
           stops: data.stops,
         });
       } catch (err) {
-        if (err?.name !== 'AbortError' && seq === requestSeqRef.current) {
+        if ((err as { name?: string } | null)?.name !== 'AbortError' && seq === requestSeqRef.current) {
           setRemoteState({ query: '', regions: '', mode: '', stops: null });
         }
       } finally {
@@ -214,7 +220,7 @@ export default function StopAutocomplete({
     if (!query || isShowingSelectedText) {
       return stops.slice(0, LOCAL_DISPLAY_LIMIT);
     }
-    const matches = [];
+    const matches: Stop[] = [];
     for (const s of stops) {
       const nameLower = (s.name || '').toLowerCase();
       const codeLower = (s.code || '').toLowerCase();
@@ -253,8 +259,8 @@ export default function StopAutocomplete({
     remoteState.mode === modeParam;
 
   const filtered = useMemo(() => {
-    if (hasFreshRemote && remoteState.stops.length > 0) {
-      return remoteState.stops.slice(0, REMOTE_SEARCH_LIMIT);
+    if (hasFreshRemote && remoteState.stops!.length > 0) {
+      return remoteState.stops!.slice(0, REMOTE_SEARCH_LIMIT);
     }
     return localFiltered;
   }, [hasFreshRemote, remoteState.stops, localFiltered]);
@@ -266,7 +272,7 @@ export default function StopAutocomplete({
         ? 0
         : -1;
 
-  function selectStop(stop) {
+  function selectStop(stop: Stop) {
     isTypingRef.current = false;
     pendingEnterQueryRef.current = '';
     if (abortControllerRef.current) {
@@ -293,7 +299,7 @@ export default function StopAutocomplete({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, trimmedText, filtered]);
 
-  function handleKeyDown(e) {
+  function handleKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
     if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       setOpen(true);
       setActiveIndex(0);
@@ -426,7 +432,7 @@ export default function StopAutocomplete({
                 stop.region_code &&
                 (showRegionLabels ||
                   (activeRegionCode && stop.region_code !== activeRegionCode))
-                  ? REGION_SHORT_LABELS[stop.region_code] || stop.region_code
+                  ? REGION_SHORT_LABELS[stop.region_code as keyof typeof REGION_SHORT_LABELS] || stop.region_code
                   : null;
               return (
                 <li

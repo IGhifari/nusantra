@@ -1,4 +1,7 @@
 'use client';
+import type { FormEvent } from 'react';
+import type { AdminReport, ModerationLog } from '../../types/pages';
+import type { EntityId } from '../../types/transit';
 
 import Link from 'next/link';
 import { useState } from 'react';
@@ -11,20 +14,20 @@ import { getStatusMeta } from '../../lib/statusStyles';
 
 export default function AdminModerationPage() {
   const [adminKey, setAdminKey] = useState('');
-  const [reports, setReports] = useState([]);
-  const [logs, setLogs] = useState([]);
+  const [reports, setReports] = useState<AdminReport[]>([]);
+  const [logs, setLogs] = useState<ModerationLog[]>([]);
   const [status, setStatus] = useState('Masukkan ADMIN_KEY untuk memuat laporan.');
   const [error, setError] = useState('');
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function loadLogs(key) {
+  async function loadLogs(key: string) {
     try {
       const res = await fetch(`${API_URL}/api/reports/admin/log?limit=50`, {
         headers: { 'X-Admin-Key': key },
       });
       if (res.ok) {
-        const json = await res.json();
+        const json = await res.json() as { reports?: AdminReport[]; logs?: ModerationLog[]; count?: number; error?: string };
         setLogs(json.logs || []);
       }
     } catch {
@@ -32,7 +35,7 @@ export default function AdminModerationPage() {
     }
   }
 
-  async function fetchReports(e) {
+  async function fetchReports(e?: FormEvent) {
     if (e) e.preventDefault();
     const trimmedKey = adminKey.trim();
     if (!trimmedKey) {
@@ -46,7 +49,7 @@ export default function AdminModerationPage() {
       const res = await fetch(`${API_URL}/api/reports/admin`, {
         headers: { 'X-Admin-Key': trimmedKey },
       });
-      const json = await res.json();
+      const json = await res.json() as { reports?: AdminReport[]; logs?: ModerationLog[]; count?: number; error?: string };
       if (!res.ok) {
         setError(json.error || 'Gagal memuat laporan. Periksa ADMIN_KEY Anda.');
         setStatus('');
@@ -67,7 +70,7 @@ export default function AdminModerationPage() {
     }
   }
 
-  async function toggleHide(rep) {
+  async function toggleHide(rep: AdminReport) {
     const nextHidden = !rep.is_hidden;
     const trimmedKey = adminKey.trim();
     try {
@@ -90,7 +93,7 @@ export default function AdminModerationPage() {
     }
   }
 
-  async function reopenResolvedReport(rep) {
+  async function reopenResolvedReport(rep: AdminReport) {
     const trimmedKey = adminKey.trim();
     try {
       const res = await fetch(`${API_URL}/api/reports/${rep.id}/reopen`, {
@@ -107,7 +110,7 @@ export default function AdminModerationPage() {
         );
         await loadLogs(trimmedKey);
       } else {
-        const json = await res.json().catch(() => ({}));
+        const json = await res.json().catch(() => ({})) as { error?: string };
         setError(json.error || 'Gagal membuka kembali laporan.');
       }
     } catch {
@@ -115,7 +118,7 @@ export default function AdminModerationPage() {
     }
   }
 
-  async function clearNeedsReview(rep) {
+  async function clearNeedsReview(rep: AdminReport) {
     const trimmedKey = adminKey.trim();
     try {
       const res = await fetch(`${API_URL}/api/reports/${rep.id}/review`, {
@@ -134,7 +137,7 @@ export default function AdminModerationPage() {
         );
         await loadLogs(trimmedKey);
       } else {
-        const json = await res.json().catch(() => ({}));
+        const json = await res.json().catch(() => ({})) as { error?: string };
         setError(json.error || 'Gagal menghapus tanda tinjauan.');
       }
     } catch {
@@ -142,7 +145,7 @@ export default function AdminModerationPage() {
     }
   }
 
-  async function deleteReport(id) {
+  async function deleteReport(id: EntityId) {
     const trimmedKey = adminKey.trim();
     try {
       const res = await fetch(`${API_URL}/api/reports/${id}`, {

@@ -7,6 +7,7 @@ export interface StopClusterGroup extends FeatureGroup<unknown> {
   addLayers(layers: Marker<unknown>[]): this;
   removeLayers(layers: Marker<unknown>[]): this;
   refreshClusters(markers: Marker<unknown>[]): this;
+  zoomToShowLayer(marker: Marker<unknown>, callback?: () => void): void;
 }
 export interface StopCluster {
   getChildCount(): number;
@@ -36,6 +37,15 @@ export interface StopMarkersOptions {
 }
 declare module 'leaflet' {
   interface MarkerOptions { tcHasReport?: boolean }
+  function markerClusterGroup(options: {
+    chunkedLoading?: boolean;
+    maxClusterRadius?: number;
+    disableClusteringAtZoom?: number;
+    spiderfyOnMaxZoom?: boolean;
+    showCoverageOnHover?: boolean;
+    animate?: boolean;
+    iconCreateFunction?: (cluster: StopCluster) => import('leaflet').DivIcon;
+  }): StopClusterGroup;
 }
 declare global {
   interface Window {

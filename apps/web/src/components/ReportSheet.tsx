@@ -1,4 +1,11 @@
 'use client';
+import type { FormEvent } from 'react';
+import type { ReportCategory } from '@transit/shared';
+
+
+import type { ReportSheetProps } from '../types/components';
+import type { Report } from '../types/transit';
+
 
 import { useEffect, useRef, useState } from 'react';
 import { REPORT_CATEGORY_LABELS, SEVERITY_OPTIONS, STATUS_META } from '../lib/statusStyles';
@@ -8,7 +15,7 @@ import { findRecentOwnCategoryReport, recordOwnReport } from '../lib/communitySt
 import { StatusIcon } from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
-function mapSubmitError(status, rawError) {
+function mapSubmitError(status: number, rawError?: string) {
   if (status === 429) {
     return 'Kamu sudah mencapai batas pengiriman laporan (maks 5 laporan per jam). Tunggu sebentar lalu coba lagi.';
   }
@@ -21,9 +28,9 @@ function mapSubmitError(status, rawError) {
   return rawError || 'Gagal mengirim laporan. Periksa koneksi internet Anda lalu coba lagi.';
 }
 
-export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
-  const sheetRef = useRef(null);
-  const [category, setCategory] = useState('crowding');
+export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: ReportSheetProps) {
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [category, setCategory] = useState<ReportCategory>('crowding');
   const [severity, setSeverity] = useState('ramai');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -46,13 +53,13 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
 
   const recentSameCategory = findRecentOwnCategoryReport(stop.id, category, 10);
 
-  function handleCategoryChange(nextCat) {
+  function handleCategoryChange(nextCat: ReportCategory) {
     setCategory(nextCat);
     setSeverity(SEVERITY_OPTIONS[nextCat][0].value);
     setErrorMsg('');
   }
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitting) return;
     setErrorMsg('');
@@ -67,13 +74,13 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
           'X-Device-Id': deviceId,
         },
         body: JSON.stringify({
-          stop_id: Number(stop.id),
+          stop_id: Number(stop!.id),
           category,
           severity,
           note: note.trim(),
         }),
       });
-      const json = await res.json();
+      const json = await res.json() as { error?: string; report?: Report };
       if (!res.ok) {
         setErrorMsg(mapSubmitError(res.status, json.error));
         return;
@@ -82,13 +89,13 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
       if (json.report) {
         recordOwnReport({
           id: json.report.id,
-          stopId: stop.id,
+          stopId: stop!.id,
           category: json.report.category,
           createdAt: json.report.created_at,
         });
       }
 
-      onSubmitted?.(json.report, stop);
+      onSubmitted?.(json.report, stop!);
       onClose?.();
     } catch {
       setErrorMsg('Tidak dapat menghubungi server. Periksa koneksi internet Anda.');
@@ -166,14 +173,14 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
                   type="button"
                   role="tab"
                   aria-selected={category === cat}
-                  onClick={() => handleCategoryChange(cat)}
+                  onClick={() => handleCategoryChange(cat as ReportCategory)}
                   className={`min-h-[44px] rounded-pill text-xs font-semibold transition lg:min-h-[40px] ${
                     category === cat
                       ? 'bg-primary text-on-primary shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {REPORT_CATEGORY_LABELS[cat]}
+                  {REPORT_CATEGORY_LABELS[cat as ReportCategory]}
                 </button>
               ))}
             </div>
@@ -186,7 +193,7 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }) {
             </div>
             <div role="radiogroup" aria-label="Tingkat kondisi" className="grid grid-cols-3 gap-2">
               {SEVERITY_OPTIONS[category].map((opt) => {
-                const meta = STATUS_META[opt.value] || STATUS_META.lainnya;
+                const meta = STATUS_META[opt.value as keyof typeof STATUS_META] || STATUS_META.lainnya;
                 const isSelected = severity === opt.value;
                 return (
                   <button
