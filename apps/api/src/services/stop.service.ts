@@ -73,6 +73,7 @@ export interface FindNearbyStopsOptions {
   radius: number;
   limit: number;
   regionCode?: string;
+  regionCodes?: string[] | null;
 }
 
 function escapeLikePattern(value: string): string {
@@ -156,7 +157,10 @@ export async function findNearbyStops({
   radius,
   limit,
   regionCode = DEFAULT_REGION_CODE,
+  regionCodes = null,
 }: FindNearbyStopsOptions): Promise<StopNearbyRow[]> {
+  const effectiveRegions =
+    Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
@@ -166,12 +170,12 @@ export async function findNearbyStops({
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
     WHERE s.is_active = TRUE
-      AND s.region_code = $5
+      AND s.region_code = ANY($5::text[])
       AND ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
-    ORDER BY distance_m ASC
+    ORDER BY distance_m ASC, s.id ASC
     LIMIT $4
   `;
-  const { rows } = await pool.query<StopNearbyRow>(sql, [lng, lat, radius, limit, regionCode]);
+  const { rows } = await pool.query<StopNearbyRow>(sql, [lng, lat, radius, limit, effectiveRegions]);
   return rows;
 }
 

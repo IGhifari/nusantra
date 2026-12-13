@@ -52,9 +52,28 @@ router.get('/nearby', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid lat/lng query parameters' });
     }
 
-    const regionRes = await resolveRegionParam(req.query.region);
-    if (regionRes.error) {
-      return res.status(regionRes.status || 400).json({ error: regionRes.error });
+    const hasRegion = req.query.region !== undefined && String(req.query.region).trim() !== '';
+    const hasRegions = req.query.regions !== undefined && String(req.query.regions).trim() !== '';
+
+    if (hasRegion && hasRegions) {
+      return res.status(400).json({
+        error: 'Gunakan salah satu parameter region atau regions, bukan keduanya.',
+      });
+    }
+
+    let regionCodes: string[];
+    if (hasRegions) {
+      const regionsRes = await resolveRegionsParam(req.query.regions);
+      if (regionsRes.error || !regionsRes.regionCodes) {
+        return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
+      }
+      regionCodes = regionsRes.regionCodes;
+    } else {
+      const regionRes = await resolveRegionParam(req.query.region);
+      if (regionRes.error || !regionRes.regionCode) {
+        return res.status(regionRes.status || 400).json({ error: regionRes.error });
+      }
+      regionCodes = [regionRes.regionCode];
     }
 
     const rows = await findNearbyStops({
@@ -62,7 +81,7 @@ router.get('/nearby', async (req, res, next) => {
       lng,
       radius,
       limit,
-      regionCode: regionRes.regionCode,
+      regionCodes,
     });
     res.json({ count: rows.length, stops: rows });
   } catch (err) {

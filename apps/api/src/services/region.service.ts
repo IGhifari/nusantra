@@ -5,6 +5,7 @@ import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
+export const MAX_REGIONS_PARAM = 30;
 
 // Connected transit corridors where cross-region links exist in the DB graph.
 // Java spine: Jabodetabek <-> Bandung Raya (CG/Whoosh/GJ) <-> Semarang Raya (KG/JM) <-> Yogyakarta�?"Solo (LD/FU/JM)
@@ -155,16 +156,39 @@ export async function resolveRegionParam(rawRegion?: unknown): Promise<RegionPar
  * Returns { regionCodes } or { status: 400, error }.
  */
 export async function resolveRegionsParam(rawRegions?: unknown): Promise<RegionsParamSuccess | RegionError> {
-  const parts = String(rawRegions || '')
+  const rawString = rawRegions === undefined || rawRegions === null ? '' : String(rawRegions);
+  const trimmedRaw = rawString.trim();
+  if (trimmedRaw === '') {
+    return { regionCodes: [DEFAULT_REGION_CODE] };
+  }
+
+  const parts = trimmedRaw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
   if (parts.length === 0) {
-    return { regionCodes: [DEFAULT_REGION_CODE] };
+    return {
+      status: 400,
+      error:
+        'Format parameter wilayah (regions) tidak valid. Gunakan huruf kecil, angka, dan garis bawah.',
+    };
+  }
+
+  if (parts.length > MAX_REGIONS_PARAM * 2) {
+    return {
+      status: 400,
+      error: `Jumlah parameter wilayah (regions) melebihi batas maksimal (${MAX_REGIONS_PARAM}).`,
+    };
   }
 
   const unique = [...new Set(parts)];
+  if (unique.length > MAX_REGIONS_PARAM) {
+    return {
+      status: 400,
+      error: `Jumlah parameter wilayah (regions) melebihi batas maksimal (${MAX_REGIONS_PARAM}).`,
+    };
+  }
   for (const slug of unique) {
     if (!isValidRegionSlug(slug)) {
       return {
