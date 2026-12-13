@@ -160,63 +160,88 @@ export async function createReport({
     return { status: 403, error: 'Perangkat ini diblokir' };
   }
 
-  // FR-14: Rate limit — max 5 reports per device per hour
-  const rateRes = await pool.query<ReportRateRow>(
-    `SELECT COUNT(*)::int AS cnt
-     FROM reports
-     WHERE device_id = $1::uuid
-       AND created_at > NOW() - INTERVAL '1 hour'`,
-    [device.id]
-  );
-  if ((rateRes.rows[0]?.cnt ?? 0) >= 5) {
-    return {
-      status: 429,
-      error: 'Batas maksimal 5 laporan per jam tercapai. Coba lagi nanti.',
-    };
-  }
-
-  // Verify stop exists
-  const stopCheck = await pool.query<StopIdRow>('SELECT id FROM stops WHERE id = $1 AND is_active = TRUE', [stopId]);
-  if ((stopCheck.rowCount ?? 0) === 0) {
-    return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
-  }
-
   const sanitized = sanitizeReportNote(note);
   const ttlMinutes = EXPIRY_MINUTES[category];
 
-  if (!sanitized.needsReview) {
-    const insertRes = await pool.query<ReportCreateRow>(
-      `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
-       VALUES ($1, $2::uuid, $3, $4, $5, FALSE, NULL, NOW() + make_interval(mins => $6::int))
-       RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
-      [stopId, device.id, category, severity, sanitized.note || null, ttlMinutes]
-    );
-    return { device_id: device.id, report: insertRes.rows[0] };
-  }
-
+  // Use one transaction + row-level lock on devices(id) so concurrent POST /api/reports
+  // requests from the same device serialize their hourly quota check + INSERT under READ COMMITTED.
   const client = await pool.connect();
   try {
     await client.query<Record<string, unknown>>('BEGIN');
-    const insertRes = await client.query<ReportCreateRow>(
-      `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
-       VALUES ($1, $2::uuid, $3, $4, $5, TRUE, $6, NOW() + make_interval(mins => $7::int))
-       RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
-      [
-        stopId,
-        device.id,
-        category,
-        severity,
-        sanitized.note || null,
-        sanitized.reason,
-        ttlMinutes,
-      ]
+
+    const lockedDeviceRes = await client.query<DeviceBasicRow>(
+      `SELECT id, is_blocked
+       FROM devices
+       WHERE id = $1::uuid
+       FOR UPDATE`,
+      [device.id]
     );
+    if ((lockedDeviceRes.rowCount ?? 0) === 0) {
+      await client.query<Record<string, unknown>>('ROLLBACK');
+      return { status: 404, error: 'Perangkat tidak ditemukan' };
+    }
+    if (lockedDeviceRes.rows[0].is_blocked) {
+      await client.query<Record<string, unknown>>('ROLLBACK');
+      return { status: 403, error: 'Perangkat ini diblokir' };
+    }
+
+    // FR-14: Rate limit — max 5 reports per device per hour
+    const rateRes = await client.query<ReportRateRow>(
+      `SELECT COUNT(*)::int AS cnt
+       FROM reports
+       WHERE device_id = $1::uuid
+         AND created_at > NOW() - INTERVAL '1 hour'`,
+      [device.id]
+    );
+    if ((rateRes.rows[0]?.cnt ?? 0) >= 5) {
+      await client.query<Record<string, unknown>>('ROLLBACK');
+      return {
+        status: 429,
+        error: 'Batas maksimal 5 laporan per jam tercapai. Coba lagi nanti.',
+      };
+    }
+
+    // Verify stop exists
+    const stopCheck = await client.query<StopIdRow>(
+      'SELECT id FROM stops WHERE id = $1 AND is_active = TRUE',
+      [stopId]
+    );
+    if ((stopCheck.rowCount ?? 0) === 0) {
+      await client.query<Record<string, unknown>>('ROLLBACK');
+      return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
+    }
+
+    const insertRes = !sanitized.needsReview
+      ? await client.query<ReportCreateRow>(
+          `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
+           VALUES ($1, $2::uuid, $3, $4, $5, FALSE, NULL, NOW() + make_interval(mins => $6::int))
+           RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
+          [stopId, device.id, category, severity, sanitized.note || null, ttlMinutes]
+        )
+      : await client.query<ReportCreateRow>(
+          `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
+           VALUES ($1, $2::uuid, $3, $4, $5, TRUE, $6, NOW() + make_interval(mins => $7::int))
+           RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
+          [
+            stopId,
+            device.id,
+            category,
+            severity,
+            sanitized.note || null,
+            sanitized.reason,
+            ttlMinutes,
+          ]
+        );
+
     const created = insertRes.rows[0];
-    await client.query<Record<string, unknown>>(
-      `INSERT INTO moderation_log (report_id, action, actor, reason)
-       VALUES ($1, 'auto_flag', 'system', $2)`,
-      [created.id, sanitized.reason]
-    );
+    if (sanitized.needsReview) {
+      await client.query<Record<string, unknown>>(
+        `INSERT INTO moderation_log (report_id, action, actor, reason)
+         VALUES ($1, 'auto_flag', 'system', $2)`,
+        [created.id, sanitized.reason]
+      );
+    }
+
     await client.query<Record<string, unknown>>('COMMIT');
     return { device_id: device.id, report: created };
   } catch (err) {

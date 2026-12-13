@@ -147,23 +147,31 @@ describe('Group C: Reports bugfixes, strict ID validation, health & error handle
 
   it('uses make_interval(mins => $6::int) when creating a report', async () => {
     const app = makeApp();
-    pool.query
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'dev-1', is_blocked: false }] }) // INSERT device
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ cnt: 0 }] }) // rate check
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 24 }] }) // stop check
-      .mockResolvedValueOnce({
-        rowCount: 1,
-        rows: [{ id: 100, stop_id: 24, category: 'crowding', severity: 'ramai', note: null, upvote_count: 0, abuse_flag_count: 0 }],
-      }); // INSERT report
+    pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'dev-1', is_blocked: false }] }); // INSERT device
+    const mockClient = {
+      query: vi.fn()
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'dev-1', is_blocked: false }] }) // SELECT device FOR UPDATE
+        .mockResolvedValueOnce({ rowCount: 1, rows: [{ cnt: 0 }] }) // rate check
+        .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 24 }] }) // stop check
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: 100, stop_id: 24, category: 'crowding', severity: 'ramai', note: null, upvote_count: 0, abuse_flag_count: 0 }],
+        }) // INSERT report
+        .mockResolvedValueOnce({}), // COMMIT
+      release: vi.fn(),
+    };
+    pool.connect.mockResolvedValueOnce(mockClient);
 
     const res = await request(app)
       .post('/api/reports')
       .send({ stop_id: 24, category: 'crowding', severity: 'ramai' });
 
     expect(res.status).toBe(201);
-    const insertCall = pool.query.mock.calls[3];
+    const insertCall = mockClient.query.mock.calls[4];
     expect(insertCall[0]).toContain('make_interval(mins => $6::int)');
     expect(insertCall[1][5]).toBe(60);
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
 
   it('does not leak internal database error details on /api/health failure', async () => {
