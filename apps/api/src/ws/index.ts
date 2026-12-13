@@ -15,6 +15,7 @@ class HubSocket extends WebSocket {
 }
 import { WebSocketServer } from 'ws';
 import { env } from '../config/env.js';
+import { isWsOriginAllowed, parseOriginPolicy } from '../utils/corsOrigin.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 const DEFAULT_MAX_PAYLOAD = 4 * 1024; // 4 KB
@@ -22,13 +23,6 @@ const DEFAULT_HEARTBEAT_MS = 30_000; // 30s
 const DEFAULT_MAX_CONNECTIONS_PER_IP = 10;
 const DEFAULT_MAX_SUBSCRIPTION_CHANGES = 20;
 const MAX_INVALID_MESSAGES = 5;
-
-function parseAllowedOrigins(corsOrigin: string) {
-  return String(corsOrigin || '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-}
 
 type TrustMatcher = (addr: string, hopIndex: number) => boolean;
 
@@ -148,14 +142,6 @@ export function resolveClientIp(
   return getClientIpWithMatcher(req, buildTrustMatcher(trustProxy));
 }
 
-function isOriginAllowed(origin: string | undefined, allowedOrigins: string[], nodeEnv: string) {
-  if (!origin) {
-    return nodeEnv !== 'production';
-  }
-  if (allowedOrigins.includes('*')) return true;
-  return allowedOrigins.includes(origin);
-}
-
 /**
  * Creates a hardened WebSocket hub for live station/stop report updates (FR-15).
  * Can be created before Express app/http.Server to avoid circular dependencies,
@@ -174,7 +160,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
   const nodeEnv = options.nodeEnv ?? env.nodeEnv;
   const trustProxy = options.trustProxy ?? env.trustProxy;
   const trustMatcher = buildTrustMatcher(trustProxy);
-  const allowedOrigins = parseAllowedOrigins(corsOrigin);
+  const { allowedOrigins } = parseOriginPolicy(corsOrigin);
 
   const subscriptions = new Map<string, Set<HubSocket>>(); // stopId -> Set<WebSocket>
   const globalSubscribers = new Set<HubSocket>();
@@ -254,7 +240,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
       }
 
       const origin = req.headers.origin;
-      if (!isOriginAllowed(origin, allowedOrigins, nodeEnv)) {
+      if (!isWsOriginAllowed(origin, allowedOrigins, nodeEnv)) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy();
         return;

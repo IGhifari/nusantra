@@ -1,5 +1,6 @@
 const DEFAULT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const DEFAULT_MAX_ENTRIES = 10_000;
+const FULL_PRUNE_MIN_INTERVAL_MS = 1_000;
 
 export interface ResolveIpDeduperOptions {
   windowMs?: number;
@@ -44,9 +45,11 @@ export function createResolveIpDeduper({
 }: ResolveIpDeduperOptions = {}): ResolveIpDeduper {
   const seen = new Map<string, number>(); // `${reportId}:${ip}` -> expiresAtMs
   const inFlight = new Set<string>();
+  let lastPruneAt = -Infinity;
 
-  function prune(now: number): void {
-    if (seen.size === 0) return;
+  function pruneIfDue(now: number): void {
+    if (seen.size === 0 || now - lastPruneAt < FULL_PRUNE_MIN_INTERVAL_MS) return;
+    lastPruneAt = now;
     for (const [k, exp] of seen.entries()) {
       if (exp <= now) seen.delete(k);
     }
@@ -70,7 +73,7 @@ export function createResolveIpDeduper({
   function writeEntry(key: string, now: number, ttl: number): void {
     if (ttl <= 0) return;
     if (!seen.has(key) && seen.size + inFlight.size >= maxEntries) {
-      prune(now);
+      pruneIfDue(now);
       if (seen.size + inFlight.size >= maxEntries) {
         // Fail closed: never evict active unexpired deduplication state
         return;
@@ -103,7 +106,7 @@ export function createResolveIpDeduper({
       const key = makeKey(reportId, clientIp);
       if (hasActiveEntry(key, now)) return false;
       if (seen.size + inFlight.size >= maxEntries) {
-        prune(now);
+        pruneIfDue(now);
         if (seen.size + inFlight.size >= maxEntries) {
           // Fail closed on capacity exhaustion without evicting unexpired state
           return false;
@@ -131,6 +134,7 @@ export function createResolveIpDeduper({
     reset(): void {
       seen.clear();
       inFlight.clear();
+      lastPruneAt = -Infinity;
     },
   };
 }

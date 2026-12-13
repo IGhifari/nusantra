@@ -164,7 +164,14 @@ npm run screenshots
 ## Deploy (Production)
 
 Variabel yang **wajib** disetel di lingkungan production:
-- **API (`@transit/api`):** `NODE_ENV=production`, `DATABASE_URL`, `CORS_ORIGIN` (HTTPS origin frontend), `ADMIN_KEY` (`>= 24` karakter acak), dan `TRUST_PROXY` (`1` / jumlah hop proxy jika di balik reverse proxy).
-- **Web (`@transit/web`):** `NEXT_PUBLIC_API_URL` (URL HTTPS publik backend API).
+- **API (`@transit/api`):** `NODE_ENV=production`, `DATABASE_URL`, `CORS_ORIGIN` (daftar origin HTTPS frontend dipisah koma, **jangan** memakai `*` di produksi), `ADMIN_KEY` (`>= 24` karakter acak), dan `TRUST_PROXY` (`1` / jumlah hop proxy atau subnet proxy eksplisit — **hindari** `TRUST_PROXY=true`).
+- **Web (`@transit/web`):** `NEXT_PUBLIC_API_URL` (URL HTTPS publik backend API; WebSocket otomatis memakai `wss://`).
+
+### Keamanan Infrastruktur & Batasan Operasional
+Repositori ini hanya menyertakan Docker Compose untuk PostgreSQL/PostGIS lokal; kontrol infrastruktur berikut **harus** diverifikasi pada reverse proxy / platform deploy produksi:
+- **HTTPS, HSTS, & `wss://`:** Terminasi TLS dan header HSTS wajib ditangani reverse proxy/CDN (`helmet()` sudah aktif di API, namun HSTS hanya berlaku efektif di atas HTTPS). Pastikan endpoint `/admin` dan header `X-Admin-Key` hanya pernah dikirim melalui HTTPS.
+- **Sanitasi `X-Forwarded-For`:** Reverse proxy harus menimpa/menambahkan IP klien nyata secara konsisten sesuai nilai `TRUST_PROXY` (Express dan WebSocket `/ws` memakai semantik trusted-proxy yang sama).
+- **CORS vs Autentikasi:** `CORS_ORIGIN` (dipakai bersama oleh HTTP CORS tanpa `credentials` dan upgrade WebSocket `/ws`) adalah kontrol lintas-origin browser, bukan pengganti autentikasi `X-Admin-Key`.
+- **Batas payload & state in-memory:** API membatasi body JSON `64kb` dan payload WebSocket `4kb`. Rate limiter (`express-rate-limit`, `deviceCreationLimiter`), deduplikasi IP moderasi (`resolveIpDeduper`), serta penghitung koneksi `/ws` bersifat *process-local* (terbatas memori `10.000` entri dan *fail-closed* saat penuh, tidak dibagikan lintas replika jika di-scale horizontal).
 
 Migrasi 047 memakai `python db/scripts/import_route_shapes.py --batch 7 --output <path.sql>` setelah rute/stasiunnya tersedia di database lokal. Batch ini memvalidasi sembilan arah termasuk pemotongan varian pendek Pariaman; lihat `data/sumbar_riau_sources.md`.

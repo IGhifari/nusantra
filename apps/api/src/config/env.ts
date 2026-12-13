@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseOriginPolicy } from '../utils/corsOrigin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
@@ -190,9 +191,20 @@ export function buildEnv(
   }
 
   const rawCorsOrigin = typeof source.CORS_ORIGIN === 'string' ? source.CORS_ORIGIN.trim() : '';
-  if (nodeEnv === 'production' && !rawCorsOrigin) {
+  const corsPolicy = parseOriginPolicy(rawCorsOrigin);
+  if (nodeEnv === 'production' && (!rawCorsOrigin || corsPolicy.allowedOrigins.length === 0)) {
     throw new Error(
-      'Refusing to start in production: CORS_ORIGIN is not set (WebSocket rejects empty Origin in production).'
+      'Refusing to start in production: CORS_ORIGIN is not set or contains no valid origins (WebSocket rejects empty Origin in production).'
+    );
+  }
+  if (corsPolicy.invalidEntries.length > 0 && shouldWarn && typeof warnFn === 'function') {
+    warnFn(
+      `[config/env] Warning: Ignoring invalid CORS_ORIGIN entries: ${corsPolicy.invalidEntries.join(', ')}`
+    );
+  }
+  if (corsPolicy.hasWildcard && nodeEnv === 'production' && shouldWarn && typeof warnFn === 'function') {
+    warnFn(
+      '[config/env] Warning: CORS_ORIGIN includes wildcard "*" in production. Configure explicit HTTPS origins instead.'
     );
   }
   const corsOrigin = rawCorsOrigin || 'http://localhost:3000';

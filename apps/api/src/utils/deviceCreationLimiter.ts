@@ -3,6 +3,7 @@ import { DEFAULT_RATE_LIMITS, env } from '../config/env.js';
 const DEFAULT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const DEFAULT_MAX_ENTRIES = 10_000;
 const INCREMENTAL_PRUNE_STEPS = 4;
+const FULL_PRUNE_MIN_INTERVAL_MS = 1_000;
 
 export interface DeviceCreationLimiterOptions {
   windowMs?: number;
@@ -37,6 +38,7 @@ export function createDeviceCreationLimiter({
   maxEntries = DEFAULT_MAX_ENTRIES,
 }: DeviceCreationLimiterOptions = {}): DeviceCreationLimiter {
   const buckets = new Map<string, number[]>(); // ip -> sorted ascending timestamps (LRU order)
+  let lastFullPruneAt = -Infinity;
 
   function pruneOldestExpired(cutoff: number, maxChecks: number): void {
     let checked = 0;
@@ -91,7 +93,10 @@ export function createDeviceCreationLimiter({
     }
 
     if (buckets.size >= maxEntries) {
-      pruneAllExpired(cutoff);
+      if (now - lastFullPruneAt >= FULL_PRUNE_MIN_INTERVAL_MS) {
+        lastFullPruneAt = now;
+        pruneAllExpired(cutoff);
+      }
       if (buckets.size >= maxEntries) {
         // Fail closed: never evict active rate-limit state to accept a new IP
         return false;
@@ -108,6 +113,7 @@ export function createDeviceCreationLimiter({
 
   function reset(): void {
     buckets.clear();
+    lastFullPruneAt = -Infinity;
   }
 
   return { consume, size, reset };

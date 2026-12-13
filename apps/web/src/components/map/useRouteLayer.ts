@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import L from 'leaflet';
 import { getModeAccent, MODE_COLORS } from '../../lib/transitMeta';
 import { createHubIcon, createPinIcon, getDesktopPadding } from './mapIcons';
+import { formatSafeEndpointLabel } from './mapHtmlSafety';
 
 function getLegStrokeColor(leg: RideLeg) {
   const isRailLeg =
@@ -38,9 +39,7 @@ function getLegStrokeColor(leg: RideLeg) {
 }
 
 function formatEndpointLabel(stop: LegStop | null | undefined) {
-  if (!stop) return '';
-  const code = stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;color:var(--ink-muted);margin-right:5px;">${stop.code}</span>` : '';
-  return `${code}${stop.name}`;
+  return formatSafeEndpointLabel(stop);
 }
 
 export function getLegMapCoordinates(leg: RouteLeg): L.LatLngTuple[] {
