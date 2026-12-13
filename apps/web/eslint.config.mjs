@@ -1,20 +1,11 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { FlatCompat } from '@eslint/eslintrc';
+import nextVitals from 'eslint-config-next/core-web-vitals';
 import tseslint from 'typescript-eslint';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
 
 const config = [
   {
     ignores: ['next-env.d.ts', '.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
   },
-  ...compat.extends('next/core-web-vitals'),
+  ...nextVitals,
   ...tseslint.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}', 'e2e/**/*.{js,mjs}'],
@@ -33,6 +24,10 @@ const config = [
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      // New React Compiler rules added by eslint-plugin-react-hooks v7 (bundled in eslint-config-next 16);
+      // keep existing hooks rules (rules-of-hooks, exhaustive-deps) enabled without unrelated component refactors.
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/refs': 'off',
     },
   },
 ];
