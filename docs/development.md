@@ -40,7 +40,7 @@ Semua source aplikasi di `packages/shared/src`, `apps/api/src`, dan `apps/web/sr
 
 `npm run typecheck` juga bekerja pada checkout baru tanpa `next-env.d.ts`: tipe Next dan image global dimuat eksplisit melalui `apps/web/tsconfig.json`; deklarasi shared dibangun oleh `pretypecheck`. `next-env.d.ts` tetap dihasilkan Next dan diabaikan ESLint.
 
-API dev memakai `tsx watch src/server.ts`; produksi memakai `npm start --workspace=@transit/api` (prestart membangun shared/API, lalu menjalankan `dist/server.js`). Build root dan CI membangun shared ? API ? web. Docker Compose hanya menjalankan PostgreSQL/PostGIS; tidak ada image/deploy aplikasi yang perlu dimigrasi.
+API dev memakai `tsx watch src/server.ts`; produksi memakai `npm start --workspace=@transit/api` yang langsung menjalankan `node dist/server.js` (pastikan `npm run build` atau `npm run build --workspace=@transit/api` sudah dijalankan sebelumnya). Build root dan CI membangun shared -> API -> web. Docker Compose hanya menjalankan PostgreSQL/PostGIS; tidak ada image/deploy aplikasi yang perlu dimigrasi.
 
 Batas JSON API/WebSocket dan localStorage diperiksa di `apps/web/src/lib/contracts.ts`. Payload valid dikembalikan utuh, termasuk field tambahan dan format storage v1. Payload rusak mengikuti jalur error/fallback; pesan WebSocket tak dikenal diabaikan dan entri storage yang tidak valid disaring. ESLint melarang assertion selain `as const` serta seluruh suppression TypeScript; tes JS/MJS tetap ditemukan oleh runner masing-masing.
 
@@ -54,7 +54,7 @@ Batas JSON API/WebSocket dan localStorage diperiksa di `apps/web/src/lib/contrac
 | `npm run build` | Build produksi berurutan: `@transit/shared` ? `@transit/api` (`dist/`) ? `@transit/web` (`.next/`) |
 | `npm run typecheck` | Audit source, build deklarasi shared, lalu periksa semua workspace dengan TypeScript strict tanpa emit aplikasi |
 | `npm run audit:types` | Pastikan source hanya TS/TSX, tanpa `any`, suppression, atau assertion selain `as const` |
-| `npm run test:unit --workspace=@transit/web` | Tes kontrak JSON/storage/WebSocket dan helper peta (runner `tsx` yang sudah tersedia di workspace API) |
+| `npm run test:unit --workspace=@transit/web` | Tes kontrak JSON/storage/WebSocket dan helper peta (`tsx` di `@transit/web`) |
 | `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
 | `npm run test:e2e` | Menjalankan suite E2E Playwright + uji aksesibilitas Axe (WCAG 2A/2AA) terhadap `transit_companion_test` |
