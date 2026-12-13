@@ -32,3 +32,6 @@ Thumbs.db
 # AI coding tooling (not part of application)
 .agents/
 skills-lock.json
+
+# Local AI coding agent state
+/.omo/
