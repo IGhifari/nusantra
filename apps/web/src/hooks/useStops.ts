@@ -61,10 +61,10 @@ export function useStops({
         return data;
       })
       .then((data) => {
-        const fromCache =
-          Boolean(data?.cached) || false;
+        if (controller.signal.aborted) return;
+        const fromCache = Boolean(data?.cached);
         const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
-        if (fromCache) setIsStaleCache(true);
+        setIsStaleCache(fromCache);
 
         setStops(list);
         if (isDefaultFilters) setAllStops(list);
