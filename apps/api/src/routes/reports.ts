@@ -1,4 +1,4 @@
-import type { ReportCategory } from '@transit/shared';
+import { isOneOf } from '@transit/shared';
 import type { RateLimiters } from '../middleware/rateLimiters.js';
 import type { Broadcasters, BroadcastStopReport } from '../ws/index.js';
 import { Router } from 'express';
@@ -42,7 +42,7 @@ export function createReportsRouter(broadcasters?: Broadcasters | BroadcastStopR
       if (stopId === null) {
         return res.status(400).json({ error: 'stop_id harus berupa angka yang valid' });
       }
-      if (!VALID_SEVERITIES[category as ReportCategory] || !VALID_SEVERITIES[category as ReportCategory].has(severity)) {
+      if (!isOneOf(category, ['crowding', 'disruption']) || !VALID_SEVERITIES[category].has(severity)) {
         return res.status(400).json({ error: 'category atau severity tidak valid' });
       }
       if (rawNote.length > 140) {
@@ -51,7 +51,7 @@ export function createReportsRouter(broadcasters?: Broadcasters | BroadcastStopR
 
       const result = await createReport({
         stopId,
-        category: category as ReportCategory,
+        category,
         severity,
         note: rawNote,
         rawDeviceId: req.header('x-device-id'),
@@ -185,8 +185,8 @@ export function createReportsRouter(broadcasters?: Broadcasters | BroadcastStopR
   // Audit log moderasi dengan paginasi
   router.get('/admin/log', ...adminLimit, requireAdmin, async (req, res, next) => {
     try {
-      const limit = Math.min(Math.max(parseInt(req.query.limit as string, 10) || 50, 1), 200);
-      const offset = Math.max(parseInt(req.query.offset as string, 10) || 0, 0);
+      const limit = Math.min(Math.max(parseInt(String(req.query.limit), 10) || 50, 1), 200);
+      const offset = Math.max(parseInt(String(req.query.offset), 10) || 0, 0);
       const result = await listModerationLogs({ limit, offset });
       res.json({
         count: result.logs.length,

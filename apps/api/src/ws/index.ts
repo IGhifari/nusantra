@@ -1,10 +1,16 @@
 import type { IncomingMessage, Server } from 'node:http';
-import type { WebSocket } from 'ws';
+import { WebSocket } from 'ws';
 export type BroadcastStopReport = (stopId: string | number, payload: unknown) => void;
 export type BroadcastReportRemoved = (stopId: string | number, reportId: string | number, reason?: string) => void;
 export interface Broadcasters { broadcastStopReport?: BroadcastStopReport; broadcastReportRemoved?: BroadcastReportRemoved }
 export interface WebSocketOptions { maxPayload?: number; heartbeatIntervalMs?: number; maxConnectionsPerIp?: number; maxSubscriptionChanges?: number; corsOrigin?: string; nodeEnv?: string; trustProxy?: typeof env.trustProxy }
-interface HubSocket extends WebSocket { clientIp: string | null; subscribedStopId: string | null; isAlive: boolean; invalidMessageCount: number; subscriptionChanges: number }
+class HubSocket extends WebSocket {
+  declare clientIp: string | null;
+  declare subscribedStopId: string | null;
+  declare isAlive: boolean;
+  declare invalidMessageCount: number;
+  declare subscriptionChanges: number;
+}
 import { WebSocketServer } from 'ws';
 import { env } from '../config/env.js';
 import { parsePositiveIntId } from '../utils/validators.js';
@@ -62,7 +68,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
   const subscriptions = new Map<string, Set<HubSocket>>(); // stopId -> Set<WebSocket>
   const globalSubscribers = new Set<HubSocket>();
   const connectionsByIp = new Map<string, number>(); // ip -> number
-  let wss: WebSocketServer | null = null;
+  let wss: InstanceType<typeof WebSocketServer<typeof HubSocket>> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   function unsubscribe(ws: HubSocket) {
@@ -118,7 +124,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
   }
 
   function attach(server: Server) {
-    wss = new WebSocketServer({ noServer: true, maxPayload });
+    wss = new WebSocketServer<typeof HubSocket>({ noServer: true, maxPayload, WebSocket: HubSocket });
 
     server.on('upgrade', (req, socket, head) => {
       let pathname = '';
@@ -154,13 +160,13 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
       connectionsByIp.set(clientIp, currentCount + 1);
 
       wss!.handleUpgrade(req, socket, head, (ws) => {
-        (ws as HubSocket).clientIp = clientIp;
+        ws.clientIp = clientIp;
         wss!.emit('connection', ws, req);
       });
     });
 
     wss.on('connection', (socket) => {
-      const ws = socket as HubSocket;
+      const ws = socket;
       ws.subscribedStopId = null;
       ws.isAlive = true;
       ws.invalidMessageCount = 0;
@@ -195,8 +201,8 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
           return;
         }
 
-        if ((msg as Record<string, unknown>).type === 'subscribe') {
-          const validStopId = parsePositiveIntId((msg as Record<string, unknown>).stopId);
+        if (('type' in msg ? msg.type : undefined) === 'subscribe') {
+          const validStopId = parsePositiveIntId(('stopId' in msg ? msg.stopId : undefined));
           if (validStopId === null) {
             recordInvalid();
             return;
@@ -212,7 +218,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
           subscriptions.get(key)!.add(ws);
           ws.subscribedStopId = key;
           ws.send(JSON.stringify({ type: 'subscribed', stopId: key }));
-        } else if ((msg as Record<string, unknown>).type === 'subscribe_all') {
+        } else if (('type' in msg ? msg.type : undefined) === 'subscribe_all') {
           if (ws.subscriptionChanges >= maxSubscriptionChanges) {
             ws.close(1008, 'Subscription limit exceeded');
             return;
@@ -239,7 +245,7 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
     if (heartbeatIntervalMs > 0) {
       heartbeatTimer = setInterval(() => {
         for (const socket of wss!.clients) {
-          const ws = socket as HubSocket;
+          const ws = socket;
           if (ws.isAlive === false) {
             ws.terminate();
             continue;

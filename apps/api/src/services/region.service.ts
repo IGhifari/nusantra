@@ -110,8 +110,8 @@ export function isWitaRegion(regionCode: string): boolean {
   return WITA_REGION_CODES.has(regionCode);
 }
 
-export function regionTimeZone(regionCode: string): string {
-  return isWitaRegion(regionCode) ? 'Asia/Makassar' : SUPPORTED_ROUTING_TIMEZONE;
+export function regionTimeZone(regionCode?: string): string {
+  return (regionCode !== undefined && isWitaRegion(regionCode)) ? 'Asia/Makassar' : SUPPORTED_ROUTING_TIMEZONE;
 }
 
 export function isValidRegionSlug(value: unknown): value is string {

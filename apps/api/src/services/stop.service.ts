@@ -1,3 +1,4 @@
+const knownModes: ReadonlySet<string> = VALID_MODES;
 import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { VALID_MODES } from '@transit/shared';
@@ -79,7 +80,7 @@ function escapeLikePattern(value: string): string {
 }
 
 function isTransitMode(value: unknown): value is TransitMode {
-  return typeof value === 'string' && VALID_MODES.has(value as TransitMode);
+  return typeof value === 'string' && knownModes.has(value);
 }
 
 export async function listStops({

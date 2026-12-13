@@ -1,5 +1,7 @@
 'use client';
 
+import { isOneOf } from '@transit/shared';
+
 import { useCallback, useEffect, useState } from 'react';
 
 type ThemeMode = 'system' | 'light' | 'dark';
@@ -55,7 +57,7 @@ export function useTheme() {
   }, [mode]);
 
   const setThemeMode = useCallback((nextMode: string) => {
-    const safeMode = MODES.includes(nextMode as ThemeMode) ? nextMode as ThemeMode : 'system';
+    const safeMode = isOneOf(nextMode, MODES) ? nextMode : 'system';
     setMode(safeMode);
     try {
       window.localStorage.setItem(STORAGE_KEY, safeMode);

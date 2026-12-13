@@ -14,7 +14,7 @@
     "dev": "concurrently -n web,api -c cyan,green \"npm run dev:web\" \"npm run dev:api\"",
     "dev:web": "npm run dev --workspace=@transit/web",
     "dev:api": "npm run dev --workspace=@transit/api",
-    "build": "npm run build --workspace=@transit/shared && npm run build --workspace=@transit/web",
+    "build": "npm run build --workspace=@transit/shared && npm run build --workspace=@transit/api && npm run build --workspace=@transit/web",
     "lint": "npm run lint --workspaces --if-present",
     "pretest": "npm run build --workspace=@transit/shared",
     "test": "npm run test --workspaces --if-present",
@@ -28,7 +28,9 @@
     "db:test:setup": "node db/scripts/setup-test-db.mjs",
     "seed:demo-reports": "node db/scripts/seed-demo-reports.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "db:psql": "docker compose exec db psql -U postgres -d transit_companion"
+    "db:psql": "docker compose exec db psql -U postgres -d transit_companion",
+    "pretypecheck": "npm run audit:types && npm run build --workspace=@transit/shared",
+    "audit:types": "node scripts/audit-typescript-source.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

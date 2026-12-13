@@ -1,3 +1,4 @@
+import { isInteger } from '@transit/shared';
 import { pool } from '../config/db.js';
 import type {
   GeoJsonGeometry,
@@ -74,12 +75,12 @@ export async function attachLegShapes<T extends ShapePlan>(plan: T): Promise<T> 
   const requests: LegShapeRequest[] = [];
   for (const [routeIndex, route] of (plan.routes || []).entries()) {
     for (const [legIndex, leg] of (route.legs || []).entries()) {
-      if (leg.type !== 'ride' || !Number.isInteger(leg.route_id) ||
-          !Number.isInteger(leg.direction_id)) continue;
+      if (leg.type !== 'ride' || !isInteger(leg.route_id) ||
+          !isInteger(leg.direction_id)) continue;
       if (!leg.from_stop || !leg.to_stop) continue;
       requests.push({
-        route_index: routeIndex, leg_index: legIndex, route_id: leg.route_id as number,
-        direction_id: leg.direction_id as number, from_stop_id: leg.from_stop.id,
+        route_index: routeIndex, leg_index: legIndex, route_id: leg.route_id,
+        direction_id: leg.direction_id, from_stop_id: leg.from_stop.id,
         to_stop_id: leg.to_stop.id,
       });
     }

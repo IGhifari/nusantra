@@ -1,4 +1,6 @@
 'use client';
+import { lookup } from '@transit/shared';
+
 
 import type { RouteLayerOptions } from '../../types/map';
 import type { RideLeg, RouteLeg, LegStop } from '../../types/transit';
@@ -19,7 +21,7 @@ function getLegStrokeColor(leg: RideLeg) {
     leg.mode === 'ka_yia';
 
   if (isRailLeg) {
-    return { isRailLeg, color: leg.color_hex || MODE_COLORS[leg.mode as keyof typeof MODE_COLORS] || MODE_COLORS.krl };
+    return { isRailLeg, color: leg.color_hex || lookup(MODE_COLORS, leg.mode) || MODE_COLORS.krl };
   }
   if (leg.mode === 'bus_bodetabek') return { isRailLeg, color: MODE_COLORS.bus_bodetabek };
   if (leg.mode === 'mjt') return { isRailLeg, color: MODE_COLORS.mjt };
@@ -44,9 +46,9 @@ function formatEndpointLabel(stop: LegStop | null | undefined) {
 export function getLegMapCoordinates(leg: RouteLeg): L.LatLngTuple[] {
   const shape = leg.geometry?.type === 'LineString' && Array.isArray(leg.geometry.coordinates)
     ? leg.geometry.coordinates : null;
-  if ((shape?.length as number) >= 2 && shape!.every((point) => Array.isArray(point) &&
+  if (shape && shape.length >= 2 && shape.every((point) => Array.isArray(point) &&
       point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))) {
-    return shape!.map<L.LatLngTuple>(([longitude, latitude]) => [latitude, longitude]);
+    return shape.map<L.LatLngTuple>(([longitude, latitude]) => [latitude, longitude]);
   }
   return (leg.stops || []).map((stop) => [stop.latitude, stop.longitude]);
 }

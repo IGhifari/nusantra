@@ -1,3 +1,4 @@
+import { isOwnReport } from './contracts';
 import type { EntityId, OwnReport } from '../types/transit';
 
 const UPVOTES_KEY = 'tc_upvoted_reports_v1';
@@ -88,7 +89,7 @@ export function getOwnReports(): OwnReport[] {
   const arr = readJson(OWN_REPORTS_KEY, []);
   if (!Array.isArray(arr)) return [];
   const cutoff = Date.now() - OWN_REPORT_MAX_AGE_MS;
-  return (arr as OwnReport[]).filter((r) => r && Number.isFinite(Number(r.id)) && new Date(r.createdAt).getTime() >= cutoff);
+  return arr.filter(isOwnReport).filter((r) => r && Number.isFinite(Number(r.id)) && new Date(r.createdAt).getTime() >= cutoff);
 }
 
 export function recordOwnReport({ id, stopId, category, createdAt }: { id: EntityId; stopId: EntityId; category: string; createdAt?: string }) {

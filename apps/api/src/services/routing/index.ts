@@ -1,3 +1,5 @@
+import { isRecord, isOneOf } from '@transit/shared';
+import type { ParseDepartAtError } from '../../utils/wibTime.js';
 import type { DepartInfo, NetworkData, NetworkRoute, PathStep, PlanOptions, RoutingError, RoutingSuccess, StopPenalty, RouteSummary, DisruptionContext } from './types.js';
 import { pool } from '../../config/db.js';
 import { DEFAULT_ROUTING, env } from '../../config/env.js';
@@ -25,7 +27,7 @@ import { compareRoutes, VALID_ROUTE_SORTS } from './sorting.js';
 import { summarizePath } from './summarize/index.js';
 
 export { invalidateNetworkCache, VALID_ROUTE_SORTS };
-const regionTimeZones = new Map<string, string>();
+const regionTimeZones = new Map<string | undefined, string>();
 
 const COMMERCIAL_2026_ROUTE_CODES = new Set([
   'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
@@ -34,10 +36,16 @@ const COMMERCIAL_2026_ROUTE_CODES = new Set([
 const ROUTING_ASSUMPTIONS_TEXT =
   'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Hari libur nasional mengikuti pola akhir pekan.';
 
-function resolveDepartInfo(departAt: unknown, timeZone = 'Asia/Jakarta') {
-  if (departAt && typeof departAt === 'object' && (departAt as { date?: unknown }).date instanceof Date) {
-    return departAt as DepartInfo;
-  }
+function isDepartInfo(value: unknown): value is DepartInfo {
+  if (!isRecord(value) || !(value.date instanceof Date)) return false;
+  return ['year', 'month', 'day', 'dayOfWeek', 'hour', 'minute', 'minuteOfDay'].every((key) => typeof value[key] === 'number') &&
+    ['hhmm', 'isoDate', 'isoWib', 'timeZone'].every((key) => typeof value[key] === 'string') &&
+    isOneOf(value.dayType, ['weekday', 'weekend']) && isOneOf(value.zoneLabel, ['WIB', 'WITA']) &&
+    (value.explicit === undefined || typeof value.explicit === 'boolean') && value.error === undefined;
+}
+
+function resolveDepartInfo(departAt: unknown, timeZone = 'Asia/Jakarta'): DepartInfo | ParseDepartAtError {
+  if (isDepartInfo(departAt)) return departAt;
   if (departAt instanceof Date) {
     return parseDepartAt(departAt.toISOString(), new Date(), timeZone);
   }
@@ -169,8 +177,8 @@ async function networkForEndpoints(network: NetworkData, fromStopId: number, toS
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
   return { regionCode: network.regionCode, network,
-    timeZone: (regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code as string))
-      || regionTimeZone((network.stopsById.get(fromStopId)?.region_code as string)) };
+    timeZone: (regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code))
+      || regionTimeZone((network.stopsById.get(fromStopId)?.region_code)) };
 }
 
 async function resolveRegionForStops(fromStopId: number, toStopId: number): Promise<RoutingError | { error?: undefined; regionCode: string; network: NetworkData; timeZone: string }> {
@@ -256,17 +264,17 @@ async function resolveRegionForStops(fromStopId: number, toStopId: number): Prom
  */
 export async function planRoutes(fromStopId: number, toStopId: number, options: PlanOptions = {}): Promise<RoutingError | RoutingSuccess> {
   const resolved = await resolveRegionForStops(fromStopId, toStopId);
-  if ('error' in resolved && resolved.error) {
+  if (resolved.error !== undefined) {
     return { error: resolved.error, status: resolved.status };
   }
 
-  const { network } = resolved as { network: NetworkData };
+  const { network } = resolved;
   if (fromStopId === toStopId) {
     return { error: 'Origin and destination must be different', status: 400 };
   }
 
-  const departInfo = resolveDepartInfo(options?.departAt, (resolved as { timeZone: string }).timeZone) as DepartInfo & { error?: string };
-  if (departInfo?.error) {
+  const departInfo = resolveDepartInfo(options?.departAt, resolved.timeZone);
+  if ('error' in departInfo) {
     return { error: departInfo.error, status: 400 };
   }
 
@@ -274,7 +282,7 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
     Array.isArray(options?.modes) && options.modes.length > 0
       ? new Set(options.modes)
       : null;
-  const sort = VALID_ROUTE_SORTS.has((options?.sort as string)) ? options.sort : 'fastest';
+  const sort = typeof options?.sort === 'string' && VALID_ROUTE_SORTS.has(options.sort) ? options.sort : 'fastest';
   const avoidDisruptions = Boolean(options?.avoidDisruptions);
 
   let stopPenalties: Map<number, StopPenalty> | null = null;
@@ -324,7 +332,7 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
     return true;
   };
 
-  let cheapBiasedPath = null;
+  let cheapBiasedPath: PathStep[] | null = null;
   if (sort === 'fewest_transfers') {
     const directCandidate = runDijkstra(fromStopId, toStopId, network, new Map(), {
       allowedModes,
@@ -345,7 +353,7 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
     tryPush(cheapBiasedPath, false);
   }
 
-  let unbiasedPath = null;
+  let unbiasedPath: PathStep[] | null = null;
   const maxAttempts = sort === 'fastest' ? 3 : 5;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const pathEdges = runDijkstra(fromStopId, toStopId, network, penaltyEdgeCounts, {
@@ -372,7 +380,7 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
     // Commercial tickets have no fixed amount. Keep a priced local/PSO alternative
     // even if a faster commercial train dominates the time-based graph search.
     const commercialRouteIds = new Set([...network.routesById.entries()]
-      .filter(([, route]) => COMMERCIAL_2026_ROUTE_CODES.has(route.code as string))
+      .filter(([, route]) => route.code !== null && COMMERCIAL_2026_ROUTE_CODES.has(route.code))
       .map(([id]) => id));
     if (commercialRouteIds.size > 0) {
       tryPush(runDijkstra(fromStopId, toStopId, network, new Map(), {
@@ -421,8 +429,8 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
 
   rankedResults.sort((a, b) => compareRoutes(a, b, sort));
 
-  let serviceNotice = null;
-  let nextServiceAt = null;
+  let serviceNotice: string | null = null;
+  let nextServiceAt: string | null = null;
   if (rankedResults.length === 0) {
     const nextInfo = findNextServiceInfo(fromStopId, toStopId, network, allowedModes, departInfo);
     serviceNotice = nextInfo.service_notice;

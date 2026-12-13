@@ -1,6 +1,8 @@
 'use client';
+import { readJson, isStopsResponse, isErrorEnvelope, errorMessage } from '../lib/contracts';
+
 import type { FormEvent } from 'react';
-import type { Stop, Report, EntityId, RoutePlan, Toast, LegStop, SavedRoute, StopsResponse } from '../types/transit';
+import type { Stop, Report, EntityId, RoutePlan, Toast, LegStop, SavedRoute } from '../types/transit';
 import type { RouteAlert, Preset } from '../types/components';
 
 import dynamic from 'next/dynamic';
@@ -280,14 +282,14 @@ export default function HomePage() {
   );
 
   const handleCancelOwnReport = useCallback(
-    async (reportId: EntityId, stopId: EntityId) => {
+    async (reportId: EntityId, stopId: EntityId | undefined) => {
       setHomeToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
       try {
         const res = await fetch(`${API_URL}/api/reports/${Number(reportId)}/own`, {
           method: 'DELETE',
           headers: { 'X-Device-Id': getOrCreateDeviceId() },
         });
-        const json = await res.json() as { error?: string };
+        const json = await readJson(res, isErrorEnvelope);
         if (!res.ok) {
           showToast(
             { tone: 'error', message: json.error || 'Gagal membatalkan laporan.' },
@@ -342,7 +344,7 @@ export default function HomePage() {
               });
               const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
               if (!res.ok) return [];
-              const data = await res.json() as StopsResponse;
+              const data = await readJson(res, isStopsResponse);
               return data.stops || [];
             })
           );
@@ -369,7 +371,7 @@ export default function HomePage() {
             `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
           );
         } catch (err) {
-          setOriginLocationError((err as { message?: string } | null)?.message || 'Gagal mendeteksi titik keberangkatan terdekat.');
+          setOriginLocationError(errorMessage(err) || 'Gagal mendeteksi titik keberangkatan terdekat.');
         } finally {
           setLocatingOrigin(false);
         }
@@ -467,7 +469,7 @@ export default function HomePage() {
 
   const plannerAllStops = useMemo(() => {
     const base = stopsState.allStops || [];
-    const extras = [planResult?.origin, planResult?.destination].filter(Boolean) as Stop[];
+    const extras = [planResult?.origin, planResult?.destination].filter((stop): stop is Stop => Boolean(stop));
     if (extras.length === 0) return base;
     const seen = new Set(base.map((s) => Number(s.id)));
     const merged = [...base];

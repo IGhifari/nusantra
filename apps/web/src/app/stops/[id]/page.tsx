@@ -56,10 +56,10 @@ export default function StopDetailPage() {
   }
 
   const latestReportAt =
-    (data?.reports?.length as number) > 0
-      ? data!.reports.reduce(
+    data && data.reports.length > 0
+      ? data.reports.reduce(
           (max, r) => (new Date(r.created_at).getTime() > new Date(max).getTime() ? r.created_at : max),
-          data!.reports[0].created_at
+          data.reports[0].created_at
         )
       : null;
 

@@ -47,13 +47,13 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
   const routeIds = [
     ...new Set(unconstrained.filter((s) => s.edge.kind === 'ride').map((s) => s.edge.routeId)),
   ];
-  let latestOpeningAt = null;
+  let latestOpeningAt: number | null = null;
 
   for (const rid of routeIds) {
     const windows = network.serviceWindowsByRouteId?.get(rid!) || [];
     if (windows.length === 0) continue;
     const route = network.routesById.get(rid!);
-    const routeZone = regionTimeZone((route?.region_code as string));
+    const routeZone = regionTimeZone((route?.region_code));
     const local = getZoneParts(departInfo.date, routeZone);
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
@@ -61,7 +61,7 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
     const evalRes = evaluateRouteService(
       windows,
       { dayOfWeek: local.dayOfWeek, minuteOfDay: local.minuteOfDay },
-      (route?.avg_headway_minutes || 10) as number,
+      route?.avg_headway_minutes || 10,
       { toleranceMinutes }
     );
     if (!evalRes.operating && evalRes.nextServiceMinute !== null) {

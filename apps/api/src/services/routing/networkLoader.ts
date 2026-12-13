@@ -66,7 +66,7 @@ export function buildRideEdges(routeStopsRows: NetworkRouteStopRow[], stopsById:
   }
 
   for (const list of seqGroups.values()) {
-    let prevActiveStopId = null;
+    let prevActiveStopId: number | null = null;
     let accMinutes = 0;
     let accDistanceKm = 0;
 
@@ -190,7 +190,7 @@ function buildNetworkRideEdges(routeStops: NetworkRouteStopRow[], stopsById: Map
         fareDistanceKm: prev.fare_km != null && stop.fare_km != null
           ? Number(stop.fare_km) - Number(prev.fare_km)
           : null,
-        distanceKm: Number(((stop.cumulative_distance_km as unknown as number) - (prev.cumulative_distance_km as unknown as number)).toFixed(2)),
+        distanceKm: Number((Number(stop.cumulative_distance_km) - Number(prev.cumulative_distance_km)).toFixed(2)),
       });
     }
     prev = stop;

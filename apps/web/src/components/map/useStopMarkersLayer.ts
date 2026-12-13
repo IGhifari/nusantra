@@ -1,4 +1,8 @@
 'use client';
+import { readJson, isShapesResponse } from '../../lib/contracts';
+
+import { lookup } from '@transit/shared';
+
 
 import type { Stop, RouteShape } from '../../types/transit';
 import type { StopMarkersOptions } from '../../types/map';
@@ -46,7 +50,7 @@ export function useStopMarkersLayer({
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_URL}/api/routes/shapes`, { signal: controller.signal })
-      .then((response) => response.ok ? response.json() as Promise<{ shapes?: RouteShape[] }> : null)
+      .then((response) => response.ok ? readJson(response, isShapesResponse) : null)
       .then((body) => { if (body?.shapes) setRouteShapes(body.shapes); })
       .catch(() => { /* Markers remain usable when shapes are unavailable. */ });
     return () => controller.abort();
@@ -68,7 +72,7 @@ export function useStopMarkersLayer({
     const shapes = buildBackgroundCorridors(stops, routeShapes);
     for (const shape of shapes) {
       L.polyline(shape.runs, {
-        color: getModeAccent(shape.mode) || shape.color_hex || MODE_COLORS[shape.mode as keyof typeof MODE_COLORS] || MODE_COLORS.krl,
+        color: getModeAccent(shape.mode) || shape.color_hex || lookup(MODE_COLORS, shape.mode) || MODE_COLORS.krl,
         weight: hasActiveRoute ? 1.5 : 2,
         opacity: hasActiveRoute ? (isDark ? 0.16 : 0.13) : (isDark ? 0.38 : 0.31),
         className: `tc-route-shape-corridor tc-route-shape-corridor-${shape.route_code.toLowerCase()} tc-route-shape-route-${shape.route_id} tc-route-shape-direction-${shape.direction_id}`,

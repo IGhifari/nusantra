@@ -81,7 +81,7 @@ flowchart LR
   DB --> Kalimantan["Kalbar-Kalteng-Kalsel terhubung; Kaltim terisolasi; WIB/WITA"]
 ```
 
-Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
+Stack: **TypeScript strict / TSX**, Next.js PWA + Leaflet, Express, dan PostgreSQL/PostGIS. Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
 
 ## Mulai Cepat
 
@@ -104,6 +104,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 Suite saat ini: **329 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
+npm run typecheck
 npm run db:test:setup
 npm run lint
 $env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'; npm run test --workspace=@transit/api

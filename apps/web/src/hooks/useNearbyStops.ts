@@ -1,6 +1,8 @@
 'use client';
+import { readApiJson, isStopsResponse, errorMessage } from '../lib/contracts';
 
-import type { Stop, StopsResponse, EntityId } from '../types/transit';
+
+import type { Stop, EntityId } from '../types/transit';
 import type { useGeolocation } from './useGeolocation';
 
 import { useCallback, useState } from 'react';
@@ -49,8 +51,8 @@ export function useNearbyStops({
                 region: rCode,
               });
               const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
-              const data = await res.json() as StopsResponse;
-              if (!res.ok) {
+              const { ok, data } = await readApiJson(res, isStopsResponse);
+              if (!ok) {
                 throw new Error(data.error || 'Gagal memuat data perhentian terdekat.');
               }
               return data.stops || [];
@@ -68,7 +70,7 @@ export function useNearbyStops({
           if (onStopsLoaded) onStopsLoaded(merged);
           if (onStatusChange) onStatusChange(`${merged.length} perhentian dalam radius 3 km`);
         } catch (err) {
-          const msg = (err as { message?: string } | null)?.message || 'Gagal memuat data perhentian terdekat.';
+          const msg = errorMessage(err) || 'Gagal memuat data perhentian terdekat.';
           setNearbyError(msg);
           if (onStatusChange) onStatusChange(msg);
         } finally {

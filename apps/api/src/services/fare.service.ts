@@ -557,7 +557,7 @@ function computeGenericRegionFare(
   if (regionCode === 'sumbar' && mode === 'ka_lokal') {
     const route = String(routeCode || '').toUpperCase();
     const pair = [fromCode, toCode].map((code) => String(code || '').toUpperCase()).sort().join(':');
-    let code = null;
+    let code: string | null = null;
     if (['SB-P', 'SB-P-PD'].includes(route)) code = 'SUMBAR-PARIAMAN';
     if (route === 'SB-M' && pair === 'BIM:PLA') code = 'SUMBAR-MINANGKABAU';
     if (route === 'SB-L') {

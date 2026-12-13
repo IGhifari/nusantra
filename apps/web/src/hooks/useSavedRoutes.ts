@@ -1,4 +1,6 @@
 'use client';
+import { isSavedRoute } from '../lib/contracts';
+
 
 import type { EntityId, SavedRoute, SavedRouteInput } from '../types/transit';
 
@@ -15,7 +17,7 @@ function safeReadArray(key: string): SavedRoute[] {
     const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed as SavedRoute[] : [];
+    return Array.isArray(parsed) ? parsed.filter(isSavedRoute) : [];
   } catch {
     return [];
   }

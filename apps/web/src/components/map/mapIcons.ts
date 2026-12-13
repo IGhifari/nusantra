@@ -1,4 +1,5 @@
-import type { Stop, LiveStatus } from '../../types/transit';
+import { lookup } from '@transit/shared';
+import type { Stop } from '../../types/transit';
 import type { StopCluster } from '../../types/map';
 import type { getStatusMeta } from '../../lib/statusStyles';
 type StatusMeta = ReturnType<typeof getStatusMeta>;
@@ -87,7 +88,7 @@ function getShortStopCode(stop: Stop) {
     batik_solo_trans: 'BST',
     trans_banyumas: 'TBM',
   };
-  return modeMap[stop?.mode as keyof typeof modeMap] || 'ST';
+  return lookup(modeMap, stop?.mode) || 'ST';
 }
 
 /**
@@ -269,7 +270,7 @@ export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
 
   const statusHtml = statusMeta
     ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${statusMeta.hex};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.02em;">
-         ${statusMeta.label} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${(stop.live_status as LiveStatus).report_count}</span> laporan
+         ${statusMeta.label} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${stop.live_status?.report_count}</span> laporan
        </div>`
     : '';
 

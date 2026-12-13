@@ -1,3 +1,4 @@
+const knownModes: ReadonlySet<string> = VALID_MODES;
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import { VALID_MODES } from '@transit/shared';
@@ -25,7 +26,7 @@ export function createRoutesRouter(routePlanLimiter?: RequestHandler) {
           .split(',')
           .map((m) => m.trim().toLowerCase())
           .filter(Boolean);
-        if (parsedModes.length === 0 || parsedModes.some((m) => !VALID_MODES.has(m as import("@transit/shared").TransitMode))) {
+        if (parsedModes.length === 0 || parsedModes.some((m) => !knownModes.has(m))) {
           return res.status(400).json({
             error: `Query parameter "modes" must be a comma-separated list of valid modes (${[...VALID_MODES].join(', ')})`,
           });

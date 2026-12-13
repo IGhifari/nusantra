@@ -8,7 +8,9 @@
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "node --import tsx --test tests/*.test.mjs",
+    "pretest:unit": "npm --prefix ../../packages/shared run build"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

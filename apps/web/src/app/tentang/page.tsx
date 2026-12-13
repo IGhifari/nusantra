@@ -1,4 +1,8 @@
 'use client';
+import { readApiJson, isSourceMetadata } from '../../lib/contracts';
+
+import { lookup } from '@transit/shared';
+
 import type { SourceMetadata } from '../../types/pages';
 
 import Link from 'next/link';
@@ -380,8 +384,8 @@ export default function TentangPage() {
     const query = `?regions=${encodeURIComponent(JAVA_REGION_CODES.join(','))}`;
     fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
-        const json = await res.json() as SourceMetadata;
-        if (!res.ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
+        const { ok, data: json } = await readApiJson(res, isSourceMetadata);
+        if (!ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
         return json;
       })
       .then((json) => {
@@ -492,7 +496,7 @@ export default function TentangPage() {
               <div key={region.code} className="space-y-3">
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{region.label}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {(MODE_DESCRIPTIONS_BY_REGION[region.code as keyof typeof MODE_DESCRIPTIONS_BY_REGION] || []).map((item) => {
+                  {(lookup(MODE_DESCRIPTIONS_BY_REGION, region.code) || []).map((item) => {
                     const stats = coverage?.by_mode?.[item.key];
                     const summaryText = stats
                       ? `${stats.routes} rute · ${stats.stops} ${item.unit}`
@@ -545,7 +549,7 @@ export default function TentangPage() {
                   </thead>
                   <tbody className="divide-y divide-border bg-card text-foreground">
                     {sources.map((row) => {
-                      const badge = STATUS_BADGES[row.status as keyof typeof STATUS_BADGES] || STATUS_BADGES.partial;
+                      const badge = lookup(STATUS_BADGES, row.status) || STATUS_BADGES.partial;
                       return (
                         <tr key={row.code}>
                           <td className="px-3 py-2.5 align-top">

@@ -28,7 +28,7 @@ function evaluateBoardingStep(edge: RideEdge, edgeRoute: NetworkRoute | null | u
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
     const toleranceMinutes = edgeRoute?.mode === 'krl' ? krlTol : 0;
-    const routeZone = regionTimeZone((edgeRoute?.region_code as string));
+    const routeZone = regionTimeZone((edgeRoute?.region_code));
     const local = routeZone === departInfo.timeZone
       ? { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin }
       : getZoneParts(new Date(departInfo.date.getTime() + curr.elapsedMin * 60_000), routeZone);
@@ -122,7 +122,7 @@ export function runDijkstra(
     seq: seq++,
   });
 
-  let bestEndKey = null;
+  let bestEndKey: string | null = null;
   let bestEndCost = Infinity;
 
   while (queue.size > 0) {
@@ -169,10 +169,10 @@ export function runDijkstra(
       if (directRouteId !== null && curr.tripKey !== null && !staysOnTrip) continue;
       if (staysOnTrip && curr.tripCall !== (edge.fromCall ?? null)) continue;
 
-      let tripDay = null;
+      let tripDay: number | null = null;
       let dwellOrWait = 0;
       if (tripKey !== null && enforceServiceHours && departInfo) {
-        const routeZone = regionTimeZone((edgeRoute?.region_code as string));
+        const routeZone = regionTimeZone((edgeRoute?.region_code));
         const local = getZoneParts(departInfo.date, routeZone);
         const readyMinute = local.minuteOfDay + departInfo.date.getUTCSeconds() / 60 +
           departInfo.date.getUTCMilliseconds() / 60_000 + curr.elapsedMin;
@@ -207,7 +207,7 @@ export function runDijkstra(
         if (boardingRide && preferCheapModes && edge.fromCall != null) extraCost += 300;
       } else if (edge.kind === 'ride' && boardingRide) {
         const boarding = evaluateBoardingStep(
-          edge as RideEdge,
+          edge,
           edgeRoute,
           curr,
           serviceWindowsByRouteId,

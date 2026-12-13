@@ -1,3 +1,4 @@
+import { lookup } from '@transit/shared';
 import type { NetworkStop, StopPenalty, PathStep, RouteLeg, DisruptionContext } from './types.js';
 import { pool } from '../../config/db.js';
 
@@ -17,7 +18,7 @@ export const DISRUPTION_PENALTY_MINUTES = Object.freeze({
 
 export function getSeverityPenaltyMinutes(severity: unknown) {
   if (typeof severity !== 'string') return 0;
-  return DISRUPTION_PENALTY_MINUTES[severity as keyof typeof DISRUPTION_PENALTY_MINUTES] ?? 0;
+  return lookup(DISRUPTION_PENALTY_MINUTES, severity) ?? 0;
 }
 
 /**

@@ -36,10 +36,10 @@ if (!hasPostgis) {
   process.exit(2);
 }
 
-const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [targetDb]);
+const exists = await admin.query<Record<string, unknown>>('SELECT 1 FROM pg_database WHERE datname = $1', [targetDb]);
 if (exists.rowCount === 0) {
   const safeName = '"' + targetDb.replace(/"/g, '""') + '"';
-  await admin.query(`CREATE DATABASE ${safeName}`);
+  await admin.query<Record<string, unknown>>(`CREATE DATABASE ${safeName}`);
   console.log('Created database:', targetDb);
 } else {
   console.log('Database already exists:', targetDb);
@@ -51,29 +51,29 @@ const client = new pg.Client({ connectionString: rawUrl });
 await client.connect();
 
 const schemaSql = fs.readFileSync(path.join(rootDir, 'db', 'schema.sql'), 'utf-8');
-await client.query(schemaSql);
+await client.query<Record<string, unknown>>(schemaSql);
 console.log('Applied db/schema.sql');
 
 const seedSql = fs.readFileSync(path.join(rootDir, 'db', 'seeds', 'krl_bogor_seed.sql'), 'utf-8');
-await client.query(seedSql);
+await client.query<Record<string, unknown>>(seedSql);
 console.log('Applied db/seeds/krl_bogor_seed.sql');
 
 const tjGtfsPath = path.join(rootDir, 'db', 'seeds', 'tj_gtfs_seed.sql');
 const tjStarterPath = path.join(rootDir, 'db', 'seeds', 'tj_starter_seed.sql');
 if (fs.existsSync(tjGtfsPath)) {
   const tjSql = fs.readFileSync(tjGtfsPath, 'utf-8');
-  await client.query(tjSql);
+  await client.query<Record<string, unknown>>(tjSql);
   console.log('Applied db/seeds/tj_gtfs_seed.sql');
 } else if (fs.existsSync(tjStarterPath)) {
   const tjSql = fs.readFileSync(tjStarterPath, 'utf-8');
-  await client.query(tjSql);
+  await client.query<Record<string, unknown>>(tjSql);
   console.log('Applied db/seeds/tj_starter_seed.sql');
 }
 
 const transfersPath = path.join(rootDir, 'db', 'seeds', 'transfers_krl_tj.sql');
 if (fs.existsSync(transfersPath)) {
   const trSql = fs.readFileSync(transfersPath, 'utf-8');
-  await client.query(trSql);
+  await client.query<Record<string, unknown>>(trSql);
   console.log('Applied db/seeds/transfers_krl_tj.sql');
 }
 

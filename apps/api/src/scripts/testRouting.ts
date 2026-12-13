@@ -1,5 +1,4 @@
 import type { PgBigInt, PgNumeric } from '../types/db.js';
-import type { RoutingSuccess } from '../services/routing/types.js';
 import { pool } from '../config/db.js';
 import { planRoutes } from '../services/routing.js';
 
@@ -37,10 +36,11 @@ const pairs = [
 
 for (const [labelA, condA, labelB, condB] of pairs) {
   const a = await pool.query<{ id: PgBigInt }>(`SELECT id FROM stops s WHERE ${condA} LIMIT 1`);
-  const b = await pool.query(`SELECT id FROM stops s WHERE ${condB} LIMIT 1`);
+  const b = await pool.query<{ id: PgBigInt }>(`SELECT id FROM stops s WHERE ${condB} LIMIT 1`);
   if (!a.rowCount || !b.rowCount) continue;
   const t0 = Date.now();
-  const res = await planRoutes(Number(a.rows[0].id), Number(b.rows[0].id)) as RoutingSuccess;
+  const res = await planRoutes(Number(a.rows[0].id), Number(b.rows[0].id));
+  if ('error' in res) throw new Error(res.error);
   const ms = Date.now() - t0;
   console.log(`\nRoute: ${labelA} -> ${labelB} (${res.routes.length} alternatives in ${ms} ms)`);
   for (const [i, r] of res.routes.entries()) {

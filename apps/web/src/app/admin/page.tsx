@@ -1,4 +1,6 @@
 'use client';
+import { readJson, readApiJson, isAdminResponse, isErrorEnvelope } from '../../lib/contracts';
+
 import type { FormEvent } from 'react';
 import type { AdminReport, ModerationLog } from '../../types/pages';
 import type { EntityId } from '../../types/transit';
@@ -27,7 +29,7 @@ export default function AdminModerationPage() {
         headers: { 'X-Admin-Key': key },
       });
       if (res.ok) {
-        const json = await res.json() as { reports?: AdminReport[]; logs?: ModerationLog[]; count?: number; error?: string };
+        const json = await readJson(res, isAdminResponse);
         setLogs(json.logs || []);
       }
     } catch {
@@ -49,8 +51,8 @@ export default function AdminModerationPage() {
       const res = await fetch(`${API_URL}/api/reports/admin`, {
         headers: { 'X-Admin-Key': trimmedKey },
       });
-      const json = await res.json() as { reports?: AdminReport[]; logs?: ModerationLog[]; count?: number; error?: string };
-      if (!res.ok) {
+      const { ok, data: json } = await readApiJson(res, isAdminResponse);
+      if (!ok) {
         setError(json.error || 'Gagal memuat laporan. Periksa ADMIN_KEY Anda.');
         setStatus('');
         setReports([]);
@@ -110,7 +112,7 @@ export default function AdminModerationPage() {
         );
         await loadLogs(trimmedKey);
       } else {
-        const json = await res.json().catch(() => ({})) as { error?: string };
+        const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
         setError(json.error || 'Gagal membuka kembali laporan.');
       }
     } catch {
@@ -137,7 +139,7 @@ export default function AdminModerationPage() {
         );
         await loadLogs(trimmedKey);
       } else {
-        const json = await res.json().catch(() => ({})) as { error?: string };
+        const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
         setError(json.error || 'Gagal menghapus tanda tinjauan.');
       }
     } catch {

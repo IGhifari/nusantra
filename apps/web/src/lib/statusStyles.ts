@@ -1,3 +1,4 @@
+import { lookup } from '@transit/shared';
 import type { LiveStatus } from '../types/transit';
 
 export const REPORT_CATEGORY_LABELS = Object.freeze({
@@ -74,11 +75,11 @@ export const STATUS_META = Object.freeze({
 
 export function getStatusMeta(liveStatus?: Pick<LiveStatus, 'severity'> | null) {
   if (!liveStatus?.severity) return null;
-  return STATUS_META[liveStatus.severity as keyof typeof STATUS_META] || STATUS_META.lainnya;
+  return lookup(STATUS_META, liveStatus.severity) || STATUS_META.lainnya;
 }
 
 export function getSeverityLabel(key?: string | null) {
   if (!key) return '';
-  if (REPORT_CATEGORY_LABELS[key as keyof typeof REPORT_CATEGORY_LABELS]) return REPORT_CATEGORY_LABELS[key as keyof typeof REPORT_CATEGORY_LABELS];
-  return STATUS_META[key as keyof typeof STATUS_META]?.titleCase || key;
+  if (lookup(REPORT_CATEGORY_LABELS, key)) return lookup(REPORT_CATEGORY_LABELS, key);
+  return lookup(STATUS_META, key)?.titleCase || key;
 }

@@ -24,7 +24,7 @@ router.get('/', async (req, res, next) => {
       regionCodes = [regionRes.regionCode!];
     }
 
-    const safeLimit = Math.min(Math.max(parseInt(limit as string, 10) || 100, 1), 5000);
+    const safeLimit = Math.min(Math.max(parseInt(String(limit), 10) || 100, 1), 5000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
     const rows = await listStops({
@@ -43,10 +43,10 @@ router.get('/', async (req, res, next) => {
 // FR-3: Nearest stops using PostGIS ST_DWithin + ST_Distance (in meters)
 router.get('/nearby', async (req, res, next) => {
   try {
-    const lat = parseFloat(req.query.lat as string);
-    const lng = parseFloat(req.query.lng as string);
-    const radius = Math.min(Math.max(parseInt(req.query.radius as string, 10) || 2000, 100), 10000);
-    const limit = Math.min(Math.max(parseInt(req.query.limit as string, 10) || 10, 1), 50);
+    const lat = parseFloat(String(req.query.lat));
+    const lng = parseFloat(String(req.query.lng));
+    const radius = Math.min(Math.max(parseInt(String(req.query.radius), 10) || 2000, 100), 10000);
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit), 10) || 10, 1), 50);
 
     if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return res.status(400).json({ error: 'Invalid lat/lng query parameters' });
