@@ -21,7 +21,7 @@ import RouteAlertStrip from '../components/RouteAlertStrip';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { useLiveReports } from '../hooks/useLiveReports';
-import { JAVA_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
+import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
 import { useStops } from '../hooks/useStops';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
@@ -65,7 +65,7 @@ export default function HomePage() {
   const { recordHistory, toggleFavorite } = savedRoutes;
 
   const allowedRegionCodes = useMemo(
-    () => new Set([...JAVA_REGION_CODES, NETWORK_REGION_CODE]),
+    () => new Set([...SUPPORTED_REGION_CODES, NETWORK_REGION_CODE]),
     []
   );
 
@@ -335,7 +335,7 @@ export default function HomePage() {
       async ({ lat, lng }) => {
         try {
           const settleNearby = await Promise.all(
-            JAVA_REGION_CODES.map(async (code) => {
+            SUPPORTED_REGION_CODES.map(async (code) => {
               const params = new URLSearchParams({
                 lat: String(lat),
                 lng: String(lng),

@@ -13,7 +13,7 @@ Panduan ringkas untuk agen coding (Codex CLI / Antigravity) di monorepo **Nusant
 ## Hal Non-Obvious (Selebihnya Cari Sendiri dengan `rg`/`ls`)
 - **DB**: Migrasi di `db/migrations/` harus idempoten (`DO $$` / `ON CONFLICT DO NOTHING`). Sinkronkan CHECK constraint `mode` di `db/schema.sql`. Daftar mode bersama ada di `packages/shared/src/index.ts`.
 - **API**: Routing modular di `apps/api/src/services/routing/`. Grup region terhubung ada di `CONNECTED_REGION_GROUPS` (`services/region.service.ts`). `limit` di `routes/stops.ts` maksimal `5000`.
-- **Web**: Jaringan terpadu Jawa + Bali **tanpa `RegionSwitcher`** (6 region aktif: `jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, `surabaya_raya`, `bali`; mendukung WIB & WITA). State utama di `hooks/useUnifiedNetwork.ts`.
+- **Web**: Jaringan terpadu Jawa, Bali, Sumatra, dan Kalimantan **tanpa `RegionSwitcher`** (15 wilayah aktif: `jabodetabek`, `bandung_raya`, `semarang_raya`, `diy_solo`, `surabaya_raya`, `bali`, `sumbagsel`, `sumbar`, `riau`, `sumut`, `aceh`, `kalbar`, `kalteng`, `kaltim`, `kalsel`; 28 moda; mendukung WIB & WITA). State utama di `hooks/useUnifiedNetwork.ts`.
 - **Tema**: `app/globals.css`, `tailwind.config.js`, `design-system/transit-companion/tokens.css`. Wajib kontras WCAG AA `>= 4.5:1` (terang/gelap) dan 0 horizontal overflow di mobile `390px`.
 - **Isolasi tes**: `semarang_fixture` (dummy region) harus tetap mengembalikan HTTP `400` untuk rute lintas region.
 

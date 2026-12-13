@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
 // Discover all active networks together; the API keeps unconnected regions isolated.
-export const JAVA_REGION_CODES = Object.freeze([
+export const SUPPORTED_REGION_CODES = Object.freeze([
   'jabodetabek',
   'bandung_raya',
   'semarang_raya',
@@ -64,14 +64,14 @@ const REGION_STORAGE_KEY = 'tc_region_v1';
 
 export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   code: NETWORK_REGION_CODE,
-  name: 'Jawa, Bali, dan Sumatra',
+  name: 'Jawa, Bali, Sumatra, dan Kalimantan',
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
   active_routes_count: 191,
   active_stops_count: 3591,
   available_modes: [...MODE_DISPLAY_ORDER],
-  regionCodes: [...JAVA_REGION_CODES],
+  regionCodes: [...SUPPORTED_REGION_CODES],
 });
 
 function stripLegacyRegionState() {
@@ -96,7 +96,7 @@ function stripLegacyRegionState() {
 
 function buildUnifiedNetwork(apiRegions: Region[]) {
   const byCode = new Map((apiRegions || []).map((r) => [r && r.code, r]));
-  const active = JAVA_REGION_CODES.map((code) => byCode.get(code)).filter(
+  const active = SUPPORTED_REGION_CODES.map((code) => byCode.get(code)).filter(
     (r): r is Region => r?.status === 'active'
   );
   if (active.length === 0) return UNIFIED_NETWORK_FALLBACK;
@@ -154,7 +154,7 @@ export function useUnifiedNetwork() {
   }, []);
 
   const availableModes = useMemo(() => network.available_modes || [], [network]);
-  const regionCodes = useMemo(() => network.regionCodes || JAVA_REGION_CODES, [network]);
+  const regionCodes = useMemo(() => network.regionCodes || SUPPORTED_REGION_CODES, [network]);
 
   return { network, availableModes, regionCodes, ready };
 }

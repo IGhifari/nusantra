@@ -58,7 +58,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'npm run start',
+      command: useProdBuild ? 'npm run start' : 'npm run build && npm run start',
       cwd: apiDir,
       url: `${API_BASE_URL}/api/health`,
       reuseExistingServer: false,

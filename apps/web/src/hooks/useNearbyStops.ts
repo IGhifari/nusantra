@@ -7,7 +7,7 @@ import type { useGeolocation } from './useGeolocation';
 
 import { useCallback, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
-import { JAVA_REGION_CODES } from './useUnifiedNetwork';
+import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
 
 interface NearbyStopsOptions {
   regionCodes?: readonly string[] | null;
@@ -30,7 +30,7 @@ export function useNearbyStops({
   const regionsKey =
     Array.isArray(regionCodes) && regionCodes.length > 0
       ? [...new Set(regionCodes)].join(',')
-      : JAVA_REGION_CODES.join(',');
+      : SUPPORTED_REGION_CODES.join(',');
 
   const findNearby = useCallback(() => {
     setNearbyError('');

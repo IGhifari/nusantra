@@ -6,7 +6,7 @@ import type { Stop, Report, EntityId } from '../types/transit';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
-import { JAVA_REGION_CODES } from './useUnifiedNetwork';
+import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
 
 const STOPS_LIMIT = '5000';
 
@@ -17,7 +17,7 @@ interface StopsOptions {
 }
 
 export function useStops({
-  regionCodes = JAVA_REGION_CODES,
+  regionCodes = SUPPORTED_REGION_CODES,
   enabled = true,
   onInitialDefaults,
 }: StopsOptions) {
@@ -35,7 +35,7 @@ export function useStops({
 
   const regionsKey = useMemo(() => {
     const list: readonly string[] =
-      Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : JAVA_REGION_CODES;
+      Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : SUPPORTED_REGION_CODES;
     return [...new Set(list)].join(',');
   }, [regionCodes]);
 

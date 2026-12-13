@@ -2,6 +2,7 @@
 import { readApiJson, isRoutePlan } from '../lib/contracts';
 
 
+import { TRANSIT_MODES } from '@transit/shared';
 import type { EntityId, RoutePlan } from '../types/transit';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
@@ -41,36 +42,7 @@ export const ALL_ROUTE_MODES = Object.freeze([
   'ka_bandara',
   'mjt',
 ]);
-const KNOWN_TRANSIT_MODES = Object.freeze([
-  'krl',
-  'mrt',
-  'lrt',
-  'transjakarta',
-  'bus_bodetabek',
-  'ka_lokal',
-  'ka_bandara',
-  'mjt',
-  'tmb',
-  'whoosh',
-  'trans_cirebon',
-  'damri',
-  'krl_diy',
-  'ka_yia',
-  'trans_jogja',
-  'trans_semarang',
-  'trans_jateng',
-  'batik_solo_trans',
-  'trans_banyumas',
-  'suroboyo_bus',
-  'trans_jatim',
-  'trans_metro_dewata',
-  'trans_sarbagita',
-  'kapal_feri',
-  'bus_antarkota',
-  'trans_metro_pekanbaru',
-  'bacitra',
-  'trans_banjarbakula',
-]);
+const KNOWN_TRANSIT_MODES: readonly string[] = Object.freeze(Object.values(TRANSIT_MODES));
 
 export const ROUTE_SORT_OPTIONS = Object.freeze([
   { id: 'fastest', label: 'Tercepat' },

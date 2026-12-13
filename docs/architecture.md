@@ -9,13 +9,13 @@ flowchart LR
   User["Pengguna (Desktop / Mobile PWA)"] --> Web["@transit/web (Next.js 15 + Leaflet + SW)"]
   Web -->|"REST (/api/stops?q=, /api/routes/plan?avoid_disruptions=)"| API["@transit/api (Express 4)"]
   Web <-->|"Real-time (/ws)"| WS["WebSocket Hub (ws)"]
-  API --> Cache["Cache Graf 7 Wilayah Jawa–Sumatra–Bali (TTL 5 mnt)"]
+  API --> Cache["Cache Graf 15 Wilayah Jawa–Bali–Sumatra–Kalimantan (TTL 5 mnt)"]
   API -->|"Segar saat avoid_disruptions=true"| Live["active_reports (Penalti Virtual)"]
   Cache --> DB[("PostgreSQL 16 + PostGIS 3.4")]
   Live --> DB
   API --> DB
   API --> WS
-  Shared["@transit/shared (25 moda/status/TTL)"] -.-> Web
+  Shared["@transit/shared (28 moda/status/TTL)"] -.-> Web
   Shared -.-> API
 ```
 
@@ -32,10 +32,10 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **45 migrasi idempote
   - `diy_solo`: **20 rute**, **696 perhentian** (`ka_lokal` Prameks, Batara Kresna, dan BIAS, `krl_diy`, `ka_yia`, `trans_jogja`, serta `batik_solo_trans`: **Batik Solo Trans `BST-K1`–`K5`** 357 halte unik OSM).
   - `surabaya_raya`: **16 rute**, **195 perhentian**. Sebelas layanan `ka_lokal` memiliki 93 titik stasiun. Suroboyo Bus memiliki 46 halte pada dua arah Purabaya–Rajawali, dan Trans Jatim memiliki 55 halte pada arah terpetakan K1–K3. Feri Ketapang–Gilimanuk berangkat dari wilayah ini dan tiba di Bali.
   - `sumbagsel`: **6 rute**, **56 perhentian** (3 KA PSO Divre III/IV, feri Merak–Bakauheni, DAMRI Bakauheni–Tanjung Karang, dan LRT Sumatera Selatan; 40 stasiun KA, 13 stasiun LRT, Tanjungrambang dikecualikan).
-  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu pencarian terpadu 3.587 perhentian (13 wilayah Jawa, Bali, Sumatra, dan Kalimantan Timur–Selatan) dengan `fitBounds` Jawa–Sumatra–Bali–Kalimantan saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu pencarian terpadu 3.591 perhentian (15 wilayah Jawa, Bali, Sumatra, dan Kalimantan) dengan `fitBounds` Jawa–Sumatra–Bali–Kalimantan saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
-  - `routes`: lini/koridor beserta `mode` (**25 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` hingga migrasi `047`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
+  - `routes`: lini/koridor beserta `mode` (**28 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` hingga migrasi `051`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
   - `fares`: **90 aturan tarif aktif** berversi (`valid_from`, `valid_to`, `scheme`: `distance` / `flat`); `pricing_details` menyimpan tarif pasangan terverifikasi atau ambang bertarif dengan jarak lintas per stasiun untuk layanan GAPEKA 2026. `fares.code` unik global sehingga setiap wilayah/operator memakai prefiks unik (`BDG-*`, `DIY-*`, `BODETABEK-*`, `JBR-*`, `JAVA-*`, `JTG-*`, `SMG-*`, `SMB-*`).
   - `data_sources`: **111 entri** atribusi, tanggal verifikasi, dan status (`verified` / `partial` / `assumed`) untuk `GET /api/meta/sources` dan `/tentang`.
 - **Relasi tanpa duplikasi `region_code` (wilayah diturunkan lewat join):**
@@ -86,7 +86,7 @@ Fasad publik `apps/api/src/services/routing.js` meng-re-export `planRoutes`, `in
 
 ## 5. Alur State Jaringan Terpadu & Pencarian Server-Side di Frontend (`useUnifiedNetwork`, `StopAutocomplete`, Leaflet)
 
-- **`useUnifiedNetwork.js`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, lalu selalu memakai `JAVA_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kaltim', 'kalsel']` sebagai satu jaringan pencarian (`indonesia`) tanpa pemilih wilayah. Query `?region=` legacy hanya dibaca demi kompatibilitas tautan lama lalu dihapus dari URL (`history.replaceState`, parameter rute dipertahankan) bersama `localStorage` (`tc_region_v1`); `network` menyediakan pusat/zoom Jawa, Bali, Sumatra, dan Kalimantan serta agregat 188 rute / 3.587 perhentian.
+- **`useUnifiedNetwork.ts`:** memuat `GET /api/regions` saat inisialisasi, menyaring wilayah `status === 'active'`, lalu selalu memakai `SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel']` sebagai satu jaringan pencarian (`indonesia`) tanpa pemilih wilayah. Query `?region=` legacy hanya dibaca demi kompatibilitas tautan lama lalu dihapus dari URL (`history.replaceState`, parameter rute dipertahankan) bersama `localStorage` (`tc_region_v1`); `network` menyediakan pusat/zoom Jawa, Bali, Sumatra, dan Kalimantan serta agregat 191 rute / 3.591 perhentian.
 - **`StopAutocomplete.jsx` (Pencarian *Server-Side* `?q=`):** saat pengguna mengetik `>= 2` karakter, komponen memicu `GET /api/stops?q=<term>&regions=jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya&limit=25` dengan debounce `200 ms`, `AbortController`, dan nomor urut request (*anti race-condition*). Hasil server menggunakan peringkat 3-tier (*exact* → *prefix* → *contains*) di `stop.service.js`, dan otomatis *fallback* mulus ke pencarian cache lokal saat offline atau server gagal.
 - **Sinkronisasi komponen:** karena tidak ada lagi `regionCode` aktif, seluruh komponen memakai satu jaringan gabungan:
   1. `useStops` memuat `GET /api/stops?limit=5000&regions=...` sekali untuk Tab Halte (paginasi lokal 40 item + "Muat lebih banyak"), pencarian, dan fitur halte terdekat (fan-out paralel per wilayah lalu digabung).
