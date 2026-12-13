@@ -5,6 +5,7 @@ import type { getStatusMeta } from '../../lib/statusStyles';
 type StatusMeta = ReturnType<typeof getStatusMeta>;
 import L from 'leaflet';
 import { getStopColor, getStopPopupModeLabel } from '../../lib/transitMeta';
+import { escapeHtml, safeCssColor, safeStopHref } from './mapHtmlSafety';
 
 export const JABODETABEK_CENTER: L.LatLngTuple = [-6.26, 106.82];
 export const JABODETABEK_ZOOM = 11;
@@ -59,7 +60,8 @@ function getStatusBadgeSvg(statusMeta: StatusMeta) {
   } else if (statusMeta.icon === 'clock') {
     glyph = '<circle cx="12" cy="12" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 9.5V12l2 1.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
   }
-  return `<span style="position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:9999px;background:${statusMeta.hex};border:1.5px solid var(--surface);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.35);">
+  const safeBadgeHex = safeCssColor(statusMeta.hex, '#475569');
+  return `<span style="position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:9999px;background:${safeBadgeHex};border:1.5px solid var(--surface);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.35);">
     <svg width="10" height="10" viewBox="0 0 24 24">${glyph}</svg>
   </span>`;
 }
@@ -101,7 +103,7 @@ export function createStopMarkerIcon(
   statusMeta: StatusMeta,
   { isSelected = false, isOnRoute = false, dimmed = false } = {}
 ) {
-  const color = getStopColor(stop);
+  const color = safeCssColor(getStopColor(stop));
   const isBus =
     stop.mode === 'transjakarta' ||
     stop.mode === 'bus_bodetabek' ||
@@ -121,7 +123,7 @@ export function createStopMarkerIcon(
   const badgeHtml = getStatusBadgeSvg(statusMeta);
 
   if (isActive) {
-    const shortCode = getShortStopCode(stop);
+    const shortCode = escapeHtml(getShortStopCode(stop));
     const codeTagHtml = isSelected
       ? `<span aria-hidden="true" style="position:absolute;left:${size + 4}px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:6px;background:var(--surface);color:var(--ink);border:1.5px solid ${color};font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;letter-spacing:0.02em;box-shadow:var(--shadow-control);pointer-events:none;">${shortCode}</span>`
       : '';
@@ -192,7 +194,7 @@ export function createStopMarkerIcon(
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BST</text>`;
   } else if (stop.mode === 'trans_banyumas' || stop.mode === 'suroboyo_bus' || stop.mode === 'trans_jatim') {
-    const label = stop.mode === 'trans_banyumas' ? 'TBM' : getShortStopCode(stop);
+    const label = escapeHtml(stop.mode === 'trans_banyumas' ? 'TBM' : getShortStopCode(stop));
     shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
       <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">${label}</text>`;
   } else if (stop.mode === 'bacitra') {
@@ -232,54 +234,62 @@ export function createClusterIcon(cluster: StopCluster) {
 }
 
 export function createPulseIcon(color: string, size = 34) {
+  const safeColor = safeCssColor(color);
   return L.divIcon({
     className: '',
     iconSize: [0, 0],
     html: `<div class="tc-pulse-wrapper">
-      <span class="tc-pulse-ring" style="width:${size}px;height:${size}px;background:${color};"></span>
+      <span class="tc-pulse-ring" style="width:${size}px;height:${size}px;background:${safeColor};"></span>
     </div>`,
   });
 }
 
 export function createPinIcon(accentColor = '#0F2937') {
+  const safeAccent = safeCssColor(accentColor);
   return L.divIcon({
     className: '',
     iconSize: [24, 30],
     iconAnchor: [12, 28],
     html: `<svg width="24" height="30" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 3px 6px rgba(15,23,42,0.32));" aria-hidden="true">
-      <path d="M12 0C5.373 0 0 5.373 0 12C0 20.25 12 30 12 30C12 30 24 20.25 24 12C24 5.373 18.627 0 12 0Z" fill="${accentColor}" stroke="#ffffff" stroke-width="1.8"/>
+      <path d="M12 0C5.373 0 0 5.373 0 12C0 20.25 12 30 12 30C12 30 24 20.25 24 12C24 5.373 18.627 0 12 0Z" fill="${safeAccent}" stroke="#ffffff" stroke-width="1.8"/>
       <circle cx="12" cy="11.5" r="4.3" fill="#ffffff"/>
     </svg>`,
   });
 }
 
 export function createHubIcon(accentColor = '#0F2937') {
+  const safeAccent = safeCssColor(accentColor);
   return L.divIcon({
     className: '',
     iconSize: [22, 22],
     iconAnchor: [11, 11],
-    html: `<div style="width:22px;height:22px;border-radius:9999px;background:var(--surface);border:2.5px solid ${accentColor};display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-control);">
-      <div style="width:8px;height:8px;border-radius:9999px;background:${accentColor};"></div>
+    html: `<div style="width:22px;height:22px;border-radius:9999px;background:var(--surface);border:2.5px solid ${safeAccent};display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-control);">
+      <div style="width:8px;height:8px;border-radius:9999px;background:${safeAccent};"></div>
     </div>`,
   });
 }
 
 export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
-  const modeLabel = getStopPopupModeLabel(stop);
-  const badgeBg = getStopColor(stop);
+  const modeLabel = escapeHtml(getStopPopupModeLabel(stop));
+  const badgeBg = safeCssColor(getStopColor(stop));
+  const safeStopIdAttr = escapeHtml(stop.id);
+  const safeHref = escapeHtml(safeStopHref(stop.id));
+  const reportCount = Number.isFinite(Number(stop.live_status?.report_count))
+    ? String(Number(stop.live_status?.report_count))
+    : '0';
 
   const statusHtml = statusMeta
-    ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${statusMeta.hex};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.02em;">
-         ${statusMeta.label} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${stop.live_status?.report_count}</span> laporan
+    ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${safeCssColor(statusMeta.hex, '#475569')};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.02em;">
+         ${escapeHtml(statusMeta.label)} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${reportCount}</span> laporan
        </div>`
     : '';
 
   const transitHtml = stop.metadata?.bus_transit
-    ? `<div style="margin-top:6px;font-size:11px;color:var(--ink-muted);">Transit: ${stop.metadata.bus_transit}</div>`
+    ? `<div style="margin-top:6px;font-size:11px;color:var(--ink-muted);">Transit: ${escapeHtml(stop.metadata.bus_transit)}</div>`
     : '';
 
   const distHtml =
-    typeof stop.distance_m === 'number'
+    typeof stop.distance_m === 'number' && Number.isFinite(stop.distance_m)
       ? `<div style="margin-top:4px;font-size:11px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;">Jarak <span style="font-family:var(--font-mono),monospace;">${stop.distance_m}</span> m dari Anda</div>`
       : '';
 
@@ -289,17 +299,17 @@ export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
         <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;background:${badgeBg};color:#ffffff;font-size:10.5px;font-weight:700;letter-spacing:0.04em;">
           ${modeLabel}
         </span>
-        ${stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums;">${stop.code}</span>` : ''}
+        ${stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums;">${escapeHtml(stop.code)}</span>` : ''}
       </div>
-      <div style="margin-top:6px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink);">${stop.name}</div>
+      <div style="margin-top:6px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink);">${escapeHtml(stop.name)}</div>
       ${statusHtml}
       ${distHtml}
       ${transitHtml}
       <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <button type="button" data-report-stop-id="${stop.id}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:9999px;border:none;background:var(--brand);color:var(--brand-ink);font-size:11.5px;font-weight:700;cursor:pointer;">
+        <button type="button" data-report-stop-id="${safeStopIdAttr}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:9999px;border:none;background:var(--brand);color:var(--brand-ink);font-size:11.5px;font-weight:700;cursor:pointer;">
           + Laporkan kondisi
         </button>
-        <a href="/stops/${stop.id}" style="display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-size:11.5px;font-weight:600;text-decoration:none;">
+        <a href="${safeHref}" style="display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-size:11.5px;font-weight:600;text-decoration:none;">
           Detail &rarr;
         </a>
       </div>

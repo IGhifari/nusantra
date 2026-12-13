@@ -45,6 +45,7 @@ import { pool } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 import { createRateLimiters } from '../src/middleware/rateLimiters.js';
 import { defaultDeviceCreationLimiter } from '../src/utils/deviceCreationLimiter.js';
+import { defaultFlagIpDeduper } from '../src/utils/resolveIpDeduper.js';
 
 function makeApp(broadcastReportRemoved = vi.fn()) {
   return createApp({
@@ -61,6 +62,7 @@ describe('Part 4: Auto-hide & moderation audit log', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     defaultDeviceCreationLimiter.reset();
+    defaultFlagIpDeduper.reset();
   });
 
   it('rejects duplicate flag from the same device (409) without incrementing count', async () => {

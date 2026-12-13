@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server } from 'node:http';
+import net from 'node:net';
 import type { EntityId } from '@transit/shared';
 import { WebSocket } from 'ws';
 export type BroadcastStopReport = (stopId: EntityId, payload: unknown) => void;
@@ -14,6 +15,7 @@ class HubSocket extends WebSocket {
 }
 import { WebSocketServer } from 'ws';
 import { env } from '../config/env.js';
+import { isWsOriginAllowed, parseOriginPolicy } from '../utils/corsOrigin.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 const DEFAULT_MAX_PAYLOAD = 4 * 1024; // 4 KB
@@ -22,29 +24,122 @@ const DEFAULT_MAX_CONNECTIONS_PER_IP = 10;
 const DEFAULT_MAX_SUBSCRIPTION_CHANGES = 20;
 const MAX_INVALID_MESSAGES = 5;
 
-function parseAllowedOrigins(corsOrigin: string) {
-  return String(corsOrigin || '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+type TrustMatcher = (addr: string, hopIndex: number) => boolean;
+
+function normalizeIp(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('::ffff:')) {
+    const mapped = trimmed.slice(7);
+    if (net.isIPv4(mapped)) return mapped;
+  }
+  return trimmed;
 }
 
-function getClientIp(req: IncomingMessage, trustProxy: WebSocketOptions["trustProxy"]) {
-  if (trustProxy) {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.trim()) {
-      return forwarded.split(',')[0].trim();
+function buildTrustMatcher(trustProxy: WebSocketOptions['trustProxy']): TrustMatcher {
+  if (!trustProxy) return () => false;
+  if (trustProxy === true) return () => true;
+  if (typeof trustProxy === 'number') {
+    const hops = Number.isInteger(trustProxy) && trustProxy > 0 ? trustProxy : 0;
+    return (_addr, hopIndex) => hopIndex < hops;
+  }
+
+  const blockList = new net.BlockList();
+  const entries = String(trustProxy)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const entry of entries) {
+    const lower = entry.toLowerCase();
+    if (lower === 'loopback') {
+      blockList.addSubnet('127.0.0.1', 8, 'ipv4');
+      blockList.addAddress('::1', 'ipv6');
+      continue;
+    }
+    if (lower === 'linklocal') {
+      blockList.addSubnet('169.254.0.0', 16, 'ipv4');
+      blockList.addSubnet('fe80::', 10, 'ipv6');
+      continue;
+    }
+    if (lower === 'uniquelocal') {
+      blockList.addSubnet('10.0.0.0', 8, 'ipv4');
+      blockList.addSubnet('172.16.0.0', 12, 'ipv4');
+      blockList.addSubnet('192.168.0.0', 16, 'ipv4');
+      blockList.addSubnet('fc00::', 7, 'ipv6');
+      continue;
+    }
+    const slashIdx = entry.indexOf('/');
+    try {
+      if (slashIdx !== -1) {
+        const ip = normalizeIp(entry.slice(0, slashIdx));
+        const prefix = Number.parseInt(entry.slice(slashIdx + 1), 10);
+        const ver = net.isIP(ip);
+        if (ver === 4 && Number.isInteger(prefix) && prefix >= 0 && prefix <= 32) {
+          blockList.addSubnet(ip, prefix, 'ipv4');
+        } else if (ver === 6 && Number.isInteger(prefix) && prefix >= 0 && prefix <= 128) {
+          blockList.addSubnet(ip, prefix, 'ipv6');
+        }
+      } else {
+        const ip = normalizeIp(entry);
+        const ver = net.isIP(ip);
+        if (ver === 4) blockList.addAddress(ip, 'ipv4');
+        else if (ver === 6) blockList.addAddress(ip, 'ipv6');
+      }
+    } catch {
+      // Fail closed on invalid proxy rule entries
     }
   }
-  return req.socket?.remoteAddress || 'unknown';
+
+  return (addr: string) => {
+    const normalized = normalizeIp(addr);
+    const ver = net.isIP(normalized);
+    if (ver === 4) return blockList.check(normalized, 'ipv4');
+    if (ver === 6) return blockList.check(normalized, 'ipv6');
+    return false;
+  };
 }
 
-function isOriginAllowed(origin: string | undefined, allowedOrigins: string[], nodeEnv: string) {
-  if (!origin) {
-    return nodeEnv !== 'production';
+function getClientIpWithMatcher(req: IncomingMessage, isTrusted: TrustMatcher): string {
+  const remoteRaw = req.socket?.remoteAddress || '';
+  const remote = normalizeIp(remoteRaw) || 'unknown';
+  if (!isTrusted(remote, 0)) {
+    return remote;
   }
-  if (allowedOrigins.includes('*')) return true;
-  return allowedOrigins.includes(origin);
+
+  const forwardedHeader = req.headers['x-forwarded-for'];
+  const rawForwarded = Array.isArray(forwardedHeader)
+    ? forwardedHeader.join(',')
+    : forwardedHeader;
+  if (typeof rawForwarded !== 'string' || !rawForwarded.trim()) {
+    return remote;
+  }
+
+  const forwardedIps = rawForwarded
+    .split(',')
+    .map((part) => normalizeIp(part))
+    .filter(Boolean);
+
+  // Walk right-to-left (nearest proxy hop first), matching Express trusted proxy semantics.
+  // Stop at the first untrusted address or non-IP token (fail closed to last valid peer).
+  let resolved = remote;
+  for (let offset = 0; offset < forwardedIps.length; offset++) {
+    const candidate = forwardedIps[forwardedIps.length - 1 - offset];
+    if (net.isIP(candidate) === 0) {
+      break;
+    }
+    resolved = candidate;
+    if (!isTrusted(candidate, offset + 1)) {
+      break;
+    }
+  }
+  return resolved;
+}
+
+export function resolveClientIp(
+  req: IncomingMessage,
+  trustProxy: WebSocketOptions['trustProxy']
+): string {
+  return getClientIpWithMatcher(req, buildTrustMatcher(trustProxy));
 }
 
 /**
@@ -64,7 +159,8 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
   const corsOrigin = options.corsOrigin ?? env.corsOrigin;
   const nodeEnv = options.nodeEnv ?? env.nodeEnv;
   const trustProxy = options.trustProxy ?? env.trustProxy;
-  const allowedOrigins = parseAllowedOrigins(corsOrigin);
+  const trustMatcher = buildTrustMatcher(trustProxy);
+  const { allowedOrigins } = parseOriginPolicy(corsOrigin);
 
   const subscriptions = new Map<string, Set<HubSocket>>(); // stopId -> Set<WebSocket>
   const globalSubscribers = new Set<HubSocket>();
@@ -144,13 +240,13 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
       }
 
       const origin = req.headers.origin;
-      if (!isOriginAllowed(origin, allowedOrigins, nodeEnv)) {
+      if (!isWsOriginAllowed(origin, allowedOrigins, nodeEnv)) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy();
         return;
       }
 
-      const clientIp = getClientIp(req, trustProxy);
+      const clientIp = getClientIpWithMatcher(req, trustMatcher);
       const currentCount = connectionsByIp.get(clientIp) || 0;
       if (currentCount >= maxConnectionsPerIp) {
         socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
@@ -158,10 +254,20 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
         return;
       }
 
-      connectionsByIp.set(clientIp, currentCount + 1);
-
       wss!.handleUpgrade(req, socket, head, (ws) => {
+        const latestCount = connectionsByIp.get(clientIp) || 0;
+        if (latestCount >= maxConnectionsPerIp) {
+          ws.close(1013, 'Too many connections');
+          return;
+        }
+        connectionsByIp.set(clientIp, latestCount + 1);
         ws.clientIp = clientIp;
+        ws.once('close', () => {
+          if (ws.clientIp) {
+            decrementIpCount(ws.clientIp);
+            ws.clientIp = null;
+          }
+        });
         wss!.emit('connection', ws, req);
       });
     });
@@ -236,10 +342,6 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
 
       ws.on('close', () => {
         unsubscribe(ws);
-        if (ws.clientIp) {
-          decrementIpCount(ws.clientIp);
-          ws.clientIp = null;
-        }
       });
     });
 
