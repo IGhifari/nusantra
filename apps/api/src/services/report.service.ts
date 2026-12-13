@@ -6,7 +6,7 @@ import { pool } from '../config/db.js';
 import { DEFAULT_MODERATION, env } from '../config/env.js';
 import { defaultDeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
 import type { DeviceCreationLimiter } from '../utils/deviceCreationLimiter.js';
-import { defaultResolveIpDeduper } from '../utils/resolveIpDeduper.js';
+import { defaultFlagIpDeduper, defaultResolveIpDeduper } from '../utils/resolveIpDeduper.js';
 import type { ResolveIpDeduper } from '../utils/resolveIpDeduper.js';
 import { sanitizeReportNote } from '../utils/sanitizeNote.js';
 import type {
@@ -73,6 +73,8 @@ type CreateReportResult = CreateReportSuccess | ReportServiceError;
 
 export interface FlagReportOptions {
   autoHideThreshold?: number;
+  ipDedupMin?: number;
+  ipDeduper?: ResolveIpDeduper;
 }
 
 export interface ResolveReportOptions {
@@ -305,6 +307,10 @@ export async function flagReport(
   {
     autoHideThreshold = env.moderation?.autoHideFlagThreshold ??
       DEFAULT_MODERATION.autoHideFlagThreshold,
+    ipDedupMin = env.moderation?.resolveIpDedupMin ??
+      DEFAULT_MODERATION.resolveIpDedupMin ??
+      10,
+    ipDeduper = defaultFlagIpDeduper,
   }: FlagReportOptions = {}
 ): Promise<
   | {
@@ -323,6 +329,8 @@ export async function flagReport(
   }
 
   const client = await pool.connect();
+  let ipClaimed = false;
+  let ipCommitted = false;
   try {
     await client.query<Record<string, unknown>>('BEGIN');
 
@@ -354,6 +362,18 @@ export async function flagReport(
     if (flagRes.rowCount === 0) {
       await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 409, error: 'Kamu sudah melaporkan penyalahgunaan pada laporan ini' };
+    }
+
+    if (ipDeduper) {
+      if (!ipDeduper.tryClaim(reportId, clientIp)) {
+        await client.query<Record<string, unknown>>('ROLLBACK');
+        return {
+          status: 429,
+          error:
+            'Laporan penyalahgunaan dari jaringan ini baru saja tercatat untuk laporan ini. Coba lagi nanti.',
+        };
+      }
+      ipClaimed = true;
     }
 
     const countRes = await client.query<ReportCountRow>(
@@ -393,6 +413,11 @@ export async function flagReport(
 
     await client.query<Record<string, unknown>>('COMMIT');
 
+    if (ipClaimed && ipDeduper) {
+      ipDeduper.commitClaim(reportId, clientIp, { customWindowMs: ipDedupMin * 60 * 1000 });
+      ipCommitted = true;
+    }
+
     if (updRes.rowCount === 0) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
@@ -410,6 +435,9 @@ export async function flagReport(
     }
     throw err;
   } finally {
+    if (ipClaimed && !ipCommitted && ipDeduper) {
+      ipDeduper.releaseClaim(reportId, clientIp);
+    }
     client.release();
   }
 }
@@ -445,6 +473,8 @@ export async function resolveReport(
   }
 
   const client = await pool.connect();
+  let ipClaimed = false;
+  let ipCommitted = false;
   try {
     await client.query<Record<string, unknown>>('BEGIN');
 
@@ -467,12 +497,15 @@ export async function resolveReport(
 
     const isOwner = String(reportRow.device_id) === String(device.id);
 
-    if (!isOwner && ipDeduper && ipDeduper.isDuplicate(reportId, clientIp)) {
-      await client.query<Record<string, unknown>>('ROLLBACK');
-      return {
-        status: 429,
-        error: 'Konfirmasi normal dari jaringan ini baru saja tercatat untuk laporan ini. Coba lagi nanti.',
-      };
+    if (!isOwner && ipDeduper) {
+      if (!ipDeduper.tryClaim(reportId, clientIp)) {
+        await client.query<Record<string, unknown>>('ROLLBACK');
+        return {
+          status: 429,
+          error: 'Konfirmasi normal dari jaringan ini baru saja tercatat untuk laporan ini. Coba lagi nanti.',
+        };
+      }
+      ipClaimed = true;
     }
 
     const voteRes = await client.query<ReportVoteCreateRow>(
@@ -524,8 +557,9 @@ export async function resolveReport(
 
     await client.query<Record<string, unknown>>('COMMIT');
 
-    if (!isOwner && ipDeduper) {
-      ipDeduper.record(reportId, clientIp, { customWindowMs: ipDedupMin * 60 * 1000 });
+    if (ipClaimed && ipDeduper) {
+      ipDeduper.commitClaim(reportId, clientIp, { customWindowMs: ipDedupMin * 60 * 1000 });
+      ipCommitted = true;
     }
 
     if (updRes.rowCount === 0) {
@@ -546,6 +580,9 @@ export async function resolveReport(
     }
     throw err;
   } finally {
+    if (ipClaimed && !ipCommitted && ipDeduper) {
+      ipDeduper.releaseClaim(reportId, clientIp);
+    }
     client.release();
   }
 }

@@ -233,16 +233,16 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       .send({ stop_id: bogorStopId, category: 'crowding', severity: 'ramai' });
     const reportId = created.body.report.id;
 
-    // 3 unique devices flag the report
-    const f1 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-device-id', crypto.randomUUID());
+    // 3 unique devices from distinct IPs flag the report
+    const f1 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-forwarded-for', '10.0.0.1').set('x-device-id', crypto.randomUUID());
     expect(f1.status).toBe(200);
     expect(f1.body.auto_hidden).toBe(false);
 
-    const f2 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-device-id', crypto.randomUUID());
+    const f2 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-forwarded-for', '10.0.0.2').set('x-device-id', crypto.randomUUID());
     expect(f2.status).toBe(200);
     expect(f2.body.auto_hidden).toBe(false);
 
-    const f3 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-device-id', crypto.randomUUID());
+    const f3 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-forwarded-for', '10.0.0.3').set('x-device-id', crypto.randomUUID());
     expect(f3.status).toBe(200);
     expect(f3.body.auto_hidden).toBe(true);
     expect(broadcastReportRemoved).toHaveBeenCalledWith(String(bogorStopId), reportId);
@@ -264,9 +264,9 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       .send({ is_hidden: false, reason: 'Verified valid report' });
     expect(unhideRes.status).toBe(200);
 
-    // 4th unique device flags -> should NOT re-auto-hide
+    // 4th unique device from distinct IP flags -> should NOT re-auto-hide
     broadcastReportRemoved.mockClear();
-    const f4 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-device-id', crypto.randomUUID());
+    const f4 = await request(app).post(`/api/reports/${reportId}/flag`).set('x-forwarded-for', '10.0.0.4').set('x-device-id', crypto.randomUUID());
     expect(f4.status).toBe(200);
     expect(f4.body.auto_hidden).toBe(false);
     expect(broadcastReportRemoved).not.toHaveBeenCalled();

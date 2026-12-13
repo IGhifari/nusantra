@@ -328,13 +328,20 @@ export function buildEnv(
     ),
   });
 
+  const trustProxy = parseTrustProxy(source.TRUST_PROXY);
+  if (trustProxy === true && nodeEnv === 'production' && shouldWarn && typeof warnFn === 'function') {
+    warnFn(
+      '[config/env] Warning: TRUST_PROXY=true trusts all X-Forwarded-For hops and allows IP spoofing. Prefer a hop count (e.g. 1) or trusted proxy subnet.'
+    );
+  }
+
   return Object.freeze({
     nodeEnv,
     port,
     databaseUrl: source.DATABASE_URL,
     corsOrigin,
     adminKey: adminKey || undefined,
-    trustProxy: parseTrustProxy(source.TRUST_PROXY),
+    trustProxy,
     rateLimits,
     cleanup,
     moderation,
