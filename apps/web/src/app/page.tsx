@@ -1,12 +1,10 @@
 'use client';
-import { readJson, isStopsResponse, isErrorEnvelope, errorMessage } from '../lib/contracts';
 
 import type { FormEvent } from 'react';
-import type { Stop, Report, EntityId, RoutePlan, Toast, LegStop, SavedRoute } from '../types/transit';
-import type { RouteAlert, Preset } from '../types/components';
+import type { Stop, RoutePlan, SavedRoute } from '../types/transit';
+import type { Preset } from '../types/components';
 
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
 import NavRail from '../components/NavRail';
@@ -14,23 +12,18 @@ import RoutePlanner from '../components/RoutePlanner';
 import RouteResults from '../components/RouteResults';
 import ExplorePanel from '../components/ExplorePanel';
 import SummaryCard from '../components/SummaryCard';
-import ThemeToggle from '../components/ThemeToggle';
 import ReportSheet from '../components/ReportSheet';
 import ToastStack from '../components/ToastStack';
 import RouteAlertStrip from '../components/RouteAlertStrip';
+import HomeDrawerHeader from '../components/home/HomeDrawerHeader';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
-import { useLiveReports } from '../hooks/useLiveReports';
 import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
 import { useStops } from '../hooks/useStops';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
-import { getOrCreateDeviceId } from '../lib/deviceId';
-import { isOwnReportId, removeOwnReport } from '../lib/communityStorage';
-import { API_URL } from '../lib/transitMeta';
-
-const CANCEL_WINDOW_MS = 30_000;
-const ALERT_THROTTLE_MS = 5_000;
+import { useHomeLiveActions } from '../hooks/useHomeLiveActions';
+import { useOriginLocator } from '../hooks/useOriginLocator';
 
 const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ssr: false,
@@ -44,16 +37,8 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
-  const [reportSheetStop, setReportSheetStop] = useState<(LegStop & Partial<Stop>) | null>(null);
-  const [homeToast, setHomeToast] = useState<Toast | null>(null);
-  const [routeAlert, setRouteAlert] = useState<RouteAlert | null>(null);
-  const [locatingOrigin, setLocatingOrigin] = useState(false);
-  const [originLocationHint, setOriginLocationHint] = useState('');
-  const [originLocationError, setOriginLocationError] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredUrlRef = useRef(false);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastAlertAtRef = useRef(0);
 
   const { network, availableModes, regionCodes, ready: networkReady } = useUnifiedNetwork();
   const hasRouteDeepLink = useMemo(
@@ -78,19 +63,6 @@ export default function HomePage() {
     () => savedRoutes.history.filter((h) => allowedRegionCodes.has(h.regionCode || 'jabodetabek')),
     [savedRoutes.history, allowedRegionCodes]
   );
-
-  const dismissToast = useCallback(() => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setHomeToast(null);
-  }, []);
-
-  const showToast = useCallback((nextToast: Omit<Toast, "id">, autoHideMs = 5000) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setHomeToast({ id: Date.now(), ...nextToast });
-    if (autoHideMs > 0) {
-      toastTimerRef.current = setTimeout(() => setHomeToast(null), autoHideMs);
-    }
-  }, []);
 
   const handlePlanSuccess = useCallback(
     (data: RoutePlan, meta: { modes?: string[]; sortBy?: string }) => {
@@ -184,77 +156,24 @@ export default function HomePage() {
     setStatus,
   } = stopsState;
 
-  // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
-  const watchedStopIds = useMemo(() => {
-    const ids = new Set();
-    if (routePlan.activeRoute?.legs) {
-      for (const leg of routePlan.activeRoute.legs) {
-        for (const st of leg.stops || []) {
-          ids.add(Number(st.id));
-        }
-      }
-    }
-    for (const fav of savedRoutes.favorites) {
-      if (fav.fromId) ids.add(Number(fav.fromId));
-      if (fav.toId) ids.add(Number(fav.toId));
-    }
-    return ids;
-  }, [routePlan.activeRoute, savedRoutes.favorites]);
-
-  const stopNameById = useMemo(
-    () => new Map(stopsState.plannerStops.map((s) => [Number(s.id), s.name])),
-    [stopsState.plannerStops]
-  );
-
-  const watchedStopIdsRef = useRef(watchedStopIds);
-  const stopNameByIdRef = useRef(stopNameById);
-  useEffect(() => {
-    watchedStopIdsRef.current = watchedStopIds;
-    stopNameByIdRef.current = stopNameById;
-  }, [watchedStopIds, stopNameById]);
-
-  // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
-  const handleIncomingWsReport = useCallback(
-    (rep: Report) => {
-      applyLiveReport(rep);
-      const stopId = Number(rep.stop_id);
-      const isUrgent = rep.category === 'disruption' || rep.severity === 'penuh_sesak';
-      if (!isUrgent || isOwnReportId(rep.id)) return;
-      if (!watchedStopIdsRef.current.has(stopId)) return;
-
-      const now = Date.now();
-      const stopName = stopNameByIdRef.current.get(stopId) || `Perhentian #${stopId}`;
-      if (now - lastAlertAtRef.current < ALERT_THROTTLE_MS) {
-        setRouteAlert((prev) => ({
-          stopId,
-          stopName,
-          severity: rep.severity,
-          count: (prev?.count || 1) + 1,
-        }));
-      } else {
-        lastAlertAtRef.current = now;
-        setRouteAlert({
-          stopId,
-          stopName,
-          severity: rep.severity,
-          count: 1,
-        });
-      }
-    },
-    [applyLiveReport]
-  );
-
-  const handleIncomingWsRemoved = useCallback(
-    (stopId: EntityId) => {
-      removeLiveReport(stopId);
-      setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
-    },
-    [removeLiveReport]
-  );
-
-  const { wsLive, lastLiveEvent } = useLiveReports({
-    onNewReport: handleIncomingWsReport,
-    onReportRemoved: handleIncomingWsRemoved,
+  const {
+    wsLive,
+    lastLiveEvent,
+    reportSheetStop,
+    setReportSheetStop,
+    homeToast,
+    dismissToast,
+    routeAlert,
+    setRouteAlert,
+    handleOpenReportSheet,
+    handleSheetReportSubmitted,
+  } = useHomeLiveActions({
+    activeRoute: routePlan.activeRoute,
+    favorites: savedRoutes.favorites,
+    plannerStops: stopsState.plannerStops,
+    allStops: stopsState.allStops,
+    applyLiveReport,
+    removeLiveReport,
   });
 
   const geo = useGeolocation();
@@ -271,117 +190,17 @@ export default function HomePage() {
     onStatusChange: setStatus,
   });
 
-  const handleOpenReportSheet = useCallback(
-    (stopLike: (LegStop & Partial<Stop>) | null | undefined) => {
-      if (!stopLike) return;
-      const full =
-        stopsState.allStops.find((s) => Number(s.id) === Number(stopLike.id)) || stopLike;
-      setReportSheetStop(full);
-    },
-    [stopsState.allStops]
-  );
-
-  const handleCancelOwnReport = useCallback(
-    async (reportId: EntityId, stopId: EntityId | undefined) => {
-      setHomeToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
-      try {
-        const res = await fetch(`${API_URL}/api/reports/${Number(reportId)}/own`, {
-          method: 'DELETE',
-          headers: { 'X-Device-Id': getOrCreateDeviceId() },
-        });
-        const json = await readJson(res, isErrorEnvelope);
-        if (!res.ok) {
-          showToast(
-            { tone: 'error', message: json.error || 'Gagal membatalkan laporan.' },
-            5000
-          );
-          return;
-        }
-        removeOwnReport(reportId);
-        removeLiveReport(Number(stopId));
-        showToast({ tone: 'neutral', message: 'Laporan kamu dibatalkan.' }, 4000);
-      } catch {
-        showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);
-      }
-    },
-    [showToast, removeLiveReport]
-  );
-
-  const handleSheetReportSubmitted = useCallback(
-    (newReport: Report | undefined, targetStop: LegStop) => {
-      if (!newReport) return;
-      applyLiveReport(newReport);
-      const undoExpiresAt = new Date(newReport.created_at).getTime() + CANCEL_WINDOW_MS;
-      showToast(
-        {
-          tone: 'success',
-          message: `Laporan untuk ${targetStop?.name || 'halte'} terkirim.`,
-          undoExpiresAt,
-          onUndo: () => handleCancelOwnReport(newReport.id, newReport.stop_id),
-        },
-        CANCEL_WINDOW_MS + 500
-      );
-    },
-    [applyLiveReport, showToast, handleCancelOwnReport]
-  );
-
-  // "Lokasi saya" as Route Planner Origin
-  const handleUseLocationAsOrigin = useCallback(() => {
-    setOriginLocationError('');
-    setOriginLocationHint('');
-    setLocatingOrigin(true);
-
-    requestLocation(
-      async ({ lat, lng }) => {
-        try {
-          const settleNearby = await Promise.all(
-            SUPPORTED_REGION_CODES.map(async (code) => {
-              const params = new URLSearchParams({
-                lat: String(lat),
-                lng: String(lng),
-                radius: '5000',
-                region: code,
-              });
-              const res = await fetch(`${API_URL}/api/stops/nearby?${params.toString()}`);
-              if (!res.ok) return [];
-              const data = await readJson(res, isStopsResponse);
-              return data.stops || [];
-            })
-          );
-          const seenNearby = new Set();
-          const list = settleNearby
-            .flat()
-            .filter((s) => {
-              const key = Number(s.id);
-              if (!Number.isFinite(key) || seenNearby.has(key)) return false;
-              seenNearby.add(key);
-              return true;
-            })
-            .sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
-          if (list.length === 0) {
-            setOriginLocationError(
-              'Tidak ditemukan stasiun atau halte dalam radius 5 km dari lokasi Anda.'
-            );
-            return;
-          }
-          const modeSet = new Set(selectedModes);
-          const best = list.find((s) => modeSet.has(s.mode)) || list[0];
-          setFromId(String(best.id));
-          setOriginLocationHint(
-            `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
-          );
-        } catch (err) {
-          setOriginLocationError(errorMessage(err) || 'Gagal mendeteksi titik keberangkatan terdekat.');
-        } finally {
-          setLocatingOrigin(false);
-        }
-      },
-      (errMsg) => {
-        setOriginLocationError(errMsg);
-        setLocatingOrigin(false);
-      }
-    );
-  }, [requestLocation, selectedModes, setFromId]);
+  const {
+    locatingOrigin,
+    originLocationHint,
+    originLocationError,
+    clearOriginLocationFeedback,
+    handleUseLocationAsOrigin,
+  } = useOriginLocator({
+    requestLocation,
+    selectedModes,
+    setFromId,
+  });
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -531,96 +350,14 @@ export default function HomePage() {
         <OfflineBanner isStaleData={stopsState.isStaleCache} />
         <RouteAlertStrip alert={routeAlert} onDismiss={() => setRouteAlert(null)} />
 
-        {/* Drawer Header */}
-        <header className="flex items-center justify-between px-5 pb-3 pt-3 lg:pt-4">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[18px] font-bold tracking-tight text-foreground">
-              {activeTab === 'route' ? 'Perjalanan' : 'Stasiun & Halte'}
-            </h1>
-            {wsLive && (
-              <span
-                role="status"
-                aria-atomic="true"
-                className="inline-flex items-center gap-1 rounded-pill border border-status-success-fg/20 bg-status-success-bg px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-status-success-fg"
-                title="Pembaruan laporan live aktif"
-              >
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-status-success-fg" />
-                LIVE
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {routePlan.planResult && activeTab === 'route' && (
-              <button
-                type="button"
-                onClick={routePlan.resetPlan}
-                title="Reset rute"
-                className="min-h-[44px] rounded-pill border border-border px-3 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-foreground lg:min-h-[36px]"
-              >
-                Reset
-              </button>
-            )}
-            <div className="flex items-center gap-1.5 lg:hidden">
-              <ThemeToggle variant="icon" />
-              <Link
-                href="/tentang"
-                title="Tentang dan Data"
-                aria-label="Tentang dan Data"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-              >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="16" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12.01" y2="8" />
-                </svg>
-              </Link>
-              <Link
-                href="/admin"
-                title="Moderasi Admin"
-                aria-label="Moderasi Admin"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-              >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="5" r="1.5" fill="currentColor" />
-                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-                  <circle cx="12" cy="19" r="1.5" fill="currentColor" />
-                </svg>
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        {/* Pill segmented tabs */}
-        <div className="px-5 pb-3.5">
-          <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'route'}
-              onClick={() => setActiveTab('route')}
-              className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
-                activeTab === 'route'
-                  ? 'bg-brand text-brand-ink shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Rute
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'explore'}
-              onClick={() => setActiveTab('explore')}
-              className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
-                activeTab === 'explore'
-                  ? 'bg-brand text-brand-ink shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Halte (<span className="font-mono tabular-nums">{stopsState.allStops.length}</span>)
-            </button>
-          </div>
-        </div>
+        <HomeDrawerHeader
+          activeTab={activeTab}
+          wsLive={wsLive}
+          hasPlanResult={Boolean(routePlan.planResult)}
+          stopsCount={stopsState.allStops.length}
+          onResetPlan={routePlan.resetPlan}
+          onSelectTab={setActiveTab}
+        />
 
         {/* Scrollable Drawer Body */}
         <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -650,8 +387,7 @@ export default function HomePage() {
               favorites={regionFavorites}
               history={regionHistory}
               onSelectFrom={(id) => {
-                setOriginLocationHint('');
-                setOriginLocationError('');
+                clearOriginLocationFeedback();
                 routePlan.setFromId(id);
               }}
               onSelectTo={routePlan.setToId}
