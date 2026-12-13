@@ -1,3 +1,4 @@
+import type { Coordinates } from '@transit/shared';
 import { pool } from '../config/db.js';
 import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.js';
 
@@ -43,10 +44,7 @@ export interface RegionListItem {
   name: string;
   island: string;
   timezone: string;
-  center: {
-    lat: number;
-    lng: number;
-  };
+  center: Coordinates;
   default_zoom: number;
   status: string;
   active_routes_count: number;

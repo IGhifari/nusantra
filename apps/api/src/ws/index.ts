@@ -1,7 +1,8 @@
 import type { IncomingMessage, Server } from 'node:http';
+import type { EntityId } from '@transit/shared';
 import { WebSocket } from 'ws';
-export type BroadcastStopReport = (stopId: string | number, payload: unknown) => void;
-export type BroadcastReportRemoved = (stopId: string | number, reportId: string | number, reason?: string) => void;
+export type BroadcastStopReport = (stopId: EntityId, payload: unknown) => void;
+export type BroadcastReportRemoved = (stopId: EntityId, reportId: EntityId, reason?: string) => void;
 export interface Broadcasters { broadcastStopReport?: BroadcastStopReport; broadcastReportRemoved?: BroadcastReportRemoved }
 export interface WebSocketOptions { maxPayload?: number; heartbeatIntervalMs?: number; maxConnectionsPerIp?: number; maxSubscriptionChanges?: number; corsOrigin?: string; nodeEnv?: string; trustProxy?: typeof env.trustProxy }
 class HubSocket extends WebSocket {

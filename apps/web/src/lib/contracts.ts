@@ -1,11 +1,13 @@
-import { isOneOf, TRANSIT_MODES } from '@transit/shared';
-import type { ReportCategory, TransitMode } from '@transit/shared';
-import type { AdminReport, ModerationLog, SourceMetadata } from '../types/pages';
+import { isOneOf, isRecord, TRANSIT_MODES } from '@transit/shared';
 import type {
-  DisruptedStop, EntityId, LegStop, LineGeometry, LiveStatus, OwnReport,
-  PlannedRoute, Region, Report, ReportMessage, RideLeg, RoutePlan, RouteShape,
-  SavedRoute, SearchStop, Stop, StopDetail, StopMetadata, StopsResponse, TransferLeg,
-} from '../types/transit';
+  DisruptedStop, EntityId, LegStop, LineGeometry, LiveStatus, PlannedRoute,
+  Region, Report, ReportCategory, ReportMessage, RideLeg, RoutePlan, RouteShape,
+  SearchStop, Stop, StopDetail, StopMetadata, StopsResponse, TransferLeg, TransitMode,
+} from '@transit/shared';
+import type { AdminReport, ModerationLog, SourceMetadata } from '../types/pages';
+import type { OwnReport, SavedRoute } from '../types/transit';
+
+export { isRecord };
 
 export type Guard<T> = (value: unknown) => value is T;
 export const isString: Guard<string> = (v): v is string => typeof v === 'string';
@@ -14,9 +16,6 @@ export const isBoolean: Guard<boolean> = (v): v is boolean => typeof v === 'bool
 export const isId: Guard<EntityId> = (v): v is EntityId => isString(v) || isNumber(v);
 export const isCategory: Guard<ReportCategory> = (v): v is ReportCategory => isOneOf(v, ['crowding', 'disruption']);
 export const isMode: Guard<TransitMode> = (v): v is TransitMode => isOneOf(v, Object.values(TRANSIT_MODES));
-export function isRecord(v: unknown): v is Record<string, unknown> {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
 export function optional<T>(guard: Guard<T>): Guard<T | undefined> {
   return (v): v is T | undefined => v === undefined || guard(v);
 }
