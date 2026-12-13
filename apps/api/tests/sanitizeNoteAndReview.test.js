@@ -91,16 +91,18 @@ describe('Gelombang D Part 6: sanitizeReportNote and needs_review workflow', () 
     const app = makeApp();
     const devId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-    pool.query
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: devId, is_blocked: false }] }) // ensureDevice
-      .mockResolvedValueOnce({ rows: [{ cnt: 0 }] }) // hourly rate count
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 24 }] }); // stop exists
+    pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: devId, is_blocked: false }] }); // ensureDevice
 
     const queries = [];
     pool.connect.mockResolvedValueOnce({
       query: vi.fn(async (sql, params) => {
         queries.push({ sql, params });
         if (sql === 'BEGIN' || sql === 'COMMIT') return {};
+        if (sql.includes('FROM devices') && sql.includes('FOR UPDATE')) {
+          return { rowCount: 1, rows: [{ id: devId, is_blocked: false }] };
+        }
+        if (sql.includes('COUNT(*)::int AS cnt')) return { rowCount: 1, rows: [{ cnt: 0 }] };
+        if (sql.includes('FROM stops')) return { rowCount: 1, rows: [{ id: 24 }] };
         if (sql.includes('INSERT INTO reports')) {
           return {
             rowCount: 1,
