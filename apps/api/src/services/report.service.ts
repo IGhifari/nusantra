@@ -1,3 +1,4 @@
+import type { QueryResult } from 'pg';
 import crypto from 'node:crypto';
 import { EXPIRY_MINUTES } from '@transit/shared';
 import type { ReportCategory } from '@transit/shared';
@@ -24,6 +25,12 @@ import type {
   ReportResolveUpdateRow,
   ReportReviewUpdateRow,
   ReportUpvoteRow,
+  StopIdRow,
+  ReportVoteStateRow,
+  ReportVoteCreateRow,
+  ReportCountRow,
+  ReportReopenStateRow,
+  ModerationLogCountRow,
 } from '../types/db.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,7 +40,7 @@ function isForeignKeyViolation(err: unknown): boolean {
     typeof err === 'object' &&
     err !== null &&
     'code' in err &&
-    (err as { code?: unknown }).code === '23503'
+    err.code === '23503'
   );
 }
 
@@ -106,7 +113,7 @@ export async function ensureDevice(
     hasValidUuid && typeof rawDeviceId === 'string' ? rawDeviceId.trim() : crypto.randomUUID();
 
   if (hasValidUuid) {
-    const existing = await pool.query(
+    const existing = await pool.query<DeviceBasicRow>(
       `UPDATE devices
        SET last_seen_at = NOW()
        WHERE id = $1::uuid
@@ -126,7 +133,7 @@ export async function ensureDevice(
     };
   }
 
-  const { rows } = await pool.query(
+  const { rows } = await pool.query<DeviceBasicRow>(
     `INSERT INTO devices (id, last_seen_at)
      VALUES ($1::uuid, NOW())
      ON CONFLICT (id) DO UPDATE SET last_seen_at = NOW()
@@ -167,7 +174,7 @@ export async function createReport({
   }
 
   // Verify stop exists
-  const stopCheck = await pool.query('SELECT id FROM stops WHERE id = $1 AND is_active = TRUE', [stopId]);
+  const stopCheck = await pool.query<StopIdRow>('SELECT id FROM stops WHERE id = $1 AND is_active = TRUE', [stopId]);
   if ((stopCheck.rowCount ?? 0) === 0) {
     return { status: 404, error: 'Stasiun/halte tidak ditemukan' };
   }
@@ -176,7 +183,7 @@ export async function createReport({
   const ttlMinutes = EXPIRY_MINUTES[category];
 
   if (!sanitized.needsReview) {
-    const insertRes = await pool.query(
+    const insertRes = await pool.query<ReportCreateRow>(
       `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
        VALUES ($1, $2::uuid, $3, $4, $5, FALSE, NULL, NOW() + make_interval(mins => $6::int))
        RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
@@ -187,8 +194,8 @@ export async function createReport({
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    const insertRes = await client.query(
+    await client.query<Record<string, unknown>>('BEGIN');
+    const insertRes = await client.query<ReportCreateRow>(
       `INSERT INTO reports (stop_id, device_id, category, severity, note, needs_review, needs_review_reason, expires_at)
        VALUES ($1, $2::uuid, $3, $4, $5, TRUE, $6, NOW() + make_interval(mins => $7::int))
        RETURNING id, stop_id, category, severity, note, upvote_count, abuse_flag_count, resolve_count, needs_review, created_at, expires_at`,
@@ -203,15 +210,15 @@ export async function createReport({
       ]
     );
     const created = insertRes.rows[0];
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, 'auto_flag', 'system', $2)`,
       [created.id, sanitized.reason]
     );
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     return { device_id: device.id, report: created };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -235,9 +242,9 @@ export async function upvoteReport(
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const reportRes = await client.query(
+    const reportRes = await client.query<ReportVoteStateRow>(
       `SELECT id, is_hidden, resolved_at, (expires_at <= NOW()) AS is_expired
        FROM reports
        WHERE id = $1
@@ -245,15 +252,15 @@ export async function upvoteReport(
       [reportId]
     );
     if (reportRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     if (reportRes.rows[0].is_hidden || reportRes.rows[0].is_expired || reportRes.rows[0].resolved_at) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
     }
 
-    const voteRes = await client.query(
+    const voteRes = await client.query<ReportVoteCreateRow>(
       `INSERT INTO report_votes (report_id, device_id, vote_type)
        VALUES ($1, $2::uuid, 'upvote')
        ON CONFLICT DO NOTHING
@@ -262,18 +269,18 @@ export async function upvoteReport(
     );
 
     if (voteRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 409, error: 'Kamu sudah memberi upvote pada laporan ini' };
     }
 
-    const updRes = await client.query(
+    const updRes = await client.query<ReportUpvoteRow>(
       `UPDATE reports
        SET upvote_count = upvote_count + 1
        WHERE id = $1
        RETURNING id, stop_id, upvote_count`,
       [reportId]
     );
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
 
     if (updRes.rowCount === 0) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
@@ -281,7 +288,7 @@ export async function upvoteReport(
 
     return { device_id: device.id, report: updRes.rows[0] };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
@@ -317,9 +324,9 @@ export async function flagReport(
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const reportRes = await client.query(
+    const reportRes = await client.query<ReportFlagStateRow>(
       `SELECT id, stop_id, is_hidden, admin_reviewed, resolved_at, (expires_at <= NOW()) AS is_expired
        FROM reports
        WHERE id = $1
@@ -327,16 +334,16 @@ export async function flagReport(
       [reportId]
     );
     if (reportRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
-    const reportRow = reportRes.rows[0] as ReportFlagStateRow;
+    const reportRow = reportRes.rows[0];
     if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau kedaluwarsa' };
     }
 
-    const flagRes = await client.query(
+    const flagRes = await client.query<ReportVoteCreateRow>(
       `INSERT INTO report_votes (report_id, device_id, vote_type)
        VALUES ($1, $2::uuid, 'abuse_flag')
        ON CONFLICT DO NOTHING
@@ -345,11 +352,11 @@ export async function flagReport(
     );
 
     if (flagRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 409, error: 'Kamu sudah melaporkan penyalahgunaan pada laporan ini' };
     }
 
-    const countRes = await client.query(
+    const countRes = await client.query<ReportCountRow>(
       `SELECT COUNT(*)::int AS cnt
        FROM report_votes
        WHERE report_id = $1 AND vote_type = 'abuse_flag'`,
@@ -358,9 +365,9 @@ export async function flagReport(
     const uniqueFlagCount = countRes.rows[0]?.cnt ?? 1;
     const shouldAutoHide = !reportRow.admin_reviewed && uniqueFlagCount >= autoHideThreshold;
 
-    let updRes;
+    let updRes: QueryResult<ReportFlagUpdateRow>;
     if (shouldAutoHide) {
-      updRes = await client.query(
+      updRes = await client.query<ReportFlagUpdateRow>(
         `UPDATE reports
          SET abuse_flag_count = $2,
              is_hidden = TRUE,
@@ -369,13 +376,13 @@ export async function flagReport(
          RETURNING id, abuse_flag_count`,
         [reportId, uniqueFlagCount]
       );
-      await client.query(
+      await client.query<Record<string, unknown>>(
         `INSERT INTO moderation_log (report_id, action, actor, reason)
          VALUES ($1, 'auto_hide', 'system', 'auto_flags')`,
         [reportId]
       );
     } else {
-      updRes = await client.query(
+      updRes = await client.query<ReportFlagUpdateRow>(
         `UPDATE reports
          SET abuse_flag_count = $2
          WHERE id = $1
@@ -384,7 +391,7 @@ export async function flagReport(
       );
     }
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
 
     if (updRes.rowCount === 0) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
@@ -397,7 +404,7 @@ export async function flagReport(
       stop_id: reportRow.stop_id,
     };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
@@ -439,9 +446,9 @@ export async function resolveReport(
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const reportRes = await client.query(
+    const reportRes = await client.query<ReportResolveStateRow>(
       `SELECT id, stop_id, device_id, is_hidden, resolved_at, (expires_at <= NOW()) AS is_expired
        FROM reports
        WHERE id = $1
@@ -449,26 +456,26 @@ export async function resolveReport(
       [reportId]
     );
     if (reportRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
-    const reportRow = reportRes.rows[0] as ReportResolveStateRow;
+    const reportRow = reportRes.rows[0];
     if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif atau sudah ditandai normal' };
     }
 
     const isOwner = String(reportRow.device_id) === String(device.id);
 
     if (!isOwner && ipDeduper && ipDeduper.isDuplicate(reportId, clientIp)) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return {
         status: 429,
         error: 'Konfirmasi normal dari jaringan ini baru saja tercatat untuk laporan ini. Coba lagi nanti.',
       };
     }
 
-    const voteRes = await client.query(
+    const voteRes = await client.query<ReportVoteCreateRow>(
       `INSERT INTO report_votes (report_id, device_id, vote_type)
        VALUES ($1, $2::uuid, 'resolve')
        ON CONFLICT DO NOTHING
@@ -476,11 +483,11 @@ export async function resolveReport(
       [reportId, device.id]
     );
     if (voteRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 409, error: 'Kamu sudah mengonfirmasi bahwa kondisi sudah normal' };
     }
 
-    const countRes = await client.query(
+    const countRes = await client.query<ReportCountRow>(
       `SELECT COUNT(*)::int AS cnt
        FROM report_votes
        WHERE report_id = $1 AND vote_type = 'resolve'`,
@@ -489,10 +496,10 @@ export async function resolveReport(
     const uniqueResolveCount = countRes.rows[0]?.cnt ?? 1;
     const shouldResolve = isOwner || uniqueResolveCount >= resolveThreshold;
 
-    let updRes;
+    let updRes: QueryResult<ReportResolveUpdateRow>;
     if (shouldResolve) {
       const resolveReason = isOwner ? 'resolved_by_reporter' : 'community_resolved';
-      updRes = await client.query(
+      updRes = await client.query<ReportResolveUpdateRow>(
         `UPDATE reports
          SET resolve_count = $2,
              resolved_at = NOW()
@@ -500,13 +507,13 @@ export async function resolveReport(
          RETURNING id, stop_id, resolve_count, resolved_at`,
         [reportId, uniqueResolveCount]
       );
-      await client.query(
+      await client.query<Record<string, unknown>>(
         `INSERT INTO moderation_log (report_id, action, actor, reason)
          VALUES ($1, 'resolve', 'system', $2)`,
         [reportId, resolveReason]
       );
     } else {
-      updRes = await client.query(
+      updRes = await client.query<ReportResolveUpdateRow>(
         `UPDATE reports
          SET resolve_count = $2
          WHERE id = $1
@@ -515,7 +522,7 @@ export async function resolveReport(
       );
     }
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
 
     if (!isOwner && ipDeduper) {
       ipDeduper.record(reportId, clientIp, { customWindowMs: ipDedupMin * 60 * 1000 });
@@ -533,7 +540,7 @@ export async function resolveReport(
       stop_id: reportRow.stop_id,
     };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     if (isForeignKeyViolation(err)) {
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
@@ -570,9 +577,9 @@ export async function cancelOwnReport(
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const reportRes = await client.query(
+    const reportRes = await client.query<ReportCancelStateRow>(
       `SELECT id, stop_id, device_id, is_hidden, resolved_at,
               (expires_at <= NOW()) AS is_expired,
               (EXTRACT(EPOCH FROM (NOW() - created_at)) <= $2) AS within_window
@@ -582,28 +589,28 @@ export async function cancelOwnReport(
       [reportId, cancelWindowSec]
     );
     if (reportRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
 
-    const reportRow = reportRes.rows[0] as ReportCancelStateRow;
+    const reportRow = reportRes.rows[0];
     if (String(reportRow.device_id) !== String(device.id)) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 403, error: 'Hanya pembuat laporan yang dapat membatalkan laporan ini' };
     }
     if (reportRow.is_hidden || reportRow.is_expired || reportRow.resolved_at) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 410, error: 'Laporan sudah tidak aktif' };
     }
     if (!reportRow.within_window) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return {
         status: 410,
         error: `Batas waktu ${cancelWindowSec} detik untuk membatalkan laporan sudah lewat. Gunakan tombol "Sudah normal" bila kondisi sudah pulih.`,
       };
     }
 
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `UPDATE reports
        SET is_hidden = TRUE,
            hidden_reason = 'cancelled_by_reporter'
@@ -611,13 +618,13 @@ export async function cancelOwnReport(
        RETURNING id, stop_id, is_hidden, hidden_reason`,
       [reportId]
     );
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, 'cancel_own', 'reporter', 'cancelled_within_window')`,
       [reportId]
     );
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     return {
       device_id: device.id,
       cancelled: true,
@@ -625,7 +632,7 @@ export async function cancelOwnReport(
       stop_id: reportRow.stop_id,
     };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -638,9 +645,9 @@ export async function reopenReport(
 ): Promise<{ report: ReportReopenRow; is_active: boolean } | ReportServiceError> {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const checkRes = await client.query(
+    const checkRes = await client.query<ReportReopenStateRow>(
       `SELECT id, stop_id, is_hidden, resolved_at, (expires_at > NOW()) AS not_expired
        FROM reports
        WHERE id = $1
@@ -648,16 +655,16 @@ export async function reopenReport(
       [reportId]
     );
     if (checkRes.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 404, error: 'Laporan tidak ditemukan' };
     }
     const existing = checkRes.rows[0];
     if (!existing.resolved_at) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return { status: 400, error: 'Laporan belum berstatus selesai (resolved)' };
     }
 
-    const upd = await client.query(
+    const upd = await client.query<ReportReopenRow>(
       `UPDATE reports
        SET resolved_at = NULL
        WHERE id = $1
@@ -665,20 +672,20 @@ export async function reopenReport(
                  is_hidden, resolved_at, created_at, expires_at`,
       [reportId]
     );
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, 'reopen', 'admin', $2)`,
       [reportId, reason || 'Reopened by admin']
     );
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     const report = upd.rows[0];
     return {
       report,
       is_active: !report.is_hidden && Boolean(existing.not_expired),
     };
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -691,8 +698,8 @@ export async function clearReportReview(
 ): Promise<ReportReviewUpdateRow | null> {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    const upd = await client.query(
+    await client.query<Record<string, unknown>>('BEGIN');
+    const upd = await client.query<ReportReviewUpdateRow>(
       `UPDATE reports
        SET needs_review = FALSE,
            needs_review_reason = NULL,
@@ -702,18 +709,18 @@ export async function clearReportReview(
       [reportId]
     );
     if (upd.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return null;
     }
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, 'clear_review', 'admin', $2)`,
       [reportId, reason || 'Reviewed by admin']
     );
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     return upd.rows[0];
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -721,7 +728,7 @@ export async function clearReportReview(
 }
 
 export async function listAdminReports(): Promise<AdminReportRow[]> {
-  const { rows } = await pool.query(
+  const { rows } = await pool.query<AdminReportRow>(
     `SELECT r.id, r.stop_id, s.name AS stop_name, s.mode AS stop_mode,
             r.category, r.severity, r.note, r.upvote_count, r.abuse_flag_count, r.resolve_count,
             r.is_hidden, r.hidden_reason, r.admin_reviewed, r.needs_review, r.needs_review_reason,
@@ -740,17 +747,17 @@ export async function hideReport(
 ): Promise<ReportHideRow | null> {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
     const upd = isHidden
-      ? await client.query(
+      ? await client.query<ReportHideRow>(
           `UPDATE reports
            SET is_hidden = TRUE, hidden_reason = $2
            WHERE id = $1
            RETURNING id, stop_id, is_hidden, hidden_reason`,
           [reportId, reason]
         )
-      : await client.query(
+      : await client.query<ReportHideRow>(
           `UPDATE reports
            SET is_hidden = FALSE, hidden_reason = NULL, admin_reviewed = TRUE
            WHERE id = $1
@@ -759,20 +766,20 @@ export async function hideReport(
         );
 
     if (upd.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return null;
     }
 
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, $2, 'admin', $3)`,
       [reportId, isHidden ? 'hide' : 'unhide', reason || null]
     );
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     return upd.rows[0];
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -785,27 +792,27 @@ export async function deleteReport(
 ): Promise<ReportDeleteRow | null> {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query<Record<string, unknown>>('BEGIN');
 
-    const del = await client.query(
+    const del = await client.query<ReportDeleteRow>(
       'DELETE FROM reports WHERE id = $1 RETURNING id, stop_id',
       [reportId]
     );
     if (del.rowCount === 0) {
-      await client.query('ROLLBACK');
+      await client.query<Record<string, unknown>>('ROLLBACK');
       return null;
     }
 
-    await client.query(
+    await client.query<Record<string, unknown>>(
       `INSERT INTO moderation_log (report_id, action, actor, reason)
        VALUES ($1, 'delete', 'admin', $2)`,
       [reportId, reason]
     );
 
-    await client.query('COMMIT');
+    await client.query<Record<string, unknown>>('COMMIT');
     return del.rows[0];
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query<Record<string, unknown>>('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -822,8 +829,8 @@ export async function listModerationLogs({
   logs: ModerationLogRow[];
 }> {
   const [countRes, rowsRes] = await Promise.all([
-    pool.query('SELECT COUNT(*)::int AS total FROM moderation_log'),
-    pool.query(
+    pool.query<ModerationLogCountRow>('SELECT COUNT(*)::int AS total FROM moderation_log'),
+    pool.query<ModerationLogRow>(
       `SELECT id, report_id, action, actor, reason, created_at
        FROM moderation_log
        ORDER BY created_at DESC, id DESC

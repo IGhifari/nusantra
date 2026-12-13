@@ -34,6 +34,16 @@ nusantra/
 └── package.json                              # Konfigurasi npm workspaces & script root
 ```
 
+## TypeScript dan build produksi
+
+Semua source aplikasi di `packages/shared/src`, `apps/api/src`, dan `apps/web/src` memakai TypeScript/TSX strict, dengan `allowJs: false` (termasuk agar Next tidak mengaktifkannya kembali). File konfigurasi, skrip operasional, serta tes Vitest/Playwright JS/MJS tetap didukung. API/shared memakai NodeNext dan mempertahankan ekstensi `.js` pada import ESM; web memakai resolusi bundler.
+
+`npm run typecheck` juga bekerja pada checkout baru tanpa `next-env.d.ts`: tipe Next dan image global dimuat eksplisit melalui `apps/web/tsconfig.json`; deklarasi shared dibangun oleh `pretypecheck`. `next-env.d.ts` tetap dihasilkan Next dan diabaikan ESLint.
+
+API dev memakai `tsx watch src/server.ts`; produksi memakai `npm start --workspace=@transit/api` (prestart membangun shared/API, lalu menjalankan `dist/server.js`). Build root dan CI membangun shared ? API ? web. Docker Compose hanya menjalankan PostgreSQL/PostGIS; tidak ada image/deploy aplikasi yang perlu dimigrasi.
+
+Batas JSON API/WebSocket dan localStorage diperiksa di `apps/web/src/lib/contracts.ts`. Payload valid dikembalikan utuh, termasuk field tambahan dan format storage v1. Payload rusak mengikuti jalur error/fallback; pesan WebSocket tak dikenal diabaikan dan entri storage yang tidak valid disaring. ESLint melarang assertion selain `as const` serta seluruh suppression TypeScript; tes JS/MJS tetap ditemukan oleh runner masing-masing.
+
 ## Daftar npm Scripts (dari root)
 
 | Script | Fungsi |
@@ -41,7 +51,10 @@ nusantra/
 | `npm run dev` | Menjalankan `@transit/web` (`:3000`) dan `@transit/api` (`:4000`) bersamaan |
 | `npm run dev:web` | Menjalankan Next.js dev server saja (`@transit/web`) |
 | `npm run dev:api` | Menjalankan Express API dev server (`tsx watch`, `@transit/api`) saja |
-| `npm run build` | Build `@transit/shared` lalu `@transit/web`; API dibangun terpisah dengan `npm run build --workspace=@transit/api` atau otomatis lewat `prestart` |
+| `npm run build` | Build produksi berurutan: `@transit/shared` ? `@transit/api` (`dist/`) ? `@transit/web` (`.next/`) |
+| `npm run typecheck` | Audit source, build deklarasi shared, lalu periksa semua workspace dengan TypeScript strict tanpa emit aplikasi |
+| `npm run audit:types` | Pastikan source hanya TS/TSX, tanpa `any`, suppression, atau assertion selain `as const` |
+| `npm run test:unit --workspace=@transit/web` | Tes kontrak JSON/storage/WebSocket dan helper peta (runner `tsx` yang sudah tersedia di workspace API) |
 | `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
 | `npm run test:e2e` | Menjalankan suite E2E Playwright + uji aksesibilitas Axe (WCAG 2A/2AA) terhadap `transit_companion_test` |
@@ -105,22 +118,20 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Pengujian
 
-Suite otomatis mencakup **281 tes API** (40 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **83 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
+Suite otomatis mencakup **9 tes kontrak/helper frontend**, **329 tes API** (47 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **89 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
 
 ```powershell
-# 1. Lint seluruh workspace
-npm run lint
-
-# 2. Siapkan database test (pastikan container transit-db berjalan via npm run db:up)
+npm run db:migrate
 npm run db:test:setup
-
-# 3. Jalankan tes unit & integrasi DB nyata API (Vitest + Supertest)
+npm run typecheck
+npm run test:unit --workspace=@transit/web
+$env:NEXT_PUBLIC_API_URL='http://localhost:4100'; npm run build
+npm run lint
+$env:TZ='UTC'
 $env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
 npm run test --workspace=@transit/api
-
-# 4. Jalankan suite E2E + uji aksesibilitas Axe (Playwright desktop & mobile)
 npx --workspace=@transit/web playwright install chromium   # sekali saja
-npm run test:e2e
+$env:E2E_USE_PROD_BUILD='1'; npm run test:e2e
 ```
 
 *(Jika port PostgreSQL lokal berbeda dari `5434`, sesuaikan port pada `DATABASE_URL_TEST` sesuai `.env`.)*
@@ -139,7 +150,7 @@ npm run screenshots
 
 ## Service Worker & Pembaruan Cache PWA
 
-- `apps/web/next.config.mjs` menghitung satu ID build lewat `generateBuildId` dan meneruskannya ke `NEXT_PUBLIC_BUILD_ID` untuk `CACHE_VERSION` di `apps/web/src/app/sw.js/route.js`.
+- `apps/web/next.config.mjs` menghitung satu ID build lewat `generateBuildId` dan meneruskannya ke `NEXT_PUBLIC_BUILD_ID` untuk `CACHE_VERSION` di `apps/web/src/app/sw.js/route.ts`.
 - Worker baru tidak memaksa `skipWaiting()` saat install; `PwaRegister` menampilkan toast **"Versi baru tersedia"** dengan tombol **"Muat ulang"** agar pengguna tidak terganggu saat mengisi laporan, lalu menghapus cache lama pada event `activate`.
 - Untuk membersihkan Service Worker saat pengembangan lokal: DevTools → **Application** → **Service Workers** → **Unregister**, lalu **Storage** → **Clear site data**.
 

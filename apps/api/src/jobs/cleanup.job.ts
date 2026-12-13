@@ -55,7 +55,7 @@ export async function runCleanupOnce({
     }
 
     // 1. Delete reports expired more than N days ago (report_votes has ON DELETE CASCADE)
-    const repRes = await client.query(
+    const repRes = await client.query<Record<string, unknown>>(
       `DELETE FROM reports
        WHERE expires_at < NOW() - make_interval(days => $1::int)`,
       [reportRetentionDays]
@@ -63,7 +63,7 @@ export async function runCleanupOnce({
     const deletedReports = repRes.rowCount || 0;
 
     // 2. Delete inactive non-blocked devices with no remaining reports (reports.device_id is ON DELETE RESTRICT)
-    const devRes = await client.query(
+    const devRes = await client.query<Record<string, unknown>>(
       `DELETE FROM devices d
        WHERE d.is_blocked = FALSE
          AND d.last_seen_at < NOW() - make_interval(days => $1::int)
@@ -83,7 +83,7 @@ export async function runCleanupOnce({
     return { skipped: false, deletedReports, deletedDevices };
   } finally {
     if (lockAcquired) {
-      await client.query('SELECT pg_advisory_unlock($1)', [CLEANUP_ADVISORY_LOCK_KEY]).catch(() => {});
+      await client.query<Record<string, unknown>>('SELECT pg_advisory_unlock($1)', [CLEANUP_ADVISORY_LOCK_KEY]).catch(() => {});
     }
     client.release();
   }

@@ -1,3 +1,4 @@
+import { lookup } from '@transit/shared';
 import type { RouteLeg } from '../types.js';
 const ASSUMED_HOURS_WARNING =
   'Sebagian layanan memakai jam perkiraan — cek aplikasi operator sebelum berangkat.';
@@ -55,11 +56,11 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
     const routeCode = String(leg.route_code || '').trim().toUpperCase();
     const scheduledNotice =
       leg.mode === 'ka_lokal'
-        ? SCHEDULED_RAIL_WARNINGS[routeCode as keyof typeof SCHEDULED_RAIL_WARNINGS] || null
+        ? lookup(SCHEDULED_RAIL_WARNINGS, routeCode) || null
         : leg.mode === 'whoosh'
-          ? WHOOSH_WARNINGS[routeCode as keyof typeof WHOOSH_WARNINGS] || null
+          ? lookup(WHOOSH_WARNINGS, routeCode) || null
           : leg.mode === 'damri'
-            ? DAMRI_WARNINGS[routeCode as keyof typeof DAMRI_WARNINGS] || DAMRI_DEFAULT_WARNING
+            ? lookup(DAMRI_WARNINGS, routeCode) || DAMRI_DEFAULT_WARNING
             : null;
     if (scheduledNotice && !leg.service_warning) {
       leg.service_warning = scheduledNotice;

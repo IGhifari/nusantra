@@ -30,9 +30,11 @@ export interface Stop {
   live_status?: LiveStatus | null;
   distance_m?: number | null;
 }
+export type SearchStop = Omit<Stop, 'latitude' | 'longitude'> & Partial<Pick<Stop, 'latitude' | 'longitude'>>;
+
 export interface Report {
   id: EntityId;
-  stop_id: EntityId;
+  stop_id?: EntityId;
   category: ReportCategory;
   severity: string;
   created_at: string;

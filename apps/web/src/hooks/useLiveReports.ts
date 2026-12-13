@@ -1,6 +1,8 @@
 'use client';
+import { isReportMessage } from '../lib/contracts';
 
-import type { Report, ReportMessage, LiveEvent } from '../types/transit';
+
+import type { Report, LiveEvent } from '../types/transit';
 
 import { useEffect, useRef, useState } from 'react';
 import { WS_URL } from '../lib/transitMeta';
@@ -47,7 +49,8 @@ export function useLiveReports({ onNewReport, onReportRemoved }: { onNewReport?:
         socket.onmessage = (event) => {
           if (disposed || ws !== socket) return;
           try {
-            const msg = JSON.parse(event.data) as ReportMessage;
+            const msg: unknown = JSON.parse(event.data);
+            if (!isReportMessage(msg)) return;
             if (msg.type === 'new_report' && msg.data) {
               callbacksRef.current.onNewReport?.(msg.data);
               setLastLiveEvent({

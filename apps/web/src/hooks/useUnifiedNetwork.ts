@@ -1,4 +1,6 @@
 'use client';
+import { readJson, isRegionsResponse } from '../lib/contracts';
+
 
 import type { TransitMode } from '@transit/shared';
 import type { Region, UnifiedNetwork } from '../types/transit';
@@ -95,7 +97,7 @@ function stripLegacyRegionState() {
 function buildUnifiedNetwork(apiRegions: Region[]) {
   const byCode = new Map((apiRegions || []).map((r) => [r && r.code, r]));
   const active = JAVA_REGION_CODES.map((code) => byCode.get(code)).filter(
-    (r): r is Region => (r && r.status === 'active') as boolean
+    (r): r is Region => r?.status === 'active'
   );
   if (active.length === 0) return UNIFIED_NETWORK_FALLBACK;
 
@@ -133,7 +135,7 @@ export function useUnifiedNetwork() {
     fetch(`${API_URL}/api/regions`)
       .then(async (res) => {
         if (!res.ok) throw new Error('Gagal memuat jaringan wilayah.');
-        return res.json() as Promise<{ regions?: Region[] }>;
+        return readJson(res, isRegionsResponse);
       })
       .then((data) => {
         if (!active) return;

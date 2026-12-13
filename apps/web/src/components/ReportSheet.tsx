@@ -1,10 +1,13 @@
 'use client';
+import { readApiJson, isReportCreated, isCategory } from '../lib/contracts';
+
+import { lookup } from '@transit/shared';
+
 import type { FormEvent } from 'react';
 import type { ReportCategory } from '@transit/shared';
 
 
 import type { ReportSheetProps } from '../types/components';
-import type { Report } from '../types/transit';
 
 
 import { useEffect, useRef, useState } from 'react';
@@ -53,7 +56,8 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
 
   const recentSameCategory = findRecentOwnCategoryReport(stop.id, category, 10);
 
-  function handleCategoryChange(nextCat: ReportCategory) {
+  function handleCategoryChange(nextCat: string) {
+    if (!isCategory(nextCat)) return;
     setCategory(nextCat);
     setSeverity(SEVERITY_OPTIONS[nextCat][0].value);
     setErrorMsg('');
@@ -80,8 +84,8 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
           note: note.trim(),
         }),
       });
-      const json = await res.json() as { error?: string; report?: Report };
-      if (!res.ok) {
+      const { ok, data: json } = await readApiJson(res, isReportCreated);
+      if (!ok) {
         setErrorMsg(mapSubmitError(res.status, json.error));
         return;
       }
@@ -173,14 +177,14 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
                   type="button"
                   role="tab"
                   aria-selected={category === cat}
-                  onClick={() => handleCategoryChange(cat as ReportCategory)}
+                  onClick={() => handleCategoryChange(cat)}
                   className={`min-h-[44px] rounded-pill text-xs font-semibold transition lg:min-h-[40px] ${
                     category === cat
                       ? 'bg-primary text-on-primary shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {REPORT_CATEGORY_LABELS[cat as ReportCategory]}
+                  {lookup(REPORT_CATEGORY_LABELS, cat)}
                 </button>
               ))}
             </div>
@@ -193,7 +197,7 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
             </div>
             <div role="radiogroup" aria-label="Tingkat kondisi" className="grid grid-cols-3 gap-2">
               {SEVERITY_OPTIONS[category].map((opt) => {
-                const meta = STATUS_META[opt.value as keyof typeof STATUS_META] || STATUS_META.lainnya;
+                const meta = lookup(STATUS_META, opt.value) || STATUS_META.lainnya;
                 const isSelected = severity === opt.value;
                 return (
                   <button

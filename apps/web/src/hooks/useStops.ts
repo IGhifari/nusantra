@@ -1,6 +1,8 @@
 'use client';
+import { readApiJson, isStopsResponse } from '../lib/contracts';
 
-import type { Stop, StopsResponse, Report, EntityId } from '../types/transit';
+
+import type { Stop, Report, EntityId } from '../types/transit';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
@@ -52,8 +54,8 @@ export function useStops({
 
     fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
       .then(async (res) => {
-        const data = await res.json() as StopsResponse;
-        if (!res.ok) {
+        const { ok, data } = await readApiJson(res, isStopsResponse);
+        if (!ok) {
           throw new Error(data.error || 'Gagal memuat daftar perhentian.');
         }
         return data;

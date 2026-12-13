@@ -1,4 +1,6 @@
 'use client';
+import { readApiJson, isRoutePlan } from '../lib/contracts';
+
 
 import type { EntityId, RoutePlan } from '../types/transit';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -313,9 +315,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         }
 
         const res = await fetch(`${API_URL}/api/routes/plan?${params.toString()}`);
-        const data = await res.json().catch(() => ({})) as RoutePlan;
+        const { ok, data } = await readApiJson(res, isRoutePlan);
         if (seq !== planSeqRef.current) return;
-        if (!res.ok) {
+        if (!ok) {
           setPlanError(toFriendlyRouteError(res.status, data.error));
         } else {
           const safeIdx =

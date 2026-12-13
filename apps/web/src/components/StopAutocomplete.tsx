@@ -1,9 +1,13 @@
 'use client';
+import { readJson, isSearchResponse, errorName } from '../lib/contracts';
+
+import { lookup } from '@transit/shared';
+
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 
 import type { StopAutocompleteProps } from '../types/components';
-import type { Stop } from '../types/transit';
+import type { SearchStop } from '../types/transit';
 
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -22,7 +26,7 @@ const REMOTE_SEARCH_DEBOUNCE_MS = 200;
 const REMOTE_SEARCH_LIMIT = 25;
 const LOCAL_DISPLAY_LIMIT = 12;
 
-function getLocalMatchRank(stop: Stop, queryLower: string) {
+function getLocalMatchRank(stop: SearchStop, queryLower: string) {
   const nameLower = (stop.name || '').toLowerCase();
   const codeLower = (stop.code || '').toLowerCase();
   if (codeLower === queryLower || nameLower === queryLower) return 0;
@@ -47,7 +51,7 @@ export default function StopAutocomplete({
   showRegionLabels = false,
   markerVariant = 'solid', // 'solid' | 'ring'
 }: StopAutocompleteProps) {
-  const [selectedFallback, setSelectedFallback] = useState<Stop | null>(null);
+  const [selectedFallback, setSelectedFallback] = useState<SearchStop | null>(null);
   const selected = useMemo(() => {
     if (!valueId) return null;
     const fromLocal = stops.find((s) => String(s.id) === String(valueId));
@@ -64,7 +68,7 @@ export default function StopAutocomplete({
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
-  const [remoteState, setRemoteState] = useState<{ query: string; regions: string; mode: string; stops: Stop[] | null }>({
+  const [remoteState, setRemoteState] = useState<{ query: string; regions: string; mode: string; stops: SearchStop[] | null }>({
     query: '',
     regions: '',
     mode: '',
@@ -108,7 +112,7 @@ export default function StopAutocomplete({
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target instanceof Node ? e.target : null)) {
         isTypingRef.current = false;
         pendingEnterQueryRef.current = '';
         setIsFocused(false);
@@ -180,7 +184,7 @@ export default function StopAutocomplete({
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        const data = await res.json() as { stops?: Stop[]; error?: string; cached?: boolean };
+        const data = await readJson(res, isSearchResponse);
         if (controller.signal.aborted || seq !== requestSeqRef.current) {
           return;
         }
@@ -197,7 +201,7 @@ export default function StopAutocomplete({
           stops: data.stops,
         });
       } catch (err) {
-        if ((err as { name?: string } | null)?.name !== 'AbortError' && seq === requestSeqRef.current) {
+        if (errorName(err) !== 'AbortError' && seq === requestSeqRef.current) {
           setRemoteState({ query: '', regions: '', mode: '', stops: null });
         }
       } finally {
@@ -220,7 +224,7 @@ export default function StopAutocomplete({
     if (!query || isShowingSelectedText) {
       return stops.slice(0, LOCAL_DISPLAY_LIMIT);
     }
-    const matches: Stop[] = [];
+    const matches: SearchStop[] = [];
     for (const s of stops) {
       const nameLower = (s.name || '').toLowerCase();
       const codeLower = (s.code || '').toLowerCase();
@@ -272,7 +276,7 @@ export default function StopAutocomplete({
         ? 0
         : -1;
 
-  function selectStop(stop: Stop) {
+  function selectStop(stop: SearchStop) {
     isTypingRef.current = false;
     pendingEnterQueryRef.current = '';
     if (abortControllerRef.current) {
@@ -432,7 +436,7 @@ export default function StopAutocomplete({
                 stop.region_code &&
                 (showRegionLabels ||
                   (activeRegionCode && stop.region_code !== activeRegionCode))
-                  ? REGION_SHORT_LABELS[stop.region_code as keyof typeof REGION_SHORT_LABELS] || stop.region_code
+                  ? lookup(REGION_SHORT_LABELS, stop.region_code) || stop.region_code
                   : null;
               return (
                 <li

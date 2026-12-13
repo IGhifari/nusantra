@@ -1,3 +1,4 @@
+import { isOneOf } from '@transit/shared';
 import type { TransitMode } from '@transit/shared';
 import type { Stop, RideLeg, RouteLeg, Report } from '../types/transit';
 
@@ -353,7 +354,7 @@ export function getShortModeBadge(mode?: string) {
   if (mode === 'trans_jateng') return 'Trans Jateng';
   if (mode === 'batik_solo_trans') return 'Batik Solo';
   if (mode === 'trans_banyumas') return 'Trans Banyumas';
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(mode as string)) return MODE_UI_META[mode as keyof typeof MODE_UI_META].label;
+  if (isOneOf(mode, ['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'])) return MODE_UI_META[mode].label;
   return 'TJ';
 }
 
@@ -375,7 +376,7 @@ export function getStopColor(stop: Partial<Stop> | null | undefined) {
   if (stop.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
   if (stop.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
   if (stop.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'].includes(stop.mode as string)) return MODE_COLORS[stop.mode as keyof typeof MODE_COLORS];
+  if (isOneOf(stop.mode, ['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula'])) return MODE_COLORS[stop.mode];
   if (stop.mode === 'mrt') return MODE_COLORS.mrt;
   if (stop.mode === 'lrt') {
     if (stop.metadata?.operator === 'lrt_jakarta' || /^LJ\d+/i.test(code)) {

@@ -79,7 +79,7 @@ export function sanitizeReportNote(
     cleaned = cleaned.slice(0, MAX_NOTE_LENGTH).trimEnd();
   }
 
-  const words = Array.isArray(profanityWords) ? profanityWords : parseProfanityWords();
+  const words: readonly string[] = Array.isArray(profanityWords) ? profanityWords : parseProfanityWords();
   let hadProfanity = false;
   for (const term of words) {
     if (!term) continue;

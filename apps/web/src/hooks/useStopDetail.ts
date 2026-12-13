@@ -1,6 +1,8 @@
 'use client';
+import { readJson, readApiJson, isStopDetail, isReportMessage, isErrorEnvelope, isUpvoteResult, isFlagResult, isResolveResult, errorMessage } from '../lib/contracts';
 
-import type { EntityId, Report, StopDetail, ReportMessage, Toast } from '../types/transit';
+
+import type { EntityId, Report, StopDetail, Toast } from '../types/transit';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, WS_URL } from '../lib/transitMeta';
@@ -113,12 +115,12 @@ export function useStopDetail(id: EntityId | null | undefined) {
     if (!id) return;
     try {
       const r = await fetch(`${API_URL}/api/stops/${id}`);
-      const json = await r.json() as StopDetail & { error?: string };
-      if (!r.ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
+      const { ok, data: json } = await readApiJson(r, isStopDetail);
+      if (!ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
       setData(json);
       setError('');
     } catch (err) {
-      setError((err as { message?: string } | null)?.message || 'Tidak dapat memuat detail stasiun/halte.');
+      setError(errorMessage(err) || 'Tidak dapat memuat detail stasiun/halte.');
     } finally {
       setLoading(false);
     }
@@ -187,7 +189,8 @@ export function useStopDetail(id: EntityId | null | undefined) {
       };
       ws.onmessage = (event) => {
         try {
-          const msg = JSON.parse(event.data) as ReportMessage;
+          const msg: unknown = JSON.parse(event.data);
+          if (!isReportMessage(msg)) return;
           if (msg.type === 'new_report' && msg.data) {
             let added = false;
             setData((prev) => {
@@ -243,7 +246,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
           method: 'DELETE',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
+        const json = await readJson(res, isErrorEnvelope);
         if (!res.ok) {
           if (res.status === 410) {
             removeReportFromState(numId);
@@ -352,8 +355,8 @@ export function useStopDetail(id: EntityId | null | undefined) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
-        if (!res.ok) {
+        const { ok, data: json } = await readApiJson(res, isUpvoteResult);
+        if (!ok) {
           if (res.status === 409) {
             // Already voted on server: revert extra +1 increment, keep marked as voted
             setData((prev) => {
@@ -413,8 +416,8 @@ export function useStopDetail(id: EntityId | null | undefined) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
-        if (!res.ok) {
+        const { ok, data: json } = await readApiJson(res, isFlagResult);
+        if (!ok) {
           if (res.status !== 409) {
             unmarkReportFlagged(numId);
             setFlaggedIds((prev) => {
@@ -473,8 +476,8 @@ export function useStopDetail(id: EntityId | null | undefined) {
           method: 'POST',
           headers: { 'X-Device-Id': deviceId },
         });
-        const json = await res.json() as { error?: string; report: Report; auto_hidden?: boolean; resolved?: boolean; threshold?: number };
-        if (!res.ok) {
+        const { ok, data: json } = await readApiJson(res, isResolveResult);
+        if (!ok) {
           if (res.status !== 409) {
             unmarkReportResolved(numId);
             setResolvedIds((prev) => {

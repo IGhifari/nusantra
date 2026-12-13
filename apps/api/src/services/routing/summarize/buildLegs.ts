@@ -1,4 +1,4 @@
-import type { NetworkStop, NetworkRoute, PathStep, RideEdge, TransferEdge, RouteLeg } from '../types.js';
+import type { NetworkStop, NetworkRoute, PathStep, TransferEdge, RouteLeg } from '../types.js';
 function toTransferStop(stop: NetworkStop) {
   return {
     id: stop.id,
@@ -40,8 +40,9 @@ function appendTransferStep(legs: RouteLeg[], edge: TransferEdge, fromStop: Netw
   });
 }
 
-function appendRideStep(legs: RouteLeg[], step: PathStep<RideEdge>, fromStop: NetworkStop, toStop: NetworkStop, routesById: Map<number, NetworkRoute>) {
+function appendRideStep(legs: RouteLeg[], step: PathStep, fromStop: NetworkStop, toStop: NetworkStop, routesById: Map<number, NetworkRoute>) {
   const { edge, waitMin, serviceEval } = step;
+  if (edge.kind !== 'ride') return;
   const rideMinutes = step.rideMinutes ?? edge.minutes;
   const lastLeg = legs[legs.length - 1];
   const route = routesById.get(edge.routeId)!;
@@ -106,7 +107,7 @@ export function buildRouteLegs(pathEdges: PathStep[], stopsById: Map<number, Net
     if (edge.kind === 'transfer') {
       appendTransferStep(legs, edge, fromStop, toStop);
     } else {
-      appendRideStep(legs, step as PathStep<RideEdge>, fromStop, toStop, routesById);
+      appendRideStep(legs, step, fromStop, toStop, routesById);
     }
   }
   return legs;

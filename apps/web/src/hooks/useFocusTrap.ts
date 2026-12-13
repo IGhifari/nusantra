@@ -12,7 +12,7 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen
     if (!isOpen || !containerRef.current) return;
 
     const node = containerRef.current;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousFocus = document.activeElement;
     const focusables = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
     if (focusables.length > 0) {
       focusables[0].focus();
@@ -46,7 +46,7 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus && typeof previousFocus.focus === 'function') {
+      if (previousFocus && 'focus' in previousFocus && typeof previousFocus.focus === 'function') {
         previousFocus.focus();
       }
     };

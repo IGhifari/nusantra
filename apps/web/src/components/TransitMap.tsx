@@ -210,7 +210,7 @@ export default function TransitMap({
     const el = containerRef.current;
     if (!el || !onReportStop) return;
     const handleClick = (e: MouseEvent) => {
-      const btn = (e.target as Element | null)?.closest?.('[data-report-stop-id]');
+      const btn = e.target instanceof Element ? e.target.closest('[data-report-stop-id]') : null;
       if (!btn) return;
       const stopId = Number(btn.getAttribute('data-report-stop-id'));
       const found = markerMapRef.current.get(stopId)?.stop;

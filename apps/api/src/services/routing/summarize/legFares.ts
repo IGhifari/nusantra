@@ -50,7 +50,7 @@ function priceIntegratedRailLeg(leg: RideLeg, mode: string, operatorKey: string,
   if (state.prevOperator === operatorKey) {
     group.distanceKm = Number((group.distanceKm + leg.distance_km).toFixed(2));
     const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
-    leg.est_fare_idr = Math.max(0, (fareResult.fareIdr as number) - (group.paidSoFar as number));
+    leg.est_fare_idr = Math.max(0, Number(fareResult.fareIdr) - Number(group.paidSoFar));
     group.paidSoFar = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
   } else {

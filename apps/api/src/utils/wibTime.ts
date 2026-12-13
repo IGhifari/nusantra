@@ -264,7 +264,7 @@ function isFullDay24h(windowsForDay: readonly ServiceWindowLike[]): boolean {
 export function evaluateRouteService(
   windows: readonly ServiceWindowLike[] | null | undefined = [],
   { dayOfWeek, minuteOfDay }: ServiceEvaluationContext,
-  fallbackHeadwayMinutes: number = 10,
+  fallbackHeadwayMinutes: number | string = 10,
   { toleranceMinutes = 0 }: ServiceEvaluationOptions = {}
 ): ServiceEvaluationResult {
   const safeFallbackHw = Number(fallbackHeadwayMinutes) > 0 ? Number(fallbackHeadwayMinutes) : 10;
