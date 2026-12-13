@@ -7,6 +7,7 @@ import type { EntityId, Report, StopDetail, Toast } from '../types/transit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, WS_URL } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
+import { createBoundedReportIdTracker } from '../lib/liveReportTracker';
 import {
   getOwnReports,
   getStoredFlaggedIds,
@@ -77,6 +78,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const wsBatchCountRef = useRef(0);
   const wsLastToastAtRef = useRef(0);
   const wsBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seenReportIdsRef = useRef(createBoundedReportIdTracker());
 
   useEffect(() => {
     setVotedIds(getStoredUpvotedIds());
@@ -117,6 +119,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
       const r = await fetch(`${API_URL}/api/stops/${id}`);
       const { ok, data: json } = await readApiJson(r, isStopDetail);
       if (!ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
+      seenReportIdsRef.current.recordMany(json.reports.map((rep) => rep.id));
       setData(json);
       setError('');
     } catch (err) {
@@ -127,6 +130,18 @@ export function useStopDetail(id: EntityId | null | undefined) {
   }, [id]);
 
   useEffect(() => {
+    seenReportIdsRef.current.reset();
+    wsBatchCountRef.current = 0;
+    wsLastToastAtRef.current = 0;
+    if (wsBatchTimerRef.current) {
+      clearTimeout(wsBatchTimerRef.current);
+      wsBatchTimerRef.current = null;
+    }
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
     setLoading(true);
     loadStop();
   }, [loadStop]);
@@ -192,20 +207,20 @@ export function useStopDetail(id: EntityId | null | undefined) {
           const msg: unknown = JSON.parse(event.data);
           if (!isReportMessage(msg)) return;
           if (msg.type === 'new_report' && msg.data) {
-            let added = false;
+            const incomingReport = msg.data;
+            const isNew = seenReportIdsRef.current.record(incomingReport.id);
             setData((prev) => {
               if (!prev) return prev;
-              const exists = prev.reports.some((r) => Number(r.id) === Number(msg.data!.id));
+              const exists = prev.reports.some((r) => Number(r.id) === Number(incomingReport.id));
               if (exists) return prev;
-              added = true;
-              const nextReports = [msg.data!, ...prev.reports];
+              const nextReports = [incomingReport, ...prev.reports];
               return {
                 ...prev,
                 reports: nextReports,
                 summary: buildSummaryFromReports(nextReports),
               };
             });
-            if (added && !isOwnReportId(msg.data.id)) {
+            if (isNew && !isOwnReportId(incomingReport.id)) {
               queueIncomingReportToast();
             }
           } else if (msg.type === 'report_removed' && msg.report_id != null) {
@@ -230,7 +245,15 @@ export function useStopDetail(id: EntityId | null | undefined) {
     return () => {
       closedByCleanup = true;
       if (pollTimer) clearInterval(pollTimer);
-      if (wsBatchTimerRef.current) clearTimeout(wsBatchTimerRef.current);
+      if (wsBatchTimerRef.current) {
+        clearTimeout(wsBatchTimerRef.current);
+        wsBatchTimerRef.current = null;
+      }
+      wsBatchCountRef.current = 0;
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
       if (ws && ws.readyState <= 1) ws.close();
     };
   }, [id, loadStop, queueIncomingReportToast, removeReportFromState]);
@@ -284,6 +307,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
     (newReport: Report | null | undefined) => {
       if (!newReport) return;
       const numId = Number(newReport.id);
+      seenReportIdsRef.current.record(numId);
       setOwnReportIds((prev) => new Set(prev).add(numId));
       setData((prev) => {
         if (!prev) return prev;
