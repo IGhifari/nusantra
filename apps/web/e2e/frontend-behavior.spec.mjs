@@ -33,11 +33,18 @@ const CACHED_STOPS_PAYLOAD = {
 };
 
 test.describe('Phase 14.3: Offline Banner Recovery & Live Report Toast', () => {
+  // Isolate mocked network responses from Service Worker fetch interception;
+  // real Service Worker behavior remains covered by sw-update.spec.mjs and theme-offline-about.spec.mjs.
+  test.use({ serviceWorkers: 'block' });
+
   test('OfflineBanner tampil untuk data cache, bertahan saat refresh gagal, dan hilang saat data segar diterima', async ({
     page,
   }) => {
     let phase = 'cached';
+    const interceptedPhases = [];
+
     await page.route(/\/api\/stops\?/, async (route) => {
+      interceptedPhases.push(phase);
       if (phase === 'cached') {
         await route.fulfill({
           status: 200,
@@ -64,22 +71,37 @@ test.describe('Phase 14.3: Offline Banner Recovery & Live Report Toast', () => {
       });
     });
 
+    const cachedResponse = page.waitForResponse(
+      (res) => /\/api\/stops\?/.test(res.url()) && res.status() === 200
+    );
     await page.goto('/');
+    await cachedResponse;
 
     const banner = page.getByText(
       'Mode offline — menampilkan data halte tersimpan (tanpa status kepadatan langsung).'
     );
-    await expect(banner).toBeVisible({ timeout: 10000 });
+    await expect(banner).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Halte (2)' })).toBeVisible();
 
     // Reconnect while API is still failing: warning and cached data must remain
     phase = 'fail';
+    const failResponse = page.waitForResponse(
+      (res) => /\/api\/stops\?/.test(res.url()) && res.status() === 500
+    );
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await failResponse;
     await expect(banner).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Halte (2)' })).toBeVisible();
 
     // Fresh online response arrives: stale warning must clear
     phase = 'fresh';
+    const freshResponse = page.waitForResponse(
+      (res) => /\/api\/stops\?/.test(res.url()) && res.status() === 200
+    );
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(banner).toBeHidden({ timeout: 10000 });
+    await freshResponse;
+    await expect(banner).toBeHidden();
+    expect(interceptedPhases).toEqual(['cached', 'fail', 'fresh']);
   });
 
   test('useStopDetail menampilkan toast untuk laporan WS baru, mengabaikan duplikat, dan memproses report_removed', async ({
