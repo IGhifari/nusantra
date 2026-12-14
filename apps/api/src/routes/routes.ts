@@ -81,6 +81,7 @@ export function createRoutesRouter(routePlanLimiter?: RequestHandler) {
 
   router.get('/shapes', async (_req, res, next) => {
     try {
+      res.set('Cache-Control', 'public, max-age=300');
       res.json({ shapes: await listRouteShapes() });
     } catch (err) {
       next(err);
