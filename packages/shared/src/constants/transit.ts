@@ -31,7 +31,84 @@ export const TRANSIT_MODES = Object.freeze({
 
 export type TransitMode = (typeof TRANSIT_MODES)[keyof typeof TRANSIT_MODES];
 
+export const MODE_ORDER: readonly TransitMode[] = Object.freeze([
+  'krl',
+  'transjakarta',
+  'mrt',
+  'lrt',
+  'bus_bodetabek',
+  'ka_lokal',
+  'ka_bandara',
+  'mjt',
+  'tmb',
+  'whoosh',
+  'trans_cirebon',
+  'damri',
+  'krl_diy',
+  'ka_yia',
+  'trans_jogja',
+  'trans_semarang',
+  'trans_jateng',
+  'batik_solo_trans',
+  'trans_banyumas',
+  'suroboyo_bus',
+  'trans_jatim',
+  'trans_metro_dewata',
+  'trans_sarbagita',
+  'kapal_feri',
+  'bus_antarkota',
+  'trans_metro_pekanbaru',
+  'bacitra',
+  'trans_banjarbakula',
+]);
+
+export type TransitModeCategory = 'rail' | 'bus' | 'ferry';
+
+export const TRANSIT_MODE_CATEGORY: Readonly<Record<TransitMode, TransitModeCategory>> = Object.freeze({
+  krl: 'rail',
+  transjakarta: 'bus',
+  mrt: 'rail',
+  lrt: 'rail',
+  bus_bodetabek: 'bus',
+  ka_lokal: 'rail',
+  ka_bandara: 'rail',
+  mjt: 'bus',
+  tmb: 'bus',
+  whoosh: 'rail',
+  trans_cirebon: 'bus',
+  damri: 'bus',
+  krl_diy: 'rail',
+  ka_yia: 'rail',
+  trans_jogja: 'bus',
+  trans_semarang: 'bus',
+  trans_jateng: 'bus',
+  batik_solo_trans: 'bus',
+  trans_banyumas: 'bus',
+  suroboyo_bus: 'bus',
+  trans_jatim: 'bus',
+  trans_metro_dewata: 'bus',
+  trans_sarbagita: 'bus',
+  kapal_feri: 'ferry',
+  bus_antarkota: 'bus',
+  trans_metro_pekanbaru: 'bus',
+  bacitra: 'bus',
+  trans_banjarbakula: 'bus',
+});
+
 export const VALID_MODES: ReadonlySet<TransitMode> = new Set(Object.values(TRANSIT_MODES));
+const VALID_MODE_STRINGS: ReadonlySet<string> = VALID_MODES;
+
+export function isTransitModeValue(value: unknown): value is TransitMode {
+  return typeof value === 'string' && VALID_MODE_STRINGS.has(value);
+}
+
+export function isBusMode(mode: unknown): boolean {
+  return isTransitModeValue(mode) && TRANSIT_MODE_CATEGORY[mode] === 'bus';
+}
+
+export function isRailMode(mode: unknown): boolean {
+  return isTransitModeValue(mode) && TRANSIT_MODE_CATEGORY[mode] === 'rail';
+}
 
 export const REPORT_CATEGORIES = Object.freeze({
   CROWDING: 'crowding',

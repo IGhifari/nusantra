@@ -1,5 +1,5 @@
 'use client';
-import { lookup } from '@transit/shared';
+import { isRailMode, lookup } from '@transit/shared';
 
 
 import type { RouteLayerOptions } from '../../types/map';
@@ -12,30 +12,12 @@ import { createHubIcon, createPinIcon, getDesktopPadding } from './mapIcons';
 import { formatSafeEndpointLabel } from './mapHtmlSafety';
 
 function getLegStrokeColor(leg: RideLeg) {
-  const isRailLeg =
-    leg.mode === 'krl' ||
-    leg.mode === 'mrt' ||
-    leg.mode === 'lrt' ||
-    leg.mode === 'ka_lokal' ||
-    leg.mode === 'whoosh' ||
-    leg.mode === 'krl_diy' ||
-    leg.mode === 'ka_yia';
+  const isRailLeg = isRailMode(leg.mode);
 
   if (isRailLeg) {
     return { isRailLeg, color: leg.color_hex || lookup(MODE_COLORS, leg.mode) || MODE_COLORS.krl };
   }
-  if (leg.mode === 'bus_bodetabek') return { isRailLeg, color: MODE_COLORS.bus_bodetabek };
-  if (leg.mode === 'mjt') return { isRailLeg, color: MODE_COLORS.mjt };
-  if (leg.mode === 'tmb') return { isRailLeg, color: MODE_COLORS.tmb };
-  if (leg.mode === 'trans_cirebon') return { isRailLeg, color: MODE_COLORS.trans_cirebon };
-  if (leg.mode === 'damri') return { isRailLeg, color: MODE_COLORS.damri };
-  if (leg.mode === 'trans_jogja') return { isRailLeg, color: MODE_COLORS.trans_jogja };
-  if (leg.mode === 'trans_semarang') return { isRailLeg, color: MODE_COLORS.trans_semarang };
-  if (leg.mode === 'trans_jateng') return { isRailLeg, color: MODE_COLORS.trans_jateng };
-  if (leg.mode === 'batik_solo_trans') return { isRailLeg, color: MODE_COLORS.batik_solo_trans };
-  if (leg.mode === 'trans_banyumas') return { isRailLeg, color: MODE_COLORS.trans_banyumas };
-  if (['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'ka_bandara', 'bacitra', 'trans_banjarbakula'].includes(leg.mode)) return { isRailLeg, color: getModeAccent(leg.mode)! };
-  return { isRailLeg, color: MODE_COLORS.transjakarta };
+  return { isRailLeg, color: getModeAccent(leg.mode) || MODE_COLORS.transjakarta };
 }
 
 function formatEndpointLabel(stop: LegStop | null | undefined) {

@@ -53,40 +53,10 @@ export async function getDataSourcesMetadata(
       FROM data_sources
       WHERE region_code = ANY($1::text[])
       ORDER BY
-        CASE mode
-          WHEN 'krl' THEN 1
-          WHEN 'transjakarta' THEN 2
-          WHEN 'mrt' THEN 3
-          WHEN 'lrt' THEN 4
-          WHEN 'bus_bodetabek' THEN 5
-          WHEN 'ka_lokal' THEN 6
-          WHEN 'mjt' THEN 7
-          WHEN 'tmb' THEN 8
-          WHEN 'whoosh' THEN 9
-          WHEN 'trans_cirebon' THEN 10
-          WHEN 'damri' THEN 11
-          WHEN 'krl_diy' THEN 12
-          WHEN 'ka_yia' THEN 13
-          WHEN 'trans_jogja' THEN 14
-          WHEN 'trans_semarang' THEN 15
-          WHEN 'trans_jateng' THEN 16
-          WHEN 'batik_solo_trans' THEN 17
-          WHEN 'trans_banyumas' THEN 18
-          WHEN 'suroboyo_bus' THEN 19
-          WHEN 'trans_jatim' THEN 20
-          WHEN 'trans_metro_dewata' THEN 21
-          WHEN 'trans_sarbagita' THEN 22
-          WHEN 'kapal_feri' THEN 23
-          WHEN 'bus_antarkota' THEN 24
-          WHEN 'trans_metro_pekanbaru' THEN 25
-          WHEN 'ka_bandara' THEN 26
-          WHEN 'bacitra' THEN 27
-          WHEN 'trans_banjarbakula' THEN 28
-          ELSE 23
-        END,
+        COALESCE(array_position($2::text[], mode), 999),
         code
     `,
-      [regionCodes]
+      [regionCodes, [...MODE_ORDER]]
     ),
     pool.query<ModeCountRow>(
       `
