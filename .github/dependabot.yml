@@ -40,6 +40,13 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "tailwindcss"
         update-types: ["version-update:semver-major"]
+      # Selaraskan definisi tipe Node.js dengan runtime Node.js 22
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "leaflet"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "leaflet.markercluster"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
 
