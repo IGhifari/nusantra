@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  ALL_ROUTE_MODES,
+  applyRouteUrlParams,
+} from '../src/lib/routePlanHelpers.ts';
+
+test('applyRouteUrlParams serializes origin, destination, modes, sort, route, departAt, and avoidDisruptions', () => {
+  const base = new URL('http://localhost:3100/?utm=keep');
+  const out = applyRouteUrlParams(base, {
+    fromId: 10,
+    toId: 20,
+    modes: ['krl', 'mrt'],
+    availableModes: ALL_ROUTE_MODES,
+    sortBy: 'cheapest',
+    routeIdx: 2,
+    departAt: '08:30',
+    avoidDisruptions: true,
+  });
+
+  assert.equal(out.searchParams.get('utm'), 'keep');
+  assert.equal(out.searchParams.get('from'), '10');
+  assert.equal(out.searchParams.get('to'), '20');
+  assert.equal(out.searchParams.get('modes'), 'krl,mrt');
+  assert.equal(out.searchParams.get('sort'), 'cheapest');
+  assert.equal(out.searchParams.get('route'), '2');
+  assert.equal(out.searchParams.get('at'), '08:30');
+  assert.equal(out.searchParams.get('avoid_disruptions'), '1');
+});
+
+test('applyRouteUrlParams omits default values and deletes stale route params', () => {
+  const base = new URL('http://localhost:3100/?from=1&to=2&modes=krl&sort=cheapest&route=3&at=07:00&avoid_disruptions=1&keep=yes');
+  const out = applyRouteUrlParams(base, {
+    fromId: 5,
+    toId: 6,
+    modes: ALL_ROUTE_MODES,
+    availableModes: ALL_ROUTE_MODES,
+    sortBy: 'fastest',
+    routeIdx: 0,
+    departAt: 'invalid',
+    avoidDisruptions: false,
+  });
+
+  assert.equal(out.searchParams.get('keep'), 'yes');
+  assert.equal(out.searchParams.get('from'), '5');
+  assert.equal(out.searchParams.get('to'), '6');
+  assert.equal(out.searchParams.get('modes'), null);
+  assert.equal(out.searchParams.get('sort'), null);
+  assert.equal(out.searchParams.get('route'), null);
+  assert.equal(out.searchParams.get('at'), null);
+  assert.equal(out.searchParams.get('avoid_disruptions'), null);
+});
+
+test('applyRouteUrlParams clears all route params while preserving unrelated query params', () => {
+  const base = new URL('http://localhost:3100/?from=1&to=2&modes=krl&sort=cheapest&route=1&at=09:00&avoid_disruptions=1&ref=share');
+  const cleared = applyRouteUrlParams(base, { clear: true });
+
+  assert.equal(cleared.searchParams.get('ref'), 'share');
+  for (const key of ['from', 'to', 'modes', 'sort', 'route', 'at', 'avoid_disruptions']) {
+    assert.equal(cleared.searchParams.get(key), null);
+  }
+});

@@ -280,23 +280,6 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     syncBrowserUrl({ clear: true });
   }, []);
 
-  const resetForRegion = useCallback((nextAvailableModes?: readonly string[]) => {
-    planSeqRef.current += 1;
-    const modes: string[] =
-      Array.isArray(nextAvailableModes) && nextAvailableModes.length > 0
-        ? [...nextAvailableModes]
-        : [...ALL_ROUTE_MODES];
-    setPlanning(false);
-    setFromId('');
-    setToId('');
-    setSelectedModes(modes);
-    setPlanResult(null);
-    setPlanError('');
-    setModeHint('');
-    setSelectedRouteIdx(0);
-    setShareFeedback('');
-  }, []);
-
   const shareCurrentRoute = useCallback(async () => {
     const url = buildShareUrl({
       fromId,
@@ -370,7 +353,6 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     handleApplySuggestedTime,
     handleSwap,
     resetPlan,
-    resetForRegion,
     shareCurrentRoute,
   };
 }

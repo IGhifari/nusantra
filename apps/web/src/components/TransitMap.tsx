@@ -12,9 +12,8 @@ import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import MapControls from './map/MapControls';
 import {
-  CARTO_ATTRIBUTION,
-  CARTO_DARK_TILE_URL,
-  CARTO_LIGHT_TILE_URL,
+  OSM_ATTRIBUTION,
+  OSM_TILE_URL,
   INDONESIA_BOUNDS,
   JABODETABEK_CENTER,
   JABODETABEK_ZOOM,
@@ -78,7 +77,6 @@ export default function TransitMap({
     if (!containerRef.current || mapRef.current) return;
     const markerMap = markerMapRef.current;
     const pulseMap = pulseMapRef.current;
-    const initialDark = readIsDarkDocument();
 
     const map = L.map(containerRef.current, {
       center: [regionCenterLat, regionCenterLng],
@@ -95,11 +93,11 @@ export default function TransitMap({
     L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
 
     tileLayerRef.current = L.tileLayer(
-      initialDark ? CARTO_DARK_TILE_URL : CARTO_LIGHT_TILE_URL,
+      OSM_TILE_URL,
       {
         subdomains: 'abc',
         maxZoom: 20,
-        attribution: CARTO_ATTRIBUTION,
+        attribution: OSM_ATTRIBUTION,
       }
     ).addTo(map);
 
