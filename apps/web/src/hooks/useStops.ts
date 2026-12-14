@@ -5,6 +5,7 @@ import { readApiJson, isStopsResponse } from '../lib/contracts';
 import type { Stop, Report, EntityId } from '../types/transit';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { countStopsByMode } from '../lib/stopCounts';
 import { API_URL } from '../lib/transitMeta';
 import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
 
@@ -168,100 +169,7 @@ export function useStops({
     setAllStops(removeFromList);
   }, []);
 
-  const counts = useMemo(() => {
-    let reported = 0;
-    let krl = 0;
-    let mrt = 0;
-    let lrt = 0;
-    let tj = 0;
-    let bus_bodetabek = 0;
-    let ka_lokal = 0;
-    let ka_bandara = 0;
-    let mjt = 0;
-    let tmb = 0;
-    let whoosh = 0;
-    let trans_cirebon = 0;
-    let damri = 0;
-    let krl_diy = 0;
-    let ka_yia = 0;
-    let trans_jogja = 0;
-    let trans_semarang = 0;
-    let trans_jateng = 0;
-    let batik_solo_trans = 0;
-    let trans_banyumas = 0;
-    let suroboyo_bus = 0;
-    let trans_jatim = 0;
-    let trans_metro_dewata = 0;
-    let trans_sarbagita = 0;
-    let kapal_feri = 0;
-    let bus_antarkota = 0;
-    let trans_metro_pekanbaru = 0;
-    let bacitra = 0;
-    let trans_banjarbakula = 0;
-    for (const s of allStops) {
-      if (s.live_status) reported++;
-      if (s.mode === 'krl') krl++;
-      else if (s.mode === 'mrt') mrt++;
-      else if (s.mode === 'lrt') lrt++;
-      else if (s.mode === 'bus_bodetabek') bus_bodetabek++;
-      else if (s.mode === 'ka_lokal') ka_lokal++;
-      else if (s.mode === 'ka_bandara') ka_bandara++;
-      else if (s.mode === 'mjt') mjt++;
-      else if (s.mode === 'tmb') tmb++;
-      else if (s.mode === 'whoosh') whoosh++;
-      else if (s.mode === 'trans_cirebon') trans_cirebon++;
-      else if (s.mode === 'damri') damri++;
-      else if (s.mode === 'krl_diy') krl_diy++;
-      else if (s.mode === 'ka_yia') ka_yia++;
-      else if (s.mode === 'trans_jogja') trans_jogja++;
-      else if (s.mode === 'trans_semarang') trans_semarang++;
-      else if (s.mode === 'trans_jateng') trans_jateng++;
-      else if (s.mode === 'batik_solo_trans') batik_solo_trans++;
-      else if (s.mode === 'trans_banyumas') trans_banyumas++;
-      else if (s.mode === 'suroboyo_bus') suroboyo_bus++;
-      else if (s.mode === 'trans_jatim') trans_jatim++;
-      else if (s.mode === 'trans_metro_dewata') trans_metro_dewata++;
-      else if (s.mode === 'trans_sarbagita') trans_sarbagita++;
-      else if (s.mode === 'kapal_feri') kapal_feri++;
-      else if (s.mode === 'bus_antarkota') bus_antarkota++;
-      else if (s.mode === 'trans_metro_pekanbaru') trans_metro_pekanbaru++;
-      else if (s.mode === 'bacitra') bacitra++;
-      else if (s.mode === 'trans_banjarbakula') trans_banjarbakula++;
-      else tj++;
-    }
-    return {
-      reported,
-      krl,
-      mrt,
-      lrt,
-      tj,
-      bus_bodetabek,
-      ka_lokal,
-      ka_bandara,
-      mjt,
-      tmb,
-      whoosh,
-      trans_cirebon,
-      damri,
-      krl_diy,
-      ka_yia,
-      trans_jogja,
-      trans_semarang,
-      trans_jateng,
-      batik_solo_trans,
-      trans_banyumas,
-      suroboyo_bus,
-      trans_jatim,
-      trans_metro_dewata,
-      trans_sarbagita,
-      kapal_feri,
-      bus_antarkota,
-      trans_metro_pekanbaru,
-      bacitra,
-      trans_banjarbakula,
-      total: allStops.length,
-    };
-  }, [allStops]);
+  const counts = useMemo(() => countStopsByMode(allStops), [allStops]);
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));

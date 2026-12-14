@@ -1,4 +1,5 @@
-import { lookup } from '@transit/shared';
+import { isBusMode, isTransitModeValue } from '@transit/shared';
+import type { TransitMode } from '@transit/shared';
 import type { Stop } from '../../types/transit';
 import type { StopCluster } from '../../types/map';
 import type { getStatusMeta } from '../../lib/statusStyles';
@@ -66,31 +67,86 @@ function getStatusBadgeSvg(statusMeta: StatusMeta) {
   </span>`;
 }
 
+export interface StopMarkerVisual {
+  shape: 'square' | 'diamond' | 'pentagon' | 'hexagon' | 'rounded' | 'circle';
+  glyph: string;
+  fontSize: number;
+  textY: number;
+  shortCode: string;
+}
+
+export const STOP_MARKER_VISUAL: Readonly<Record<TransitMode, StopMarkerVisual>> = Object.freeze({
+  krl: { shape: 'square', glyph: 'K', fontSize: 10.5, textY: 15.5, shortCode: 'KRL' },
+  transjakarta: { shape: 'circle', glyph: 'T', fontSize: 9.5, textY: 15.3, shortCode: 'TJ' },
+  mrt: { shape: 'diamond', glyph: 'M', fontSize: 9.5, textY: 15.3, shortCode: 'MRT' },
+  lrt: { shape: 'hexagon', glyph: 'L', fontSize: 10, textY: 15.5, shortCode: 'LRT' },
+  bus_bodetabek: { shape: 'circle', glyph: 'B', fontSize: 9.5, textY: 15.3, shortCode: 'BUS' },
+  ka_lokal: { shape: 'square', glyph: 'KA', fontSize: 8.2, textY: 15.2, shortCode: 'KA' },
+  ka_bandara: { shape: 'diamond', glyph: 'KB', fontSize: 8.2, textY: 15.3, shortCode: 'KA' },
+  mjt: { shape: 'circle', glyph: 'M', fontSize: 9.2, textY: 15.3, shortCode: 'MJT' },
+  tmb: { shape: 'circle', glyph: 'TMB', fontSize: 7.5, textY: 15, shortCode: 'TMB' },
+  whoosh: { shape: 'pentagon', glyph: 'W', fontSize: 9.5, textY: 16, shortCode: 'WH' },
+  trans_cirebon: { shape: 'circle', glyph: 'TC', fontSize: 8, textY: 15, shortCode: 'TC' },
+  damri: { shape: 'rounded', glyph: 'D', fontSize: 10.5, textY: 15.5, shortCode: 'DM' },
+  krl_diy: { shape: 'square', glyph: 'K', fontSize: 10.5, textY: 15.5, shortCode: 'KRL' },
+  ka_yia: { shape: 'diamond', glyph: 'Y', fontSize: 9.5, textY: 15.3, shortCode: 'YIA' },
+  trans_jogja: { shape: 'circle', glyph: 'TJ', fontSize: 8, textY: 15, shortCode: 'TJY' },
+  trans_semarang: { shape: 'circle', glyph: 'TS', fontSize: 8, textY: 15, shortCode: 'TS' },
+  trans_jateng: { shape: 'circle', glyph: 'TJG', fontSize: 7.2, textY: 14.9, shortCode: 'TJG' },
+  batik_solo_trans: { shape: 'circle', glyph: 'BST', fontSize: 7.2, textY: 14.9, shortCode: 'BST' },
+  trans_banyumas: { shape: 'circle', glyph: 'TBM', fontSize: 7.2, textY: 14.9, shortCode: 'TBM' },
+  suroboyo_bus: { shape: 'circle', glyph: 'SB', fontSize: 7.2, textY: 14.9, shortCode: 'SB' },
+  trans_jatim: { shape: 'circle', glyph: 'TJM', fontSize: 7.2, textY: 14.9, shortCode: 'TJM' },
+  trans_metro_dewata: { shape: 'circle', glyph: 'TMD', fontSize: 7.2, textY: 14.9, shortCode: 'TMD' },
+  trans_sarbagita: { shape: 'circle', glyph: 'SBG', fontSize: 7.2, textY: 14.9, shortCode: 'SBG' },
+  kapal_feri: { shape: 'hexagon', glyph: 'F', fontSize: 10, textY: 15.5, shortCode: 'FERI' },
+  bus_antarkota: { shape: 'circle', glyph: 'AK', fontSize: 8, textY: 15, shortCode: 'AK' },
+  trans_metro_pekanbaru: { shape: 'circle', glyph: 'TMP', fontSize: 7.2, textY: 14.9, shortCode: 'TMP' },
+  bacitra: { shape: 'circle', glyph: 'BCA', fontSize: 7.2, textY: 14.9, shortCode: 'BCA' },
+  trans_banjarbakula: { shape: 'circle', glyph: 'BBK', fontSize: 7.2, textY: 14.9, shortCode: 'BBK' },
+});
+
+const FALLBACK_MARKER_VISUAL: StopMarkerVisual = {
+  shape: 'circle',
+  glyph: 'ST',
+  fontSize: 8,
+  textY: 15,
+  shortCode: 'ST',
+};
+
+export function getStopMarkerVisual(mode: unknown): StopMarkerVisual {
+  return isTransitModeValue(mode) ? STOP_MARKER_VISUAL[mode] : FALLBACK_MARKER_VISUAL;
+}
+
 function getShortStopCode(stop: Stop) {
   if (stop?.mode === 'suroboyo_bus') return 'SB';
   if (stop?.mode === 'trans_jatim') return 'TJM';
   if (stop?.code) return String(stop.code).slice(0, 6).toUpperCase();
-  const modeMap = {
-    krl: 'KRL',
-    mrt: 'MRT',
-    lrt: 'LRT',
-    transjakarta: 'TJ',
-    bus_bodetabek: 'BUS',
-    ka_lokal: 'KA',
-    mjt: 'MJT',
-    tmb: 'TMB',
-    whoosh: 'WH',
-    trans_cirebon: 'TC',
-    damri: 'DM',
-    krl_diy: 'KRL',
-    ka_yia: 'YIA',
-    trans_jogja: 'TJY',
-    trans_semarang: 'TS',
-    trans_jateng: 'TJG',
-    batik_solo_trans: 'BST',
-    trans_banyumas: 'TBM',
-  };
-  return lookup(modeMap, stop?.mode) || 'ST';
+  return getStopMarkerVisual(stop?.mode).shortCode;
+}
+
+function buildMarkerShapeSvg(visual: StopMarkerVisual, color: string): string {
+  const stroke = '#ffffff';
+  const strokeWidth = 2;
+  const label = escapeHtml(visual.glyph);
+  const textEl = `<text x="12" y="${visual.textY}" text-anchor="middle" fill="#ffffff" font-size="${visual.fontSize}" font-weight="800" font-family="var(--font-mono),monospace">${label}</text>`;
+
+  if (visual.shape === 'square') {
+    return `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>${textEl}`;
+  }
+  if (visual.shape === 'rounded') {
+    return `<rect x="2" y="2" width="20" height="20" rx="7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>${textEl}`;
+  }
+  if (visual.shape === 'diamond') {
+    return `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>${textEl}`;
+  }
+  if (visual.shape === 'pentagon') {
+    return `<polygon points="12,1.5 21.5,7.5 19.5,21.5 4.5,21.5 2.5,7.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>${textEl}`;
+  }
+  if (visual.shape === 'hexagon') {
+    return `<polygon points="12,1.5 21,6.7 21,17.3 12,22.5 3,17.3 3,6.7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>${textEl}`;
+  }
+  return `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>${textEl}`;
 }
 
 /**
@@ -104,19 +160,7 @@ export function createStopMarkerIcon(
   { isSelected = false, isOnRoute = false, dimmed = false } = {}
 ) {
   const color = safeCssColor(getStopColor(stop));
-  const isBus =
-    stop.mode === 'transjakarta' ||
-    stop.mode === 'bus_bodetabek' ||
-    stop.mode === 'mjt' ||
-    stop.mode === 'tmb' ||
-    stop.mode === 'trans_cirebon' ||
-    stop.mode === 'trans_jogja' ||
-    stop.mode === 'trans_semarang' ||
-    stop.mode === 'trans_jateng' ||
-    stop.mode === 'batik_solo_trans' ||
-    stop.mode === 'trans_banyumas' ||
-    stop.mode === 'suroboyo_bus' ||
-    stop.mode === 'trans_jatim';
+  const isBus = isBusMode(stop.mode);
   const isActive = isSelected || isOnRoute;
   const size = isSelected ? 28 : isOnRoute ? 24 : statusMeta ? 24 : isBus ? 18 : 22;
   const opacity = dimmed ? 0.28 : 1;
@@ -145,68 +189,7 @@ export function createStopMarkerIcon(
     });
   }
 
-  const stroke = '#ffffff';
-  const strokeWidth = 2;
-  let shapeSvg: string;
-  if (stop.mode === 'krl' || stop.mode === 'krl_diy') {
-    shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="var(--font-mono),monospace">K</text>`;
-  } else if (stop.mode === 'ka_lokal') {
-    shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.2" text-anchor="middle" fill="#ffffff" font-size="8.2" font-weight="800" font-family="var(--font-mono),monospace">KA</text>`;
-  } else if (stop.mode === 'whoosh') {
-    shapeSvg = `<polygon points="12,1.5 21.5,7.5 19.5,21.5 4.5,21.5 2.5,7.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
-      <text x="12" y="16" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">W</text>`;
-  } else if (stop.mode === 'ka_yia') {
-    shapeSvg = `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
-      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">Y</text>`;
-  } else if (stop.mode === 'mrt') {
-    shapeSvg = `<polygon points="12,1.5 22.5,12 12,22.5 1.5,12" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
-      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">M</text>`;
-  } else if (stop.mode === 'lrt') {
-    shapeSvg = `<polygon points="12,1.5 21,6.7 21,17.3 12,22.5 3,17.3 3,6.7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
-      <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="var(--font-mono),monospace">L</text>`;
-  } else if (stop.mode === 'damri') {
-    shapeSvg = `<rect x="2" y="2" width="20" height="20" rx="7" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="var(--font-mono),monospace">D</text>`;
-  } else if (stop.mode === 'bus_bodetabek') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">B</text>`;
-  } else if (stop.mode === 'mjt') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.2" font-weight="800" font-family="var(--font-mono),monospace">M</text>`;
-  } else if (stop.mode === 'tmb') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800" font-family="var(--font-mono),monospace">TMB</text>`;
-  } else if (stop.mode === 'trans_cirebon') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="var(--font-mono),monospace">TC</text>`;
-  } else if (stop.mode === 'trans_jogja') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="var(--font-mono),monospace">TJ</text>`;
-  } else if (stop.mode === 'trans_semarang') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="var(--font-mono),monospace">TS</text>`;
-  } else if (stop.mode === 'trans_jateng') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">TJG</text>`;
-  } else if (stop.mode === 'batik_solo_trans') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BST</text>`;
-  } else if (stop.mode === 'trans_banyumas' || stop.mode === 'suroboyo_bus' || stop.mode === 'trans_jatim') {
-    const label = escapeHtml(stop.mode === 'trans_banyumas' ? 'TBM' : getShortStopCode(stop));
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">${label}</text>`;
-  } else if (stop.mode === 'bacitra') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BCA</text>`;
-  } else if (stop.mode === 'trans_banjarbakula') {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="14.9" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800" font-family="var(--font-mono),monospace">BBK</text>`;
-  } else {
-    shapeSvg = `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <text x="12" y="15.3" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="var(--font-mono),monospace">T</text>`;
-  }
+  const shapeSvg = buildMarkerShapeSvg(getStopMarkerVisual(stop.mode), color);
 
   return L.divIcon({
     className: 'tc-stop-marker',

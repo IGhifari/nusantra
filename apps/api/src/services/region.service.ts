@@ -1,6 +1,9 @@
+import { MODE_ORDER } from '@transit/shared';
 import type { Coordinates } from '@transit/shared';
 import { pool } from '../config/db.js';
 import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.js';
+
+export { MODE_ORDER };
 
 export const DEFAULT_REGION_CODE = 'jabodetabek';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
@@ -70,36 +73,7 @@ export function getConnectedRegionCodes(regionCode?: string | null): string[] {
   return group ? [...group] : [code];
 }
 
-export const MODE_ORDER: string[] = [
-  'krl',
-  'transjakarta',
-  'mrt',
-  'lrt',
-  'bus_bodetabek',
-  'ka_lokal',
-  'ka_bandara',
-  'mjt',
-  'tmb',
-  'whoosh',
-  'trans_cirebon',
-  'damri',
-  'krl_diy',
-  'ka_yia',
-  'trans_jogja',
-  'trans_semarang',
-  'trans_jateng',
-  'batik_solo_trans',
-  'trans_banyumas',
-  'suroboyo_bus',
-  'trans_jatim',
-  'trans_metro_dewata',
-  'trans_sarbagita',
-  'kapal_feri',
-  'bus_antarkota',
-  'trans_metro_pekanbaru',
-  'bacitra',
-  'trans_banjarbakula',
-];
+// MODE_ORDER is imported and re-exported from @transit/shared.
 
 // Regions that observe WITA (Asia/Makassar, UTC+8). Extend when a new
 // WITA network region is activated �?" keep in sync with `regions.timezone`.
