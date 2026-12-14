@@ -9,6 +9,7 @@ import { API_URL } from '../lib/transitMeta';
 import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
 
 const STOPS_LIMIT = '5000';
+const SEARCH_DEBOUNCE_MS = 200;
 
 interface StopsOptions {
   regionCodes?: readonly string[];
@@ -43,57 +44,68 @@ export function useStops({
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const isDefaultFilters = !query.trim() && modeFilter === 'all' && !onlyReported;
+    const trimmedQuery = query.trim();
+    const isDefaultFilters = !trimmedQuery && modeFilter === 'all' && !onlyReported;
     const params = new URLSearchParams({ regions: regionsKey, limit: STOPS_LIMIT });
-    if (query.trim()) params.set('q', query.trim());
+    if (trimmedQuery) params.set('q', trimmedQuery);
     if (modeFilter !== 'all') params.set('mode', modeFilter);
     if (onlyReported) params.set('has_reports', 'true');
 
-    setStopsLoading(true);
-    setStopsError('');
+    const runFetch = () => {
+      setStopsLoading(true);
+      setStopsError('');
 
-    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
-      .then(async (res) => {
-        const { ok, data } = await readApiJson(res, isStopsResponse);
-        if (!ok) {
-          throw new Error(data.error || 'Gagal memuat daftar perhentian.');
-        }
-        return data;
-      })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        const fromCache = Boolean(data?.cached);
-        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
-        setIsStaleCache(fromCache);
+      fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
+        .then(async (res) => {
+          const { ok, data } = await readApiJson(res, isStopsResponse);
+          if (!ok) {
+            throw new Error(data.error || 'Gagal memuat daftar perhentian.');
+          }
+          return data;
+        })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          const fromCache = Boolean(data?.cached);
+          const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+          setIsStaleCache(fromCache);
 
-        setStops(list);
-        if (isDefaultFilters) setAllStops(list);
-        setStopsLoading(false);
-        setStatus(
-          fromCache
-            ? `${list.length} perhentian tersimpan (offline)`
-            : `${data.count ?? list.length} perhentian ditemukan`
-        );
+          setStops(list);
+          if (isDefaultFilters) setAllStops(list);
+          setStopsLoading(false);
+          setStatus(
+            fromCache
+              ? `${list.length} perhentian tersimpan (offline)`
+              : `${data.count ?? list.length} perhentian ditemukan`
+          );
 
-        if (isDefaultFilters && !defaultsAppliedRef.current && list.length >= 2 && onInitialDefaults) {
-          defaultsAppliedRef.current = true;
-          const bgr = list.find((s) => s.code === 'B26') || list[0];
-          const bhi =
-            list.find(
-              (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
-            ) || list[list.length - 1];
-          onInitialDefaults(String(bgr.id), String(bhi.id));
-        }
-      })
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        const msg = 'Backend belum berjalan atau tidak dapat dijangkau.';
-        setStopsError(msg);
-        setStatus(msg);
-        setStopsLoading(false);
-      });
+          if (isDefaultFilters && !defaultsAppliedRef.current && list.length >= 2 && onInitialDefaults) {
+            defaultsAppliedRef.current = true;
+            const bgr = list.find((s) => s.code === 'B26') || list[0];
+            const bhi =
+              list.find(
+                (s) => s.mode === 'transjakarta' && s.name.toLowerCase().includes('bundaran hi')
+              ) || list[list.length - 1];
+            onInitialDefaults(String(bgr.id), String(bhi.id));
+          }
+        })
+        .catch((err) => {
+          if (err.name === 'AbortError' || controller.signal.aborted) return;
+          const msg = 'Backend belum berjalan atau tidak dapat dijangkau.';
+          setStopsError(msg);
+          setStatus(msg);
+          setStopsLoading(false);
+        });
+    };
 
-    return () => controller.abort();
+    const debounceTimer = trimmedQuery ? setTimeout(runFetch, SEARCH_DEBOUNCE_MS) : null;
+    if (!trimmedQuery) {
+      runFetch();
+    }
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, regionsKey, query, modeFilter, onlyReported, reloadNonce]);
 
