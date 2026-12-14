@@ -105,18 +105,30 @@ export function buildPlanQueryParams({
   return params;
 }
 
-export function buildShareUrl({
-  fromId,
-  toId,
-  modes,
-  availableModes = ALL_ROUTE_MODES,
-  sortBy,
-  routeIdx,
-  departAt,
-  avoidDisruptions = false,
-}: UrlState): string {
-  if (typeof window === 'undefined' || !fromId || !toId) return '';
-  const url = new URL(window.location.href);
+const ROUTE_URL_PARAM_KEYS = ['from', 'to', 'modes', 'sort', 'route', 'at', 'avoid_disruptions'] as const;
+
+export function applyRouteUrlParams(
+  baseUrl: URL,
+  {
+    fromId,
+    toId,
+    modes,
+    availableModes = ALL_ROUTE_MODES,
+    sortBy,
+    routeIdx,
+    departAt,
+    avoidDisruptions = false,
+    clear = false,
+  }: UrlState
+): URL {
+  const url = new URL(baseUrl.toString());
+  if (clear || !fromId || !toId) {
+    for (const key of ROUTE_URL_PARAM_KEYS) {
+      url.searchParams.delete(key);
+    }
+    return url;
+  }
+
   url.searchParams.set('from', String(fromId));
   url.searchParams.set('to', String(toId));
   if (Array.isArray(modes) && modes.length > 0 && modes.length < availableModes.length) {
@@ -129,7 +141,7 @@ export function buildShareUrl({
   } else {
     url.searchParams.delete('sort');
   }
-  if (Number.isInteger(routeIdx) && routeIdx! > 0) {
+  if (Number.isInteger(routeIdx) && (routeIdx ?? 0) > 0) {
     url.searchParams.set('route', String(routeIdx));
   } else {
     url.searchParams.delete('route');
@@ -144,7 +156,12 @@ export function buildShareUrl({
   } else {
     url.searchParams.delete('avoid_disruptions');
   }
-  return url.toString();
+  return url;
+}
+
+export function buildShareUrl(state: UrlState): string {
+  if (typeof window === 'undefined' || !state.fromId || !state.toId) return '';
+  return applyRouteUrlParams(new URL(window.location.href), { ...state, clear: false }).toString();
 }
 
 export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUTE_MODES) {
@@ -184,57 +201,10 @@ export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUT
   return { from, to, modes, sortBy, routeIdx, departAt, avoidDisruptions };
 }
 
-export function syncBrowserUrl({
-  fromId,
-  toId,
-  modes,
-  availableModes = ALL_ROUTE_MODES,
-  sortBy,
-  routeIdx,
-  departAt,
-  avoidDisruptions = false,
-  clear = false,
-}: UrlState): void {
+export function syncBrowserUrl(state: UrlState): void {
   if (typeof window === 'undefined') return;
   try {
-    const url = new URL(window.location.href);
-    if (clear || !fromId || !toId) {
-      url.searchParams.delete('from');
-      url.searchParams.delete('to');
-      url.searchParams.delete('modes');
-      url.searchParams.delete('sort');
-      url.searchParams.delete('route');
-      url.searchParams.delete('at');
-      url.searchParams.delete('avoid_disruptions');
-    } else {
-      url.searchParams.set('from', String(fromId));
-      url.searchParams.set('to', String(toId));
-      if (modes!.length > 0 && modes!.length < availableModes.length) {
-        url.searchParams.set('modes', modes!.join(','));
-      } else {
-        url.searchParams.delete('modes');
-      }
-      if (sortBy && sortBy !== 'fastest') {
-        url.searchParams.set('sort', sortBy);
-      } else {
-        url.searchParams.delete('sort');
-      }
-      if (routeIdx! > 0) {
-        url.searchParams.set('route', String(routeIdx));
-      } else {
-        url.searchParams.delete('route');
-      }
-      if (isValidTimeHHMM(departAt)) {
-        url.searchParams.set('at', departAt.trim());
-      } else {
-        url.searchParams.delete('at');
-      }
-      if (avoidDisruptions) {
-        url.searchParams.set('avoid_disruptions', '1');
-      } else {
-        url.searchParams.delete('avoid_disruptions');
-      }
-    }
+    const url = applyRouteUrlParams(new URL(window.location.href), state);
     window.history.replaceState({}, '', url.pathname + url.search);
   } catch {
     // Ignore history API restrictions

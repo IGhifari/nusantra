@@ -249,122 +249,18 @@ function freezeNetworkForTest(network: NetworkData) {
   return Object.freeze(network);
 }
 
-export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
+async function fetchRegionsNetworkDataFromDb(
+  regionCodes: string[],
+  includeRegionCodes: boolean
+): Promise<NetworkData> {
   const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
     await Promise.all([
-      loadNetworkStops([regionCode]),
-      pool.query<NetworkRoute>(
-        'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = $1',
-        [regionCode]
-      ),
-      loadRouteStops([regionCode]),
-      pool.query<NetworkTransferRow>(
-        `
-        SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
-        FROM transfers t
-        JOIN stops s1 ON s1.id = t.from_stop_id
-        JOIN stops s2 ON s2.id = t.to_stop_id
-        WHERE s1.region_code = $1 AND s2.region_code = $1
-      `,
-        [regionCode]
-      ),
-      pool.query<FareRow>('SELECT * FROM fares WHERE is_active = TRUE AND region_code = $1', [regionCode]),
-      pool.query<NetworkWindow>(
-        `
-        SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, rsw.source_name, rsw.notes
-        FROM route_service_windows rsw
-        JOIN routes r ON r.id = rsw.route_id
-        WHERE r.is_active = TRUE AND r.region_code = $1
-        ORDER BY rsw.route_id, rsw.start_minute
-      `,
-        [regionCode]
-      ),
-    ]);
-
-  const { stopsById, intercityStopIds } = indexNetworkStops(stopsRes.rows);
-  const routesById = new Map(routesRes.rows.map((r) => [Number(r.id), r]));
-
-  const serviceWindowsByRouteId = new Map<number, NetworkWindow[]>();
-  for (const w of serviceWindowsRes?.rows || []) {
-    const rid = Number(w.route_id);
-    if (!serviceWindowsByRouteId.has(rid)) serviceWindowsByRouteId.set(rid, []);
-    serviceWindowsByRouteId.get(rid)!.push(w);
-  }
-
-  const adj = new Map<number, GraphEdge[]>();
-  const addEdge: AddEdge = (fromId, edge) => {
-    if (!adj.has(fromId)) adj.set(fromId, []);
-    adj.get(fromId)!.push(edge);
-  };
-
-  buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
-  buildTransferEdges(transfersRes.rows, stopsById, addEdge);
-
-  const network = {
-    regionCode,
-    stopsById,
-    intercityStopIds,
-    routesById,
-    serviceWindowsByRouteId,
-    adj,
-    fareRules: faresRes.rows,
-  };
-
-  return process.env.NODE_ENV === 'test' ? freezeNetworkForTest(network) : network;
-}
-
-/**
- * Single entry point for loading and caching the per-region transit network graph (5-min TTL + in-flight dedup).
- */
-export async function getNetwork(regionCode = DEFAULT_REGION_CODE) {
-  const now = Date.now();
-  const existing = networkCache.get(regionCode);
-  if (existing?.data && now < existing.expiresAt) {
-    return existing.data;
-  }
-  if (existing?.inFlight) {
-    return existing.inFlight;
-  }
-
-  const loadPromise = fetchNetworkDataFromDb(regionCode)
-    .then((data) => {
-      if (networkCache.get(regionCode)?.inFlight === loadPromise) {
-        networkCache.set(regionCode, {
-          data,
-          expiresAt: Date.now() + NETWORK_CACHE_TTL_MS,
-          inFlight: null,
-        });
-      }
-      return data;
-    })
-    .catch((err) => {
-      if (networkCache.get(regionCode)?.inFlight === loadPromise) {
-        networkCache.delete(regionCode);
-      }
-      throw err;
-    });
-
-  networkCache.set(regionCode, {
-    data: null,
-    expiresAt: 0,
-    inFlight: loadPromise,
-  });
-
-  return loadPromise;
-}
-
-export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
-  const normalized = [...new Set(regionCodes)].sort();
-  const cacheKey = normalized.join('+');
-
-  const [stopsRes, routesRes, routeStopsRes, transfersRes, faresRes, serviceWindowsRes] =
-    await Promise.all([
-      loadNetworkStops(normalized),
+      loadNetworkStops(regionCodes),
       pool.query<NetworkRoute>(
         'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])',
-        [normalized]
+        [regionCodes]
       ),
-      loadRouteStops(normalized),
+      loadRouteStops(regionCodes),
       pool.query<NetworkTransferRow>(
         `
         SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
@@ -373,10 +269,10 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
         JOIN stops s2 ON s2.id = t.to_stop_id
         WHERE s1.region_code = ANY($1::text[]) AND s2.region_code = ANY($1::text[])
       `,
-        [normalized]
+        [regionCodes]
       ),
       pool.query<FareRow>('SELECT * FROM fares WHERE is_active = TRUE AND region_code = ANY($1::text[])', [
-        normalized,
+        regionCodes,
       ]),
       pool.query<NetworkWindow>(
         `
@@ -386,7 +282,7 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
         WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])
         ORDER BY rsw.route_id, rsw.start_minute
       `,
-        [normalized]
+        [regionCodes]
       ),
     ]);
 
@@ -409,9 +305,9 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
   buildNetworkRideEdges(routeStopsRes.rows, stopsById, routesById, addEdge);
   buildTransferEdges(transfersRes.rows, stopsById, addEdge);
 
-  const network = {
-    regionCode: cacheKey,
-    regionCodes: normalized,
+  const network: NetworkData = {
+    regionCode: regionCodes.join('+'),
+    ...(includeRegionCodes ? { regionCodes } : {}),
     stopsById,
     intercityStopIds,
     routesById,
@@ -423,26 +319,17 @@ export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
   return process.env.NODE_ENV === 'test' ? freezeNetworkForTest(network) : network;
 }
 
-/**
- * Loads and caches a combined transit network graph for connected multi-region pairs
- * (e.g., 'bandung_raya+jabodetabek') with 5-min TTL and in-flight deduplication.
- */
-export async function getCombinedNetwork(regionCodes: string[]) {
-  const normalized = [...new Set(regionCodes)].sort();
-  if (normalized.length === 1) {
-    return getNetwork(normalized[0]);
-  }
-  const cacheKey = normalized.join('+');
+function getCachedNetwork(cacheKey: string, loader: () => Promise<NetworkData>): Promise<NetworkData> {
   const now = Date.now();
   const existing = networkCache.get(cacheKey);
   if (existing?.data && now < existing.expiresAt) {
-    return existing.data;
+    return Promise.resolve(existing.data);
   }
   if (existing?.inFlight) {
     return existing.inFlight;
   }
 
-  const loadPromise = fetchCombinedNetworkDataFromDb(normalized)
+  const loadPromise = loader()
     .then((data) => {
       if (networkCache.get(cacheKey)?.inFlight === loadPromise) {
         networkCache.set(cacheKey, {
@@ -467,4 +354,33 @@ export async function getCombinedNetwork(regionCodes: string[]) {
   });
 
   return loadPromise;
+}
+
+export async function fetchNetworkDataFromDb(regionCode = DEFAULT_REGION_CODE) {
+  return fetchRegionsNetworkDataFromDb([regionCode], false);
+}
+
+/**
+ * Single entry point for loading and caching the per-region transit network graph (5-min TTL + in-flight dedup).
+ */
+export async function getNetwork(regionCode = DEFAULT_REGION_CODE) {
+  return getCachedNetwork(regionCode, () => fetchNetworkDataFromDb(regionCode));
+}
+
+export async function fetchCombinedNetworkDataFromDb(regionCodes: string[]) {
+  const normalized = [...new Set(regionCodes)].sort();
+  return fetchRegionsNetworkDataFromDb(normalized, true);
+}
+
+/**
+ * Loads and caches a combined transit network graph for connected multi-region pairs
+ * (e.g., 'bandung_raya+jabodetabek') with 5-min TTL and in-flight deduplication.
+ */
+export async function getCombinedNetwork(regionCodes: string[]) {
+  const normalized = [...new Set(regionCodes)].sort();
+  if (normalized.length === 1) {
+    return getNetwork(normalized[0]);
+  }
+  const cacheKey = normalized.join('+');
+  return getCachedNetwork(cacheKey, () => fetchCombinedNetworkDataFromDb(normalized));
 }

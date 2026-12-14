@@ -10,10 +10,6 @@ import { escapeHtml, safeCssColor, safeStopHref } from './mapHtmlSafety';
 
 export const JABODETABEK_CENTER: L.LatLngTuple = [-6.26, 106.82];
 export const JABODETABEK_ZOOM = 11;
-export const JABODETABEK_BOUNDS: L.LatLngBoundsExpression = [
-  [-6.85, 106.2],
-  [-5.9, 107.4],
-];
 export const INDONESIA_BOUNDS: L.LatLngBoundsExpression = [
   [-11.5, 94.5],
   [6.5, 141.5],
@@ -25,11 +21,6 @@ export const OSM_TILE_URL =
   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-
-// Kept as aliases for older imports.
-export const CARTO_LIGHT_TILE_URL = OSM_TILE_URL;
-export const CARTO_DARK_TILE_URL = OSM_TILE_URL;
-export const CARTO_ATTRIBUTION = OSM_ATTRIBUTION;
 
 export function prefersReducedMotion() {
   return (
