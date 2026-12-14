@@ -11,12 +11,12 @@ nusantra/
 │   └── workflows/ci.yml                      # Pipeline CI: validate (lint/test/build) & e2e (Playwright + Axe)
 ├── apps/
 │   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
-│   └── web/                                  # @transit/web — Next.js 15 App Router + Tailwind + Leaflet (PWA)
+│   └── web/                                  # @transit/web — Next.js 16 App Router + React 19 + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                               # @transit/shared — Konstanta bersama (25 moda, kategori/severity, TTL)
+│   └── shared/                               # @transit/shared — Konstanta bersama (28 moda, urutan & kategori moda, kontrak)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 43 migrasi SQL idempoten (001–043, termasuk geometri jalur OSM)
+│   ├── migrations/                           # 51 migrasi SQL idempoten (001–051, termasuk geometri jalur OSM)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
 ├── data/                                     # 29 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
@@ -62,7 +62,7 @@ Batas JSON API/WebSocket dan localStorage diperiksa di `apps/web/src/lib/contrac
 | `npm run db:up` | Menyalakan container PostgreSQL + PostGIS di background (`docker compose up -d db`) |
 | `npm run db:down` | Menghentikan container database (`docker compose down`) |
 | `npm run db:logs` | Melihat log container database secara live |
-| `npm run db:reset` | Menghapus volume data lalu membuat ulang database dari nol via `load-all.sh` (`down -v` + `up -d`) |
+| `npm run db:reset` | **Peringatan: menghapus volume database** (`down -v` + `up -d`) lalu membuat ulang database dari nol via `load-all.sh` |
 | `npm run db:migrate` | Menjalankan seluruh file `db/migrations/*.sql` secara berurutan ke container `transit-db` yang sedang berjalan |
 | `npm run db:test:setup` | Membuat/memperbarui database `transit_companion_test` memakai `load-all.sh` |
 | `npm run seed:demo-reports` | Menyisipkan laporan contoh `[Demo]` di DB non-produksi (aman dijalankan ulang) |
@@ -78,7 +78,7 @@ Seluruh variabel yang dibaca oleh `apps/api/src/config/env.ts` dan suite tes API
 | --- | --- | --- |
 | `NODE_ENV` | `development` | Mode runtime (`development`, `test`, `production`) |
 | `PORT` | `4000` | Port HTTP & WebSocket server API |
-| `DATABASE_URL` | *(wajib)* | Connection string PostgreSQL + PostGIS (`postgres://postgres:postgres@localhost:5432/transit_companion`) |
+| `DATABASE_URL` | *(wajib)* | Connection string PostgreSQL + PostGIS (lokal Docker port `5434`: `postgresql://postgres:postgres@127.0.0.1:5434/transit_companion`; GitHub Actions CI memakai port standar `5432`) |
 | `CORS_ORIGIN` | `http://localhost:3000` | Origin yang diizinkan untuk CORS & WebSocket (pisah koma jika lebih dari satu; **wajib diisi di production**) |
 | `ADMIN_KEY` | *(kosong)* | Kunci header `x-admin-key` untuk moderasi (`/admin`). Di production **wajib >= 24 karakter** dan bukan `change-me-admin-secret` |
 | `TRUST_PROXY` | `false` | Set `1`, `true`, atau subnet (`loopback`) jika API berjalan di belakang reverse proxy agar IP rate limit akurat |
@@ -118,7 +118,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Pengujian
 
-Suite otomatis mencakup **9 tes kontrak/helper frontend**, **329 tes API** (47 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS) dan **89 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`).
+Suite otomatis mencakup **29 tes unit frontend**, **369 tes API** (56 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS), dan **94 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`), plus pemeriksaan kerentanan dependensi via `npm audit --omit=dev`. Tes E2E yang mem-mock respons API memakai `test.use({ serviceWorkers: 'block' })` secara terisolasi per file agar tidak berbenturan dengan Service Worker, sementara cakupan Service Worker nyata tetap diuji penuh pada `sw-update.spec.mjs` dan `theme-offline-about.spec.mjs`.
 
 ```powershell
 npm run db:migrate

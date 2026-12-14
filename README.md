@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/IGhifari/nusantra/actions/workflows/ci.yml/badge.svg)](https://github.com/IGhifari/nusantra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](.nvmrc)
+[![Node.js 22](https://img.shields.io/badge/Node.js-22-339933.svg)](.nvmrc)
 
 Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Lima belas wilayah di Jawa, Bali, Sumatra, dan Kalimantan aktif; tiga belas di antaranya terhubung melalui kereta, feri, dan bus.
 
@@ -76,7 +76,7 @@ flowchart LR
   Web <-->|WebSocket laporan| API
   API --> DB[(PostgreSQL + PostGIS)]
   DB --> Java["5 wilayah Jawa; WIB"]
-  DB --> Sumatra["Sumatra bagian selatan; WIB"]
+  DB --> Sumatra["5 wilayah Sumatra; WIB"]
   DB --> Bali["Bali terhubung feri; WITA"]
   DB --> Kalimantan["Kalbar-Kalteng-Kalsel terhubung; Kaltim terisolasi; WIB/WITA"]
 ```
@@ -85,7 +85,7 @@ Stack: **TypeScript strict / TSX**, Next.js PWA + Leaflet, Express, dan PostgreS
 
 ## Mulai Cepat
 
-Prasyarat: Node.js >= 20, npm >= 10, dan Docker Desktop. Di Windows PowerShell:
+Prasyarat: Node.js 22 (lihat `.nvmrc`), npm >= 10, dan Docker Desktop. Di Windows PowerShell:
 
 ```powershell
 git clone https://github.com/IGhifari/nusantra.git
@@ -101,14 +101,16 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **329 tes API** dan **89 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **369 tes API**, **29 tes unit web**, dan **94 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
 
 ```powershell
+npm run audit:types
 npm run typecheck
-npm run db:test:setup
 npm run lint
-$env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'; npm run test --workspace=@transit/api
-npm run test:e2e
+npm run test:unit --workspace=@transit/web
+npm run db:test:setup
+$env:TZ='UTC'; $env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'; npm run test --workspace=@transit/api
+$env:E2E_USE_PROD_BUILD='1'; npm run test:e2e
 ```
 
 Langkah build produksi, pengaturan E2E, dan daftar skrip lengkap tersedia di [panduan pengembangan](docs/development.md).
