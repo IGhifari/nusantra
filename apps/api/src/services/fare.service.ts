@@ -677,6 +677,8 @@ function computeGenericRegionFare(
       : ['KTI-BACITRA-LONG'];
   } else if (regionCode === 'kalsel' && mode === 'trans_banjarbakula') {
     preferredCodes = ['KSL-BANJARBAKULA'];
+  } else if (regionCode === 'sulsel' && mode === 'trans_sulsel') {
+    preferredCodes = ['SULSEL-TRANS-SULSEL'];
   } else if (regionCode === 'sumbagsel' && mode === 'lrt') {
     // LRT Sumatera Selatan: tarif datar 2 tingkat, terisolasi dari LRT Jakarta/Jabodebek.
     const touchesAirport =

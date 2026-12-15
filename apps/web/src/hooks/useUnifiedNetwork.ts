@@ -59,6 +59,7 @@ export const MODE_DISPLAY_ORDER: readonly TransitMode[] = Object.freeze([
   'trans_metro_pekanbaru',
   'bacitra',
   'trans_banjarbakula',
+  'trans_sulsel',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
@@ -69,8 +70,8 @@ export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 193,
-  active_stops_count: 3602,
+  active_routes_count: 197,
+  active_stops_count: 3613,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...SUPPORTED_REGION_CODES],
 });

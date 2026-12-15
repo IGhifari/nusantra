@@ -299,6 +299,9 @@ const MODE_DESCRIPTIONS_BY_REGION = {
     { key: 'ka_lokal', label: 'KA Perintis Trans-Sulawesi', unit: 'stasiun',
       badgeClass: 'bg-transit-ka-lokal text-white',
       details: 'KA Lontara (Mandai–Garongkong, 10 stasiun) dan KA Andalan Celebes (Mangilu–Garongkong via Labakkang, 7 stasiun). Tarif subsidi Rp5.000–Rp10.000 (estimasi); jendela layanan WITA bertanda estimasi; 11 stasiun terverifikasi OSM API v0.6; tanpa route_shapes.' },
+    { key: 'trans_sulsel', label: 'Trans Sulsel (Mamminasata)', unit: 'halte',
+      badgeClass: 'bg-transit-trans-sulsel text-white',
+      details: 'Subset simpul terverifikasi K1 Panakkukang–Galesong, K2 Unhas–Bandara Sultan Hasanuddin–Stasiun Mandai (transfer rel↔bus 0 m ke KA Lontara), K4 Cappa Bungayya–Pelabuhan Soekarno-Hatta, dan K5 Unhas Tamalanrea–Teknik Gowa. Tarif umum Rp4.600 (non-tunai); jam 05:30–21:00 WITA (headway estimasi 15 mnt); tanpa route_shapes.' },
   ],
 };
 
