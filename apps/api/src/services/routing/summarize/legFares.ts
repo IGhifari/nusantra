@@ -280,7 +280,7 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
   state.bacitra.active = false;
   state.bacitra.elapsedMin = 0;
 
-  if (regionCode === 'kalsel' && leg.mode === 'trans_banjarbakula') {
+  if ((regionCode === 'kalsel' && leg.mode === 'trans_banjarbakula') || (regionCode === 'sulut' && leg.mode === 'trans_manado')) {
     const duration = (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
     if (state.banjarbakula.active && state.banjarbakula.elapsedMin <= TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES) {
       leg.est_fare_idr = 0;
