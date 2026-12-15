@@ -25,6 +25,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'kalteng',
   'kaltim',
   'kalsel',
+  'sulsel',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -64,12 +65,12 @@ const REGION_STORAGE_KEY = 'tc_region_v1';
 
 export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   code: NETWORK_REGION_CODE,
-  name: 'Jawa, Bali, Sumatra, dan Kalimantan',
+  name: 'Jawa, Bali, Sumatra, Kalimantan, dan Sulawesi',
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 191,
-  active_stops_count: 3591,
+  active_routes_count: 193,
+  active_stops_count: 3602,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...SUPPORTED_REGION_CODES],
 });
