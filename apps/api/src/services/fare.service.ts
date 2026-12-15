@@ -528,6 +528,12 @@ function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   if (normalized === 'DM-BJM') {
     return { code: 'KTI-DAMRI-BJM', forceEstimated: true };
   }
+  if (normalized === 'DM-BSH') {
+    return { code: 'SULSEL-DAMRI-BANDARA', forceEstimated: true };
+  }
+  if (normalized === 'DM-PRE') {
+    return { code: 'SULSEL-DAMRI-PAREPARE', forceEstimated: true };
+  }
   if (normalized === 'DM-PNK-PR') {
     return { code: 'KBR-DAMRI-PR', forceEstimated: true };
   }

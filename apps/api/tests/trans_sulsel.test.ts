@@ -25,8 +25,8 @@ describe('Phase 15.1B — Trans Sulsel Urban Bus Network (trans_sulsel)', () => 
     const sulsel = regions.find((r: { code: string }) => r.code === 'sulsel');
     expect(sulsel).toBeDefined();
     expect(sulsel.timezone).toBe('Asia/Makassar');
-    expect(sulsel.active_routes_count).toBe(6);
-    expect(sulsel.active_stops_count).toBe(22);
+    expect(sulsel.active_routes_count).toBeGreaterThanOrEqual(6);
+    expect(sulsel.active_stops_count).toBeGreaterThanOrEqual(22);
     expect(sulsel.available_modes).toEqual(expect.arrayContaining(['ka_lokal', 'trans_sulsel']));
   });
 

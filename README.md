@@ -25,9 +25,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
 | Kalimantan Selatan | 3 | 8 | 1 |
-| Sulawesi Selatan | 6 | 22 | 2 |
+| Sulawesi Selatan | 8 | 26 | 6 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **197** | **3.613** | **1.787** |
+| **Total** | **199** | **3.617** | **1.791** |
 
 **29 moda aktif** di 16 wilayah (13 wilayah terhubung, 3 region terisolasi: Sumbar, Kaltim, Sulsel). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
