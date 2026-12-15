@@ -571,6 +571,21 @@ function computeGenericRegionFare(
       ? { fareIdr: Number(rule.base_fare_idr), estimated: false, unavailable: false, ruleCode: code }
       : { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
   }
+  if (regionCode === 'sulsel' && mode === 'ka_lokal') {
+    const pair = [fromCode, toCode].map((c) => String(c || '').toUpperCase()).sort().join(':');
+    let code: string | null = null;
+    if (['SS-GRK:SS-LBK', 'SS-LBK:SS-MND', 'SS-LBK:SS-MRS'].includes(pair)) {
+      code = 'SULSEL-KA-PERINTIS-SHORT';
+    } else if (['SS-GRK:SS-MND', 'SS-GRK:SS-MRS'].includes(pair)) {
+      code = 'SULSEL-KA-PERINTIS-LONG';
+    }
+    const rule = code && (fareRules || []).find((fare) =>
+      fare.code === code && fare.region_code === 'sulsel' && fare.mode === mode &&
+      fare.is_active && isRuleValidOnDate(fare, today));
+    return rule
+      ? { fareIdr: Number(rule.base_fare_idr), estimated: true, unavailable: false, ruleCode: code }
+      : { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+  }
   if (regionCode === 'bali' && mode === 'trans_sarbagita' &&
       (fareRules || []).some((f) => f.code === 'BALI-TS1' && f.is_active && isRuleValidOnDate(f, today))) {
     return { fareIdr: 0, estimated: false, unavailable: false, ruleCode: 'BALI-TS1' };

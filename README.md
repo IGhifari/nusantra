@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js 22](https://img.shields.io/badge/Node.js-22-339933.svg)](.nvmrc)
 
-Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Lima belas wilayah di Jawa, Bali, Sumatra, dan Kalimantan aktif; tiga belas di antaranya terhubung melalui kereta, feri, dan bus.
+Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif, serta melihat kondisi perjalanan dalam satu aplikasi. Enam belas wilayah di Jawa, Bali, Sumatra, Kalimantan, dan Sulawesi aktif; tiga belas di antaranya terhubung melalui kereta, feri, dan bus.
 
 ## Ringkasan Cakupan
 
@@ -25,10 +25,11 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
 | Kalimantan Selatan | 3 | 8 | 1 |
+| Sulawesi Selatan | 2 | 11 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **191** | **3.591** | **1.785** |
+| **Total** | **193** | **3.602** | **1.785** |
 
-**28 moda aktif** di 15 wilayah (13 wilayah terhubung, 2 region terisolasi: Sumbar, Kaltim). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+**28 moda aktif** di 16 wilayah (13 wilayah terhubung, 3 region terisolasi: Sumbar, Kaltim, Sulsel). Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 

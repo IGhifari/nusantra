@@ -98,6 +98,7 @@ describeWithDb(
         'kaltim',
         'riau',
         'semarang_raya',
+        'sulsel',
         'sumbagsel',
         'sumbar',
         'sumut',

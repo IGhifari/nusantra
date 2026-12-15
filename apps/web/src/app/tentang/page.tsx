@@ -295,6 +295,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-trans-banjarbakula text-white',
       details: 'Subset koridor 1B Gambut Barakat–Taman Siring dan koridor 3 Terminal KM6. Tarif Rp5.000, integrasi 90 menit. 215 pemberhentian resmi (temanbus); subset terverifikasi Nominatim. Tanpa route_shapes.' },
   ],
+  sulsel: [
+    { key: 'ka_lokal', label: 'KA Perintis Trans-Sulawesi', unit: 'stasiun',
+      badgeClass: 'bg-transit-ka-lokal text-white',
+      details: 'KA Lontara (Mandai–Garongkong, 10 stasiun) dan KA Andalan Celebes (Mangilu–Garongkong via Labakkang, 7 stasiun). Tarif subsidi Rp5.000–Rp10.000 (estimasi); jendela layanan WITA bertanda estimasi; 11 stasiun terverifikasi OSM API v0.6; tanpa route_shapes.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -313,6 +318,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'kalteng', label: 'Kalimantan Tengah' },
   { code: 'kaltim', label: 'Kalimantan Timur' },
   { code: 'kalsel', label: 'Kalimantan Selatan' },
+  { code: 'sulsel', label: 'Sulawesi Selatan' },
 ];
 
 const STATUS_BADGES = {
