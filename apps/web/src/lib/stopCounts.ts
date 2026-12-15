@@ -38,6 +38,7 @@ export function countStopsByMode(stops: readonly Stop[]): StopCounts {
     trans_metro_pekanbaru: 0,
     bacitra: 0,
     trans_banjarbakula: 0,
+    trans_sulsel: 0,
   };
 
   let reported = 0;

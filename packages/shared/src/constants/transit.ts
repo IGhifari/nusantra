@@ -27,6 +27,7 @@ export const TRANSIT_MODES = Object.freeze({
   TRANS_METRO_PEKANBARU: 'trans_metro_pekanbaru',
   BACITRA: 'bacitra',
   TRANS_BANJARBAKULA: 'trans_banjarbakula',
+  TRANS_SULSEL: 'trans_sulsel',
 } as const);
 
 export type TransitMode = (typeof TRANSIT_MODES)[keyof typeof TRANSIT_MODES];
@@ -60,6 +61,7 @@ export const MODE_ORDER: readonly TransitMode[] = Object.freeze([
   'trans_metro_pekanbaru',
   'bacitra',
   'trans_banjarbakula',
+  'trans_sulsel',
 ]);
 
 export type TransitModeCategory = 'rail' | 'bus' | 'ferry';
@@ -93,6 +95,7 @@ export const TRANSIT_MODE_CATEGORY: Readonly<Record<TransitMode, TransitModeCate
   trans_metro_pekanbaru: 'bus',
   bacitra: 'bus',
   trans_banjarbakula: 'bus',
+  trans_sulsel: 'bus',
 });
 
 export const VALID_MODES: ReadonlySet<TransitMode> = new Set(Object.values(TRANSIT_MODES));

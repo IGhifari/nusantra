@@ -23,14 +23,14 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
     expect(sulsel.island).toBe('Sulawesi');
     expect(sulsel.timezone).toBe('Asia/Makassar');
     expect(sulsel.status).toBe('active');
-    expect(sulsel.active_routes_count).toBe(2);
-    expect(sulsel.active_stops_count).toBe(11);
+    expect(sulsel.active_routes_count).toBeGreaterThanOrEqual(2);
+    expect(sulsel.active_stops_count).toBeGreaterThanOrEqual(11);
     expect(sulsel.available_modes).toContain('ka_lokal');
   });
 
   it('contains 11 unique physical stations and 2 routes with exact direction stop counts', async () => {
     const stopsRes = await pool.query(
-      `SELECT external_id, name, mode FROM stops WHERE region_code = 'sulsel' AND is_active = TRUE ORDER BY external_id`
+      `SELECT external_id, name, mode FROM stops WHERE region_code = 'sulsel' AND mode = 'ka_lokal' AND is_active = TRUE ORDER BY external_id`
     );
     expect(stopsRes.rowCount).toBe(11);
 
@@ -38,7 +38,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
       `SELECT r.external_id, rs.direction_id, count(*)::int AS stop_count
        FROM route_stops rs
        JOIN routes r ON r.id = rs.route_id
-       WHERE r.region_code = 'sulsel'
+       WHERE r.region_code = 'sulsel' AND r.mode = 'ka_lokal'
        GROUP BY r.external_id, rs.direction_id
        ORDER BY r.external_id, rs.direction_id`
     );
@@ -69,7 +69,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
       `SELECT r.external_id, r.avg_headway_minutes::int AS avg_hw, w.headway_minutes::int AS win_hw, w.is_assumed
        FROM routes r
        JOIN route_service_windows w ON w.route_id = r.id
-       WHERE r.region_code = 'sulsel'
+       WHERE r.region_code = 'sulsel' AND r.mode = 'ka_lokal'
        ORDER BY r.external_id`
     );
     expect(winRes.rows).toEqual([
