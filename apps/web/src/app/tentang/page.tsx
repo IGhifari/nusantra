@@ -306,6 +306,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-damri text-white',
       details: 'DAMRI Bandara Sultan Hasanuddin ↔ Pantai Losari (Rp40.000 estimasi, transfer bus↔bus ke Trans Sulsel di Bandara 60 m & Losari 80 m) dan DAMRI Terminal Daya Makassar ↔ Terminal Induk Parepare (Rp70.000 estimasi). Jadwal WITA bertanda estimasi; tanpa route_shapes.' },
   ],
+  sulut: [
+    { key: 'trans_manado', label: 'Trans Manado (BTS Kemenhub)', unit: 'halte',
+      badgeClass: 'bg-transit-trans-manado text-white',
+      details: 'Subset simpul terverifikasi K1 Terminal Malalayang–Terminal Kalimas dan K2 Terminal Kalimas–Bandara Sam Ratulangi (berbagi fisik di Terminal Kalimas). Tarif umum Rp6.000 non-tunai dengan integrasi koridor 90 menit; jam 05:00–21:00 WITA (headway 15 mnt estimasi); tanpa route_shapes.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -325,6 +330,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'kaltim', label: 'Kalimantan Timur' },
   { code: 'kalsel', label: 'Kalimantan Selatan' },
   { code: 'sulsel', label: 'Sulawesi Selatan' },
+  { code: 'sulut', label: 'Sulawesi Utara' },
 ];
 
 const STATUS_BADGES = {

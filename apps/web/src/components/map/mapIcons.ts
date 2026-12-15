@@ -96,6 +96,7 @@ export const STOP_MARKER_VISUAL: Readonly<Record<TransitMode, StopMarkerVisual>>
   bacitra: { shape: 'circle', glyph: 'BCA', fontSize: 7.2, textY: 14.9, shortCode: 'BCA' },
   trans_banjarbakula: { shape: 'circle', glyph: 'BBK', fontSize: 7.2, textY: 14.9, shortCode: 'BBK' },
   trans_sulsel: { shape: 'circle', glyph: 'TSS', fontSize: 7.2, textY: 14.9, shortCode: 'TSS' },
+  trans_manado: { shape: 'circle', glyph: 'TMN', fontSize: 7.2, textY: 14.9, shortCode: 'TMN' },
 });
 
 const FALLBACK_MARKER_VISUAL: StopMarkerVisual = {

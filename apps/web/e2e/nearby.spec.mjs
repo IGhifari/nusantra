@@ -24,7 +24,7 @@ test.describe('Phase 14.2: Multi-Region Nearby Lookup (Single Request)', () => {
     expect(nearbyRequests).toHaveLength(1);
     const params = nearbyRequests[0].searchParams;
     expect(params.get('region')).toBeNull();
-    expect((params.get('regions') || '').split(',').filter(Boolean)).toHaveLength(16);
+    expect((params.get('regions') || '').split(',').filter(Boolean)).toHaveLength(17);
     expect(params.get('radius')).toBe('5000');
   });
 

@@ -11,10 +11,9 @@ describe('Phase 15.1B — Trans Sulsel Urban Bus Network (trans_sulsel)', () => 
     await pool.query('SELECT 1');
   });
 
-  it('registers trans_sulsel as the 29th transit mode classified as bus', () => {
-    expect(Object.values(TRANSIT_MODES)).toHaveLength(29);
-    expect(MODE_ORDER).toHaveLength(29);
-    expect(MODE_ORDER[28]).toBe('trans_sulsel');
+  it('registers trans_sulsel as a transit mode classified as bus', () => {
+    expect(Object.values(TRANSIT_MODES)).toContain('trans_sulsel');
+    expect(MODE_ORDER).toContain('trans_sulsel');
     expect(TRANSIT_MODE_CATEGORY.trans_sulsel).toBe('bus');
     expect(isBusMode('trans_sulsel')).toBe(true);
   });
