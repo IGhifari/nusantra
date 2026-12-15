@@ -40,6 +40,7 @@ export function countStopsByMode(stops: readonly Stop[]): StopCounts {
     trans_banjarbakula: 0,
     trans_sulsel: 0,
     trans_manado: 0,
+    trans_palu: 0,
   };
 
   let reported = 0;

@@ -20,10 +20,9 @@ describe('Phase 15.2B — North Sulawesi (sulut) Trans Manado Transit Network', 
     }
   });
 
-  it('registers trans_manado as the 30th transit mode classified as bus', () => {
-    expect(Object.values(TRANSIT_MODES)).toHaveLength(30);
-    expect(MODE_ORDER).toHaveLength(30);
-    expect(MODE_ORDER[29]).toBe('trans_manado');
+  it('registers trans_manado as a transit mode classified as bus', () => {
+    expect(Object.values(TRANSIT_MODES)).toContain('trans_manado');
+    expect(MODE_ORDER).toContain('trans_manado');
     expect(TRANSIT_MODE_CATEGORY.trans_manado).toBe('bus');
     expect(isBusMode('trans_manado')).toBe(true);
   });

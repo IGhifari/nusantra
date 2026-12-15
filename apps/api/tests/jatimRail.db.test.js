@@ -99,6 +99,7 @@ describeWithDb(
         'riau',
         'semarang_raya',
         'sulsel',
+        'sulteng',
         'sulut',
         'sumbagsel',
         'sumbar',

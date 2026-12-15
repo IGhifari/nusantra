@@ -27,6 +27,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'kalsel',
   'sulsel',
   'sulut',
+  'sulteng',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -62,6 +63,7 @@ export const MODE_DISPLAY_ORDER: readonly TransitMode[] = Object.freeze([
   'trans_banjarbakula',
   'trans_sulsel',
   'trans_manado',
+  'trans_palu',
 ]);
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
@@ -72,8 +74,8 @@ export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 201,
-  active_stops_count: 3626,
+  active_routes_count: 203,
+  active_stops_count: 3630,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...SUPPORTED_REGION_CODES],
 });

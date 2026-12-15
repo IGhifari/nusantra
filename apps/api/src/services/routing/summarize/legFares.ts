@@ -362,6 +362,9 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
   } else {
     leg.est_fare_idr = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
+    if (regionCode === 'sulteng' && leg.mode === 'trans_palu' && state.prevOperator === 'trans_palu') {
+      state.fareEstimated = true;
+    }
   }
   state.prevOperator = leg.mode;
   state.prevTjRouteCode = null;
