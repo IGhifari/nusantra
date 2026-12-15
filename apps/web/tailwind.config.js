@@ -74,6 +74,7 @@ module.exports = {
         'transit-trans-banjarbakula': 'var(--color-transit-trans-banjarbakula)',
         'transit-trans-sulsel': 'var(--color-transit-trans-sulsel)',
         'transit-trans-manado': 'var(--color-transit-trans-manado)',
+        'transit-trans-palu': 'var(--color-transit-trans-palu)',
       },
       fontFamily: {
         sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
