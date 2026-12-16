@@ -58,7 +58,32 @@ Semua pasangan terminal/komuter lintas moda **> 450 m** (min KM6–Taman Siring 
 - Harga DAMRI dinamis → selalu `fare_estimated`.
 - Kaltim & kalsel **terisolasi** sampai ada transfer ≤450 m terbukti (mis. DAMRI ↔ Bacitra di Batu Ampar bila nanti ada data halte DAMRI di terminal yang sama).
 
-## Pemeriksaan
+## Koreksi ketersediaan 061 — 16 Desember 2026
+
+Tiga titik berikut dibuat sebagai inventaris aktif oleh `050`, tetapi **tidak pernah dimasukkan ke urutan route-stop pada migrasi tersebut**. Tidak ada rute aktif/nonaktif, jendela layanan, atau transfer yang terhubung pada ketiganya. Sebelum koreksi, pencarian dan nearby menampilkan titik, tetapi routing dua arah hanya mengembalikan daftar kosong tanpa penjelasan.
+
+| External ID | Koordinat inventaris 050 (tidak diubah) | Klasifikasi dan batas bukti |
+| --- | --- | --- |
+| `kalsel:bbk:syamsudin-noor` | `-3.4412117, 114.7572252` | **LIMITED**: inventaris lokasi bandara; titik naik-turun Trans Banjarbakula, arah, dan urutan koridor pada koordinat ini belum terverifikasi. |
+| `kalsel:bbk:simpang-empat` | `-3.4446421, 114.8480755` | **LIMITED**: inventaris Simpang Empat Banjarbaru; keanggotaan koridor dan layanan penumpang pada titik tersimpan belum terverifikasi. |
+| `kaltim:bacitra:melawai` | `-1.2440714, 116.8983048` | **LIMITED**: inventaris bernama Melawai; kecocokan koordinat dengan halte fisik, arah naik-turun, dan urutan layanan belum terverifikasi. Nama Melawai pada pemberitaan rute tidak membuktikan identitas titik ini. |
+
+Klasifikasi LIMITED mempertahankan inventaris pencarian, **bukan sertifikasi bahwa koordinat merupakan halte penumpang terverifikasi**. Atribusi lama `Nominatim` tidak menyimpan ID OSM atau URL objek yang dapat mengikat titik ini ke halte tertentu. Tidak dibuat koordinat pengganti, asumsi relokasi, atau klaim penghentian permanen.
+
+Bukti resmi yang diperiksa pada **16 Desember 2026**:
+
+- [Dishub Kalsel: rapat pengembangan Trans Banjarbakula](https://dishubprovkalsel.id/posts/dishub-kalsel-gelar-rapat-koordinasi-pengembangan-layanan-trans-banjarbakula), terbit **21 Oktober 2026**, diperbarui **16 Desember 2026**: membahas rencana koridor Nusa Indah–Cempaka–Martapura dan feeder. Ini bukan inventaris halte per arah atau konfirmasi layanan pada dua titik tersimpan.
+- [Media Center Pemprov Kalsel: integrasi layanan](https://diskominfomc.kalselprov.go.id/2026/02/26/dishub-kalsel-perkuat-konektivitas-angkutan-perkotaan-dan-antar-kabupaten-melalui-integrasi-layanan/), **26 Februari 2026**: mendukung keberadaan jaringan dan rencana integrasi bandara; tidak menetapkan pasangan koordinat, keberangkatan, atau urutan halte yang diperlukan untuk pemulihan boarding.
+- [Otoritas Bandara Syamsudin Noor: survei transportasi bus](https://syamsudinnoor-airport.co.id/id/berita/index/survey-potensi-kebutuhan-penumpang-bandara-syamsudin-noor-atas-transportasi-bus-1), **19 Januari 2016**: bukti historis lokasi dan studi kebutuhan, **bukan bukti operasi 2026**.
+- [Pemkot Balikpapan: pengembangan Bacitra](https://balikpapan.go.id/berita/read/9906/bacitra-disiapkan-perluas-layanan-ke-balikpapan-timur-dan-utara), **30 September 2026**: mengonfirmasi koridor Semayang–Sepinggan dan koridor Batu Ampar, tetapi tidak mengonfirmasi pemberhentian Melawai pada koordinat inventaris.
+- [Dishub Balikpapan: titik naik-turun BCT](https://dishub.balikpapan.go.id/konten/dishub-balikpapan-siapkan-titik-pemberhentian-bct), **7 Maret 2026**: menunjukkan bahwa izin naik/turun harus spesifik lokasi dan arah. Tidak dipakai sebagai bukti halte Melawai.
+- Dokumen terminal Banjarbaru `https://sakip.banjarbarukota.go.id/uploads/RPJMD_KOTA_BANJARBARU.pdf` tidak dapat divalidasi ulang karena halaman akun ditangguhkan. Tidak dipakai untuk menyatakan layanan aktif.
+
+`061` hanya menambahkan `metadata.routing_unavailable_reason` spesifik pada tiga external ID. Semua tetap aktif untuk pencarian/nearby/peta; tidak ada edge boarding atau transfer baru. Routing sebagai asal maupun tujuan menampilkan alasan belum terverifikasi dan `next_service_at: null`, termasuk malam hari dan pergantian tanggal WITA. Rute penumpang yang sudah terhubung tidak berubah.
+
+Replay historis `050` pada tes kini memakai satu koneksi dan transaksi yang selalu di-rollback dalam `finally`; metadata `061` tidak boleh terhapus setelah tes, termasuk jika assertion gagal. Migrasi historis tidak diubah. Statistik tetap **20 region, 31 moda, 204 rute aktif, 3.639 stop aktif, 1.778 transfer, 164 shape, 210 jendela layanan**; hanya jumlah migrasi bertambah menjadi **61**. Tidak ada perubahan lisensi atau entri `data_sources` baru.
+
+## Kueri pemeriksaan
 
 ```sql
 SELECT mode, region_code, COUNT(*) FROM stops WHERE region_code IN ('kaltim','kalsel') GROUP BY 1,2;
