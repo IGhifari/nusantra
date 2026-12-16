@@ -175,6 +175,8 @@ describeWithDb('OSM route shapes (migration 039)', () => {
   });
 
   it('reapplies migration 040 without duplicate shapes or drifting 1A order', async () => {
+    const shapeStateSql = `SELECT md5(jsonb_agg(to_jsonb(sh) ORDER BY route_id, direction_id)::text) AS state FROM route_shapes sh`;
+    const originalShapes = await pool.query(shapeStateSql);
     const before = await pool.query(`
       SELECT COUNT(*)::int AS shapes,
         (SELECT STRING_AGG(s.external_id, ',' ORDER BY rs.stop_sequence)
@@ -183,9 +185,15 @@ describeWithDb('OSM route shapes (migration 039)', () => {
          WHERE r.external_id = 'diy:tj:1a' AND rs.direction_id = 1) AS jogja_order
       FROM route_shapes
     `);
-    await pool.query(readFileSync(batch2Migration, 'utf8'));
-    await pool.query(readFileSync(batch2Migration, 'utf8'));
-    const after = await pool.query(`
+    // Migration 060 clips LRT Jakarta to Phase 1A. Historical replay must not
+    // commit the superseded full-corridor geometry back into the shared DB.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const sql = readFileSync(batch2Migration, 'utf8').replace(/^(?:BEGIN|COMMIT);\r?$/gm, '');
+      await client.query(sql);
+      await client.query(sql);
+      const after = await client.query(`
       SELECT COUNT(*)::int AS shapes,
         (SELECT STRING_AGG(s.external_id, ',' ORDER BY rs.stop_sequence)
          FROM route_stops rs JOIN routes r ON r.id = rs.route_id
@@ -193,7 +201,15 @@ describeWithDb('OSM route shapes (migration 039)', () => {
          WHERE r.external_id = 'diy:tj:1a' AND rs.direction_id = 1) AS jogja_order
       FROM route_shapes
     `);
-    expect(after.rows[0]).toEqual(before.rows[0]);
+      expect(after.rows[0]).toEqual(before.rows[0]);
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
+    expect((await pool.query(shapeStateSql)).rows).toEqual(originalShapes.rows);
   });
 
   it('validates Batch 3 graph-stitched OSM ways and remains idempotent', async () => {

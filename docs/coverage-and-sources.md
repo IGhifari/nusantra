@@ -44,7 +44,7 @@ Angka jaringan aktif dari database `transit_companion` per 2026-12-12 setelah mi
   - Jalur Utara–Selatan Fase 1 (`M`, Lebak Bulus Grab – Bundaran HI Bank DKI)
 - **LRT (`mode: lrt`) — 3 rute, 27 stasiun:**
   - LRT Jabodebek Cibubur Line (`CB`, Dukuh Atas – Harjamukti, 12 stasiun) & Bekasi Line (`BK`, Dukuh Atas – Jatimulya, 14 stasiun; berbagi 8 stasiun trunk Dukuh Atas – Cawang, total 18 stasiun unik)
-  - LRT Jakarta (`LJ`, Pegangsaan Dua – Manggarai, 9 stasiun aktif Fase 1A + 1B; Matraman & Proklamasi sementara melintas langsung)
+  - LRT Jakarta (`LJ`, Pegangsaan Dua – Velodrome, 6 stasiun Fase 1A; routing dan transfer Fase 1B ditunda oleh 060 karena operasi komersial belum terverifikasi)
 - **Bus Bodetabek (`mode: bus_bodetabek`) — 12 rute, 317 perhentian (6 operator terpisah, non-JakLingko):**
   - **Bus Tayo / Trans Tangerang Ayo (`TY-K1`–`TY-K4`):** 4 koridor, 100 halte, Rp2.000 (`05:00–19:00 WIB`), terhubung ke KRL Batu Ceper, Tanah Tinggi, Tangerang, & TJ CBD Ciledug
   - **BisKita Trans Depok (`TD-K1`):** Terminal Depok – LRT Harjamukti, 45 halte, Rp0 per Des 2026 *(rencana Rp6.000 mulai Jan 2027)*, terhubung ke KRL Depok Baru, LRT Harjamukti, & TJ Buperta Cibubur
@@ -118,7 +118,7 @@ Seluruh data jaringan, koordinat, jam operasional, dan aturan tarif dicatat deng
 | **KRL Rangkasbitung Line (Green Line)** | KAI Commuter (Gapeka 2026 & Stasiun Jatake), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/green_line_sources.md](../data/green_line_sources.md) |
 | **KRL Tangerang Line (Brown Line)** | KAI Commuter (Gapeka 2026), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/brown_line_sources.md](../data/brown_line_sources.md) |
 | **KRL Tanjung Priok (Pink) & KA Bandara Basoetta** | KAI Commuter (Gapeka 2026, operasional JIS satu arah), Wikipedia ID/EN, OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/pink_basoetta_sources.md](../data/pink_basoetta_sources.md) |
-| **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (Fase 1A + 1B aktif), OSM Nominatim & Wikidata P625 | 3 Desember 2026 | [data/mrt_lrt_sources.md](../data/mrt_lrt_sources.md) |
+| **MRT Jakarta, LRT Jabodebek, & LRT Jakarta** | PT MRT Jakarta (Pergub DKI 34/2019), PT KAI LRT Jabodebek, PT LRT Jakarta (hanya Fase 1A untuk routing), DJKA, OSM & Wikidata P625 | 16 Desember 2026 | [data/mrt_lrt_sources.md](../data/mrt_lrt_sources.md) |
 | **Jam Operasional & Headway per Periode (WIB)** | GTFS Resmi PT Transportasi Jakarta (20 Nov 2026, CC BY 4.0, per rute), PT MRT Jakarta, PT KAI / KAI Commuter (Gapeka 2026), PT LRT Jakarta | 5 Desember 2026 | [data/service_hours_sources.md](../data/service_hours_sources.md) |
 | **Tarif Integrasi JakLingko (Jabodetabek)** | PT JakLingko Indonesia — FAQ Tarif Integrasi (`Rp2.500 + Rp250/km`, maks `Rp10.000`, jendela `180 mnt` tap-out pertama → terakhir; TJ BRT + MRT + LRT Jakarta) | 5 Desember 2026 | [data/jaklingko_fare_sources.md](../data/jaklingko_fare_sources.md) |
 | **Aturan Tarif Transit TransJakarta** | PT Transjakarta (akun resmi X, balasan layanan pelanggan; BRT–BRT area berbayar gratis, keluar halte / non-BRT bayar ulang; status `partial`) | 6 Desember 2026 | [data/tj_transit_fare_sources.md](../data/tj_transit_fare_sources.md) |
@@ -222,3 +222,15 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
   - **DAMRI BIZAM–Senggigi / Mandalika / Bangsal**: jadwal KSPN fluktuatif menyesuaikan penerbangan tanpa jadwal tetap terverifikasi.
   - **Bus umum Lembar–Mataram**: belum ada angkutan umum terjadwal terverifikasi antara Pelabuhan Lembar dan Kota Mataram/BIZAM (tidak dibuat tautan jalan kaki buatan).
 - **Sumber**: PT ASDP Indonesia Ferry (`asdp.id`, `ferizy.com`), Perum DAMRI (`damri.co.id`), Angkasa Pura BIZAM (`lombok-airport.co.id`), OpenStreetMap Nominatim (ODbL 1.0, diverifikasi 2026-12-16).
+
+
+## Remediasi Transfer Jabodetabek (Phase 15.4B — Migrasi 060)
+
+- **Transfer dihapus**:
+  - `krl:B26` (Stasiun Bogor) ↔ `tj:B08181P` (Botani Square): dihapus karena jarak jalan kaki `1.918 m` (`25 mnt`) melampaui batas wajar transfer rel↔bus `450 m`.
+  - `bodetabek:td:node:11684382598` (Stasiun LRT Harjamukti 1) ↔ `tj:B00226P` (Buperta Cibubur): dihapus karena jarak `352 m` melampaui batas bus↔bus `300 m` tanpa fasilitas integrasi pejalan kaki khusus.
+- **Pengecualian integrasi pejalan kaki terdokumentasi (dipertahankan)**:
+  - `mrt:M12` (MRT Dukuh Atas BNI) ↔ `lrt:JB01` (LRT Jabodebek Dukuh Atas): `533 m` (`7,1 mnt`) melalui JPM Dukuh Atas (PT MITJ, `mitj.co.id`, diverifikasi `2026-12-16`).
+  - Jarak `533 m` dan waktu `7,1 mnt` merupakan estimasi dataset, bukan pengukuran jalur resmi. [Laporan Tahunan MITJ 2023](https://mitj.co.id/wp-content/uploads/2024/08/Annual-Report-MITJ-2023.pdf) mendukung keberadaan JPM operasional; pengecualian hanya berlaku pada pasangan ini.
+- **Fase 1B ditunda (persetujuan pengguna `2026-12-16`)**: operasi komersial dan akses LRT Manggarai–KRL belum terverifikasi. [DJKA, 30 Oktober 2026](https://djka.kemenhub.go.id/post/view?id=4069) membahas kesiapan dan izin, bukan konfirmasi pembukaan komersial. `LJ` dipangkas ke Pegangsaan Dua–Velodrome; `LJ07`, `LJ08`, `LJ11` tetap dapat dicari dengan pemberitahuan tidak tersedia untuk routing. Seluruh 11 transfer terkait dihapus, termasuk Manggarai–KRL `507 m`. Dua shape OSM dipotong pada Velodrome; tidak ada koordinat atau jalur baru.
+- **Jumlah bersih**: penghapusan dua transfer semula menghasilkan `1.789` transfer global / `1.577` di lima region Jawa. Deferral Fase 1B menghapus 11 lagi: `1.778` global / `1.566` di lima region Jawa. Replay historis pada tes Bodetabek di-rollback agar hasil ini tidak tercemar oleh 019/026.

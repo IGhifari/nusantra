@@ -45,7 +45,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       unit: 'stasiun',
       badgeClass: 'bg-transit-lrt text-white',
       details:
-        'LRT Jabodebek Cibubur Line & Bekasi Line (berbagi 8 stasiun trunk Dukuh Atas – Cawang) serta LRT Jakarta Fase 1A + 1B aktif (Pegangsaan Dua – Manggarai; Matraman & Proklamasi sementara melintas langsung).',
+        'LRT Jabodebek Cibubur Line & Bekasi Line (berbagi 8 stasiun trunk Dukuh Atas – Cawang) serta LRT Jakarta Fase 1A (Pegangsaan Dua – Velodrome). Routing dan transfer Fase 1B ditunda karena operasi komersial belum terverifikasi; lokasi infrastrukturnya tetap dapat dicari.',
     },
     {
       key: 'bus_bodetabek',
