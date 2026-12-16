@@ -1,5 +1,13 @@
 export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 export const WITA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+export function zoneOffsetMinutes(timeZone: string): number {
+  return timeZone === 'Asia/Jayapura' ? 540 : timeZone === 'Asia/Makassar' ? 480 : 420;
+}
+
+function zoneOffsetLabel(timeZone: string): string {
+  return `+${String(zoneOffsetMinutes(timeZone) / 60).padStart(2, '0')}:00`;
+}
 export const LAST_SERVICE_WARNING_THRESHOLD_MIN = 45;
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -21,7 +29,7 @@ export interface ZoneParts {
   isoDate: string;
   isoWib: string;
   timeZone: string;
-  zoneLabel: 'WIB' | 'WITA';
+  zoneLabel: 'WIB' | 'WITA' | 'WIT';
 }
 
 export interface ServiceWindowLike {
@@ -81,7 +89,7 @@ function pad2(n: number): string {
  * completely independent of the host/server local timezone.
  */
 export function getZoneParts(date: Date = new Date(), timeZone: string = 'Asia/Jakarta'): ZoneParts {
-  const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
+  const offset = zoneOffsetMinutes(timeZone) * 60_000;
   const shifted = new Date(date.getTime() + offset);
   const year = shifted.getUTCFullYear();
   const month = shifted.getUTCMonth() + 1;
@@ -93,7 +101,7 @@ export function getZoneParts(date: Date = new Date(), timeZone: string = 'Asia/J
   const dayType: DayType = dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'weekday';
   const hhmm = `${pad2(hour)}:${pad2(minute)}`;
   const isoDate = `${year}-${pad2(month)}-${pad2(day)}`;
-  const isoWib = `${isoDate}T${hhmm}:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`;
+  const isoWib = `${isoDate}T${hhmm}:00${zoneOffsetLabel(timeZone)}`;
 
   return {
     year,
@@ -108,7 +116,7 @@ export function getZoneParts(date: Date = new Date(), timeZone: string = 'Asia/J
     isoDate,
     isoWib,
     timeZone,
-    zoneLabel: timeZone === 'Asia/Makassar' ? 'WITA' : 'WIB',
+    zoneLabel: timeZone === 'Asia/Jayapura' ? 'WIT' : timeZone === 'Asia/Makassar' ? 'WITA' : 'WIB',
   };
 }
 
@@ -143,7 +151,7 @@ export function parseDepartAt(
   referenceNow: Date = new Date(),
   timeZone: string = 'Asia/Jakarta'
 ): ParseDepartAtResult {
-  const offset = timeZone === 'Asia/Makassar' ? WITA_OFFSET_MS : WIB_OFFSET_MS;
+  const offset = zoneOffsetMinutes(timeZone) * 60_000;
   const zoneParts = (date: Date): ZoneParts => getZoneParts(date, timeZone);
   if (raw === undefined || raw === null) {
     return { date: referenceNow, explicit: false, ...zoneParts(referenceNow) };
@@ -186,7 +194,7 @@ export function parseDepartAt(
 
     const normalizedIso = tz
       ? trimmed
-      : `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${isoMatch[4]}:${isoMatch[5]}:${pad2(second)}${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`;
+      : `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${isoMatch[4]}:${isoMatch[5]}:${pad2(second)}${zoneOffsetLabel(timeZone)}`;
     const date = new Date(normalizedIso);
     if (Number.isNaN(date.getTime())) {
       return {

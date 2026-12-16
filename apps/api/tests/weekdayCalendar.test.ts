@@ -89,13 +89,13 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
     ]);
 
     // Tuesday 08:30 WITA -> boards 09:00 (30 min wait)
-    const tueDepart = parseDepartAt('2026-12-15T08:30:00+08:00', 'Asia/Makassar');
+    const tueDepart = parseDepartAt('2026-12-15T08:30:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     const tueRes = runDijkstra(1, 2, net, new Map(), { departInfo: tueDepart, enforceServiceHours: true });
     expect(tueRes).toHaveLength(1);
     expect(tueRes![0].waitMin).toBe(30);
 
     // Wednesday 08:30 WITA -> inactive day, blocked!
-    const wedDepart = parseDepartAt('2026-12-16T08:30:00+08:00', 'Asia/Makassar');
+    const wedDepart = parseDepartAt('2026-12-16T08:30:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     const wedRes = runDijkstra(1, 2, net, new Map(), { departInfo: wedDepart, enforceServiceHours: true });
     expect(wedRes).toBeNull();
   });
@@ -147,14 +147,14 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
     ]);
 
     // Friday 22:45 WITA -> boards NIGHT-1 at 23:00, arrives 01:00 Sat, boards SAT-EARLY at 01:15 (15m wait)
-    const friDepart = parseDepartAt('2026-12-18T22:45:00+08:00', 'Asia/Makassar');
+    const friDepart = parseDepartAt('2026-12-18T22:45:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     const res = runDijkstra(1, 3, net, new Map(), { departInfo: friDepart, enforceServiceHours: true });
     expect(res).toHaveLength(2);
     expect(res![0].waitMin).toBe(15);
     expect(res![1].waitMin).toBe(15);
 
     // Equivalent instant expressed in UTC (+00:00) produces identical result regardless of host TZ
-    const utcDepart = parseDepartAt('2026-12-18T14:45:00Z', 'Asia/Makassar');
+    const utcDepart = parseDepartAt('2026-12-18T14:45:00Z', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     const utcRes = runDijkstra(1, 3, net, new Map(), { departInfo: utcDepart, enforceServiceHours: true });
     expect(utcRes).toHaveLength(2);
     expect(utcRes![0].waitMin).toBe(15);
@@ -204,7 +204,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
     // Before first (07:30 -> boards T-0800, wait 30m)
     const before = runDijkstra(1, 2, net, new Map(), {
-      departInfo: parseDepartAt('2026-12-15T07:30:00+08:00', 'Asia/Makassar'),
+      departInfo: parseDepartAt('2026-12-15T07:30:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar'),
       enforceServiceHours: true,
     });
     expect(before?.[0].edge.tripCode).toBe('T-0800');
@@ -212,7 +212,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
     // Exact at first departure (08:00 -> boards T-0800, wait 0m)
     const exactFirst = runDijkstra(1, 2, net, new Map(), {
-      departInfo: parseDepartAt('2026-12-15T08:00:00+08:00', 'Asia/Makassar'),
+      departInfo: parseDepartAt('2026-12-15T08:00:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar'),
       enforceServiceHours: true,
     });
     expect(exactFirst?.[0].edge.tripCode).toBe('T-0800');
@@ -220,7 +220,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
     // Between departures (08:01 -> boards T-1200, wait 239m)
     const between = runDijkstra(1, 2, net, new Map(), {
-      departInfo: parseDepartAt('2026-12-15T08:01:00+08:00', 'Asia/Makassar'),
+      departInfo: parseDepartAt('2026-12-15T08:01:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar'),
       enforceServiceHours: true,
     });
     expect(between?.[0].edge.tripCode).toBe('T-1200');
@@ -228,7 +228,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
     // Exact at last departure (12:00 -> boards T-1200, wait 0m)
     const exactLast = runDijkstra(1, 2, net, new Map(), {
-      departInfo: parseDepartAt('2026-12-15T12:00:00+08:00', 'Asia/Makassar'),
+      departInfo: parseDepartAt('2026-12-15T12:00:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar'),
       enforceServiceHours: true,
     });
     expect(exactLast?.[0].edge.tripCode).toBe('T-1200');
@@ -236,7 +236,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
     // After last departure on Tuesday-only service (12:01 -> null; Wed is inactive)
     const afterLast = runDijkstra(1, 2, net, new Map(), {
-      departInfo: parseDepartAt('2026-12-15T12:01:00+08:00', 'Asia/Makassar'),
+      departInfo: parseDepartAt('2026-12-15T12:01:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar'),
       enforceServiceHours: true,
     });
     expect(afterLast).toBeNull();
@@ -263,7 +263,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
         },
       },
     ]);
-    const tue0850 = parseDepartAt('2026-12-15T08:50:00+08:00', 'Asia/Makassar');
+    const tue0850 = parseDepartAt('2026-12-15T08:50:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     const exactRes = runDijkstra(1, 3, exactNet, new Map(), { departInfo: tue0850, enforceServiceHours: true });
     expect(exactRes).toHaveLength(2);
     expect(exactRes![1].waitMin).toBe(0);
@@ -304,7 +304,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
         },
       },
     ]);
-    const fri2245 = parseDepartAt('2026-12-18T22:45:00+08:00', 'Asia/Makassar');
+    const fri2245 = parseDepartAt('2026-12-18T22:45:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     expect(runDijkstra(1, 3, inactiveDayNet, new Map(), { departInfo: fri2245, enforceServiceHours: true })).toBeNull();
   });
 
@@ -321,7 +321,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
         },
       },
     ]);
-    const friDepart = parseDepartAt('2026-12-18T10:00:00+08:00', 'Asia/Makassar');
+    const friDepart = parseDepartAt('2026-12-18T10:00:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     expect(runDijkstra(1, 2, monOnlyNet, new Map(), { departInfo: friDepart, enforceServiceHours: true })).toBeNull();
     const monNext = findNextServiceInfo(1, 2, monOnlyNet, null, friDepart);
     expect(monNext.next_service_at).toBe('09:00');
@@ -340,7 +340,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
         },
       },
     ]);
-    const sunDepart = parseDepartAt('2026-12-13T10:00:00+08:00', 'Asia/Makassar');
+    const sunDepart = parseDepartAt('2026-12-13T10:00:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     expect(runDijkstra(1, 2, tueThuSatNet, new Map(), { departInfo: sunDepart, enforceServiceHours: true })).toBeNull();
     const tueNext = findNextServiceInfo(1, 2, tueThuSatNet, null, sunDepart);
     expect(tueNext.next_service_at).toBe('08:00');
@@ -358,7 +358,7 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
         },
       },
     ]);
-    const afterValidUntil = parseDepartAt('2026-12-16T07:00:00+08:00', 'Asia/Makassar');
+    const afterValidUntil = parseDepartAt('2026-12-16T07:00:00+08:00', new Date('2026-12-01T00:00:00Z'), 'Asia/Makassar');
     expect(runDijkstra(1, 2, expiredNet, new Map(), { departInfo: afterValidUntil, enforceServiceHours: true })).toBeNull();
     const expiredNext = findNextServiceInfo(1, 2, expiredNet, null, afterValidUntil);
     expect(expiredNext.next_service_at).toBeNull();

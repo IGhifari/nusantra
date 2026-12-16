@@ -134,3 +134,12 @@ Migrasi `046` menambahkan transit perkotaan pertama di region yang sama: LRT Sum
 
 
 Migrasi 047 menambah Sumatera Barat (empat rute/varian KA, 20 stasiun) dan Riau (TMP K1 satu arah, 27 halte), masing-masing terisolasi dari grup Jawa-Sumbagsel-Bali. Cakupan global menjadi 9 region aktif, 170 rute, 3.513 stop aktif, 25 moda, 148 shape pada 81 rute, dan 1.782 transfer. Pencarian terpadu memakai kesembilan region tanpa RegionSwitcher; routing menolak pasangan region yang belum terhubung. Sebanyak 28 perjalanan KA memakai `route_trip_stops`, bukan headway rekaan. Tarif Sumbar hanya berlaku pada pasangan terverifikasi; lihat [sumber Sumbar/Riau](../data/sumbar_riau_sources.md).
+
+
+## Persisted service calendars (`063`)
+
+Both `route_trip_stops` and `route_trip_calls` store `service_days` (smallint, Sunday bit 0 through Saturday bit 6) and nullable `valid_until`. The default mask is 127 (daily); 0 disables service. Bounds are inclusive against the originating local service date: `valid_from <= service_date <= valid_until`, with NULL meaning no end date. Existing records retain their stop times and daily operation. Calls of a trip must share calendar metadata; the loader rejects inconsistent calendars rather than guessing.
+
+The existing loader UNION reads both timetable representations in one query and carries the calendar onto scheduled edges. The existing pathfinder evaluates it, including boarding after midnight on the previous service date. Loaded stop/route timezone metadata drives WIB/WITA/WIT conversion; no operational WIT region is activated. Minute offsets remain limited to 0?2879. No date exceptions, holiday overrides or real-time cancellations are modelled.
+
+Next-service information searches the next seven local calendar dates without jumping to a future validity start outside that horizon. Expired/inactive services return NULL next-service time. Notices retain train wording for rail and use bus/ferry wording for those modes. A calendar is not operational evidence: departures, weekdays and expiry must still come from verified sources. Deferred inventory and connectivity groups remain unchanged.

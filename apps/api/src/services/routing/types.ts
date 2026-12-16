@@ -5,6 +5,7 @@ export type DepartInfo = Omit<ParseDepartAtSuccess, 'explicit'> & {
     explicit?: boolean;
 };
 export interface NetworkStop {
+    timezone?: string;
     id: PgBigInt | number;
     code: string | null;
     name: string;
@@ -22,6 +23,7 @@ export interface NetworkStopRow extends NetworkStop {
     has_intercity_timetable: boolean;
 }
 export interface NetworkRoute {
+    timezone?: string;
     id: PgBigInt | number;
     code: string | null;
     name: string;
@@ -37,6 +39,8 @@ export interface NetworkWindow extends ServiceWindowLike {
     notes: string | null;
 }
 export interface NetworkRouteStopRow {
+    service_days: number | null;
+    valid_until: string | null;
     route_id: PgBigInt;
     direction_id: number;
     stop_id: PgBigInt;

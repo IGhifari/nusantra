@@ -132,17 +132,17 @@ function loadRouteStops(regionCodes: string[]) {
   return pool.query<NetworkRouteStopRow>(
     `SELECT rs.route_id, rs.direction_id, rs.stop_id, rs.distance_from_prev_km,
             rs.est_minutes_from_prev, COALESCE(ts.cumulative_km, rs.cumulative_distance_km) AS cumulative_distance_km,
-            ts.trip_code, ts.valid_from::text, ts.arrival_minute, ts.departure_minute, ts.time_estimated,
+            ts.trip_code, ts.valid_from::text, ts.valid_until::text, ts.service_days, ts.arrival_minute, ts.departure_minute, ts.time_estimated,
             ts.call_sequence, ts.fare_km
      FROM route_stops rs
      JOIN routes r ON r.id = rs.route_id
      LEFT JOIN LATERAL (
-       SELECT trip_code, valid_from, arrival_minute, departure_minute, time_estimated,
+       SELECT trip_code, valid_from, valid_until, service_days, arrival_minute, departure_minute, time_estimated,
               NULL::smallint AS call_sequence, NULL::numeric AS cumulative_km, NULL::numeric AS fare_km
        FROM route_trip_stops t
        WHERE (t.route_id, t.direction_id, t.stop_id) = (rs.route_id, rs.direction_id, rs.stop_id)
        UNION ALL
-       SELECT trip_code, valid_from, arrival_minute, departure_minute, FALSE,
+       SELECT trip_code, valid_from, valid_until, service_days, arrival_minute, departure_minute, FALSE,
               call_sequence, cumulative_km, fare_km
        FROM route_trip_calls c
        WHERE (c.route_id, c.direction_id, c.stop_id) = (rs.route_id, rs.direction_id, rs.stop_id)
@@ -171,6 +171,9 @@ function buildNetworkRideEdges(routeStops: NetworkRouteStopRow[], stopsById: Map
       prev && prev.route_id === stop.route_id && prev.direction_id === stop.direction_id &&
       prev.trip_code === stop.trip_code && prev.valid_from === stop.valid_from
     ) {
+      if (prev.service_days !== stop.service_days || prev.valid_until !== stop.valid_until) {
+        throw new Error(`Inconsistent calendar for scheduled trip ${stop.trip_code}`);
+      }
       const departure = Number(prev.departure_minute);
       const arrival = Number(stop.arrival_minute);
       addEdge(Number(prev.stop_id), {
@@ -182,6 +185,8 @@ function buildNetworkRideEdges(routeStops: NetworkRouteStopRow[], stopsById: Map
         fromCall: prev.call_sequence,
         toCall: stop.call_sequence,
         validFrom: stop.valid_from!,
+        validUntil: stop.valid_until,
+        serviceDays: stop.service_days,
         departure,
         arrival,
         departureEstimated: prev.time_estimated,
@@ -199,10 +204,10 @@ function buildNetworkRideEdges(routeStops: NetworkRouteStopRow[], stopsById: Map
 
 function loadNetworkStops(regionCodes: string[]) {
   return pool.query<NetworkStopRow>(
-    `SELECT id, code, name, mode, region_code, latitude, longitude, metadata,
+    `SELECT s.id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata, rg.timezone,
             EXISTS (SELECT 1 FROM route_trip_calls rc JOIN routes r ON r.id = rc.route_id
                     WHERE rc.stop_id = s.id AND r.is_active) AS has_intercity_timetable
-     FROM stops s WHERE is_active AND region_code = ANY($1::text[])`,
+     FROM stops s JOIN regions rg ON rg.code = s.region_code WHERE s.is_active AND s.region_code = ANY($1::text[])`,
     [regionCodes]
   );
 }
@@ -257,7 +262,7 @@ async function fetchRegionsNetworkDataFromDb(
     await Promise.all([
       loadNetworkStops(regionCodes),
       pool.query<NetworkRoute>(
-        'SELECT id, code, name, mode, region_code, color_hex, avg_headway_minutes, avg_stop_minutes FROM routes WHERE is_active = TRUE AND region_code = ANY($1::text[])',
+        'SELECT r.id, r.code, r.name, r.mode, r.region_code, r.color_hex, r.avg_headway_minutes, r.avg_stop_minutes, rg.timezone FROM routes r JOIN regions rg ON rg.code = r.region_code WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])',
         [regionCodes]
       ),
       loadRouteStops(regionCodes),

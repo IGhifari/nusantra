@@ -1,15 +1,15 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan aktif setelah migrasi `001`–`051` (12 Desember 2026): **15 wilayah**, **191 rute**, **3.591 perhentian aktif**, **1.785 transfer**, **28 moda**, **197 jendela layanan**, dan **115 entri `data_sources`**. Jawa dan Sumatra terhubung melalui feri Merak–Bakauheni, DAMRI, serta bus antarkota Aceh–Medan–Pekanbaru (migrasi `049`); Jawa dan Bali melalui feri Ketapang–Gilimanuk dan bus ke Mengwi–Ubung. Kalimantan Barat–Tengah–Selatan (`051`) terhubung melalui DAMRI; Kalimantan Timur tetap terisolasi dari Jawa–Bali–Sumatra.
+Jaringan setelah migrasi `001`?`063` (16 Desember 2026): **20 wilayah aktif**, **203 rute aktif**, **3.639 perhentian aktif**, **1.778 transfer**, **31 moda**, **164 route shapes**, **209 jendela layanan**, dan **123 entri `data_sources`**. Kalender `063` tidak menambah layanan atau wilayah. Jawa?Bali?Lombok?Sumbagsel, Aceh?Sumut?Riau, dan Kalbar?Kalteng?Kalsel merupakan tiga grup konektivitas terpisah; region lain tetap terisolasi sesuai edge transportasi terverifikasi.
 
-| Wilayah | Rute aktif | Perhentian aktif | Transfer internal |
+| Wilayah | Rute | Perhentian | Transfer internal |
 | --- | ---: | ---: | ---: |
-| Jabodetabek | 70 | 1.014 | 800 |
+| Jabodetabek | 70 | 1.014 | 787 |
 | Bandung Raya | 36 | 758 | 345 |
 | Yogyakarta–Solo | 20 | 696 | 210 |
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
-| Bali / Sarbagita | 7 | 298 | 201 |
+| Bali / Sarbagita | 8 | 299 | 201 |
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
 | Sumatera Barat | 4 | 20 | 0 |
 | Riau / Pekanbaru | 1 | 28 | 0 |
@@ -18,15 +18,20 @@ Jaringan aktif setelah migrasi `001`–`051` (12 Desember 2026): **15 wilayah**,
 | Kalimantan Barat | 1 | 1 | 0 |
 | Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
-| Kalimantan Selatan | 3 | 8 | 1 |
-| Lintas wilayah | - | - | 69 |
-| **Total** | **191** | **3.591** | **1.785** |
+| Kalimantan Selatan | 2 | 8 | 1 |
+| Sulawesi Selatan | 8 | 26 | 6 |
+| Sulawesi Utara | 2 | 9 | 0 |
+| Sulawesi Tengah | 2 | 4 | 0 |
+| Sulawesi Tenggara | 0 | 4 | 0 |
+| Lombok | 0 | 4 | 0 |
+| Lintas wilayah | — | — | 69 |
+| **Total** | **203** | **3.639** | **1.778** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Angka jaringan aktif dari database `transit_companion` per 2026-12-12 setelah migrasi `001`-`051`: **15 wilayah aktif** (Sumbar dan Kaltim terisolasi; Aceh–Sumut–Riau terhubung bus antarkota `049`; Kalbar–Kalteng–Kalsel terhubung DAMRI `051`), **191 rute**, **3.591 perhentian**, **1.785 transfer**, **28 moda aktif**, **197 jendela layanan**, dan **115 entri `data_sources`**.
+Ringkasan angka di atas mencerminkan database setelah migrasi `063`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Empat belas titik inventaris terisolasi memiliki pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
