@@ -28,6 +28,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'sulsel',
   'sulut',
   'sulteng',
+  'sultra',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
@@ -74,8 +75,8 @@ export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 203,
-  active_stops_count: 3630,
+  active_routes_count: 205,
+  active_stops_count: 3634,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...SUPPORTED_REGION_CODES],
 });

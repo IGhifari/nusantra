@@ -92,10 +92,10 @@ describeWithDb('Java-Bali ferry bridge', () => {
     const before = (await count()).rows[0];
     await pool.query(await readFile(migration, 'utf8'));
     expect((await count()).rows[0]).toEqual(before);
-    // 7 ferry/Bali bus stops + 6 bus_antarkota stops from migration 049 (Aceh/Sumut/Riau)
-    expect(Number(before.stops)).toBe(13);
-    // 3 ferry/Bali bus routes + 2 bus_antarkota routes from migration 049
-    expect(Number(before.routes)).toBe(5);
+    // 7 ferry/Bali bus stops + 6 bus_antarkota stops (049) + 4 Sultra ASDP ferry ports (057)
+    expect(Number(before.stops)).toBe(17);
+    // 3 ferry/Bali bus routes + 2 bus_antarkota routes (049) + 2 Sultra ASDP ferry routes (057)
+    expect(Number(before.routes)).toBe(7);
     expect(Number(before.shapes)).toBe(2);
     const fixture = await request(app).get('/api/stops').query({ region: 'semarang_fixture' });
     if (fixture.status === 200 && fixture.body.stops?.length) {
