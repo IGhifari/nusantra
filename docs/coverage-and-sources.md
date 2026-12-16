@@ -196,7 +196,7 @@ Sulteng (`sulteng`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-18 (terisolas
 
 ### Gorontalo - Phase 15.2E ditunda
 
-Gorontalo belum diaktifkan: layanan DAMRI bandara hanya memiliki bukti peluncuran historis 2014; lokasi naik, jadwal, durasi, dan tarif terkini belum terverifikasi. BRT Trans NKRI memiliki bukti resmi 2026 dan poster keberangkatan, tetapi inventaris halte per arah, titik naik, durasi, dan masa berlaku jadwal belum lengkap untuk routing. Tidak ada region kosong, migrasi 058, transfer, atau geometri buatan. Angka cakupan tetap 19 wilayah. [Bukti dan batasan Gorontalo](../data/gorontalo_transit_sources.md).
+Gorontalo belum diaktifkan: layanan DAMRI bandara hanya memiliki bukti peluncuran historis 2014; lokasi naik, jadwal, durasi, dan tarif terkini belum terverifikasi. BRT Trans NKRI memiliki bukti resmi 2026 dan poster keberangkatan, tetapi inventaris halte per arah, titik naik, durasi, dan masa berlaku jadwal belum lengkap untuk routing. Tidak ada region kosong, migrasi 058, transfer, atau geometri buatan. Angka cakupan tetap 19 wilayah. [Bukti dan batasan Gorontalo](../data/gorontalo_transit_research.md).
 
 ### Sulawesi Tenggara - migrasi 057
 
