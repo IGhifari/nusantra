@@ -207,3 +207,18 @@ Gorontalo belum diaktifkan: layanan DAMRI bandara hanya memiliki bukti peluncura
 Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 menonaktifkan routing Torobulu?Tampo dan Amolengo?Labuan serta menghapus headway yang tidak didukung jadwal per arah. API memberi pemberitahuan jadwal belum terverifikasi tanpa keberangkatan berikutnya. Tidak ada ride edge aktif di antara pelabuhan; sumber geografis tetap terdaftar. [Catatan sumber historis](../data/sultra_transit_sources.md).
 
 [Koreksi 15.2H.1, hitungan, dan utang teknis terpisah](../data/sulawesi_correctness_connectivity.md).
+
+
+## Lombok & Konektivitas Bali–Lombok (Phase 15.3)
+
+- **Wilayah baru**: `lombok` (`Lombok`, Nusa Tenggara, WITA `Asia/Makassar`), terhubung dengan `bali` melalui Feri ASDP Padangbai–Lembar (`CONNECTED_REGION_GROUPS` tulang punggung Jawa–Bali–Lombok).
+- **Layanan diterima (`ACCEPTED`)**:
+  - **Feri ASDP Padangbai–Lembar (`FERI-PL`, `kapal_feri`)**: PT ASDP Indonesia Ferry (via Ferizy), beroperasi 24 jam (headway asumsi ~120 mnt, durasi ~270 mnt, estimasi tarif pejalan kaki dewasa Rp65.000). Menghubungkan Pelabuhan Padangbai (`bali`, OSM `way/1089535625`) dan Pelabuhan Lembar (`lombok`, OSM `way/1575959229`).
+- **Layanan terbatas (`LIMITED` — perhentian dapat dicari, routing ditunda)**:
+  - **DAMRI Bandara Lombok–Mataram (`DM-BIZAM`, `damri`)**: 3 perhentian terverifikasi OSM (BIZAM `way/404339178`, Pool DAMRI Mataram `node/2690663226`, Lombok Epicentrum Mall `way/366649309`) tetap aktif untuk pencarian, namun routing ditunda (`is_active = FALSE`) karena jadwal keberangkatan menyesuaikan penerbangan tanpa jadwal tetap terverifikasi.
+- **Layanan ditunda (`DEFERRED`)**:
+  - **Trans Mataram (Dishub Kota Mataram)**: layanan bus gratis Senin–Sabtu armada terbatas 16 kursi tanpa inventaris halte & jadwal lengkap.
+  - **DAMRI Bandara Ngurah Rai–Padangbai–Amed**: hanya 1 trip/hari tidak terkonfirmasi pada jadwal resmi DAMRI 2026.
+  - **DAMRI BIZAM–Senggigi / Mandalika / Bangsal**: jadwal KSPN fluktuatif menyesuaikan penerbangan tanpa jadwal tetap terverifikasi.
+  - **Bus umum Lembar–Mataram**: belum ada angkutan umum terjadwal terverifikasi antara Pelabuhan Lembar dan Kota Mataram/BIZAM (tidak dibuat tautan jalan kaki buatan).
+- **Sumber**: PT ASDP Indonesia Ferry (`asdp.id`, `ferizy.com`), Perum DAMRI (`damri.co.id`), Angkasa Pura BIZAM (`lombok-airport.co.id`), OpenStreetMap Nominatim (ODbL 1.0, diverifikasi 2026-12-16).

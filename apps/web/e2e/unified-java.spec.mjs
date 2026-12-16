@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra'];
+const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok'];
 const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3634);
+    expect(totalStops).toBe(3639);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -127,7 +127,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     const response = await request.get(`${API_BASE_URL}/api/stops?region=bali&limit=500`);
     expect(response.ok()).toBe(true);
     const { stops } = await response.json();
-    expect(stops).toHaveLength(298);
+    expect(stops).toHaveLength(299);
     const origin = stops.find((s) => s.mode === 'trans_metro_dewata' && s.name === 'Bandara Ngurah Rai');
     const destination = stops.find((s) => s.mode === 'trans_metro_dewata' && s.name === 'Sentral Parkir Monkey Forest');
     expect(origin).toBeTruthy();
@@ -361,7 +361,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
   }
 });
 
-for (const [region, zone, offset] of [['jabodetabek','WIB','+07:00'], ['sulut','WITA','+08:00'], ['sulteng','WITA','+08:00'], ['kalsel','WITA','+08:00']]) {
+for (const [region, zone, offset] of [['jabodetabek','WIB','+07:00'], ['sulut','WITA','+08:00'], ['sulteng','WITA','+08:00'], ['kalsel','WITA','+08:00'], ['lombok','WITA','+08:00']]) {
   test('departure controls and API timezone follow '+region+' metadata', async ({ page, request }) => {
     const response = await request.get(API_BASE_URL+'/api/stops?region='+region+'&limit=500');
     expect(response.ok()).toBe(true);

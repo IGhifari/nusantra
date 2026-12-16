@@ -29,6 +29,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'sulut',
   'sulteng',
   'sultra',
+  'lombok',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';

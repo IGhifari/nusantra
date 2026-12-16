@@ -103,7 +103,7 @@ describeWithDb('Bali transit network', () => {
     await pool.query(await readFile(migration, 'utf8'));
     const after = await pool.query("SELECT (SELECT COUNT(*) FROM stops WHERE region_code='bali') stops,(SELECT COUNT(*) FROM route_stops rs JOIN routes r ON r.id=rs.route_id WHERE r.region_code='bali') calls,(SELECT COUNT(*) FROM route_shapes sh JOIN routes r ON r.id=sh.route_id WHERE r.region_code='bali') shapes");
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(Number(after.rows[0].stops)).toBe(298);
+    expect(Number(after.rows[0].stops)).toBe(299);
     expect(Number(after.rows[0].shapes)).toBe(3);
     const gates = await pool.query("SELECT MAX(t.walk_distance_m) max_m FROM transfers t JOIN stops s ON s.id=t.from_stop_id WHERE s.region_code='bali'");
     expect(Number(gates.rows[0].max_m)).toBeLessThanOrEqual(300);

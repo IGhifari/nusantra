@@ -39,6 +39,7 @@ export interface ServiceEvaluationContext {
 
 export interface ServiceEvaluationOptions {
   toleranceMinutes?: number;
+  zoneLabel?: string;
 }
 
 export interface ServiceEvaluationResult {
@@ -265,7 +266,7 @@ export function evaluateRouteService(
   windows: readonly ServiceWindowLike[] | null | undefined = [],
   { dayOfWeek, minuteOfDay }: ServiceEvaluationContext,
   fallbackHeadwayMinutes: number | string = 10,
-  { toleranceMinutes = 0 }: ServiceEvaluationOptions = {}
+  { toleranceMinutes = 0, zoneLabel = 'WIB' }: ServiceEvaluationOptions = {}
 ): ServiceEvaluationResult {
   const safeFallbackHw = Number(fallbackHeadwayMinutes) > 0 ? Number(fallbackHeadwayMinutes) : 10;
   const windowList: readonly ServiceWindowLike[] = Array.isArray(windows) ? windows : [];
@@ -330,7 +331,7 @@ export function evaluateRouteService(
       const remainingMin = continuousEnd - clockMin;
       if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
         const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
-        lastServiceWarning = `Layanan terakhir sekitar ${endLabel} WIB (perkiraan, cek aplikasi operator)`;
+        lastServiceWarning = `Layanan terakhir sekitar ${endLabel} ${zoneLabel} (perkiraan, cek aplikasi operator)`;
       }
     }
 

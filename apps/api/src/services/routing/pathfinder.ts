@@ -32,6 +32,8 @@ function evaluateBoardingStep(edge: RideEdge, edgeRoute: NetworkRoute | null | u
     const local = routeZone === departInfo.timeZone
       ? { dayOfWeek: departInfo.dayOfWeek, minuteOfDay: departInfo.minuteOfDay + curr.elapsedMin }
       : getZoneParts(new Date(departInfo.date.getTime() + curr.elapsedMin * 60_000), routeZone);
+    const zoneLabel =
+      routeZone === 'Asia/Makassar' ? 'WITA' : routeZone === 'Asia/Jayapura' ? 'WIT' : 'WIB';
     serviceEval = evaluateRouteService(
       windows,
       {
@@ -39,7 +41,7 @@ function evaluateBoardingStep(edge: RideEdge, edgeRoute: NetworkRoute | null | u
         minuteOfDay: local.minuteOfDay,
       },
       fallbackHw,
-      { toleranceMinutes }
+      { toleranceMinutes, zoneLabel }
     );
     if (enforceServiceHours && !serviceEval.operating) {
       return { blocked: true };

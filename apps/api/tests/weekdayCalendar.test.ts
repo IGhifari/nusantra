@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   WEEKDAY_MASK,
+  evaluateRouteService,
   isServiceDayActive,
   parseDepartAt,
 } from '../src/utils/wibTime.js';
@@ -361,5 +362,15 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
     expect(runDijkstra(1, 2, expiredNet, new Map(), { departInfo: afterValidUntil, enforceServiceHours: true })).toBeNull();
     const expiredNext = findNextServiceInfo(1, 2, expiredNet, null, afterValidUntil);
     expect(expiredNext.next_service_at).toBeNull();
+  });
+
+  it('uses regional timezone label (WIB, WITA, WIT) in evaluateRouteService near-closing warnings', () => {
+    const windows = [{ day_type: 'all', start_minute: 360, end_minute: 1200, headway_minutes: 30, is_assumed: false }];
+    const wib = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WIB' });
+    const wita = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WITA' });
+    const wit = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WIT' });
+    expect(wib.lastServiceWarning).toContain('20:00 WIB');
+    expect(wita.lastServiceWarning).toContain('20:00 WITA');
+    expect(wit.lastServiceWarning).toContain('20:00 WIT');
   });
 });

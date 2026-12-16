@@ -96,6 +96,7 @@ describeWithDb(
         'kalsel',
         'kalteng',
         'kaltim',
+        'lombok',
         'riau',
         'semarang_raya',
         'sulsel',
