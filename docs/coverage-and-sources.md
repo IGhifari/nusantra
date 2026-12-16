@@ -236,3 +236,9 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
   - Jarak `533 m` dan waktu `7,1 mnt` merupakan estimasi dataset, bukan pengukuran jalur resmi. [Laporan Tahunan MITJ 2023](https://mitj.co.id/wp-content/uploads/2024/08/Annual-Report-MITJ-2023.pdf) mendukung keberadaan JPM operasional; pengecualian hanya berlaku pada pasangan ini.
 - **Fase 1B ditunda (persetujuan pengguna `2026-12-16`)**: operasi komersial dan akses LRT Manggarai–KRL belum terverifikasi. [DJKA, 30 Oktober 2026](https://djka.kemenhub.go.id/post/view?id=4069) membahas kesiapan dan izin, bukan konfirmasi pembukaan komersial. `LJ` dipangkas ke Pegangsaan Dua–Velodrome; `LJ07`, `LJ08`, `LJ11` tetap dapat dicari dengan pemberitahuan tidak tersedia untuk routing. Seluruh 11 transfer terkait dihapus, termasuk Manggarai–KRL `507 m`. Dua shape OSM dipotong pada Velodrome; tidak ada koordinat atau jalur baru.
 - **Jumlah bersih**: penghapusan dua transfer semula menghasilkan `1.789` transfer global / `1.577` di lima region Jawa. Deferral Fase 1B menghapus 11 lagi: `1.778` global / `1.566` di lima region Jawa. Replay historis pada tes Bodetabek di-rollback agar hasil ini tidak tercemar oleh 019/026.
+
+
+## Remediasi Integritas Graf DM-BJM (Phase 15.4D — Migrasi 062)
+
+- **Layanan ditunda (`LIMITED`)**: `DM-BJM` (`kalsel:damri:banjarmasin`, DAMRI Batu Ampar–Banjarmasin) dinonaktifkan (`is_active = FALSE`, jendela layanan dihapus) karena melintasi `kaltim` dan `kalsel` yang berada pada grup konektivitas wilayah terpisah.
+- **Inventaris tetap dapat dicari**: `kalsel:damri:gambut` (`DAMRI Gambut Barakat`) dipertahankan sebagai perhentian aktif dengan `routing_unavailable_reason` eksplisit (`next_service_at: null`), sementara `kaltim:bacitra:batu-ampar` tetap melayani rute Bacitra aktif.
