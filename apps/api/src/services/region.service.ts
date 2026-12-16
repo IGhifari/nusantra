@@ -17,7 +17,7 @@ export const MAX_REGIONS_PARAM = 30;
 // Kalimantan west-central bridge (051): Kalbar <-> Kalteng (DAMRI) <-> Kalsel (DAMRI KM6 transfer �%450 m).
 // Any other unconnected region (e.g., sumbar, kaltim, dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
-  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'sumbagsel']),
+  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'lombok', 'sumbagsel']),
   Object.freeze(['aceh', 'sumut', 'riau']),
   Object.freeze(['kalbar', 'kalteng', 'kalsel']),
 ]);
@@ -77,7 +77,7 @@ export function getConnectedRegionCodes(regionCode?: string | null): string[] {
 
 // Regions that observe WITA (Asia/Makassar, UTC+8). Extend when a new
 // WITA network region is activated �?" keep in sync with `regions.timezone`.
-export const WITA_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['bali', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra']));
+export const WITA_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['bali', 'lombok', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra']));
 
 export function isWitaRegion(regionCode: string): boolean {
   return WITA_REGION_CODES.has(regionCode);
