@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
 
 const TEST_DB_URL = process.env.DATABASE_URL_TEST;
 const describeDb = TEST_DB_URL ? describe : describe.skip;
@@ -24,6 +25,7 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
   let stopIds = {};
 
   beforeAll(async () => {
+    assertTestDatabaseUrl(TEST_DB_URL);
     process.env.DATABASE_URL = TEST_DB_URL;
     process.env.RATE_LIMIT_GLOBAL_PER_MIN = '1000';
     process.env.RATE_LIMIT_PLAN_PER_MIN = '1000';
@@ -391,6 +393,11 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
   it('re-running migrations 019 & 026 is idempotent (no duplicate stops, routes, fares, or transfers)', async () => {
     const sql019 = fs.readFileSync(MIGRATION_019_PATH, 'utf8');
     const sql026 = fs.readFileSync(MIGRATION_026_PATH, 'utf8');
+    const snapshotSql = `SELECT ${[
+      'stops', 'routes', 'route_stops', 'fares', 'data_sources',
+      'transfers', 'route_service_windows',
+    ].map((table) => `(SELECT md5(COALESCE(jsonb_agg(to_jsonb(t) ORDER BY id)::text, '[]')) FROM ${table} t) AS ${table}`).join(', ')}`;
+    const original = await pool.query(snapshotSql);
     const before = await pool.query(`
       SELECT
         (SELECT COUNT(*)::int FROM stops WHERE mode = 'bus_bodetabek') AS stops,
@@ -399,23 +406,52 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
         (SELECT COUNT(*)::int FROM data_sources WHERE mode = 'bus_bodetabek') AS sources
     `);
 
-    await pool.query(sql019);
-    await pool.query(sql026);
+    // Historical migrations contain their own transaction wrappers. Keep their
+    // replay on one client and roll it back so later migration corrections survive.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const sql of [sql019, sql026]) {
+        await client.query(sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, ''));
+      }
+      const firstTransfers = await client.query('SELECT COUNT(*)::int AS count FROM transfers');
+      for (const sql of [sql019, sql026]) {
+        await client.query(sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, ''));
+      }
+      expect((await client.query('SELECT COUNT(*)::int AS count FROM transfers')).rows)
+        .toEqual(firstTransfers.rows);
 
-    const after = await pool.query(`
-      SELECT
-        (SELECT COUNT(*)::int FROM stops WHERE mode = 'bus_bodetabek') AS stops,
-        (SELECT COUNT(*)::int FROM routes WHERE mode = 'bus_bodetabek') AS routes,
-        (SELECT COUNT(*)::int FROM fares WHERE mode = 'bus_bodetabek') AS fares,
-        (SELECT COUNT(*)::int FROM data_sources WHERE mode = 'bus_bodetabek') AS sources
+      const after = await client.query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM stops WHERE mode = 'bus_bodetabek') AS stops,
+          (SELECT COUNT(*)::int FROM routes WHERE mode = 'bus_bodetabek') AS routes,
+          (SELECT COUNT(*)::int FROM fares WHERE mode = 'bus_bodetabek') AS fares,
+          (SELECT COUNT(*)::int FROM data_sources WHERE mode = 'bus_bodetabek') AS sources
+      `);
+
+      expect(after.rows[0]).toEqual(before.rows[0]);
+      expect(after.rows[0]).toEqual({
+        stops: 317,
+        routes: 12,
+        fares: 6,
+        sources: 6,
+      });
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
+
+    const removedTransfer = await pool.query(`
+      SELECT t.id FROM transfers t
+      JOIN stops a ON a.id = t.from_stop_id
+      JOIN stops b ON b.id = t.to_stop_id
+      WHERE (a.external_id = 'bodetabek:td:node:11684382598' AND b.external_id = 'tj:B00226P')
+         OR (b.external_id = 'bodetabek:td:node:11684382598' AND a.external_id = 'tj:B00226P')
     `);
-
-    expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({
-      stops: 317,
-      routes: 12,
-      fares: 6,
-      sources: 6,
-    });
+    expect(removedTransfer.rows).toHaveLength(0);
+    expect((await pool.query(snapshotSql)).rows).toEqual(original.rows);
   });
 });

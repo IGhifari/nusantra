@@ -11,7 +11,7 @@ Tanggal akses & verifikasi: **3 Desember 2026**
 | MRT Jakarta Fase 2A | PT MRT Jakarta / Antara / Detik | https://jakartamrt.co.id | Bundaran HI – Monas (Thamrin, Monas) target operasi akhir 2027; hingga Kota 2029. Belum aktif per 3 Des 2026. |
 | LRT Jabodebek | PT KAI (Persero) Divisi LRT Jabodebek | https://www.kai.id | 18 stasiun (12 Cibubur Line Dukuh Atas–Harjamukti, 14 Bekasi Line Dukuh Atas–Jatimulya, 8 stasiun berbagi Dukuh Atas–Cawang). Transit lintas gratis di Stasiun Cawang. |
 | Tarif LRT Jabodebek | PT KAI / Kementerian Perhubungan (via Detik & IndonesiaBaik) | https://www.kai.id | Rp5.000 km pertama + Rp700/km berikutnya; batas maksimal Rp20.000 jam sibuk (Senin–Jumat 06.00–08.59 & 16.00–19.59 WIB) dan Rp10.000 off-peak / akhir pekan. |
-| LRT Jakarta (Fase 1A + 1B) | PT LRT Jakarta / Jakpro / BeritaJakarta / Wikipedia ID | https://www.lrtjakarta.co.id , https://id.wikipedia.org/wiki/LRT_Jakarta | 6 stasiun Fase 1A (Pegangsaan Dua–Velodrome) + 5 stasiun Fase 1B (Velodrome–Manggarai), tarif flat Rp5.000, headway ~10 mnt. |
+| LRT Jakarta | PT LRT Jakarta; DJKA (30 Oktober 2026) | https://djka.kemenhub.go.id/post/view?id=4069 | Routing hanya Fase 1A, 6 stasiun Pegangsaan Dua–Velodrome. Operasi komersial Fase 1B belum terverifikasi pada 16 Desember 2026; bukan layanan penumpang yang dijanjikan. |
 | Koordinat Stasiun | OpenStreetMap Nominatim & Wikidata (P625) | https://nominatim.openstreetmap.org , https://www.wikidata.org | Cross-check OSM `node`/`way` dan Wikidata P625 untuk seluruh 40 stasiun aktif. |
 
 ## 2. Perbedaan Antar Sumber & Resolusi
@@ -21,9 +21,10 @@ Tanggal akses & verifikasi: **3 Desember 2026**
    - **Keputusan:** Hanya memasukkan 13 stasiun Fase 1 aktif per 3 Desember 2026.
 
 2. **Nama & Status Stasiun LRT Jakarta Fase 1B (Velodrome – Manggarai):**
-   - Perencanaan awal Jakpro menyebut *Pramuka BPKP* dan *Pasar Pramuka*, sedangkan pelaksanaan operasional Fase 1B (uji coba penuh publik Okt–Nov 2026) menggunakan 5 stasiun: **Rawamangun (S07)**, **Pramuka (S08)**, **Matraman (S09)**, **Proklamasi (S10)**, dan **Manggarai (S11)**.
-   - Laporan operasional akhir 2026 mencatat **Stasiun Matraman** dan **Stasiun Proklamasi** masih dalam penyelesaian akses/integrasi sehingga kereta sementara lewat langsung (tidak berhenti).
-   - **Keputusan:** Memasukkan 9 stasiun yang melayani naik-turun penumpang per 3 Des 2026 (`Pegangsaan Dua` s.d. `Pramuka`, lalu `Manggarai`). `Matraman` dan `Proklamasi` dicatat sebagai belum berhenti dan tidak dimasukkan dulu agar perencana rute tidak mengarahkan penumpang turun di stasiun non-aktif.
+   - Klaim sebelumnya mengenai sembilan stasiun komersial dan dua stasiun yang dilewati tidak memiliki bukti operasional spesifik yang cukup. Uji coba dan peresmian tidak membuktikan layanan komersial atau akses penumpang reguler.
+   - [DJKA, 30 Oktober 2026](https://djka.kemenhub.go.id/post/view?id=4069) masih membahas pekerjaan, pengujian, dan persyaratan pengajuan izin operasi Fase 1B. Sumber ini tidak membuktikan bahwa layanan komersial telah dibuka pada 16 Desember 2026.
+   - **Koreksi 060 (disetujui 16 Desember 2026):** `LJ` hanya melayani `LJ01`–`LJ06` dalam dua arah. `LJ07`, `LJ08`, dan `LJ11` tetap dapat dicari sebagai infrastruktur, dengan pemberitahuan belum terverifikasi; enam entri route-stop dan seluruh 11 transfer terkait dihapus. Tidak dibuat pemberhentian atau jadwal pengganti.
+   - Dua shape OSM yang sudah ada dipotong pada proyeksi Velodrome di garis terverifikasi, tanpa menggambar jalur baru. Jarak kumulatif arah balik dimulai ulang di Velodrome. Koordinat stasiun tidak diubah.
 
 3. **Koordinat Stasiun LRT Pulomas di Wikidata vs OSM:**
    - Entri Wikidata `Q9971976` (Pulomas LRT) tercatat menyalin koordinat Stasiun Equestrian (`-6.1841, 106.8913`).
@@ -42,4 +43,9 @@ Tanggal akses & verifikasi: **3 Desember 2026**
   - **Antar-operator:** Bayar terpisah saat pindah operator (tanpa cap integrasi JakLingko Rp10.000).
 - **Transfer antar-moda:**
   - Otomatis via PostGIS `ST_DWithin <= 450 m` antara stasiun MRT/LRT dengan KRL/TransJakarta/moda lain.
-  - Ditambah 2 jalur integrasi resmi > 450 m: **JPM Dukuh Atas** (`MRT Dukuh Atas BNI` <-> `LRT Jabodebek Dukuh Atas`, ~535 m / 7 mnt) dan **Kawasan Integrasi Manggarai** (`LRT Jakarta Manggarai` <-> `KRL Manggarai`, ~507 m / 6.5 mnt).
+  - Pengecualian khusus **JPM Dukuh Atas** (`mrt:M12` <-> `lrt:JB01`) tetap menggunakan nilai tersimpan 533 m / 7,1 mnt. [Laporan Tahunan MITJ 2023](https://mitj.co.id/wp-content/uploads/2024/08/Annual-Report-MITJ-2023.pdf) mendokumentasikan pengoperasian JPM. Nilai jarak/waktu adalah estimasi dataset, bukan ukuran jalur resmi dari sumber tersebut. Ambang otomatis tidak dilonggarkan.
+  - Transfer **LRT Manggarai–KRL Manggarai** 507 m dihapus melalui 060. Akses komersial untuk pasangan stasiun ini belum terverifikasi; bukan pengecualian jarak yang dapat dipertahankan.
+
+## 4. Isolasi pengujian migrasi historis (16 Desember 2026)
+
+Replay 019 dan 026 pada tes Bodetabek memakai satu koneksi dan transaksi yang selalu di-rollback, termasuk saat assertion gagal. Wrapper transaksi SQL dilepas hanya pada salinan di memori tes; migrasi historis tidak diubah. Snapshot tujuh tabel memastikan seluruh rekaman tetap sama setelah replay. Replay tanpa rollback dapat menghidupkan kembali transfer Harjamukti–Buperta yang dihapus oleh 060, serta menulis ulang route-stop, tarif, jam layanan, dan atribusi lama.

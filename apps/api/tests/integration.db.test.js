@@ -956,7 +956,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
       'mrt:north-south': 13,
       'lrt:jabodebek-cibubur': 12,
       'lrt:jabodebek-bekasi': 14,
-      'lrt:jakarta-line': 9,
+      'lrt:jakarta-line': 6,
     };
     for (const [extId, count] of Object.entries(expectedCounts)) {
       const seqRes = await pool.query(
@@ -984,7 +984,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
 
     const stopMap = new Map();
     const stopRows = await pool.query(
-      "SELECT id, code FROM stops WHERE code IN ('M01','M06','M12','M13','JB01','JB08','CB12','BK14','LJ01','LJ11','B09','B26')"
+      "SELECT id, code FROM stops WHERE code IN ('M01','M06','M12','M13','JB01','JB08','CB12','BK14','LJ01','LJ06','LJ11','B09','B26')"
     );
     for (const s of stopRows.rows) stopMap.set(s.code, Number(s.id));
 
@@ -998,8 +998,8 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect(mrtBest.total_est_fare_idr).toBe(14000);
     expect(mrtBest.fare_estimated).toBe(false);
 
-    // 4. LRT Jakarta Pegangsaan Dua -> Manggarai: direct 1-leg LJ, flat Rp5.000
-    const ljRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('LJ11')}&depart_at=${DAYTIME_DEPART}`);
+    // 4. Operational Phase 1A: Pegangsaan Dua -> Velodrome, flat Rp5.000.
+    const ljRes = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('LJ06')}&depart_at=${DAYTIME_DEPART}`);
     expect(ljRes.status).toBe(200);
     const ljBest = ljRes.body.routes[0];
     expect(ljBest.legs).toHaveLength(1);
@@ -1016,12 +1016,16 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     expect([10000, 20000]).toContain(jbBest.total_est_fare_idr);
     expect(jbBest.fare_estimated).toBe(true);
 
-    // 6. Intermodal LRT Jakarta Pegangsaan Dua -> KRL Bogor: uses LJ + Manggarai transfer + KRL B
+    // 6. Operational Phase 1A connects through verified bus transfers, not Phase 1B.
     const ljToBgr = await request(app).get(`/api/routes/plan?from=${stopMap.get('LJ01')}&to=${stopMap.get('B26')}&depart_at=${DAYTIME_DEPART}`);
     expect(ljToBgr.status).toBe(200);
     const ljToBgrModes = ljToBgr.body.routes[0].legs.filter((l) => l.type === 'ride').map((l) => l.route_code);
     expect(ljToBgrModes).toContain('LJ');
     expect(ljToBgrModes).toContain('B');
+    for (const route of ljToBgr.body.routes) {
+      expect(route.legs.flatMap((leg) => leg.stops).map((stop) => Number(stop.id)))
+        .not.toEqual(expect.arrayContaining([stopMap.get('LJ11')]));
+    }
   });
 
   it('supports community resolve (owner immediate, 2-device threshold, IP dedup), admin reopen, and owner 30s cancel keeping hourly quota', async () => {
@@ -1189,7 +1193,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
 
   it('enforces WIB service hours (peak, midnight AMARI, pre-service, weekend, last-service warning, non-blocking assumed hours)', async () => {
     const codeStops = await pool.query(
-      "SELECT code, id FROM stops WHERE code IN ('B26', 'B09', 'M01', 'M13', 'LJ01', 'LJ11', 'CB12', 'BK14', 'C21', 'C26') AND is_active = TRUE"
+      "SELECT code, id FROM stops WHERE code IN ('B26', 'B09', 'M01', 'M13', 'LJ01', 'LJ06', 'CB12', 'BK14', 'C21', 'C26') AND is_active = TRUE"
     );
     const byCode = new Map(codeStops.rows.map((r) => [r.code, Number(r.id)]));
     const tjStops = await pool.query(
@@ -1268,7 +1272,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
 
     // 5. Last-service warning (<= 45 min before closing): LRT Jakarta at 21:35 WIB & TJ P11 at 21:35 WIB
     const ljLate = await request(app).get(
-      `/api/routes/plan?from=${byCode.get('LJ01')}&to=${byCode.get('LJ11')}&modes=lrt&depart_at=2026-12-07T21:35:00%2B07:00`
+      `/api/routes/plan?from=${byCode.get('LJ01')}&to=${byCode.get('LJ06')}&modes=lrt&depart_at=2026-12-07T21:35:00%2B07:00`
     );
     expect(ljLate.status).toBe(200);
     expect(ljLate.body.routes.length).toBeGreaterThanOrEqual(1);
@@ -1348,7 +1352,7 @@ describeWithDb('Part 5: Real PostgreSQL + PostGIS integration tests', () => {
     const pairs = [
       { label: 'KRL Bogor -> Manggarai', from: byCode.get('B26'), to: byCode.get('B09'), minFare: 4000, maxFare: 6000, maxTransfers: 1 },
       { label: 'MRT Lebak Bulus -> Bundaran HI', from: byCode.get('M01'), to: byCode.get('M13'), minFare: 14000, maxFare: 14000, maxTransfers: 0 },
-      { label: 'LRT Jakarta Pegangsaan Dua -> Manggarai', from: byCode.get('LJ01'), to: byCode.get('LJ11'), minFare: 5000, maxFare: 5000, maxTransfers: 0 },
+      { label: 'LRT Jakarta Pegangsaan Dua -> Velodrome', from: byCode.get('LJ01'), to: byCode.get('LJ06'), minFare: 5000, maxFare: 5000, maxTransfers: 0 },
       { label: 'Cross-line KRL Bogor -> Bekasi', from: byCode.get('B26'), to: byCode.get('C21'), minFare: 6000, maxFare: 9000, maxTransfers: 2 },
       { label: 'Cross-line KRL Serpong -> Tangerang', from: byCode.get('R08'), to: byCode.get('T11'), minFare: 3000, maxFare: 7000, maxTransfers: 3 },
       { label: 'Multimodal Bogor -> Bundaran HI', from: byCode.get('B26'), to: byCode.get('M13'), minFare: 7000, maxFare: 15000, maxTransfers: 3 },
