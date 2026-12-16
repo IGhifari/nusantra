@@ -30,7 +30,9 @@ The official Majene–Aralle and Mamuju–Tipalayo posters identify these towns 
 
 [RRI, 2026-12-05](https://rri.co.id/mamuju/regional/2953831/sebanyak-13-armada-disiapkan-di-terminal-simbuang-mamuju-hadapi-nataru) reports seven operators and 10–13 buses for Makassar–Mamuju at Simbuang. This supports recent terminal activity but supplies neither complete operator-specific timetables nor local segment inventories/fares. Fleet counts must not become departure intervals. Interregional implementation remains out of scope.
 
-## Phase 15.2G preparation only
+## Phase 15.2G preparation and follow-up
+
+[Phase 15.2G evaluation](sulawesi_interregional_research.md) retains the deferral: current direction-specific timetable conflicts and unverified boarding/duration/pair fares prevent a safe import, including an endpoint-only service. No Sulbar activation or interregional group is added.
 
 [Official DAMRI Makassar catalogue](https://damri.co.id/id/info-rute/makassar), publication date unavailable, lists Pool DAMRI Makassar–Terminal Tipo Palu through Maros, Pangkep, Barru, Parepare, Mamuju and Pasangkayu; displayed times 16:00 and 10:00, business fare Rp300,000. The page does not explicitly assign times to directions, establish days, total duration, overnight arrivals, Mamuju boarding address or station-pair prices. Its route description omits Majene and Polewali; passing along a road must not establish passenger stops there. The listed fare must not be applied automatically to a West Sulawesi segment.
 
