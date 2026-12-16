@@ -18,7 +18,7 @@ No current general passenger fare has been established. Rp30,000 remains histori
 
 [SAHABAT provincial route registry](https://sahabat.gorontaloprov.go.id/cek-trayek) lists licensed routes and quotas, not guaranteed running trips, passenger boarding coordinates or complete timetables. Publication date unavailable. It is insufficient to invent further corridors.
 
-DAMRI Palu–Gorontalo remains deferred to Phase 15.2G regardless of airport research outcome. No daily-service assumption is made.
+DAMRI Palu–Gorontalo was evaluated in [Phase 15.2G](sulawesi_interregional_research.md) and remains deferred: current operational evidence is incomplete and explicit-trip routing lacks a weekday calendar. No daily-service assumption is made.
 
 ## Geography, separately from operations
 
