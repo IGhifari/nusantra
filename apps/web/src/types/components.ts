@@ -53,6 +53,7 @@ export interface ExplorePanelProps {
   onResetFilters: Action;
 }
 export interface RoutePlannerProps {
+  originTimezone?: string;
   availableModes: readonly TransitMode[];
   activeRegionCode?: string | null;
   regionCodes?: readonly string[] | null;

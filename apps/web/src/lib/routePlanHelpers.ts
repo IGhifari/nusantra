@@ -48,11 +48,9 @@ export function isValidTimeHHMM(val: unknown): val is string {
   return typeof val === 'string' && VALID_AT_RE.test(val.trim());
 }
 
-export function getDefaultWibHHMM(): string {
-  const shifted = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const h = String(shifted.getUTCHours()).padStart(2, '0');
-  const m = String(shifted.getUTCMinutes()).padStart(2, '0');
-  return `${h}:${m}`;
+export function getDefaultWibHHMM(timeZone = 'Asia/Jakarta'): string {
+  // Retain the existing helper contract; origin metadata selects the local clock.
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 }
 
 export function toFriendlyRouteError(status: number, rawMessage?: string): string {

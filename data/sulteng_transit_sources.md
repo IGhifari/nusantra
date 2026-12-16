@@ -21,6 +21,7 @@
 | `TP-PLW` | Halte Bandara Mutiara SIS Al-Jufrie | `way/317408406` | `-0.9173642` | `119.9071453` | K4B |
 
 ## 3. Tarif, Jadwal, & Layanan Ditunda
-- **Tarif (`SULTENG-TRANS-PALU`):** Tarif umum resmi **Rp5.000** non-tunai (`estimated: false`) untuk perjalanan satu koridor. Tarif pelajar/mahasiswa Rp2.500 tidak diterapkan otomatis. Karena kebijakan integrasi tarif antarkoridor Trans Palu belum terkonfirmasi, perpindahan antarkoridor (`K4A ↔ K4B`, total `Rp10.000`) ditandai `fare_estimated = true`.
+- **Koreksi atribusi 15.2H.1:** URL kebijakan resmi untuk nominal dan aturan pembayaran belum tersimpan; klaim “resmi” di catatan awal di bawah belum terverifikasi ulang. OSM/Nominatim hanya merupakan sumber geografis. Aturan harga satu koridor tetap dipertahankan; Rp10.000 antarkoridor tetap estimasi, bukan total resmi terkonfirmasi. Tidak ada URL sumber yang dikarang.
+- **Tarif (`SULTENG-TRANS-PALU`):** Tarif acuan historis **Rp5.000** non-tunai (`estimated: false`) untuk perjalanan satu koridor. Tarif pelajar/mahasiswa Rp2.500 tidak diterapkan otomatis. Karena kebijakan integrasi tarif antarkoridor Trans Palu belum terkonfirmasi, perpindahan antarkoridor (`K4A ↔ K4B`, total `Rp10.000`) ditandai `fare_estimated = true`.
 - **Jam operasional:** K4A `05:30–18:40 WITA` (`330–1120`), K4B `05:30–20:48 WITA` (`330–1248`), `headway_minutes = 20`, `is_assumed = TRUE`, `source_url = NULL`.
 - **Ditunda:** DAMRI AKAP Makassar–Palu (ditunda ke Phase 15.2G) dan `route_shapes` (Overpass tidak tersedia).

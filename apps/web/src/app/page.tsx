@@ -21,6 +21,7 @@ import { useNearbyStops } from '../hooks/useNearbyStops';
 import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
 import { useStops } from '../hooks/useStops';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
+import { getDefaultWibHHMM } from '../lib/routePlanHelpers';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
 import { useHomeLiveActions } from '../hooks/useHomeLiveActions';
 import { useOriginLocator } from '../hooks/useOriginLocator';
@@ -40,7 +41,7 @@ export default function HomePage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredUrlRef = useRef(false);
 
-  const { network, availableModes, regionCodes, ready: networkReady } = useUnifiedNetwork();
+  const { network, availableModes, regionCodes, regions, ready: networkReady } = useUnifiedNetwork();
   const hasRouteDeepLink = useMemo(
     () => Boolean(parseRouteUrlParams(availableModes)),
     [availableModes]
@@ -302,6 +303,11 @@ export default function HomePage() {
     return merged;
   }, [stopsState.allStops, planResult]);
 
+  const originTimezone = regions.find((region) => region.code === plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId))?.region_code)?.timezone || 'Asia/Jakarta';
+  useEffect(() => {
+    if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
+  }, [originTimezone, routePlan.departMode, setDepartTime]);
+
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
       {/* Full-bleed monochrome interactive map canvas */}
@@ -363,6 +369,7 @@ export default function HomePage() {
         <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {activeTab === 'route' ? (
             <RoutePlanner
+              originTimezone={originTimezone}
               availableModes={availableModes}
               activeRegionCode={NETWORK_REGION_CODE}
               regionCodes={regionCodes}

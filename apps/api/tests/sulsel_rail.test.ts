@@ -106,7 +106,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
     expect(garongkongId).toBeDefined();
 
     const shortRes = await request(app)
-      .get(`/api/routes/plan?from=${mandaiId}&to=${labakkangId}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${mandaiId}&to=${labakkangId}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const shortRoutes = shortRes.body.routes ?? shortRes.body.data ?? [];
     expect(shortRoutes.length).toBeGreaterThan(0);
@@ -114,7 +114,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
     expect(shortRoutes[0].total_est_fare_idr).toBe(5000);
 
     const longRes = await request(app)
-      .get(`/api/routes/plan?from=${mandaiId}&to=${garongkongId}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${mandaiId}&to=${garongkongId}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const longRoutes = longRes.body.routes ?? longRes.body.data ?? [];
     expect(longRoutes.length).toBeGreaterThan(0);
@@ -122,7 +122,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
     expect(longRoutes[0].total_est_fare_idr).toBe(10000);
 
     const unknownRes = await request(app)
-      .get(`/api/routes/plan?from=${mandaiId}&to=${rammangId}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${mandaiId}&to=${rammangId}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const unknownRoutes = unknownRes.body.routes ?? unknownRes.body.data ?? [];
     expect(unknownRoutes.length).toBeGreaterThan(0);
@@ -139,7 +139,7 @@ describe('Phase 15.1A — South Sulawesi (sulsel) Trans-Sulawesi Railway', () =>
     const toId = byExt.get('sulsel:ka:mangilu');
 
     const res = await request(app)
-      .get(`/api/routes/plan?from=${fromId}&to=${toId}&departureTime=15:00`)
+      .get(`/api/routes/plan?from=${fromId}&to=${toId}&depart_at=2026-12-16T15:00:00%2B08:00`)
       .expect(200);
 
     const routes = res.body.routes ?? res.body.data ?? [];

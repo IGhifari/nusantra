@@ -27,9 +27,15 @@ const WHOOSH_WARNINGS = Object.freeze({
 });
 
 const DAMRI_DEFAULT_WARNING =
+  'Layanan DAMRI: jadwal dan tarif dapat berubah — konfirmasi titik naik, keberangkatan, dan tiket di DAMRI Apps.';
+
+const KERTAJATI_ROUTE_CODES = new Set(['DM-BDG', 'DM-CRB', 'DM-KNG', 'DM-IDM']);
+const KERTAJATI_WARNING =
   'Layanan DAMRI Bandara Kertajati (03:00–21:00 WIB; tarif estimasi per rute) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.';
 
 const DAMRI_WARNINGS = Object.freeze({
+  'DM-BSH': 'DAMRI Bandara Sultan Hasanuddin–Pantai Losari (WITA): jam dan tarif perkiraan; konfirmasi keberangkatan di DAMRI Apps.',
+  'DM-PRE': 'DAMRI Daya–Parepare (WITA): jadwal terbatas belum terverifikasi per perjalanan; konfirmasi keberangkatan dan tarif di DAMRI Apps.',
   'DM-PND':
     'Layanan DAMRI Stasiun Banjar – Pangandaran (05:00–19:00 WIB; tarif acuan Rp80.000) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.',
   'DM-SMD':
@@ -60,7 +66,7 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
         : leg.mode === 'whoosh'
           ? lookup(WHOOSH_WARNINGS, routeCode) || null
           : leg.mode === 'damri'
-            ? lookup(DAMRI_WARNINGS, routeCode) || DAMRI_DEFAULT_WARNING
+            ? lookup(DAMRI_WARNINGS, routeCode) || (leg.region_code === 'bandung_raya' && KERTAJATI_ROUTE_CODES.has(routeCode) ? KERTAJATI_WARNING : DAMRI_DEFAULT_WARNING)
             : null;
     if (scheduledNotice && !leg.service_warning) {
       leg.service_warning = scheduledNotice;
@@ -73,6 +79,9 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
     }
     if (leg.hours_assumed) {
       hasAssumedHours = true;
+    }
+    if (leg.mode === 'trans_manado') {
+      pushWarning('Tarif Trans Manado dan integrasi 90 menit merupakan estimasi; acuan waktu naik digunakan karena aturan pembayaran resmi belum terverifikasi. Konfirmasi ke operator.');
     }
   }
   if (hasAssumedHours) {

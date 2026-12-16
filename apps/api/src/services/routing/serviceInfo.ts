@@ -9,6 +9,12 @@ import { runDijkstra } from './pathfinder.js';
  * physical route becomes available (based on official route_service_windows).
  */
 export function findNextServiceInfo(fromStopId: number, toStopId: number, network: NetworkData, allowedModes: Set<string> | null, departInfo: DepartInfo) {
+  for (const stopId of [fromStopId, toStopId]) {
+    const notice = network.stopsById.get(stopId)?.metadata.routing_unavailable_reason;
+    if (typeof notice === 'string' && notice.trim()) {
+      return { service_notice: notice, next_service_at: null };
+    }
+  }
   const timeZone = departInfo.timeZone || 'Asia/Jakarta';
   const zoneLabel = departInfo.zoneLabel || 'WIB';
   const unconstrained = runDijkstra(fromStopId, toStopId, network, new Map(), {

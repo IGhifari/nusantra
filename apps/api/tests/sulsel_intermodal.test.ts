@@ -35,7 +35,7 @@ describe('Phase 15.1D — South Sulawesi Intermodal Transfers & Connectivity', (
 
   it('plans 3-mode journey (ka_lokal -> trans_sulsel -> damri) from Stasiun Labakkang to Pantai Losari', async () => {
     const res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulsel:ka:labakkang')}&to=${stopIds.get('sulsel:damri:pantai-losari')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulsel:ka:labakkang')}&to=${stopIds.get('sulsel:damri:pantai-losari')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes.length).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('Phase 15.1D — South Sulawesi Intermodal Transfers & Connectivity', (
 
   it('plans K1 -> K4 outbound bus interchange at shared Halte Pantai Losari (Panakkukang -> Pelabuhan Soekarno-Hatta)', async () => {
     const res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulsel:ts:panakkukang-square')}&to=${stopIds.get('sulsel:ts:pelabuhan-soekarno-hatta')}&departureTime=09:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulsel:ts:panakkukang-square')}&to=${stopIds.get('sulsel:ts:pelabuhan-soekarno-hatta')}&depart_at=2026-12-16T09:00:00%2B08:00`)
       .expect(200);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes.length).toBeGreaterThan(0);
@@ -61,7 +61,7 @@ describe('Phase 15.1D — South Sulawesi Intermodal Transfers & Connectivity', (
 
   it('keeps isolated DAMRI Makassar (Daya) disconnected from Trans Sulsel without fabricated transfers', async () => {
     const res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulsel:damri:daya')}&to=${stopIds.get('sulsel:ts:unhas-tamalanrea')}&departureTime=09:00`);
+      .get(`/api/routes/plan?from=${stopIds.get('sulsel:damri:daya')}&to=${stopIds.get('sulsel:ts:unhas-tamalanrea')}&depart_at=2026-12-16T09:00:00%2B08:00`);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes).toHaveLength(0);
   });

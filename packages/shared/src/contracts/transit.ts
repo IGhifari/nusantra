@@ -81,6 +81,7 @@ export interface StopsResponse {
 }
 
 export interface Region {
+    timezone?: string;
   code: string;
   name: string;
   status: string;

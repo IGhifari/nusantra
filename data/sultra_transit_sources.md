@@ -1,12 +1,14 @@
 # Sumber Data & Atribusi — Sulawesi Tenggara (Feri Publik ASDP)
 
+**Koreksi 15.2H.1, migrasi 058:** routing kedua lintasan dinonaktifkan. Bukti yang tersimpan tidak menyediakan jadwal per arah yang dapat diverifikasi. Dua service window/headway dihapus; 4 pelabuhan OSM tetap menjadi inventaris geografis yang dapat dicari. Tidak ada keberangkatan, waktu tunggu, tarif perjalanan, atau jam berikutnya yang dijanjikan API. `data_sources` tetap sah untuk inventaris pelabuhan, bukan bukti operasi feri. Nominatim/OSM hanya mendukung atribusi geografis; URL operasional resmi yang mendukung jadwal belum tersedia. Tidak dilakukan riset operasional baru.
+
 **Tahap:** Phase 15.2D (`db/migrations/057_add_sultra_transit_network.sql`)  
 **Wilayah:** `sultra` — Sulawesi Tenggara (`Asia/Makassar` / WITA, terisolasi)  
 **Moda:** `kapal_feri` (menggunakan kembali moda eksisting; 0 mode baru)  
 **Operator:** PT ASDP Indonesia Ferry (Persero)  
 **Tanggal verifikasi:** 2026-12-15
 
-## 1. Lintasan Feri Diaktifkan (2 Komponen Terpisah)
+## 1. Catatan Historis Migrasi 057 — Tidak Lagi Routable
 1. **`ASDP-TRB` (`sultra:feri:torobulu-tampo`):** Pelabuhan Feri Torobulu ↔ Pelabuhan Feri Tampo (Muna), durasi ~180 mnt (`2,5–3,5 jam`), jendela `07:00–19:00 WITA` (`headway_minutes = 180`, `is_assumed = TRUE`, ~4–5 trip/hari), tarif pejalan kaki dewasa **Rp31.000** (`SULTRA-ASDP-TOROBULU-TAMPO`, `estimated: true`; terpisah dari tarif kendaraan).
 2. **`ASDP-AML` (`sultra:feri:amolengo-labuan`):** Pelabuhan Feri Amolengo ↔ Pelabuhan Feri Labuan (Buton Utara), durasi ~60 mnt, jendela `08:00–17:00 WITA` (`headway_minutes = 180`, `is_assumed = TRUE`), tarif pejalan kaki belum terverifikasi → **`fare_unavailable: true`** (`null`, bukan `Rp0`).
 

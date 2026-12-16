@@ -42,14 +42,14 @@ describe('Phase 15.2C — Central Sulawesi (sulteng) Trans Palu Transit Network'
 
   it('plans direct K4B (Tipo -> Bandara, Rp5,000) and K4A -> K4B interchange (Taman GOR -> Bandara, Rp10,000 non-integrated)', async () => {
     const directRes = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulteng:tp:tipo')}&to=${stopIds.get('sulteng:tp:bandara')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulteng:tp:tipo')}&to=${stopIds.get('sulteng:tp:bandara')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const direct = (directRes.body.routes ?? [])[0];
     expect(direct.total_est_fare_idr).toBe(5000);
     expect(direct.fare_estimated).toBe(false);
 
     const xferRes = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulteng:tp:taman-gor')}&to=${stopIds.get('sulteng:tp:bandara')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulteng:tp:taman-gor')}&to=${stopIds.get('sulteng:tp:bandara')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const xfer = (xferRes.body.routes ?? [])[0];
     expect(xfer.legs.filter((l: { type: string }) => l.type === 'ride').map((l: { route_code: string }) => l.route_code)).toEqual(['TP-K4A', 'TP-K4B']);
