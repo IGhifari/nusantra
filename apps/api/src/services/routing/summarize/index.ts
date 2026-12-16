@@ -65,7 +65,7 @@ export function summarizePath(pathEdges: PathStep[], network: NetworkData, depar
     ? formatMinuteOfDayWib(departInfo.minuteOfDay + roundedMinutes)
     : null;
   const lastStop = pathEdges[pathEdges.length - 1]?.edge?.toStopId;
-  const destinationZone = regionTimeZone((stopsById.get(lastStop!)?.region_code));
+  const destinationZone = stopsById.get(lastStop!)?.timezone ?? regionTimeZone(stopsById.get(lastStop!)?.region_code);
   const arrivalLocal = departInfo?.date
     ? getZoneParts(new Date(departInfo.date.getTime() + roundedMinutes * 60_000), destinationZone)
     : null;

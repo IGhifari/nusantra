@@ -175,3 +175,20 @@ Repositori ini hanya menyertakan Docker Compose untuk PostgreSQL/PostGIS lokal; 
 - **Batas payload & state in-memory:** API membatasi body JSON `64kb` dan payload WebSocket `4kb`. Rate limiter (`express-rate-limit`, `deviceCreationLimiter`), deduplikasi IP moderasi (`resolveIpDeduper`), serta penghitung koneksi `/ws` bersifat *process-local* (terbatas memori `10.000` entri dan *fail-closed* saat penuh, tidak dibagikan lintas replika jika di-scale horizontal).
 
 Migrasi 047 memakai `python db/scripts/import_route_shapes.py --batch 7 --output <path.sql>` setelah rute/stasiunnya tersedia di database lokal. Batch ini memvalidasi sembilan arah termasuk pemotongan varian pendek Pariaman; lihat `data/sumbar_riau_sources.md`.
+
+
+### Calendar persistence regression (`063`)
+
+`serviceCalendarPersistence.db.test.ts` writes synthetic fixtures on one test-database connection, exercises the real network loader and HTTP planner, then rolls back even on assertion failure. It covers both trip tables, calendars, validity, overnight service dates and WIB/WITA/WIT. Never put synthetic fixtures in migrations or operational source attribution.
+
+Set both database URLs before Node starts; static imports otherwise may construct a pool from the development URL. Keep the database safety guard. Run overrides in a child PowerShell so the development session is preserved:
+
+```powershell
+powershell -NoProfile -Command {
+  $env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
+  $env:DATABASE_URL=$env:DATABASE_URL_TEST
+  $env:TZ='UTC'
+  npm run test --workspace=@transit/api -- serviceCalendarPersistence.db.test.ts weekdayCalendar.test.ts
+  exit $LASTEXITCODE
+}
+```

@@ -161,9 +161,12 @@ CREATE TABLE IF NOT EXISTS route_trip_stops (
     trip_code        TEXT NOT NULL,
     stop_id          BIGINT NOT NULL,
     valid_from       DATE NOT NULL,
+    service_days     SMALLINT NOT NULL DEFAULT 127,
+    valid_until      DATE,
     arrival_minute   NUMERIC(6,2) NOT NULL CHECK (arrival_minute BETWEEN 0 AND 2879),
     departure_minute NUMERIC(6,2) NOT NULL CHECK (departure_minute BETWEEN arrival_minute AND 2879),
     time_estimated    BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT route_trip_stops_calendar_check CHECK (service_days BETWEEN 0 AND 127 AND (valid_until IS NULL OR valid_until >= valid_from)),
     PRIMARY KEY (route_id, direction_id, trip_code, valid_from, stop_id),
     FOREIGN KEY (route_id, direction_id, stop_id)
         REFERENCES route_stops (route_id, direction_id, stop_id) ON DELETE CASCADE
@@ -178,10 +181,13 @@ CREATE TABLE IF NOT EXISTS route_trip_calls (
     call_sequence     SMALLINT NOT NULL CHECK (call_sequence > 0),
     stop_id           BIGINT NOT NULL,
     valid_from        DATE NOT NULL,
+    service_days      SMALLINT NOT NULL DEFAULT 127,
+    valid_until       DATE,
     arrival_minute    NUMERIC(6,2) NOT NULL CHECK (arrival_minute BETWEEN 0 AND 2879),
     departure_minute  NUMERIC(6,2) NOT NULL CHECK (departure_minute BETWEEN arrival_minute AND 2879),
     cumulative_km     NUMERIC(6,2) NOT NULL CHECK (cumulative_km >= 0),
     fare_km           NUMERIC(7,3) CHECK (fare_km >= 0),
+    CONSTRAINT route_trip_calls_calendar_check CHECK (service_days BETWEEN 0 AND 127 AND (valid_until IS NULL OR valid_until >= valid_from)),
     PRIMARY KEY (route_id, direction_id, trip_code, valid_from, call_sequence),
     FOREIGN KEY (route_id, direction_id, stop_id)
         REFERENCES route_stops (route_id, direction_id, stop_id) ON DELETE CASCADE

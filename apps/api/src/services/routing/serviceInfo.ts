@@ -1,6 +1,6 @@
 import type { NetworkData, DepartInfo } from './types.js';
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
-import { evaluateRouteService, formatMinuteOfDayWib, getZoneParts } from '../../utils/wibTime.js';
+import { evaluateRouteService, getZoneParts, zoneOffsetMinutes } from '../../utils/wibTime.js';
 import { regionTimeZone } from '../region.service.js';
 import { runDijkstra } from './pathfinder.js';
 
@@ -27,33 +27,40 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
   }
 
   const scheduled = unconstrained.find((step) => step.edge.tripCode);
-  if (scheduled) {
-    const offset = timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00';
+  if (scheduled && scheduled.edge.kind === 'ride') {
+    const scheduledRoute = network.routesById.get(scheduled.edge.routeId);
+    const scheduleZone = scheduledRoute?.timezone ?? regionTimeZone(scheduledRoute?.region_code);
+    const offset = `+${String(zoneOffsetMinutes(scheduleZone) / 60).padStart(2, '0')}:00`;
     const baseMs = departInfo.date.getTime();
+    const lastSearchDate = getZoneParts(new Date(baseMs + 7 * 86_400_000), timeZone).isoDate;
     for (let dayOffset = 1; dayOffset <= 7; dayOffset++) {
       const candidate = getZoneParts(new Date(baseMs + dayOffset * 24 * 60 * 60 * 1000), timeZone);
-      const serviceDate = candidate.isoDate < scheduled.edge.validFrom!
-        ? getZoneParts(new Date(`${scheduled.edge.validFrom!}T00:00:00${offset}`), timeZone)
-        : candidate;
+      const serviceDate = candidate;
       const serviceStart = new Date(`${serviceDate.isoDate}T00:00:00${offset}`);
       const nextPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
         allowedModes,
-        departInfo: { ...serviceDate, date: serviceStart, minuteOfDay: 0 },
+        departInfo: { ...getZoneParts(serviceStart, timeZone), date: serviceStart },
       });
-      const firstTrainStep = nextPath?.find((step) => step.edge.tripCode);
-      if (firstTrainStep) {
+      const firstScheduledStep = nextPath?.find((step) => step.edge.tripCode);
+      if (nextPath && firstScheduledStep && firstScheduledStep.edge.kind === 'ride' && typeof firstScheduledStep.edge.departure === 'number') {
+        const boardingMinutes = nextPath.slice(0, nextPath.indexOf(firstScheduledStep))
+          .reduce((minutes, step) => minutes + step.waitMin + step.edge.minutes, firstScheduledStep.waitMin);
         const boardDate = getZoneParts(
-          new Date(serviceStart.getTime() + firstTrainStep.waitMin * 60_000),
+          new Date(serviceStart.getTime() + boardingMinutes * 60_000),
           timeZone
         );
-        const hhmm = formatMinuteOfDayWib(firstTrainStep.edge.departure!);
+        if (boardDate.isoDate > lastSearchDate) continue;
+        const hhmm = boardDate.hhmm;
+        const mode = network.routesById.get(firstScheduledStep.edge.routeId)?.mode;
+        const vehicle = mode === 'kapal_feri' ? 'feri'
+          : ['krl', 'ka_lokal', 'ka_bandara', 'ka_yia', 'krl_diy', 'whoosh', 'mrt', 'lrt'].includes(mode || '') ? 'kereta' : 'bus';
         return {
-          service_notice: `Perjalanan kereta berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
+          service_notice: `Perjalanan ${vehicle} berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
           next_service_at: hhmm,
         };
       }
-      if (serviceDate.isoDate !== candidate.isoDate) break;
     }
+    return { service_notice: `Tidak ada keberangkatan terjadwal yang terkonfirmasi dalam 7 hari berikutnya (${zoneLabel}); cek jadwal operator.`, next_service_at: null };
   }
 
   const routeIds = [
@@ -65,7 +72,7 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
     const windows = network.serviceWindowsByRouteId?.get(rid!) || [];
     if (windows.length === 0) continue;
     const route = network.routesById.get(rid!);
-    const routeZone = regionTimeZone((route?.region_code));
+    const routeZone = route?.timezone ?? regionTimeZone(route?.region_code);
     const local = getZoneParts(departInfo.date, routeZone);
     const krlTol =
       env.serviceHours?.krlToleranceMin ?? DEFAULT_SERVICE_HOURS.krlToleranceMin;
@@ -77,7 +84,7 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
       { toleranceMinutes }
     );
     if (!evalRes.operating && evalRes.nextServiceMinute !== null) {
-      const offsetMinutes = routeZone === 'Asia/Makassar' ? 480 : 420;
+      const offsetMinutes = zoneOffsetMinutes(routeZone);
       const openingAt = Date.parse(`${local.isoDate}T00:00:00Z`) - offsetMinutes * 60_000 + evalRes.nextServiceMinute * 60_000;
       if (latestOpeningAt === null || openingAt > latestOpeningAt) {
         latestOpeningAt = openingAt;

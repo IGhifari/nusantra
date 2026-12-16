@@ -40,7 +40,7 @@ function isDepartInfo(value: unknown): value is DepartInfo {
   if (!isRecord(value) || !(value.date instanceof Date)) return false;
   return ['year', 'month', 'day', 'dayOfWeek', 'hour', 'minute', 'minuteOfDay'].every((key) => typeof value[key] === 'number') &&
     ['hhmm', 'isoDate', 'isoWib', 'timeZone'].every((key) => typeof value[key] === 'string') &&
-    isOneOf(value.dayType, ['weekday', 'weekend']) && isOneOf(value.zoneLabel, ['WIB', 'WITA']) &&
+    isOneOf(value.dayType, ['weekday', 'weekend']) && isOneOf(value.zoneLabel, ['WIB', 'WITA', 'WIT']) &&
     (value.explicit === undefined || typeof value.explicit === 'boolean') && value.error === undefined;
 }
 
@@ -169,7 +169,7 @@ function runCheapestModeExclusionPasses(
  * producing identical user-visible behavior to querying stops directly:
  * - missing/inactive stop -> 404
  * - origin and destination in different regions (either direction) -> 400
- * - region status 'coming_soon' or timezone outside WIB/WITA -> 422
+ * - region status 'coming_soon' or timezone outside WIB/WITA/WIT -> 422
  */
 async function networkForEndpoints(network: NetworkData, fromStopId: number, toStopId: number) {
   const stopIds = [fromStopId, toStopId];
@@ -177,7 +177,8 @@ async function networkForEndpoints(network: NetworkData, fromStopId: number, toS
     network = await getCombinedNetwork(getConnectedRegionCodes(network.regionCode));
   }
   return { regionCode: network.regionCode, network,
-    timeZone: (regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code))
+    timeZone: network.stopsById.get(fromStopId)?.timezone
+      || (regionTimeZones.get(network.stopsById.get(fromStopId)?.region_code))
       || regionTimeZone((network.stopsById.get(fromStopId)?.region_code)) };
 }
 
@@ -221,8 +222,8 @@ async function resolveRegionForStops(fromStopId: number, toStopId: number): Prom
     if (
       fromRow.region_status === 'coming_soon' ||
       toRow.region_status === 'coming_soon' ||
-      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(fromRow.region_timezone) ||
-      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(toRow.region_timezone)
+      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar', 'Asia/Jayapura'].includes(fromRow.region_timezone) ||
+      ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar', 'Asia/Jayapura'].includes(toRow.region_timezone)
     ) {
       return {
         error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',
@@ -239,7 +240,7 @@ async function resolveRegionForStops(fromStopId: number, toStopId: number): Prom
 
   if (
     fromRow.region_status === 'coming_soon' ||
-    ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar'].includes(fromRow.region_timezone)
+    ![SUPPORTED_ROUTING_TIMEZONE, 'Asia/Makassar', 'Asia/Jayapura'].includes(fromRow.region_timezone)
   ) {
     return {
       error: 'Wilayah belum didukung untuk perencanaan rute saat ini.',

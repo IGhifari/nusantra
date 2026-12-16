@@ -15,7 +15,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Yogyakarta–Solo | 20 | 696 | 210 |
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
-| Bali / Sarbagita | 8 | 298 | 201 |
+| Bali / Sarbagita | 8 | 299 | 201 |
 | Sumatera Bagian Selatan | 6 | 56 | 2 |
 | Sumatera Barat | 4 | 20 | 0 |
 | Riau / Pekanbaru | 1 | 28 | 0 |
@@ -24,14 +24,14 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Kalimantan Barat | 1 | 1 | 0 |
 | Kalimantan Tengah | 2 | 2 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
-| Kalimantan Selatan | 3 | 8 | 1 |
+| Kalimantan Selatan | 2 | 8 | 1 |
 | Sulawesi Selatan | 8 | 26 | 6 |
 | Sulawesi Utara | 2 | 9 | 0 |
 | Sulawesi Tengah | 2 | 4 | 0 |
 | Sulawesi Tenggara | 0 | 4 | 0 |
-| Lombok | 0 | 5 | 0 |
+| Lombok | 0 | 4 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **204** | **3.639** | **1.778** |
+| **Total** | **203** | **3.639** | **1.778** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
