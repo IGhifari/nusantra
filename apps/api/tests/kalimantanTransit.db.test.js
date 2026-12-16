@@ -208,9 +208,9 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
   });
 
   it('keeps 050 idempotent with fixed counts and no shapes', async () => {
-    const snapshot = async () =>
+    const snapshot = async (db = pool) =>
       (
-        await pool.query(`
+        await db.query(`
           SELECT
             (SELECT count(*)::int FROM stops WHERE region_code IN ('kaltim','kalsel')) AS stops,
             (SELECT count(*)::int FROM routes WHERE region_code IN ('kaltim','kalsel')) AS routes,
@@ -235,9 +235,27 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       sources: 3,
     });
     const sql = await readFile(migration, 'utf8');
-    await pool.query(sql);
-    await pool.query(sql);
+    const metadataSql = `SELECT external_id, metadata FROM stops
+      WHERE external_id IN ('kalsel:bbk:syamsudin-noor', 'kalsel:bbk:simpang-empat', 'kaltim:bacitra:melawai')
+      ORDER BY external_id`;
+    const originalMetadata = await pool.query(metadataSql);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Keep historical 050 from overwriting later availability metadata (061).
+      const body = sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, '');
+      await client.query(body);
+      await client.query(body);
+      expect(await snapshot(client)).toEqual(before);
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
     expect(await snapshot()).toEqual(before);
+    expect((await pool.query(metadataSql)).rows).toEqual(originalMetadata.rows);
   });
 
   it('keeps mode CHECK constraints covering bacitra and trans_banjarbakula', async () => {

@@ -391,3 +391,40 @@ test('Sultra ports explain deferred ferry schedules without suggesting departure
   await expect(page.getByText(/Jadwal feri belum terverifikasi/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Coba jam/ })).toHaveCount(0);
 });
+
+test('limited Kalimantan inventory explains unavailable boarding in both directions', async ({ page, request }) => {
+  for (const [region, mode, name, reference] of [
+    ['kalsel', 'trans_banjarbakula', 'Bandara Syamsudin Noor', 'Terminal Gambut Barakat KM17'],
+    ['kalsel', 'trans_banjarbakula', 'Simpang Empat Banjarbaru', 'Terminal Gambut Barakat KM17'],
+    ['kaltim', 'bacitra', 'Melawai Balikpapan', 'Pelabuhan Semayang'],
+  ]) {
+    const findStop = async (q) => {
+      const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region, mode, q }));
+      expect(response.ok()).toBe(true);
+      const { stops } = await response.json();
+      const stop = stops.find(s => s.name === q);
+      expect(stop).toBeTruthy();
+      return stop;
+    };
+    const a = await findStop(name);
+    const b = await findStop(reference);
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const planned = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(from.id)
+          && url.searchParams.get('to') === String(to.id);
+      });
+      await page.goto('/?' + new URLSearchParams({ from: from.id, to: to.id, at: '09:00' }));
+      const response = await planned;
+      expect(response.ok()).toBe(true);
+      const data = await response.json();
+      expect(data.routes).toEqual([]);
+      expect(data.next_service_at).toBeNull();
+      expect(data.service_notice).toContain('belum terverifikasi');
+      expect(data.depart_zone_label).toBe('WITA');
+      await expect(page.getByText(data.service_notice, { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Coba jam/ })).toHaveCount(0);
+      await expectNoPageHorizontalOverflow(page, name);
+    }
+  }
+});
