@@ -194,6 +194,10 @@ Sulut (`sulut`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-17 (terisolasi di
 
 Sulteng (`sulteng`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-18 (terisolasi di luar `CONNECTED_REGION_GROUPS`) dengan moda ke-31 `trans_palu` (`bus`), 4 halte simpul terverifikasi Nominatim/OSM, dan 2 koridor BTS Trans Palu (PT Bagong Transport): `TP-K4A` (Terminal Tipo ↔ Taman GOR, 3 simpul) dan `TP-K4B` (Terminal Tipo ↔ Bandara Mutiara SIS Al-Jufrie, 3 simpul). K4A dan K4B berbagi halte fisik `Terminal Tipo` & `Palu Grand Mall`; tarif umum resmi `Rp5.000` non-tunai (tanpa asumsi integrasi antarkoridor); jam `05:30–18:40 WITA` (K4A) & `05:30–20:48 WITA` (K4B) (`headway_minutes = 20`, `is_assumed = TRUE`), tanpa `route_shapes`. DAMRI AKAP Makassar–Palu ditunda ke Phase 15.2G. [Sumber Trans Palu](../data/sulteng_transit_sources.md).
 
+### Sulawesi Barat - Phase 15.2F ditunda
+
+Sulbar belum diaktifkan. Publikasi BPTD 19 Agustus 2025 memuat lima kandidat DAMRI, termasuk layanan Pelabuhan Mamuju–Tipalayo yang bergantung keberangkatan kapal; jadwal balik, hari operasi lengkap, lokasi naik, durasi, dan validitas terkini belum memadai untuk routing. Layanan bandara Tampa Padang juga belum terverifikasi. Tidak ada region kosong, migrasi 058, atau konektivitas antardaerah baru; angka cakupan tetap 19 wilayah. [Bukti dan batasan Sulbar](../data/sulbar_transit_research.md).
+
 ### Gorontalo - Phase 15.2E ditunda
 
 Gorontalo belum diaktifkan: layanan DAMRI bandara hanya memiliki bukti peluncuran historis 2014; lokasi naik, jadwal, durasi, dan tarif terkini belum terverifikasi. BRT Trans NKRI memiliki bukti resmi 2026 dan poster keberangkatan, tetapi inventaris halte per arah, titik naik, durasi, dan masa berlaku jadwal belum lengkap untuk routing. Tidak ada region kosong, migrasi 058, transfer, atau geometri buatan. Angka cakupan tetap 19 wilayah. [Bukti dan batasan Gorontalo](../data/gorontalo_transit_research.md).
