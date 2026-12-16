@@ -2,7 +2,7 @@ import type { ServiceEvaluationResult } from '../../utils/wibTime.js';
 import type { NetworkRoute, RideEdge, RoutingState, CostLabel, PathStep, NetworkData, PathfindingOptions } from './types.js';
 import { DEFAULT_SERVICE_HOURS, env } from '../../config/env.js';
 import { MinHeap } from '../../utils/minHeap.js';
-import { evaluateRouteService, getZoneParts } from '../../utils/wibTime.js';
+import { evaluateRouteService, getZoneParts, isServiceDayActive } from '../../utils/wibTime.js';
 import { regionTimeZone } from '../region.service.js';
 
 const MINUTES_PER_DAY = 1440;
@@ -181,7 +181,7 @@ export function runDijkstra(
         );
         const serviceDate = new Date(Date.parse(`${local.isoDate}T00:00:00Z`) + tripDay! * 86_400_000).toISOString().slice(0, 10);
         if (tripDay! < -1 || tripDay! > 1 || tripDay! > Math.floor(readyMinute / MINUTES_PER_DAY) ||
-            serviceDate < edge.validFrom!) continue;
+            !isServiceDayActive(serviceDate, edge.serviceDays, edge.validFrom, edge.validUntil)) continue;
         dwellOrWait = edge.departure! + tripDay! * MINUTES_PER_DAY - readyMinute;
         if (dwellOrWait < -MINUTE_EPSILON) continue;
         dwellOrWait = Math.max(0, dwellOrWait);

@@ -28,25 +28,31 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
 
   const scheduled = unconstrained.find((step) => step.edge.tripCode);
   if (scheduled) {
-    const tomorrow = new Date(departInfo.date.getTime() + 24 * 60 * 60 * 1000);
-    const nextDay = getZoneParts(tomorrow, timeZone);
-    const serviceDate = nextDay.isoDate < scheduled.edge.validFrom!
-      ? getZoneParts(new Date(`${scheduled.edge.validFrom!}T00:00:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`), timeZone)
-      : nextDay;
-    const serviceStart = new Date(
-      `${serviceDate.isoDate}T00:00:00${timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00'}`
-    );
-    const nextPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
-      allowedModes,
-      departInfo: { ...serviceDate, date: serviceStart, minuteOfDay: 0 },
-    });
-    const firstTrain = nextPath?.find((step) => step.edge.tripCode)?.edge;
-    if (firstTrain) {
-      const hhmm = formatMinuteOfDayWib(firstTrain.departure!);
-      return {
-        service_notice: `Perjalanan kereta berikutnya tersedia ${serviceDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
-        next_service_at: hhmm,
-      };
+    const offset = timeZone === 'Asia/Makassar' ? '+08:00' : '+07:00';
+    const baseMs = departInfo.date.getTime();
+    for (let dayOffset = 1; dayOffset <= 7; dayOffset++) {
+      const candidate = getZoneParts(new Date(baseMs + dayOffset * 24 * 60 * 60 * 1000), timeZone);
+      const serviceDate = candidate.isoDate < scheduled.edge.validFrom!
+        ? getZoneParts(new Date(`${scheduled.edge.validFrom!}T00:00:00${offset}`), timeZone)
+        : candidate;
+      const serviceStart = new Date(`${serviceDate.isoDate}T00:00:00${offset}`);
+      const nextPath = runDijkstra(fromStopId, toStopId, network, new Map(), {
+        allowedModes,
+        departInfo: { ...serviceDate, date: serviceStart, minuteOfDay: 0 },
+      });
+      const firstTrainStep = nextPath?.find((step) => step.edge.tripCode);
+      if (firstTrainStep) {
+        const boardDate = getZoneParts(
+          new Date(serviceStart.getTime() + firstTrainStep.waitMin * 60_000),
+          timeZone
+        );
+        const hhmm = formatMinuteOfDayWib(firstTrainStep.edge.departure!);
+        return {
+          service_notice: `Perjalanan kereta berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
+          next_service_at: hhmm,
+        };
+      }
+      if (serviceDate.isoDate !== candidate.isoDate) break;
     }
   }
 
