@@ -316,6 +316,11 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       badgeClass: 'bg-transit-trans-palu text-white',
       details: 'Subset simpul terverifikasi K4A Terminal Tipo–Taman GOR dan K4B Terminal Tipo–Bandara Mutiara SIS Al-Jufrie (berbagi fisik di Terminal Tipo & Palu Grand Mall). Tarif umum Rp5.000 non-tunai; jam 05:30–18:40/20:48 WITA (headway 20 mnt estimasi); tanpa route_shapes.' },
   ],
+  sultra: [
+    { key: 'kapal_feri', label: 'Feri ASDP Sulawesi Tenggara', unit: 'pelabuhan',
+      badgeClass: 'bg-transit-kapal-feri text-white',
+      details: 'ASDP Torobulu–Tampo (tarif pejalan kaki dewasa ~Rp31.000 estimasi, ~180 mnt) dan ASDP Amolengo–Labuan (~60 mnt, tarif belum tersedia). 4 pelabuhan feri terverifikasi OSM; jadwal WITA bertanda estimasi; 2 komponen terpisah; tanpa route_shapes.' },
+  ],
 };
 
 const TENTANG_REGION_GROUPS = [
@@ -337,6 +342,7 @@ const TENTANG_REGION_GROUPS = [
   { code: 'sulsel', label: 'Sulawesi Selatan' },
   { code: 'sulut', label: 'Sulawesi Utara' },
   { code: 'sulteng', label: 'Sulawesi Tengah' },
+  { code: 'sultra', label: 'Sulawesi Tenggara' },
 ];
 
 const STATUS_BADGES = {
