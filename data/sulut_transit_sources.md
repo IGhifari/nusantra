@@ -26,6 +26,6 @@
 | `TM-MDC` | Halte Bandara Sam Ratulangi | `way/1311301594` | `1.5420093` | `124.9225639` | K2 |
 
 ## 3. Tarif, Jadwal, & Layanan Ditunda
-- **Tarif (`SULUT-TRANS-MANADO`):** Tarif umum resmi **Rp6.000** non-tunai (`estimated: false`), dengan **integrasi antarkoridor 90 menit** (K1 ↔ K2 di Terminal Kalimas tetap `Rp6.000`, bukan `Rp12.000`). Tarif khusus Rp2.000 tidak diterapkan otomatis.
+- **Tarif (`SULUT-TRANS-MANADO`):** Acuan Rp6.000 dan integrasi 90 menit belum memiliki URL kebijakan resmi yang dapat ditelusuri dalam bukti tersimpan. Migrasi 058 menandainya estimasi. Perhitungan memakai asumsi waktu naik pertama: tunggu sebelum naik pertama dikecualikan; perjalanan, jalan kaki dan tunggu berikutnya dihitung sampai naik berikutnya (batas inklusif 90 menit). Ini bukan jaminan aturan tap/pembayaran operator. API/UI meminta konfirmasi operator. Moda angkutan lain memutus integrasi; tarif khusus tidak diterapkan otomatis. OSM/Nominatim tidak membuktikan kebijakan tarif.
 - **Jam operasional:** `05:00–21:00 WITA`, `headway_minutes = 15`, `is_assumed = TRUE`, `source_url = NULL`.
 - **Ditunda:** DAMRI Bandara Sam Ratulangi ↔ Tomohon / Bitung (hanya 2 keberangkatan/hari dengan tarif minimum "mulai Rp30.000" tanpa tarif pasti per rute) dan `route_shapes` (Overpass tidak tersedia).

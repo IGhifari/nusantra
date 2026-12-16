@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ALL_ROUTE_MODES,
+  getDefaultWibHHMM,
+  buildPlanQueryParams,
   applyRouteUrlParams,
 } from '../src/lib/routePlanHelpers.ts';
 
@@ -59,4 +61,14 @@ test('applyRouteUrlParams clears all route params while preserving unrelated que
   for (const key of ['from', 'to', 'modes', 'sort', 'route', 'at', 'avoid_disruptions']) {
     assert.equal(cleared.searchParams.get(key), null);
   }
+});
+
+
+test('departure defaults use the supplied canonical timezone and preserve HH:MM serialization', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-16T00:30:00Z') });
+  assert.equal(getDefaultWibHHMM('Asia/Jakarta'), '07:30');
+  assert.equal(getDefaultWibHHMM('Asia/Makassar'), '08:30');
+  const params = buildPlanQueryParams({ fromId: 1, toId: 2, modes: [], availableModes: [], sortBy: 'fastest', departAt: '08:00', avoidDisruptions: false });
+  assert.equal(params.get('depart_at'), '08:00');
+  assert.equal(params.has('departureTime'), false);
 });

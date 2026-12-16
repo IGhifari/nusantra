@@ -62,7 +62,7 @@ export const isStopDetail = objectOf<StopDetail>({
   stop: isStop, reports: arrayOf(isReport), summary: nullable(isSummary), resolve_threshold: optionalNumber,
   routes: optional(arrayOf(objectOf<NonNullable<StopDetail['routes']>[number]>({ id: isId, code: textOrNull, name: isString, mode: isMode }))),
 });
-const isRegion = objectOf<Region>({ code: isString, name: isString, status: isString, available_modes: arrayOf(isMode), active_routes_count: isNumber, active_stops_count: isNumber });
+const isRegion = objectOf<Region>({ code: isString, name: isString, status: isString, timezone: optional(isString), available_modes: arrayOf(isMode), active_routes_count: isNumber, active_stops_count: isNumber });
 export const isRegionsResponse = objectOf<{ regions?: Region[] }>({ regions: optional(arrayOf(isRegion)) });
 const isGeometry = objectOf<LineGeometry>({ type: (v): v is 'LineString' => v === 'LineString', coordinates: arrayOf(arrayOf(isNumber)) });
 const isShape = objectOf<RouteShape>({ route_id: isId, route_code: isString, direction_id: isNumber, mode: isMode, color_hex: textOrNull, geometry: isGeometry });

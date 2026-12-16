@@ -43,30 +43,30 @@ describe('Phase 15.2B — North Sulawesi (sulut) Trans Manado Transit Network', 
 
   it('charges Rp6,000 for single-corridor K1 and K2, and integrates both K1 -> K2 and K2 -> K1 within 90 minutes', async () => {
     const k1Res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:malalayang')}&to=${stopIds.get('sulut:tm:kalimas')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:malalayang')}&to=${stopIds.get('sulut:tm:kalimas')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     expect((k1Res.body.routes ?? [])[0].total_est_fare_idr).toBe(6000);
 
     const k2Res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:kalimas')}&to=${stopIds.get('sulut:tm:bandara')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:kalimas')}&to=${stopIds.get('sulut:tm:bandara')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     expect((k2Res.body.routes ?? [])[0].total_est_fare_idr).toBe(6000);
 
     const k1k2Res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:malalayang')}&to=${stopIds.get('sulut:tm:bandara')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:malalayang')}&to=${stopIds.get('sulut:tm:bandara')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const k1k2 = (k1k2Res.body.routes ?? [])[0];
     expect(k1k2.legs.filter((l: { type: string }) => l.type === 'ride').map((l: { route_code: string }) => l.route_code)).toEqual(['TM-K1', 'TM-K2']);
     expect(k1k2.total_est_fare_idr).toBe(6000);
-    expect(k1k2.fare_estimated).toBe(false);
+    expect(k1k2.fare_estimated).toBe(true);
 
     const k2k1Res = await request(app)
-      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:bandara')}&to=${stopIds.get('sulut:tm:malalayang')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${stopIds.get('sulut:tm:bandara')}&to=${stopIds.get('sulut:tm:malalayang')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const k2k1 = (k2k1Res.body.routes ?? [])[0];
     expect(k2k1.legs.filter((l: { type: string }) => l.type === 'ride').map((l: { route_code: string }) => l.route_code)).toEqual(['TM-K2', 'TM-K1']);
     expect(k2k1.total_est_fare_idr).toBe(6000);
-    expect(k2k1.fare_estimated).toBe(false);
+    expect(k2k1.fare_estimated).toBe(true);
   });
 
   it('enforces 90-minute Trans Manado integration boundary (89m=6000, 90m=6000, 91m=12000) and resets on other modes', () => {
@@ -136,6 +136,17 @@ describe('Phase 15.2B — North Sulawesi (sulut) Trans Manado Transit Network', 
     ];
     const mixed = priceRouteLegs(interrupted, stopsById, fareRules, null, 'sulut');
     expect(mixed.totalFareIdr).toBe(42000);
+  });
+
+  it('uses the supplied departure instant and changes the actual WITA arrival', async () => {
+    const query = { from: stopIds.get('sulut:tm:malalayang'), to: stopIds.get('sulut:tm:bandara') };
+    const early = await request(app).get('/api/routes/plan').query({ ...query, depart_at: '2026-12-16T08:00:00+08:00' }).expect(200);
+    const later = await request(app).get('/api/routes/plan').query({ ...query, depart_at: '2026-12-16T09:00:00+08:00' }).expect(200);
+    expect(early.body.depart_at).toBe('2026-12-16T08:00:00+08:00');
+    expect(later.body.depart_at).toBe('2026-12-16T09:00:00+08:00');
+    expect(later.body.depart_timezone).toBe('Asia/Makassar');
+    expect(early.body.routes[0].legs.map((leg: RideLeg) => leg.route_code)).toEqual(['TM-K1', 'TM-K2']);
+    expect(Date.parse(later.body.routes[0].est_arrival_at) - Date.parse(early.body.routes[0].est_arrival_at)).toBe(60 * 60_000);
   });
 
   it('rejects cross-region routing between sulut and sulsel with HTTP 400', async () => {

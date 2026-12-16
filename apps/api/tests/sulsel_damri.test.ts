@@ -31,7 +31,7 @@ describe('Phase 15.1C — South Sulawesi DAMRI Airport & Regional Bus Network', 
     const byExt = new Map(stopsRes.rows.map((r: { external_id: string; id: number }) => [r.external_id, r.id]));
 
     const bshRes = await request(app)
-      .get(`/api/routes/plan?from=${byExt.get('sulsel:damri:bandara-hasanuddin')}&to=${byExt.get('sulsel:damri:pantai-losari')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${byExt.get('sulsel:damri:bandara-hasanuddin')}&to=${byExt.get('sulsel:damri:pantai-losari')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const bshRoutes = bshRes.body.routes ?? bshRes.body.data ?? [];
     expect(bshRoutes.length).toBeGreaterThan(0);
@@ -39,7 +39,7 @@ describe('Phase 15.1C — South Sulawesi DAMRI Airport & Regional Bus Network', 
     expect(bshRoutes[0].fare_estimated).toBe(true);
 
     const preRes = await request(app)
-      .get(`/api/routes/plan?from=${byExt.get('sulsel:damri:daya')}&to=${byExt.get('sulsel:damri:parepare')}&departureTime=09:00`)
+      .get(`/api/routes/plan?from=${byExt.get('sulsel:damri:daya')}&to=${byExt.get('sulsel:damri:parepare')}&depart_at=2026-12-16T09:00:00%2B08:00`)
       .expect(200);
     const preRoutes = preRes.body.routes ?? preRes.body.data ?? [];
     expect(preRoutes.length).toBeGreaterThan(0);

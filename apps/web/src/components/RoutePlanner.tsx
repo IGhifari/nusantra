@@ -36,6 +36,7 @@ const PRESET_BADGE_CLASSES = {
 };
 
 export default function RoutePlanner({
+  originTimezone = 'Asia/Jakarta',
   availableModes,
   activeRegionCode = null,
   regionCodes = null,
@@ -78,7 +79,7 @@ export default function RoutePlanner({
   onClearHistory,
   children,
 }: RoutePlannerProps) {
-  const clockLabel = allStops?.find((stop) => String(stop.id) === String(fromId))?.region_code === 'bali' ? 'WITA' : 'WIB';
+  const clockLabel = originTimezone === 'Asia/Makassar' ? 'WITA' : 'WIB';
   const modeOptions = getRouteModeOptions(availableModes);
 
   return (

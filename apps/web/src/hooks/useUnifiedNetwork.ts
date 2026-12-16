@@ -75,7 +75,7 @@ export const UNIFIED_NETWORK_FALLBACK: UnifiedNetwork = Object.freeze({
   center: { lat: -5.4, lng: 106.8 },
   default_zoom: 5,
   status: 'active',
-  active_routes_count: 205,
+  active_routes_count: 203,
   active_stops_count: 3634,
   available_modes: [...MODE_DISPLAY_ORDER],
   regionCodes: [...SUPPORTED_REGION_CODES],
@@ -132,6 +132,7 @@ function buildUnifiedNetwork(apiRegions: Region[]) {
 }
 
 export function useUnifiedNetwork() {
+  const [regions, setRegions] = useState<Region[]>([]);
   const [network, setNetwork] = useState(UNIFIED_NETWORK_FALLBACK);
   const [ready, setReady] = useState(false);
 
@@ -146,6 +147,7 @@ export function useUnifiedNetwork() {
       })
       .then((data) => {
         if (!active) return;
+        setRegions(data?.regions || []);
         setNetwork(buildUnifiedNetwork(data?.regions || []));
       })
       .catch(() => {
@@ -163,5 +165,5 @@ export function useUnifiedNetwork() {
   const availableModes = useMemo(() => network.available_modes || [], [network]);
   const regionCodes = useMemo(() => network.regionCodes || SUPPORTED_REGION_CODES, [network]);
 
-  return { network, availableModes, regionCodes, ready };
+  return { network, availableModes, regionCodes, regions, ready };
 }

@@ -188,7 +188,7 @@ Sulsel (`sulsel`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-16 (terisolasi 
 
 ### Sulawesi Utara - migrasi 055
 
-Sulut (`sulut`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-17 (terisolasi di luar `CONNECTED_REGION_GROUPS`) dengan moda ke-30 `trans_manado` (`bus`), 9 halte simpul terverifikasi Nominatim/OSM, dan 2 koridor BTS Trans Manado: `TM-K1` (Terminal Malalayang ↔ Terminal Kalimas, 3 simpul) dan `TM-K2` (Terminal Kalimas ↔ Bandara Sam Ratulangi, 7 simpul). K1 dan K2 berbagi halte fisik `Terminal Kalimas` dengan tarif umum resmi `Rp6.000` non-tunai dan integrasi antarkoridor `90 menit`; jam `05:00–21:00 WITA` (`headway_minutes = 15`, `is_assumed = TRUE`), tanpa `route_shapes`. DAMRI Bandara Sam Ratulangi (Tomohon/Bitung) ditunda. [Sumber Trans Manado](../data/sulut_transit_sources.md).
+Sulut (`sulut`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-17 (terisolasi di luar `CONNECTED_REGION_GROUPS`) dengan moda ke-30 `trans_manado` (`bus`), 9 halte simpul terverifikasi Nominatim/OSM, dan 2 koridor BTS Trans Manado: `TM-K1` (Terminal Malalayang ↔ Terminal Kalimas, 3 simpul) dan `TM-K2` (Terminal Kalimas ↔ Bandara Sam Ratulangi, 7 simpul). K1 dan K2 berbagi halte fisik `Terminal Kalimas` dengan tarif acuan `Rp6.000` dan asumsi integrasi antarkoridor `90 menit` (estimasi; kebijakan pembayaran resmi belum terverifikasi); jam `05:00–21:00 WITA` (`headway_minutes = 15`, `is_assumed = TRUE`), tanpa `route_shapes`. DAMRI Bandara Sam Ratulangi (Tomohon/Bitung) ditunda. [Sumber Trans Manado](../data/sulut_transit_sources.md).
 
 ### Sulawesi Tengah - migrasi 056
 
@@ -204,4 +204,6 @@ Gorontalo belum diaktifkan: layanan DAMRI bandara hanya memiliki bukti peluncura
 
 ### Sulawesi Tenggara - migrasi 057
 
-Sultra (`sultra`, WITA `Asia/Makassar`) aktif sebagai wilayah ke-19 (terisolasi di luar `CONNECTED_REGION_GROUPS`) memakai mode eksisting `kapal_feri` (0 mode baru), 4 pelabuhan feri terverifikasi Nominatim/OSM, dan 2 lintasan feri publik ASDP terpisah: `ASDP-TRB` (Torobulu ↔ Tampo, ~180 mnt, tarif pejalan kaki dewasa `Rp31.000` estimasi) dan `ASDP-AML` (Amolengo ↔ Labuan, ~60 mnt, `fare_unavailable`). Jadwal WITA `is_assumed = TRUE`, tanpa `route_shapes`; DAMRI Kendari–Baubau ditunda. [Sumber Feri Sultra](../data/sultra_transit_sources.md).
+Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 menonaktifkan routing Torobulu?Tampo dan Amolengo?Labuan serta menghapus headway yang tidak didukung jadwal per arah. API memberi pemberitahuan jadwal belum terverifikasi tanpa keberangkatan berikutnya. Tidak ada ride edge aktif di antara pelabuhan; sumber geografis tetap terdaftar. [Catatan sumber historis](../data/sultra_transit_sources.md).
+
+[Koreksi 15.2H.1, hitungan, dan utang teknis terpisah](../data/sulawesi_correctness_connectivity.md).

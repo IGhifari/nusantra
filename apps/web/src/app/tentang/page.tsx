@@ -309,12 +309,12 @@ const MODE_DESCRIPTIONS_BY_REGION = {
   sulut: [
     { key: 'trans_manado', label: 'Trans Manado (BTS Kemenhub)', unit: 'halte',
       badgeClass: 'bg-transit-trans-manado text-white',
-      details: 'Subset simpul terverifikasi K1 Terminal Malalayang–Terminal Kalimas dan K2 Terminal Kalimas–Bandara Sam Ratulangi (berbagi fisik di Terminal Kalimas). Tarif umum Rp6.000 non-tunai dengan integrasi koridor 90 menit; jam 05:00–21:00 WITA (headway 15 mnt estimasi); tanpa route_shapes.' },
+      details: 'Subset simpul terverifikasi K1 Terminal Malalayang–Terminal Kalimas dan K2 Terminal Kalimas–Bandara Sam Ratulangi (berbagi fisik di Terminal Kalimas). Tarif acuan Rp6.000 dan integrasi koridor 90 menit masih estimasi; kebijakan pembayaran resmi belum terverifikasi; jam 05:00–21:00 WITA (headway 15 mnt estimasi); tanpa route_shapes.' },
   ],
   sulteng: [
     { key: 'trans_palu', label: 'Trans Palu (BRT / BTS)', unit: 'halte',
       badgeClass: 'bg-transit-trans-palu text-white',
-      details: 'Subset simpul terverifikasi K4A Terminal Tipo–Taman GOR dan K4B Terminal Tipo–Bandara Mutiara SIS Al-Jufrie (berbagi fisik di Terminal Tipo & Palu Grand Mall). Tarif umum Rp5.000 non-tunai; jam 05:30–18:40/20:48 WITA (headway 20 mnt estimasi); tanpa route_shapes.' },
+      details: 'Subset simpul terverifikasi K4A Terminal Tipo–Taman GOR dan K4B Terminal Tipo–Bandara Mutiara SIS Al-Jufrie (berbagi fisik di Terminal Tipo & Palu Grand Mall). Tarif acuan Rp5.000; atribusi kebijakan resmi masih belum lengkap; jam 05:30–18:40/20:48 WITA (headway 20 mnt estimasi); tanpa route_shapes.' },
   ],
   sultra: [
     { key: 'kapal_feri', label: 'Feri ASDP Sulawesi Tenggara', unit: 'pelabuhan',

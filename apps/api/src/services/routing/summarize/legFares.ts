@@ -3,7 +3,7 @@ import type { FareOptions } from '../../fare.service.js';
 import type { NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
 interface RailGroup { distanceKm: number; paidSoFar: number | null }
 interface IntegrationGroup { active: boolean; elapsedMin: number }
-interface FareState { stopsById: Map<number, NetworkStop>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
+interface FareState { stopsById: Map<number, NetworkStop>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
 import {
   computeFare,
   isTransJakartaBrtRoute,
@@ -228,6 +228,10 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
 }
 
 function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBase: FareOptions, regionCode: string, state: FareState) {
+  if (regionCode !== 'sulut' || leg.mode !== 'trans_manado') {
+    state.manado.active = false;
+    state.manado.elapsedMin = 0;
+  }
   if (!leg.trip_code && hasEstimatedStopDistance(leg, state.stopsById)) {
     state.fareEstimated = true;
   }
@@ -280,7 +284,37 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
   state.bacitra.active = false;
   state.bacitra.elapsedMin = 0;
 
-  if ((regionCode === 'kalsel' && leg.mode === 'trans_banjarbakula') || (regionCode === 'sulut' && leg.mode === 'trans_manado')) {
+  if (regionCode === 'sulut' && leg.mode === 'trans_manado') {
+    // Boarding-to-boarding estimate, not a verified payment-policy guarantee.
+    // Initial queueing precedes the first eligible boarding; later waits count.
+    const wait = Number(leg.est_wait_minutes) || 0;
+    const travel = Number(leg.est_ride_minutes) || 0;
+    if (state.manado.active && state.manado.elapsedMin + wait <= 90) {
+      leg.est_fare_idr = 0;
+      state.manado.elapsedMin += wait + travel;
+    } else {
+      const result = computeFare(leg.mode, leg.distance_km, fareRules, {
+        ...fareOptsBase, regionCode, routeCode: leg.route_code,
+      });
+      leg.est_fare_idr = result.fareIdr;
+      if (result.unavailable || result.fareIdr === null) state.fareUnavailable = true;
+      state.manado.active = result.fareIdr !== null && result.fareIdr > 0;
+      state.manado.elapsedMin = travel;
+    }
+    state.fareEstimated = true;
+    state.prevOperator = leg.mode;
+    state.prevTjRouteCode = null;
+    state.prevTjWalkTransfer = false;
+    state.mjt.active = false;
+    state.mjt.elapsedMin = 0;
+    state.banjarbakula.active = false;
+    state.banjarbakula.elapsedMin = 0;
+    return;
+  }
+  state.manado.active = false;
+  state.manado.elapsedMin = 0;
+
+  if (regionCode === 'kalsel' && leg.mode === 'trans_banjarbakula') {
     const duration = (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
     if (state.banjarbakula.active && state.banjarbakula.elapsedMin <= TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES) {
       leg.est_fare_idr = 0;
@@ -401,6 +435,7 @@ export function priceRouteLegs(
     bali: { active: false, elapsedMin: 0 },
     bacitra: { active: false, elapsedMin: 0 },
     banjarbakula: { active: false, elapsedMin: 0 },
+    manado: { active: false, elapsedMin: 0 },
     fareEstimated: false,
     fareUnavailable: false,
     tjTransitFareUncertain: false,
@@ -431,6 +466,8 @@ export function priceRouteLegs(
         state.bacitra.elapsedMin = 0;
         state.banjarbakula.active = false;
         state.banjarbakula.elapsedMin = 0;
+        state.manado.active = false;
+        state.manado.elapsedMin = 0;
         priceJabodetabekRideLeg(leg, legFareRules, fareOptsBase, state);
       } else {
         priceGenericRegionRideLeg(leg, legFareRules, fareOptsBase, legRegion, state);
@@ -454,6 +491,7 @@ export function priceRouteLegs(
       if (state.banjarbakula.active) {
         state.banjarbakula.elapsedMin += Number(leg.est_minutes) || 0;
       }
+      if (state.manado.active) state.manado.elapsedMin += Number(leg.est_minutes) || 0;
       const isInternalBrtTransfer =
         state.prevOperator === 'transjakarta' &&
         typeof leg.walk_distance_m === 'number' &&

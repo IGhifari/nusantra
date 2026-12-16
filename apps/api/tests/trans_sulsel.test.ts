@@ -35,7 +35,7 @@ describe('Phase 15.1B — Trans Sulsel Urban Bus Network (trans_sulsel)', () => 
     );
     const byExt = new Map(stopsRes.rows.map((r: { external_id: string; id: number }) => [r.external_id, r.id]));
     const res = await request(app)
-      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:unhas-tamalanrea')}&to=${byExt.get('sulsel:ts:bandara-hasanuddin')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:unhas-tamalanrea')}&to=${byExt.get('sulsel:ts:bandara-hasanuddin')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes.length).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('Phase 15.1B — Trans Sulsel Urban Bus Network (trans_sulsel)', () => 
     );
     const byExt = new Map(stopsRes.rows.map((r: { external_id: string; id: number }) => [r.external_id, r.id]));
     const res = await request(app)
-      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:bandara-hasanuddin')}&to=${byExt.get('sulsel:ka:labakkang')}&departureTime=08:00`)
+      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:bandara-hasanuddin')}&to=${byExt.get('sulsel:ka:labakkang')}&depart_at=2026-12-16T08:00:00%2B08:00`)
       .expect(200);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes.length).toBeGreaterThan(0);
@@ -65,7 +65,7 @@ describe('Phase 15.1B — Trans Sulsel Urban Bus Network (trans_sulsel)', () => 
     );
     const byExt = new Map(stopsRes.rows.map((r: { external_id: string; id: number }) => [r.external_id, r.id]));
     const res = await request(app)
-      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:bandara-hasanuddin')}&to=${byExt.get('sulsel:ts:unhas-teknik-gowa')}&departureTime=09:00`)
+      .get(`/api/routes/plan?from=${byExt.get('sulsel:ts:bandara-hasanuddin')}&to=${byExt.get('sulsel:ts:unhas-teknik-gowa')}&depart_at=2026-12-16T09:00:00%2B08:00`)
       .expect(200);
     const routes = res.body.routes ?? res.body.data ?? [];
     expect(routes.length).toBeGreaterThan(0);

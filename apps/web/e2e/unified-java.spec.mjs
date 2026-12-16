@@ -360,3 +360,34 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     });
   }
 });
+
+for (const [region, zone, offset] of [['jabodetabek','WIB','+07:00'], ['sulut','WITA','+08:00'], ['sulteng','WITA','+08:00'], ['kalsel','WITA','+08:00']]) {
+  test('departure controls and API timezone follow '+region+' metadata', async ({ page, request }) => {
+    const response = await request.get(API_BASE_URL+'/api/stops?region='+region+'&limit=500');
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    expect(stops.length).toBeGreaterThan(1);
+    const planned = page.waitForResponse(r => r.url().includes('/api/routes/plan?') && new URL(r.url()).searchParams.get('depart_at') === '08:00');
+    await page.goto('/?from='+stops[0].id+'&to='+stops[1].id+'&at=08:00');
+    const api = await planned;
+    expect(api.ok()).toBe(true);
+    const data = await api.json();
+    expect(data.depart_at.endsWith('T08:00:00'+offset)).toBe(true);
+    expect(data.depart_zone_label).toBe(zone);
+    await expect(page.getByText('Waktu keberangkatan ('+zone+')')).toBeVisible();
+    await expect(page.getByLabel('Jam keberangkatan ('+zone+')', { exact: true })).toHaveValue('08:00');
+    await expectNoPageHorizontalOverflow(page, region+' departure');
+  });
+}
+
+test('Sultra ports explain deferred ferry schedules without suggesting departures', async ({ page, request }) => {
+  const response = await request.get(API_BASE_URL+'/api/stops?region=sultra&limit=100');
+  const { stops } = await response.json();
+  expect(stops).toHaveLength(4);
+  const a = stops.find(s => s.external_id === 'sultra:feri:torobulu') || stops.find(s => s.name.includes('Torobulu'));
+  const b = stops.find(s => s.external_id === 'sultra:feri:tampo') || stops.find(s => s.name.includes('Tampo'));
+  await page.goto('/?from='+a.id+'&to='+b.id+'&at=22:00');
+  await expect(page.getByText('Belum ada layanan beroperasi')).toBeVisible();
+  await expect(page.getByText(/Jadwal feri belum terverifikasi/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Coba jam/ })).toHaveCount(0);
+});
