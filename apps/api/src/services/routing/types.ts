@@ -76,6 +76,8 @@ export interface WindowRideEdge extends RideBase {
     fromCall?: undefined;
     toCall?: undefined;
     validFrom?: undefined;
+    validUntil?: undefined;
+    serviceDays?: undefined;
     departure?: undefined;
     arrival?: undefined;
     departureEstimated?: undefined;
@@ -87,6 +89,8 @@ export interface ScheduledRideEdge extends RideBase {
     fromCall: number | null;
     toCall: number | null;
     validFrom: string;
+    validUntil?: string | null;
+    serviceDays?: number | null;
     departure: number;
     arrival: number;
     departureEstimated: boolean | null;
@@ -105,6 +109,8 @@ export interface TransferEdge extends EdgeBase {
     fromCall?: never;
     toCall?: never;
     validFrom?: never;
+    validUntil?: never;
+    serviceDays?: never;
     departure?: never;
     arrival?: never;
     departureEstimated?: never;

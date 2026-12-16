@@ -445,3 +445,40 @@ export function evaluateRouteService(
     nextServiceMinute: nextStart,
   };
 }
+
+/**
+ * 7-bit weekday bitmask aligned with Date.prototype.getUTCDay() (0=Sun..6=Sat).
+ */
+export const WEEKDAY_MASK = Object.freeze({
+  SUN: 1 << 0,
+  MON: 1 << 1,
+  TUE: 1 << 2,
+  WED: 1 << 3,
+  THU: 1 << 4,
+  FRI: 1 << 5,
+  SAT: 1 << 6,
+  WEEKDAYS: (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5),
+  WEEKENDS: (1 << 0) | (1 << 6),
+  DAILY: 0b1111111,
+} as const);
+
+/**
+ * Evaluates whether a scheduled service is active on a given regional local service date
+ * (YYYY-MM-DD), checking validFrom/validUntil bounds and the 7-bit weekday bitmask.
+ * Host-timezone-independent (parses YYYY-MM-DD at UTC midnight).
+ * Omitted/null serviceDays defaults to DAILY (0b1111111) for backward compatibility.
+ */
+export function isServiceDayActive(
+  serviceDateIso: string,
+  serviceDays?: number | null,
+  validFrom?: string | null,
+  validUntil?: string | null
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDateIso)) return false;
+  if (validFrom && serviceDateIso < validFrom) return false;
+  if (validUntil && serviceDateIso > validUntil) return false;
+  const mask = serviceDays === undefined || serviceDays === null ? WEEKDAY_MASK.DAILY : serviceDays;
+  if (!Number.isInteger(mask) || mask <= 0 || mask > WEEKDAY_MASK.DAILY) return false;
+  const dow = new Date(`${serviceDateIso}T00:00:00Z`).getUTCDay();
+  return ((mask >> dow) & 1) === 1;
+}
