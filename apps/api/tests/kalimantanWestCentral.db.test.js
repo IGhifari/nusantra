@@ -167,7 +167,7 @@ describeWithDb('Kalimantan West & Central transit (DAMRI, migrasi 051)', () => {
         `)
       ).rows[0];
     const before = await snapshot();
-    expect(before).toEqual({ stops: 5, routes: 5, fares: 3, sources: 2 });
+    expect(before).toEqual({ stops: 6, routes: 6, fares: 3, sources: 3 });
     const sql = await readFile(migration, 'utf8');
     await pool.query(sql);
     await pool.query(sql);

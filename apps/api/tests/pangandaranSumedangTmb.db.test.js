@@ -243,8 +243,8 @@ describeDb(
 
       expect(after.rows[0]).toEqual(before.rows[0]);
       expect(after.rows[0]).toEqual({
-        damri_stops: 26,
-        damri_routes: 17,
+        damri_stops: 27,
+        damri_routes: 18,
         tmb_stops: 223,
         tmb_routes: 5,
         fares: 3,
