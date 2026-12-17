@@ -264,3 +264,10 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 - **Wilayah baru**: `timor` (`Timor & Kupang`, Nusa Tenggara, WITA `Asia/Makassar`, terisolasi).
 - **Layanan aktif (`ESTIMATED`)**: **Express Bahari Kupang (Tenau) ↔ Rote (Ba'a)** (`EB-KPG`, `kapal_feri`, `2` terminal penumpang terverifikasi OSM `way/139219978` & `way/1577663055`, jadwal harian estimasi `09:00–11:15` WITA dan `12:00–14:15` WITA, tarif estimasi Rp187.000; rincian di `data/timor_kupang_sources.md`).
 - **Layanan ditunda (`DEFERRED`)**: DAMRI Bandara El Tari, bemo/angkot perkotaan Kupang, DAMRI Trans-Timor (ALBN), dan ASDP Bolok–Pantai Baru.
+
+
+## Konektivitas Lombok–Sumbawa (Phase 15.5G — Migrasi 066)
+
+- **Wilayah baru**: `sumbawa` (`Sumbawa`, Nusa Tenggara, WITA `Asia/Makassar`, terhubung dengan `lombok` melalui `FERI-KP`).
+- **Layanan aktif (`ESTIMATED`)**: **Feri ASDP Kayangan ↔ Poto Tano** (`FERI-KP`, `kapal_feri`, `2` pelabuhan feri terverifikasi OSM `way/323292116` & `way/611450663`, beroperasi 24 jam dengan headway asumsi ~90 mnt / interval 1–2 jam, durasi ~120 mnt, estimasi tarif pejalan kaki dewasa Rp18.800 via Ferizy; rincian di `data/sumbawa_ferry_sources.md`).
+- **Batasan**: Tidak ada koneksi darat buatan antara Lembar/Mataram dan Kayangan; rute menerus Bali–Sumbawa belum tersedia.
