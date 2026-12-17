@@ -234,6 +234,8 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 **Phase 15.5C — Sumbawa (2026-12-17, dokumentasi saja):** Kayangan–Poto Tano berstatus `PARTIAL`: ditemukan bukti operator mengenai operasi harian 24 jam, durasi sekitar dua jam dan tarif pejalan kaki historis, serta node dermaga penumpang dan dua relasi OSM per arah. Interval/keberangkatan terkini, penetapan dermaga dan tarif lengkap yang berlaku belum cukup terverifikasi; angka `interval` OSM bukan jadwal operator. Koridor darat belum lolos gate, termasuk konflik produk Empang/Labangka dan hak perjalanan lokal yang belum terbukti. Region `sumbawa` tidak diaktifkan, migrasi `064` tidak dibuat, dan tidak ada klaim koneksi Bali–Sumbawa tanpa Lembar–Kayangan. [Bukti, koordinat, batas arsitektur dan layanan ditunda](../data/sumbawa_transit_research.md).
 
+**Phase 15.5D — Flores (2026-12-17, dokumentasi saja):** Sape–Labuan Bajo dan DAMRI Bandara Komodo berstatus `PARTIAL`; Labuan Bajo–Ruteng serta kandidat koridor lain tetap `DEFERRED`. Jadwal feri historis memiliki perbedaan hari operasi arah balik; jadwal terkini, penetapan dermaga dan tarif lengkap belum terverifikasi. Relasi OSM per arah tidak membuktikan waktu berlayar atau akses penumpang terkini. Tidak ada region baru, migrasi `064`, perubahan kalender, transfer, atau grup konektivitas; Sape tidak dipindahkan ke Flores dan tidak ada klaim perjalanan Bali/Lombok–Flores. [Bukti operasional, terminal, kalender dan syarat aktivasi](../data/flores_transit_research.md).
+
 
 ## Remediasi Transfer Jabodetabek (Phase 15.4B — Migrasi 060)
 
