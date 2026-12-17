@@ -226,13 +226,13 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       ).rows[0];
     const before = await snapshot();
     expect(before).toEqual({
-      stops: 33,
-      routes: 9,
-      route_stops: 72,
-      fares: 7,
+      stops: 35,
+      routes: 10,
+      route_stops: 76,
+      fares: 8,
       shapes: 0,
       transfers: 5,
-      sources: 4,
+      sources: 5,
     });
     const sql = await readFile(migration, 'utf8');
     const metadataSql = `SELECT external_id, metadata FROM stops

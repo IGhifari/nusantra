@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3648);
+    expect(totalStops).toBe(3650);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -565,4 +565,34 @@ test('Kalsel Airport DAMRI plans WITA schedule, Rp75.000 estimated fare, and mis
   expect(missedData.routes).toEqual([]);
   expect(missedData.next_service_at).toBe('09:30');
   await expect(page.getByRole('button', { name: /Coba jam 09:30/ })).toBeVisible();
+});
+
+test('Kaltim ASDP Kariangau to Penajam ferry plans 24h WITA service and Rp19.600 estimated foot-passenger fare', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'kaltim', mode: 'kapal_feri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const kariangau = await findStop('Pelabuhan Ferry Kariangau (ASDP)');
+  const penajam = await findStop('Pelabuhan Ferry Penajam (ASDP)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(kariangau.id)
+      && url.searchParams.get('to') === String(penajam.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: kariangau.id, to: penajam.id, at: '23:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WITA');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('FERI-KPN');
+  expect(data.routes[0].legs[0].est_ride_minutes).toBe(60);
+  expect(data.routes[0].total_est_fare_idr).toBe(19600);
+  await expect(page.getByText('FERI-KPN').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kaltim-ferry-kariangau-penajam');
 });
