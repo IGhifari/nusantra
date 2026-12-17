@@ -232,6 +232,8 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 **Tindak lanjut Phase 15.5B (2026-12-17, dokumentasi saja):** Pool→BIZAM berstatus `PARTIAL`; arah balik, Epicentrum, Lembar–Mataram dan Mataram–Kayangan tetap `DEFERRED`. Halaman operator dan bandara belum dapat direkonsiliasi untuk tarif/jam produk Mataram yang sama; tidak ada aktivasi, migrasi `064`, perubahan koordinat, kalender, tarif, transfer, atau grup region. [Bukti operasional, geografis dan syarat aktivasi](../data/lombok_land_transport_research.md).
 
+**Phase 15.5C — Sumbawa (2026-12-17, dokumentasi saja):** Kayangan–Poto Tano berstatus `PARTIAL`: ditemukan bukti operator mengenai operasi harian 24 jam, durasi sekitar dua jam dan tarif pejalan kaki historis, serta node dermaga penumpang dan dua relasi OSM per arah. Interval/keberangkatan terkini, penetapan dermaga dan tarif lengkap yang berlaku belum cukup terverifikasi; angka `interval` OSM bukan jadwal operator. Koridor darat belum lolos gate, termasuk konflik produk Empang/Labangka dan hak perjalanan lokal yang belum terbukti. Region `sumbawa` tidak diaktifkan, migrasi `064` tidak dibuat, dan tidak ada klaim koneksi Bali–Sumbawa tanpa Lembar–Kayangan. [Bukti, koordinat, batas arsitektur dan layanan ditunda](../data/sumbawa_transit_research.md).
+
 
 ## Remediasi Transfer Jabodetabek (Phase 15.4B — Migrasi 060)
 
