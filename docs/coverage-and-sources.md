@@ -236,6 +236,8 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 **Phase 15.5D — Flores (2026-12-17, dokumentasi saja):** Sape–Labuan Bajo dan DAMRI Bandara Komodo berstatus `PARTIAL`; Labuan Bajo–Ruteng serta kandidat koridor lain tetap `DEFERRED`. Jadwal feri historis memiliki perbedaan hari operasi arah balik; jadwal terkini, penetapan dermaga dan tarif lengkap belum terverifikasi. Relasi OSM per arah tidak membuktikan waktu berlayar atau akses penumpang terkini. Tidak ada region baru, migrasi `064`, perubahan kalender, transfer, atau grup konektivitas; Sape tidak dipindahkan ke Flores dan tidak ada klaim perjalanan Bali/Lombok–Flores. [Bukti operasional, terminal, kalender dan syarat aktivasi](../data/flores_transit_research.md).
 
+**Phase 15.5E — Sumba (2026-12-17, dokumentasi saja):** Sape–Waikelo, Labuan Bajo–Waingapu dan DAMRI Waingapu–Tabundung berstatus `PARTIAL`; kandidat lain tetap `DEFERRED`. Bukti pembukaan kembali dan inventaris operator belum menetapkan jadwal per arah terkini, akses boarding, durasi dan tarif lengkap. Node/relasi OSM bukan jadwal operasional. Tidak ada region baru, migrasi `064`, sumber aktif palsu, atau koneksi antarpulau buatan. Sape tetap milik Sumbawa; tidak ada klaim perjalanan lengkap Bali/Lombok/Flores–Sumba. [Bukti, koordinat kandidat dan syarat aktivasi](../data/sumba_transit_research.md).
+
 
 ## Remediasi Transfer Jabodetabek (Phase 15.4B — Migrasi 060)
 
