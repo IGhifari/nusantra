@@ -288,3 +288,7 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 ### Kalimantan Timur — ASDP Feri Kariangau–Penajam (Phase 15.6E, Migrasi 070)
 - **ASDP Feri Kariangau (Balikpapan) ↔ Penajam (Penajam Paser Utara)** (`FERI-KPN`, `kapal_feri`, `kaltim`, WITA `Asia/Makassar`): 2 pelabuhan terverifikasi OSM (`kaltim:feri:kariangau` `node/3255306668`, `kaltim:feri:penajam` `node/5828393010`), jendela layanan 24 jam harian (`00:00–24:00` WITA, estimasi headway `60` menit & penyeberangan `60` menit), tarif pejalan kaki dewasa `KALTIM-ASDP-KARIANGAU-PENAJAM` `Rp19.600` estimasi. Komponen feri lokal tanpa transfer buatan (`3,94 km` ke halte Bacitra terdekat). Sumber: `data/kaltim_ferry_sources.md`.
+
+### Kalimantan Utara — Speedboat Reguler Tarakan–Tanjung Selor (Phase 15.6F, Migrasi 071)
+- **Wilayah aktif ke-23 (`kaltara`, Kalimantan Utara, WITA `Asia/Makassar`)**: terisolasi dari grup wilayah lain.
+- **Speedboat Reguler Tarakan (Pelabuhan Tengkayu I / SDF) ↔ Tanjung Selor (Pelabuhan Kayan II)** (`SB-TRK-TJS`, `kapal_feri`, `kaltara`): 2 pelabuhan terverifikasi OSM (`kaltara:speedboat:tengkayu-1` `node/6845898924`, `kaltara:speedboat:kayan-2` `way/1312946630`), jendela layanan harian `07:00–16:10` WITA (estimasi headway `30` menit, durasi ~`80` menit; tidak beroperasi malam hari), tarif `KALTARA-SPEEDBOAT-TRK-TJS` `Rp145.000` estimasi. Sumber: `data/kaltara_speedboat_sources.md`.

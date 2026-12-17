@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'timor'];
+const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'timor'];
 const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3650);
+    expect(totalStops).toBe(3652);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -595,4 +595,46 @@ test('Kaltim ASDP Kariangau to Penajam ferry plans 24h WITA service and Rp19.600
   expect(data.routes[0].total_est_fare_idr).toBe(19600);
   await expect(page.getByText('FERI-KPN').first()).toBeVisible();
   await expectNoPageHorizontalOverflow(page, 'kaltim-ferry-kariangau-penajam');
+});
+
+test('Kaltara Tarakan to Tanjung Selor speedboat plans daytime WITA service, Rp145.000 fare, and after-hours notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'kaltara', mode: 'kapal_feri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const tarakan = await findStop('Pelabuhan Tengkayu I / SDF Tarakan (Speedboat)');
+  const tanjungSelor = await findStop('Pelabuhan Kayan II Tanjung Selor (Speedboat)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(tarakan.id)
+      && url.searchParams.get('to') === String(tanjungSelor.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: tarakan.id, to: tanjungSelor.id, at: '09:00' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WITA');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('SB-TRK-TJS');
+  expect(data.routes[0].legs[0].est_ride_minutes).toBe(80);
+  expect(data.routes[0].total_est_fare_idr).toBe(145000);
+  await expect(page.getByText(/145\.000/).first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kaltara-speedboat');
+
+  // Near-closing boundary 16:00 WITA (16:00 + 15m est wait = 16:15 > 16:10 close) -> provisional next_service_at 07:00
+  const afterWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(tarakan.id)
+      && url.searchParams.get('to') === String(tanjungSelor.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: tarakan.id, to: tanjungSelor.id, at: '16:00' }));
+  const afterData = await (await afterWait).json();
+  expect(afterData.routes).toEqual([]);
+  expect(afterData.next_service_at).toBe('07:00');
+  await expect(page.getByRole('button', { name: /Coba jam 07:00/ })).toBeVisible();
 });

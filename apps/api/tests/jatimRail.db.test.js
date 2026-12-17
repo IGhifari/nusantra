@@ -94,6 +94,7 @@ describeWithDb(
         'jabodetabek',
         'kalbar',
         'kalsel',
+        'kaltara',
         'kalteng',
         'kaltim',
         'lombok',
