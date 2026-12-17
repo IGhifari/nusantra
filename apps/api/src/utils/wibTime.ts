@@ -334,25 +334,33 @@ export function evaluateRouteService(
     const isAssumed = Boolean(chosen.win.is_assumed);
 
     let lastServiceWarning: string | null = null;
+    let boardingBeyondClose = false;
     if (!isFullDay24h(todayWindows)) {
       const continuousEnd = computeContinuousEndMinute(todayWindows, chosen.effectiveEnd);
-      const remainingMin = continuousEnd - clockMin;
-      if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
-        const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
-        lastServiceWarning = `Layanan terakhir sekitar ${endLabel} ${zoneLabel} (perkiraan, cek aplikasi operator)`;
+      const estWaitMin = Number((hw / 2).toFixed(1));
+      if (!isAssumed && clockMin + estWaitMin > continuousEnd) {
+        boardingBeyondClose = true;
+      } else {
+        const remainingMin = continuousEnd - clockMin;
+        if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
+          const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
+          lastServiceWarning = `Layanan terakhir sekitar ${endLabel} ${zoneLabel} (perkiraan, cek aplikasi operator)`;
+        }
       }
     }
 
-    return {
-      operating: true,
-      headwayMinutes: hw,
-      isAssumed,
-      lastServiceWarning,
-      assumedWarning: isAssumed
-        ? 'Jam operasional berupa jam perkiraan — cek aplikasi operator'
-        : null,
-      nextServiceMinute: null,
-    };
+    if (!boardingBeyondClose) {
+      return {
+        operating: true,
+        headwayMinutes: hw,
+        isAssumed,
+        lastServiceWarning,
+        assumedWarning: isAssumed
+          ? 'Jam operasional berupa jam perkiraan — cek aplikasi operator'
+          : null,
+        nextServiceMinute: null,
+      };
+    }
   }
 
   // No window matches clockMin:

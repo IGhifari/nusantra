@@ -366,9 +366,9 @@ describe('Phase 15.2I — Weekday Calendar & Scheduled Service Hardening', () =>
 
   it('uses regional timezone label (WIB, WITA, WIT) in evaluateRouteService near-closing warnings', () => {
     const windows = [{ day_type: 'all', start_minute: 360, end_minute: 1200, headway_minutes: 30, is_assumed: false }];
-    const wib = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WIB' });
-    const wita = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WITA' });
-    const wit = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1190 }, 30, { zoneLabel: 'WIT' });
+    const wib = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1185 }, 30, { zoneLabel: 'WIB' });
+    const wita = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1185 }, 30, { zoneLabel: 'WITA' });
+    const wit = evaluateRouteService(windows, { dayOfWeek: 3, minuteOfDay: 1185 }, 30, { zoneLabel: 'WIT' });
     expect(wib.lastServiceWarning).toContain('20:00 WIB');
     expect(wita.lastServiceWarning).toContain('20:00 WITA');
     expect(wit.lastServiceWarning).toContain('20:00 WIT');
