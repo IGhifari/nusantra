@@ -498,6 +498,9 @@ function computeGapeka2026Fare(
 
 function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   const normalized = String(routeCode || '').trim().toUpperCase();
+  if (normalized === 'DM-BIZAM') {
+    return { code: 'LOMBOK-DAMRI-BIZAM-MATARAM', forceEstimated: true };
+  }
   if (normalized === 'DM-BDG') {
     return { code: 'JBR-DAMRI-BDG', forceEstimated: true };
   }

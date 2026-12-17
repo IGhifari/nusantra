@@ -29,9 +29,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sulawesi Utara | 2 | 9 | 0 |
 | Sulawesi Tengah | 2 | 4 | 0 |
 | Sulawesi Tenggara | 0 | 4 | 0 |
-| Lombok | 0 | 4 | 0 |
+| Lombok | 1 | 4 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **203** | **3.639** | **1.778** |
+| **Total** | **204** | **3.639** | **1.778** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
