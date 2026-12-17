@@ -669,6 +669,8 @@ function computeGenericRegionFare(
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
+    } else if (regionCode === 'kalbar') {
+      return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
     }
     forceEstimated = Boolean(spec.forceEstimated);
   } else if (regionCode === 'bandung_raya' && mode === 'tmb') {

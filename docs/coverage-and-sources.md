@@ -271,3 +271,11 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 - **Wilayah baru**: `sumbawa` (`Sumbawa`, Nusa Tenggara, WITA `Asia/Makassar`, terhubung dengan `lombok` melalui `FERI-KP`).
 - **Layanan aktif (`ESTIMATED`)**: **Feri ASDP Kayangan ↔ Poto Tano** (`FERI-KP`, `kapal_feri`, `2` pelabuhan feri terverifikasi OSM `way/323292116` & `way/611450663`, beroperasi 24 jam dengan headway asumsi ~90 mnt / interval 1–2 jam, durasi ~120 mnt, estimasi tarif pejalan kaki dewasa Rp18.800 via Ferizy; rincian di `data/sumbawa_ferry_sources.md`).
 - **Batasan**: Tidak ada koneksi darat buatan antara Lembar/Mataram dan Kayangan; rute menerus Bali–Sumbawa belum tersedia.
+
+
+## Ekspansi DAMRI Kalimantan Barat (Phase 15.6B — Migrasi 067)
+
+- **Layanan aktif (`ESTIMATED`)**:
+  - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Singkawang (Singkawang Grand Mall)** (`DM-PNK-SKW`, `damri`, `kalbar`, jadwal harian estimasi `08:00–15:00` WIB, ~`420 mnt`, indikatif Rp100.000).
+  - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Sintang (Sungai Durian)** (`DM-PNK-STG`, `damri`, `kalbar`, jadwal harian estimasi `08:00–16:00` WIB, ~`480 mnt`, indikatif Rp180.000).
+- Berbagi simpul eksisting `kalbar:damri:ambawang` sehingga terhubung ke jaringan `kalbar`–`kalteng`–`kalsel` tanpa transfer buatan; rincian di `data/kalbar_damri_expansion_sources.md`.
