@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3643);
+    expect(totalStops).toBe(3645);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -427,4 +427,57 @@ test('limited Kalimantan inventory explains unavailable boarding in both directi
       await expectNoPageHorizontalOverflow(page, name);
     }
   }
+});
+
+test('Kalbar DAMRI Pontianak to Singkawang plans WIB schedule, unavailable fare, missed-service notice, and deferred reverse', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'kalbar', mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const ambawang = await findStop('ALBN Sei Ambawang (DAMRI)');
+  const singkawang = await findStop('DAMRI Singkawang Grand Mall');
+
+  // Active outbound 07:30 WIB -> DM-PNK-SKW (240m ride, fare_unavailable)
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(ambawang.id)
+      && url.searchParams.get('to') === String(singkawang.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: ambawang.id, to: singkawang.id, at: '07:30' }));
+  const outRes = await planned;
+  expect(outRes.ok()).toBe(true);
+  const outData = await outRes.json();
+  expect(outData.depart_zone_label).toBe('WIB');
+  expect(outData.routes.length).toBeGreaterThanOrEqual(1);
+  expect(outData.routes[0].legs[0].route_code).toBe('DM-PNK-SKW');
+  expect(outData.routes[0].legs[0].est_ride_minutes).toBe(240);
+  expect(outData.routes[0].fare_unavailable).toBe(true);
+  await expect(page.getByText('DM-PNK-SKW').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kalbar-damri-outbound');
+
+  // Missed 08:05 WIB -> provisional next_service_at 08:00
+  const missedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(ambawang.id)
+      && url.searchParams.get('to') === String(singkawang.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: ambawang.id, to: singkawang.id, at: '08:05' }));
+  const missedData = await (await missedWait).json();
+  expect(missedData.routes).toEqual([]);
+  expect(missedData.next_service_at).toBe('08:00');
+  await expect(page.getByRole('button', { name: /Coba jam 08:00/ })).toBeVisible();
+
+  // Deferred reverse Singkawang -> Ambawang
+  const revWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(singkawang.id)
+      && url.searchParams.get('to') === String(ambawang.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: singkawang.id, to: ambawang.id, at: '07:30' }));
+  const revData = await (await revWait).json();
+  expect(revData.routes).toEqual([]);
 });
