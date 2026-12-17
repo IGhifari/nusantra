@@ -257,3 +257,10 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 - **Layanan ditunda (`LIMITED`)**: `DM-BJM` (`kalsel:damri:banjarmasin`, DAMRI Batu Ampar–Banjarmasin) dinonaktifkan (`is_active = FALSE`, jendela layanan dihapus) karena melintasi `kaltim` dan `kalsel` yang berada pada grup konektivitas wilayah terpisah.
 - **Inventaris tetap dapat dicari**: `kalsel:damri:gambut` (`DAMRI Gambut Barakat`) dipertahankan sebagai perhentian aktif dengan `routing_unavailable_reason` eksplisit (`next_service_at: null`), sementara `kaltim:bacitra:batu-ampar` tetap melayani rute Bacitra aktif.
+
+
+## Timor & Kupang (Phase 15.5F — Migrasi 065)
+
+- **Wilayah baru**: `timor` (`Timor & Kupang`, Nusa Tenggara, WITA `Asia/Makassar`, terisolasi).
+- **Layanan aktif (`ESTIMATED`)**: **Express Bahari Kupang (Tenau) ↔ Rote (Ba'a)** (`EB-KPG`, `kapal_feri`, `2` terminal penumpang terverifikasi OSM `way/139219978` & `way/1577663055`, jadwal harian estimasi `09:00–11:15` WITA dan `12:00–14:15` WITA, tarif estimasi Rp187.000; rincian di `data/timor_kupang_sources.md`).
+- **Layanan ditunda (`DEFERRED`)**: DAMRI Bandara El Tari, bemo/angkot perkotaan Kupang, DAMRI Trans-Timor (ALBN), dan ASDP Bolok–Pantai Baru.

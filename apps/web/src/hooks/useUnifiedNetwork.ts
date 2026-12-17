@@ -30,6 +30,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'sulteng',
   'sultra',
   'lombok',
+  'timor',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';

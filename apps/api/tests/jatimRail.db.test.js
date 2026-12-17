@@ -107,6 +107,7 @@ describeWithDb(
         'sumbar',
         'sumut',
         'surabaya_raya',
+        'timor',
       ]);
 
       const byCode = new Map(res.body.regions.map((r) => [r.code, r]));
