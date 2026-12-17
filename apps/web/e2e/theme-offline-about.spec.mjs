@@ -121,7 +121,7 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
       )
     ).toBeVisible();
     await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();
-    await expect(page.getByText('203 rute')).toBeVisible();
+    await expect(page.getByText('204 rute')).toBeVisible();
     await expect(page.getByText('3639 titik')).toBeVisible();
     await expect(page.getByText('data/java_pso_rail_2026_sources.md').first()).toBeVisible();
     await expect(page.getByText('data/java_executive_rail_2026_sources.md').first()).toBeVisible();

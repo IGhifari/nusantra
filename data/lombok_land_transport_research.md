@@ -4,6 +4,11 @@ Verified: **2026-12-17**. Repository baseline: `a73d5d3b3d4721d23f3f79debe54d6c6
 (merged calendar persistence, migration `063`). This is research, not an active dataset.
 No new service is activated, no migration `064` is created, and no `data_sources` entry is needed.
 
+## Subsequent recovery
+
+Phase 15.5E.1 supersedes this historical deferral only for Pool Mataram→BIZAM.
+See [active recovery evidence](mataram_airport_recovery_sources.md). Reverse/Epicentrum remain deferred.
+
 ## Decision
 
 **DEFERRED ACTIVATION.** The strongest narrow candidate is **Pool DAMRI Mataram →

@@ -34,6 +34,7 @@ const KERTAJATI_WARNING =
   'Layanan DAMRI Bandara Kertajati (03:00–21:00 WIB; tarif estimasi per rute) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.';
 
 const DAMRI_WARNINGS = Object.freeze({
+  'DM-BIZAM': 'Hanya Pool Mataram → BIZAM (WITA). Keberangkatan katalog operator perlu dikonfirmasi; waktu tempuh ~40 menit dan tarif Rp35.000 merupakan estimasi, bukan jaminan boarding atau tiba tepat waktu. Titik peta mewakili fasilitas penumpang; jarak garis lurus dan garis skematis bukan jarak atau jalan sebenarnya.',
   'DM-BSH': 'DAMRI Bandara Sultan Hasanuddin–Pantai Losari (WITA): jam dan tarif perkiraan; konfirmasi keberangkatan di DAMRI Apps.',
   'DM-PRE': 'DAMRI Daya–Parepare (WITA): jadwal terbatas belum terverifikasi per perjalanan; konfirmasi keberangkatan dan tarif di DAMRI Apps.',
   'DM-PND':

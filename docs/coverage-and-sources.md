@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan setelah migrasi `001`?`063` (16 Desember 2026): **20 wilayah aktif**, **203 rute aktif**, **3.639 perhentian aktif**, **1.778 transfer**, **31 moda**, **164 route shapes**, **209 jendela layanan**, dan **123 entri `data_sources`**. Kalender `063` tidak menambah layanan atau wilayah. Jawa?Bali?Lombok?Sumbagsel, Aceh?Sumut?Riau, dan Kalbar?Kalteng?Kalsel merupakan tiga grup konektivitas terpisah; region lain tetap terisolasi sesuai edge transportasi terverifikasi.
+Jaringan setelah migrasi `001`?`064` (17 Desember 2026): **20 wilayah aktif**, **204 rute aktif**, **3.639 perhentian aktif**, **1.778 transfer**, **31 moda**, **164 route shapes**, **209 jendela layanan**, dan **123 entri `data_sources`**. Kalender `063` tidak menambah layanan atau wilayah. Jawa?Bali?Lombok?Sumbagsel, Aceh?Sumut?Riau, dan Kalbar?Kalteng?Kalsel merupakan tiga grup konektivitas terpisah; region lain tetap terisolasi sesuai edge transportasi terverifikasi.
 
 | Wilayah | Rute | Perhentian | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -23,15 +23,15 @@ Jaringan setelah migrasi `001`?`063` (16 Desember 2026): **20 wilayah aktif**, *
 | Sulawesi Utara | 2 | 9 | 0 |
 | Sulawesi Tengah | 2 | 4 | 0 |
 | Sulawesi Tenggara | 0 | 4 | 0 |
-| Lombok | 0 | 4 | 0 |
+| Lombok | 1 | 4 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **203** | **3.639** | **1.778** |
+| **Total** | **204** | **3.639** | **1.778** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Ringkasan angka di atas mencerminkan database setelah migrasi `063`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Empat belas titik inventaris terisolasi memiliki pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
+Ringkasan angka di atas mencerminkan database setelah migrasi `064`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Dua belas titik inventaris terisolasi memiliki pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
@@ -238,6 +238,8 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 **Phase 15.5E — Sumba (2026-12-17, dokumentasi saja):** Sape–Waikelo, Labuan Bajo–Waingapu dan DAMRI Waingapu–Tabundung berstatus `PARTIAL`; kandidat lain tetap `DEFERRED`. Bukti pembukaan kembali dan inventaris operator belum menetapkan jadwal per arah terkini, akses boarding, durasi dan tarif lengkap. Node/relasi OSM bukan jadwal operasional. Tidak ada region baru, migrasi `064`, sumber aktif palsu, atau koneksi antarpulau buatan. Sape tetap milik Sumbawa; tidak ada klaim perjalanan lengkap Bali/Lombok/Flores–Sumba. [Bukti, koordinat kandidat dan syarat aktivasi](../data/sumba_transit_research.md).
 
+
+**Phase 15.5E.1 — Pemulihan dataset:** Migrasi `064` mengaktifkan kembali hanya Pool Mataram→BIZAM: 12 keberangkatan katalog 04:00–15:00 WITA, harian menurut bukti operasi bandara/Pool, durasi ~40 menit dan tarif Rp35.000 estimasi. Arah balik/Epicentrum tetap ditunda. Total 204 rute aktif; 12 titik terisolasi terdokumentasi. Catatan penundaan 15.5B di atas adalah historis dan digantikan hanya untuk arah ini. Tidak ada region, transfer atau geometri jalan baru. [Sumber aktif dan batas ketidakpastian](../data/mataram_airport_recovery_sources.md).
 
 ## Remediasi Transfer Jabodetabek (Phase 15.4B — Migrasi 060)
 

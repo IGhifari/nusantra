@@ -9,6 +9,10 @@ import { runDijkstra } from './pathfinder.js';
  * physical route becomes available (based on official route_service_windows).
  */
 export function findNextServiceInfo(fromStopId: number, toStopId: number, network: NetworkData, allowedModes: Set<string> | null, departInfo: DepartInfo) {
+  const originNotice = network.stopsById.get(fromStopId)?.metadata.routing_origin_unavailable_reason;
+  if (typeof originNotice === 'string' && originNotice.trim()) {
+    return { service_notice: originNotice, next_service_at: null };
+  }
   for (const stopId of [fromStopId, toStopId]) {
     const notice = network.stopsById.get(stopId)?.metadata.routing_unavailable_reason;
     if (typeof notice === 'string' && notice.trim()) {
@@ -55,7 +59,9 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
         const vehicle = mode === 'kapal_feri' ? 'feri'
           : ['krl', 'ka_lokal', 'ka_bandara', 'ka_yia', 'krl_diy', 'whoosh', 'mrt', 'lrt'].includes(mode || '') ? 'kereta' : 'bus';
         return {
-          service_notice: `Perjalanan ${vehicle} berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
+          service_notice: firstScheduledStep.edge.departureEstimated
+            ? `Perkiraan perjalanan ${vehicle} berikutnya menurut katalog operator ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel}; konfirmasi keberangkatan, bukan jaminan boarding.`
+            : `Perjalanan ${vehicle} berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
           next_service_at: hhmm,
         };
       }
