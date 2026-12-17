@@ -22,7 +22,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumatera Utara | 8 | 35 | 2 |
 | Aceh | 2 | 8 | 0 |
 | Kalimantan Barat | 3 | 3 | 0 |
-| Kalimantan Tengah | 2 | 2 | 0 |
+| Kalimantan Tengah | 3 | 3 | 0 |
 | Kalimantan Timur | 5 | 23 | 0 |
 | Kalimantan Selatan | 2 | 8 | 1 |
 | Sulawesi Selatan | 8 | 26 | 6 |
@@ -33,7 +33,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumbawa | 0 | 1 | 0 |
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **208** | **3.645** | **1.778** |
+| **Total** | **209** | **3.646** | **1.778** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 

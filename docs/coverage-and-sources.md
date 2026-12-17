@@ -279,3 +279,6 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
   - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Singkawang (Singkawang Grand Mall)** (`DM-PNK-SKW`, `damri`, `kalbar`, jadwal harian estimasi `08:00–15:00` WIB, ~`420 mnt`, indikatif Rp100.000).
   - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Sintang (Sungai Durian)** (`DM-PNK-STG`, `damri`, `kalbar`, jadwal harian estimasi `08:00–16:00` WIB, ~`480 mnt`, indikatif Rp180.000).
 - Berbagi simpul eksisting `kalbar:damri:ambawang` sehingga terhubung ke jaringan `kalbar`–`kalteng`–`kalsel` tanpa transfer buatan; rincian di `data/kalbar_damri_expansion_sources.md`.
+
+### Kalimantan Tengah — Ekspansi DAMRI (Phase 15.6C, Migrasi 068)
+- **DAMRI Palangka Raya (Terminal W.A. Gara) ↔ Pangkalan Bun (Terminal Natai Suka)** (`DM-PR-PKB`, `damri`, `kalteng`, WIB `Asia/Jakarta`): 1 perhentian baru terverifikasi OSM (`kalteng:damri:pangkalan-bun`, `node/4763212489`, `-2.6740379, 111.6526669`), berbagi `kalteng:damri:wagara`. Jadwal estimasi harian (`service_days = 127`, `time_estimated = TRUE`): pergi `08:00` → `18:30` WIB (`630` menit / 10,5 jam), pulang `19:00` → `05:30+1` WIB (overnight). Tarif dinamis (`fare_unavailable: true`, terisolasi dari `KTG-DAMRI-SMP` & `KTG-DAMRI-BJM`). Sumber: `data/kalteng_damri_expansion_sources.md`.

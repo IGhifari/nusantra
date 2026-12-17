@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3645);
+    expect(totalStops).toBe(3646);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -480,4 +480,47 @@ test('Kalbar DAMRI Pontianak to Singkawang plans WIB schedule, unavailable fare,
   await page.goto('/?' + new URLSearchParams({ from: singkawang.id, to: ambawang.id, at: '07:30' }));
   const revData = await (await revWait).json();
   expect(revData.routes).toEqual([]);
+});
+
+test('Kalteng DAMRI Palangka Raya to Pangkalan Bun plans WIB schedule, unavailable fare, and missed-service notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'kalteng', mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const wagara = await findStop('Terminal Tipe A W.A. Gara');
+  const pkb = await findStop('Terminal Natai Suka Pangkalan Bun (DAMRI)');
+
+  // Outbound 07:30 WIB -> DM-PR-PKB (630m ride, fare_unavailable)
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(wagara.id)
+      && url.searchParams.get('to') === String(pkb.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: wagara.id, to: pkb.id, at: '07:30' }));
+  const outRes = await planned;
+  expect(outRes.ok()).toBe(true);
+  const outData = await outRes.json();
+  expect(outData.depart_zone_label).toBe('WIB');
+  expect(outData.routes.length).toBeGreaterThanOrEqual(1);
+  expect(outData.routes[0].legs[0].route_code).toBe('DM-PR-PKB');
+  expect(outData.routes[0].legs[0].est_ride_minutes).toBe(630);
+  expect(outData.routes[0].fare_unavailable).toBe(true);
+  await expect(page.getByText('DM-PR-PKB').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kalteng-damri-outbound');
+
+  // Missed 20:05 WIB -> provisional next_service_at 08:00
+  const missedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(wagara.id)
+      && url.searchParams.get('to') === String(pkb.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: wagara.id, to: pkb.id, at: '20:05' }));
+  const missedData = await (await missedWait).json();
+  expect(missedData.routes).toEqual([]);
+  expect(missedData.next_service_at).toBe('08:00');
+  await expect(page.getByRole('button', { name: /Coba jam 08:00/ })).toBeVisible();
 });
