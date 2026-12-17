@@ -105,6 +105,7 @@ describeWithDb(
         'sulut',
         'sumbagsel',
         'sumbar',
+        'sumbawa',
         'sumut',
         'surabaya_raya',
         'timor',
