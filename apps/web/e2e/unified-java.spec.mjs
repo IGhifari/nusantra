@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3646);
+    expect(totalStops).toBe(3648);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -523,4 +523,46 @@ test('Kalteng DAMRI Palangka Raya to Pangkalan Bun plans WIB schedule, unavailab
   expect(missedData.routes).toEqual([]);
   expect(missedData.next_service_at).toBe('08:00');
   await expect(page.getByRole('button', { name: /Coba jam 08:00/ })).toBeVisible();
+});
+
+test('Kalsel Airport DAMRI plans WITA schedule, Rp75.000 estimated fare, and missed-service notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'kalsel', mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const airport = await findStop('Bandara Syamsudin Noor (DAMRI)');
+  const siring = await findStop('Siring Km 0 Banjarmasin (DAMRI)');
+
+  // Outbound 09:00 WITA -> DM-BDJ (09:30 departure, 60m ride, Rp75.000 estimated)
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(airport.id)
+      && url.searchParams.get('to') === String(siring.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: airport.id, to: siring.id, at: '09:00' }));
+  const outRes = await planned;
+  expect(outRes.ok()).toBe(true);
+  const outData = await outRes.json();
+  expect(outData.depart_zone_label).toBe('WITA');
+  expect(outData.routes.length).toBeGreaterThanOrEqual(1);
+  expect(outData.routes[0].legs[0].route_code).toBe('DM-BDJ');
+  expect(outData.routes[0].total_est_fare_idr).toBe(75000);
+  await expect(page.getByText('DM-BDJ').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kalsel-airport-damri');
+
+  // Missed 19:05 WITA -> provisional next_service_at 09:30
+  const missedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(airport.id)
+      && url.searchParams.get('to') === String(siring.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: airport.id, to: siring.id, at: '19:05' }));
+  const missedData = await (await missedWait).json();
+  expect(missedData.routes).toEqual([]);
+  expect(missedData.next_service_at).toBe('09:30');
+  await expect(page.getByRole('button', { name: /Coba jam 09:30/ })).toBeVisible();
 });

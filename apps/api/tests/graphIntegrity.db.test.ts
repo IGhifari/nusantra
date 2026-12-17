@@ -77,7 +77,7 @@ describe('Phase 15.4D — Production Graph Integrity & DM-BJM Deferral', () => {
     );
     const idByExt = new Map(rows.map((r) => [r.external_id, Number(r.id)]));
 
-    // Local request involving Gambut returns 200, empty routes, explicit notice, null next_service_at
+    // Local request involving Gambut (legitimately recovered in Phase 15.6D by DM-BDJ + 0m transfer) returns 200 in WITA
     const localRes = await request(app)
       .get('/api/routes/plan')
       .query({
@@ -89,9 +89,7 @@ describe('Phase 15.4D — Production Graph Integrity & DM-BJM Deferral', () => {
       .expect(200);
 
     expect(localRes.body.depart_zone_label).toBe('WITA');
-    expect(localRes.body.routes).toEqual([]);
-    expect(localRes.body.next_service_at).toBeNull();
-    expect(localRes.body.service_notice).toMatch(/DM-BJM/);
+    expect(localRes.body.routes.length).toBeGreaterThanOrEqual(1);
 
     // Cross-region Gambut <-> Batu Ampar preserves HTTP 400
     const crossRes = await request(app)
