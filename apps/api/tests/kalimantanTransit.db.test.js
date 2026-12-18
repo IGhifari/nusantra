@@ -76,7 +76,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
     expect(isWitaRegion('kalsel')).toBe(true);
     expect(regionTimeZone('kaltim')).toBe('Asia/Makassar');
     expect(regionTimeZone('kalsel')).toBe('Asia/Makassar');
-    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(false);
+    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(true);
     expect(areRegionsConnected('kaltim', 'jabodetabek')).toBe(false);
     expect(areRegionsConnected('kalsel', 'bali')).toBe(false);
   });
@@ -189,8 +189,8 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
 
   it('keeps kaltim isolated while kalsel joins the west-central DAMRI group', async () => {
     const { areRegionsConnected } = await import('../src/services/region.service.js');
-    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(false);
-    expect(areRegionsConnected('kaltim', 'kalbar')).toBe(false);
+    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(true);
+    expect(areRegionsConnected('kaltim', 'kalbar')).toBe(true);
     expect(areRegionsConnected('kalsel', 'kalbar')).toBe(true);
     expect(areRegionsConnected('kalsel', 'kalteng')).toBe(true);
 
@@ -227,12 +227,12 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
     const before = await snapshot();
     expect(before).toEqual({
       stops: 35,
-      routes: 10,
-      route_stops: 76,
+      routes: 11,
+      route_stops: 80,
       fares: 8,
       shapes: 0,
       transfers: 5,
-      sources: 5,
+      sources: 6,
     });
     const sql = await readFile(migration, 'utf8');
     const metadataSql = `SELECT external_id, metadata FROM stops

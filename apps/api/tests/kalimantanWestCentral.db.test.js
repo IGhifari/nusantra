@@ -79,8 +79,8 @@ describeWithDb('Kalimantan West & Central transit (DAMRI, migrasi 051)', () => {
     expect(areRegionsConnected('kalbar', 'kalteng')).toBe(true);
     expect(areRegionsConnected('kalteng', 'kalsel')).toBe(true);
     expect(areRegionsConnected('kalbar', 'kalsel')).toBe(true);
-    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(false);
-    expect(areRegionsConnected('kaltim', 'kalbar')).toBe(false);
+    expect(areRegionsConnected('kaltim', 'kalsel')).toBe(true);
+    expect(areRegionsConnected('kaltim', 'kalbar')).toBe(true);
     expect(areRegionsConnected('kalbar', 'jabodetabek')).toBe(false);
   });
 
