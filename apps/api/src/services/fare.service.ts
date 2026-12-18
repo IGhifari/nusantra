@@ -631,6 +631,16 @@ function computeGenericRegionFare(
       ? { fareIdr: Number(rule.base_fare_idr), estimated: true, unavailable: false, ruleCode: code }
       : { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
   }
+  if (regionCode === 'sumbagsel' && mode === 'bus_antarkota') {
+    const normalizedRoute = String(routeCode || '').trim().toUpperCase();
+    const code = normalizedRoute === 'TLP-TKG' ? 'SUMBAGSEL-BUS-BANDARA-TKG' : null;
+    const rule = code && (fareRules || []).find((fare) =>
+      fare.code === code && fare.region_code === 'sumbagsel' && fare.mode === mode &&
+      fare.is_active && isRuleValidOnDate(fare, today));
+    return rule
+      ? { fareIdr: Number(rule.base_fare_idr), estimated: true, unavailable: false, ruleCode: code }
+      : { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+  }
   if (regionCode === 'bali' && mode === 'trans_sarbagita' &&
       (fareRules || []).some((f) => f.code === 'BALI-TS1' && f.is_active && isRuleValidOnDate(f, today))) {
     return { fareIdr: 0, estimated: false, unavailable: false, ruleCode: 'BALI-TS1' };

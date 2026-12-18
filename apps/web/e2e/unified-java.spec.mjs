@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3654);
+    expect(totalStops).toBe(3655);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -705,4 +705,44 @@ test('Jambi DAMRI Palembang to Alam Barajo plans overnight WIB journey, Rp150.00
   await page.goto('/?' + new URLSearchParams({ from: jambi.id, to: palembang.id, at: '19:30' }));
   const revData = await (await revWait).json();
   expect(revData.routes).toEqual([]);
+});
+
+test('Lampung Airport Shuttle plans WIB journey, Rp25.000 fare, and after-closing notice', async ({ page, request }) => {
+  const findStop = async (mode, q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'sumbagsel', mode, q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const airport = await findStop('bus_antarkota', 'Bandara Radin Inten II (Bus Bandara)');
+  const tkg = await findStop('damri', 'Pool DAMRI Tanjung Karang (Jl. Kota Raja)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(airport.id)
+      && url.searchParams.get('to') === String(tkg.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: airport.id, to: tkg.id, at: '09:00' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIB');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('TLP-TKG');
+  expect(data.routes[0].total_est_fare_idr).toBe(25000);
+  await expect(page.getByText(/25\.000/).first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'lampung-airport-shuttle');
+
+  // Near-closing 20:40 WIB (20:40 + 30m wait = 21:10 > 21:00 close) -> next_service_at 04:30
+  const closedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(airport.id)
+      && url.searchParams.get('to') === String(tkg.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: airport.id, to: tkg.id, at: '20:40' }));
+  const closedData = await (await closedWait).json();
+  expect(closedData.routes).toEqual([]);
+  expect(closedData.next_service_at).toBe('04:30');
 });
