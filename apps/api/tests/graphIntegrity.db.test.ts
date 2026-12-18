@@ -99,7 +99,8 @@ describe('Phase 15.4D — Production Graph Integrity & DM-BJM Deferral', () => {
         to: idByExt.get('kaltim:bacitra:batu-ampar'),
         depart_at: '2026-12-16T09:00:00+08:00',
       });
-    expect(crossRes.status).toBe(400);
+    // Cross-region Gambut <-> Batu Ampar now connects via Phase 15.6G DM-BJM-BPN (HTTP 200) while DM-BJM stays inactive
+    expect(crossRes.status).toBe(200);
 
     // Migration 062 idempotence
     const sql = await readFile(MIGRATION_062, 'utf8');

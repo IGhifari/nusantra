@@ -19,7 +19,7 @@ export const MAX_REGIONS_PARAM = 30;
 export const CONNECTED_REGION_GROUPS = Object.freeze([
   Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'lombok', 'sumbawa', 'sumbagsel']),
   Object.freeze(['aceh', 'sumut', 'riau']),
-  Object.freeze(['kalbar', 'kalteng', 'kalsel']),
+  Object.freeze(['kalbar', 'kalteng', 'kalsel', 'kaltim']),
 ]);
 
 export interface RegionError {

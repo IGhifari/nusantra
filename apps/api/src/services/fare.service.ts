@@ -528,7 +528,7 @@ function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   if (normalized === 'DM-SMQ') {
     return { code: 'KTI-DAMRI-SMQ', forceEstimated: true };
   }
-  if (normalized === 'DM-BJM') {
+  if (normalized === 'DM-BJM' || normalized === 'DM-BJM-BPN') {
     return { code: 'KTI-DAMRI-BJM', forceEstimated: true };
   }
   if (normalized === 'DM-BSH') {

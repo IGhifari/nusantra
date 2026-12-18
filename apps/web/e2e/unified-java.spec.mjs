@@ -638,3 +638,32 @@ test('Kaltara Tarakan to Tanjung Selor speedboat plans daytime WITA service, Rp1
   expect(afterData.next_service_at).toBe('07:00');
   await expect(page.getByRole('button', { name: /Coba jam 07:00/ })).toBeVisible();
 });
+
+test('Kalimantan interregional DAMRI Gambut to Batu Ampar plans cross-province WITA journey and Rp310.000 fare', async ({ page, request }) => {
+  const findStop = async (region, q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region, q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const gambut = await findStop('kalsel', 'DAMRI Gambut Barakat');
+  const batuAmpar = await findStop('kaltim', 'Terminal Batu Ampar');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(gambut.id)
+      && url.searchParams.get('to') === String(batuAmpar.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: gambut.id, to: batuAmpar.id, at: '09:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WITA');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('DM-BJM-BPN');
+  expect(data.routes[0].total_est_fare_idr).toBe(310000);
+  await expect(page.getByText('DM-BJM-BPN').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'kalimantan-interregional-bjm-bpn');
+});
