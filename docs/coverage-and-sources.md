@@ -295,3 +295,7 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 ### Konektivitas Antarwilayah Kalimantan — DAMRI Banjarmasin–Balikpapan (Phase 15.6G, Migrasi 072)
 - **DAMRI Banjarmasin (Terminal Gambut Barakat) ↔ Balikpapan (Terminal Tipe A Batu Ampar)** (`DM-BJM-BPN`, `damri`, `kalsel`, WITA `Asia/Makassar`): menggunakan ulang `kalsel:damri:gambut` dan `kaltim:bacitra:batu-ampar` (0 stop duplikat, 0 transfer buatan), jadwal harian estimasi `10:00` → `23:00` WITA (pergi) & `13:00` → `02:00+1` WITA (pulang, overnight), durasi `780` menit (13 jam est.), tarif `KTI-DAMRI-BJM` `Rp310.000` estimasi. Memperluas `CONNECTED_REGION_GROUPS` menjadi `['kalbar', 'kalteng', 'kalsel', 'kaltim']` (`kaltara` tetap terisolasi; `DM-BJM` historis tetap nonaktif). Sumber: `data/kalimantan_interregional_sources.md`.
+
+### Jambi — Konektivitas DAMRI Palembang–Jambi (Phase 15.7B, Migrasi 073)
+- **Wilayah aktif ke-24 (`jambi`, Jambi, WIB `Asia/Jakarta`)**: terhubung ke `sumbagsel` pada `CONNECTED_REGION_GROUPS`.
+- **DAMRI Palembang (Pool KM 9 / Alang-Alang Lebar) → Jambi (Terminal Alam Barajo)** (`DM-PLM-JMB`, `damri`, `jambi`, WIB): 2 perhentian baru (`sumbagsel:damri:alang-alang-lebar` `relation/10713149`, `jambi:damri:alam-barajo` `node/5026015934`), jadwal harian estimasi arah pergi `20:00` → `05:00+1` WIB (`540` menit / 9 jam overnight), tarif `JAMBI-DAMRI-PLM-JMB` `Rp150.000` estimasi. Arah balik Jambi→Palembang ditunda menunggu jadwal tetap terverifikasi. Tanpa transfer buatan (`2,55 km` ke LRT Asrama Haji). Sumber: `data/jambi_damri_sources.md`.

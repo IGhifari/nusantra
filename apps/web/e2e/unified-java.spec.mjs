@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'timor'];
+const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor'];
 const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3652);
+    expect(totalStops).toBe(3654);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -666,4 +666,43 @@ test('Kalimantan interregional DAMRI Gambut to Batu Ampar plans cross-province W
   expect(data.routes[0].total_est_fare_idr).toBe(310000);
   await expect(page.getByText('DM-BJM-BPN').first()).toBeVisible();
   await expectNoPageHorizontalOverflow(page, 'kalimantan-interregional-bjm-bpn');
+});
+
+test('Jambi DAMRI Palembang to Alam Barajo plans overnight WIB journey, Rp150.000 fare, and deferred reverse', async ({ page, request }) => {
+  const findStop = async (region, q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region, mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const palembang = await findStop('sumbagsel', 'Pool DAMRI KM 9 / Alang-Alang Lebar Palembang');
+  const jambi = await findStop('jambi', 'Terminal Alam Barajo Jambi (DAMRI)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(palembang.id)
+      && url.searchParams.get('to') === String(jambi.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: palembang.id, to: jambi.id, at: '19:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIB');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('DM-PLM-JMB');
+  expect(data.routes[0].total_est_fare_idr).toBe(150000);
+  await expect(page.getByText('DM-PLM-JMB').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'jambi-damri-palembang');
+
+  // Deferred reverse Jambi -> Palembang
+  const revWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(jambi.id)
+      && url.searchParams.get('to') === String(palembang.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: jambi.id, to: palembang.id, at: '19:30' }));
+  const revData = await (await revWait).json();
+  expect(revData.routes).toEqual([]);
 });
