@@ -16,7 +16,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 8 | 299 | 201 |
-| Sumatera Bagian Selatan | 6 | 57 | 2 |
+| Sumatera Bagian Selatan | 7 | 58 | 2 |
 | Jambi | 1 | 1 | 0 |
 | Sumatera Barat | 4 | 20 | 0 |
 | Riau / Pekanbaru | 1 | 28 | 0 |
@@ -35,7 +35,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumbawa | 0 | 1 | 0 |
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **214** | **3.654** | **1.782** |
+| **Total** | **215** | **3.655** | **1.782** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
