@@ -549,6 +549,9 @@ function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   if (normalized === 'DM-BDJ') {
     return { code: 'KSL-DAMRI-BDJ', forceEstimated: true };
   }
+  if (normalized === 'DM-PLM-JMB') {
+    return { code: 'JAMBI-DAMRI-PLM-JMB', forceEstimated: true };
+  }
   return { code: null, forceEstimated: true };
 }
 
@@ -692,7 +695,7 @@ function computeGenericRegionFare(
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
-    } else if (regionCode === 'kalbar' || regionCode === 'kalteng' || regionCode === 'kalsel') {
+    } else if (regionCode === 'kalbar' || regionCode === 'kalteng' || regionCode === 'kalsel' || regionCode === 'jambi') {
       return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
     }
     forceEstimated = Boolean(spec.forceEstimated);

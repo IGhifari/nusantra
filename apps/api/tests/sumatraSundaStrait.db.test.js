@@ -77,7 +77,7 @@ describeWithDb('Sumatra southern backbone (Sunda Strait)', () => {
     const before = (await count()).rows[0];
     await pool.query(await readFile(migration, 'utf8'));
     expect((await count()).rows[0]).toEqual(before);
-    expect(Number(before.stops)).toBe(57);
+    expect(Number(before.stops)).toBe(58);
     expect(Number(before.routes)).toBe(6);
     expect(Number(before.route_stops)).toBe(141);
     expect(Number(before.transfers)).toBe(3);

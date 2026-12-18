@@ -32,6 +32,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'lombok',
   'sumbawa',
   'kaltara',
+  'jambi',
   'timor',
 ]);
 
