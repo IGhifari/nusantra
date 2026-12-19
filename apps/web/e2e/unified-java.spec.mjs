@@ -853,7 +853,20 @@ test('Sumut DAMRI KNO to Plaza Medan Fair plans WIB journey, Rp40.000 fare, and 
   expect(data.routes[0].legs[0].route_code).toBe('DM-KNO-PMF');
   expect(data.routes[0].total_est_fare_idr).toBe(40000);
   await expect(page.getByText('DM-KNO-PMF').first()).toBeVisible();
+  await expect(page.getByText('24.2 km', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/estimasi garis lurus/).first()).toBeVisible();
   await expectNoPageHorizontalOverflow(page, 'sumut-damri-kno-pmf');
+
+  const midnight = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(kno.id)
+      && url.searchParams.get('to') === String(pmf.id) && url.searchParams.get('depart_at')?.includes('23:59');
+  });
+  await page.goto('/?' + new URLSearchParams({ from: kno.id, to: pmf.id, at: '23:59' }));
+  const late = await (await midnight).json();
+  expect(late.routes).toEqual([]);
+  expect(late.next_service_at).toBe('08:00');
+  await expect(page.getByText(/08:00 WIB/).first()).toBeVisible();
 
   // Reverse after 19:00 WIB closing -> next_service_at 04:00
   const closedWait = page.waitForResponse(response => {

@@ -110,6 +110,7 @@ export function buildRideEdges(routeStopsRows: NetworkRouteStopRow[], stopsById:
 }
 
 export function buildTransferEdges(transferRows: NetworkTransferRow[], stopsById: Map<number, NetworkStop>, addEdge: AddEdge) {
+  const seen = new Set<string>();
   for (const tr of transferRows) {
     const fromId = Number(tr.from_stop_id);
     const toId = Number(tr.to_stop_id);
@@ -121,10 +122,14 @@ export function buildTransferEdges(transferRows: NetworkTransferRow[], stopsById
       walkDistanceM: tr.walk_distance_m,
       notes: tr.notes,
     };
-    addEdge(fromId, { ...base, toStopId: toId });
-    if (tr.is_bidirectional) {
-      addEdge(toId, { ...base, toStopId: fromId });
-    }
+    const addWalk = (from: number, to: number) => {
+      const key = JSON.stringify([from, to, base.minutes, base.walkDistanceM, base.notes]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      addEdge(from, { ...base, toStopId: to });
+    };
+    addWalk(fromId, toId);
+    if (tr.is_bidirectional) addWalk(toId, fromId);
   }
 }
 

@@ -34,6 +34,7 @@ const KERTAJATI_WARNING =
   'Layanan DAMRI Bandara Kertajati (03:00–21:00 WIB; tarif estimasi per rute) — cek jadwal keberangkatan & pesan tiket resmi di DAMRI Apps.';
 
 const DAMRI_WARNINGS = Object.freeze({
+  'DM-KNO-PMF': 'Jarak bus KNO adalah estimasi garis lurus, bukan jarak jalan. Konfirmasi jadwal dan tarif di DAMRI Apps.',
   'DM-BIZAM': 'Hanya Pool Mataram → BIZAM (WITA). Keberangkatan katalog operator perlu dikonfirmasi; waktu tempuh ~40 menit dan tarif Rp35.000 merupakan estimasi, bukan jaminan boarding atau tiba tepat waktu. Titik peta mewakili fasilitas penumpang; jarak garis lurus dan garis skematis bukan jarak atau jalan sebenarnya.',
   'DM-BSH': 'DAMRI Bandara Sultan Hasanuddin–Pantai Losari (WITA): jam dan tarif perkiraan; konfirmasi keberangkatan di DAMRI Apps.',
   'DM-PRE': 'DAMRI Daya–Parepare (WITA): jadwal terbatas belum terverifikasi per perjalanan; konfirmasi keberangkatan dan tarif di DAMRI Apps.',
@@ -58,8 +59,19 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
   };
 
   let hasAssumedHours = false;
-  for (const leg of legs) {
-    if (leg.type !== 'ride') continue;
+  for (const [index, leg] of legs.entries()) {
+    if (leg.type === 'transfer') {
+      const before = legs[index - 1];
+      const after = legs[index + 1];
+      if (before?.type === 'ride' && after?.type === 'ride') {
+        const pair = [before.route_code, after.route_code];
+        if ((pair.includes('SU-BA') && pair.includes('DM-KNO-PMF')) ||
+            (pair.includes('SB-M') && pair.includes('DM-BIM-BKT'))) {
+          pushWarning('Waktu pindah antara kereta dan DAMRI di bandara hanya perkiraan. Jarak jalan kaki belum terukur. Siapkan waktu tambahan.');
+        }
+      }
+      continue;
+    }
     const routeCode = String(leg.route_code || '').trim().toUpperCase();
     const scheduledNotice =
       leg.mode === 'ka_lokal'

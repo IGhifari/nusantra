@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runDijkstra } from '../src/services/routing/pathfinder.js';
+import { buildTransferEdges } from '../src/services/routing/networkLoader.js';
 import { summarizePath } from '../src/services/routing/summarize/index.js';
 import type { GraphEdge, NetworkData } from '../src/services/routing/types.js';
 import { parseDepartAt } from '../src/utils/wibTime.js';
@@ -43,6 +44,39 @@ function summary(at: string, data: NetworkData, to = 2) {
 }
 
 describe('Scheduled connectivity capability gate (synthetic, no active services)', () => {
+  it('cannot unlock tomorrow by walking in circles, but can arrive on foot after midnight', () => {
+    const data = network(480, 555);
+    const walk = { kind: 'transfer', minutes: 2, routeId: null, walkDistanceM: 100, notes: null } as const;
+    data.adj.get(1)?.push({ ...walk, toStopId: 3 });
+    data.adj.set(3, [{ ...walk, toStopId: 1 }]);
+    const at = '2026-12-15T23:59:00+08:00';
+    expect(path(at, data)).toBeNull();
+    expect(path(at, data, 3, 2)?.map(s => s.edge.kind)).toEqual(['transfer', 'ride']);
+  });
+
+  it('rejects a walk back to the alighting stop but allows a return by another trip', () => {
+    const data = network(1380, 1439);
+    const walk = { kind: 'transfer', minutes: 1, routeId: null, walkDistanceM: 50, notes: null } as const;
+    const ride = network(480, 555).adj.get(1)?.[0];
+    if (ride?.kind !== 'ride') throw new Error('Missing synthetic ride');
+    data.adj.set(2, [{ ...walk, toStopId: 3 }, { ...ride, tripCode: 'morning', toStopId: 4 }]);
+    data.adj.set(3, [{ ...walk, toStopId: 2 }]);
+    const at = '2026-12-15T22:59:00+08:00';
+    expect(path(at, data, 1, 4)).toBeNull();
+    data.adj.set(3, [{ ...ride, tripCode: 'return', departure: 0, arrival: 75 }]);
+    expect(path(at, data, 1, 4)?.map(s => s.edge.tripCode)).toEqual(['probe', undefined, 'return', 'morning']);
+  });
+
+  it('collapses equivalent reciprocal walks and keeps a distinct directed path', () => {
+    const row = { from_stop_id: '1', to_stop_id: '2', walk_minutes: '1.0', walk_distance_m: 50, is_bidirectional: true, notes: null };
+    const walks: number[][] = [];
+    buildTransferEdges([
+      row, { ...row, from_stop_id: '2', to_stop_id: '1' },
+      { ...row, walk_minutes: '3', is_bidirectional: false, notes: 'Ramp' },
+    ], network().stopsById, (from, edge) => walks.push([from, edge.toStopId, edge.minutes]));
+    expect(walks).toEqual([[1, 2, 1], [2, 1, 1], [1, 2, 3]]);
+  });
+
   it('boards an explicit WITA departure and retains a next-day arrival', () => {
     const result = path('2026-12-15T15:59:00+08:00');
     expect(result).toHaveLength(1);
