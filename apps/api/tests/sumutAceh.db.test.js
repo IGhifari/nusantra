@@ -66,7 +66,7 @@ const migration = new URL('../../../db/migrations/048_add_sumut_aceh_transit.sql
     const { rows } = await pool.query(`
       SELECT r.code, r.mode, count(DISTINCT (t.trip_code, t.direction_id))::int trips
       FROM routes r JOIN route_trip_stops t ON t.route_id=r.id
-      WHERE r.region_code IN ('sumut','aceh') GROUP BY r.code, r.mode ORDER BY r.code`);
+      WHERE r.region_code IN ('sumut','aceh') AND r.mode LIKE 'ka%' GROUP BY r.code, r.mode ORDER BY r.code`);
     const byCode = Object.fromEntries(rows.map((row) => [row.code, row]));
     expect(rows).toHaveLength(8);
     expect(byCode['SU-BA']).toMatchObject({ mode: 'ka_bandara', trips: 24 });
@@ -116,7 +116,7 @@ const migration = new URL('../../../db/migrations/048_add_sumut_aceh_transit.sql
     const { rows: [counts] } = await pool.query(`SELECT count(*)::int n FROM transfers x
       JOIN stops a ON a.id=x.from_stop_id JOIN stops b ON b.id=x.to_stop_id
       WHERE a.region_code IN ('sumut','aceh') OR b.region_code IN ('sumut','aceh')`);
-    expect(counts.n).toBe(2);
+    expect(counts.n).toBe(4);
     const { rows: [bad] } = await pool.query(`SELECT count(*)::int n FROM transfers x
       JOIN stops a ON a.id=x.from_stop_id JOIN stops b ON b.id=x.to_stop_id
       WHERE (a.mode='bus_antarkota' AND b.mode='bus_antarkota' AND ST_Distance(a.geom,b.geom) > 300)
@@ -133,7 +133,7 @@ const migration = new URL('../../../db/migrations/048_add_sumut_aceh_transit.sql
       (SELECT count(*)::int FROM route_trip_stops s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumut','aceh')) calls,
       (SELECT count(*)::int FROM route_shapes s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumut','aceh')) shapes`)).rows[0];
     const before = await snapshot();
-    expect(before).toEqual({ stops: 45, routes: 11, route_stops: 161, calls: 502, shapes: 16 });
+    expect(before).toEqual({ stops: 47, routes: 12, route_stops: 165, calls: 566, shapes: 16 });
     await pool.query(await readFile(migration, 'utf8'));
     expect(await snapshot()).toEqual(before);
     await pool.query(await readFile(new URL('../../../db/migrations/049_add_sumatra_intercity_bus_bridge.sql', import.meta.url), 'utf8'));
