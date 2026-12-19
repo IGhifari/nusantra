@@ -555,6 +555,9 @@ function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   if (normalized === 'DM-BIM-BKT') {
     return { code: 'SUMBAR-DAMRI-BIM-BKT', forceEstimated: true };
   }
+  if (normalized === 'DM-KNO-PMF') {
+    return { code: 'SUMUT-DAMRI-KNO-PMF', forceEstimated: true };
+  }
   return { code: null, forceEstimated: true };
 }
 
@@ -722,7 +725,7 @@ function computeGenericRegionFare(
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
-    } else if (regionCode === 'kalbar' || regionCode === 'kalteng' || regionCode === 'kalsel' || regionCode === 'jambi' || regionCode === 'sumbar') {
+    } else if (regionCode === 'kalbar' || regionCode === 'kalteng' || regionCode === 'kalsel' || regionCode === 'jambi' || regionCode === 'sumbar' || regionCode === 'sumut') {
       return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
     }
     forceEstimated = Boolean(spec.forceEstimated);

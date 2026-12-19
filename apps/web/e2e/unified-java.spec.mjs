@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3659);
+    expect(totalStops).toBe(3661);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -825,4 +825,44 @@ test('Sumbar DAMRI BIM to Bukittinggi plans WIB journey, Rp25.000 fare, and miss
   const missedData = await (await missedWait).json();
   expect(missedData.routes).toEqual([]);
   expect(missedData.next_service_at).toBe('09:00');
+});
+
+test('Sumut DAMRI KNO to Plaza Medan Fair plans WIB journey, Rp40.000 fare, and after-closing notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'sumut', mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const kno = await findStop('Bandara Internasional Kualanamu (DAMRI)');
+  const pmf = await findStop('Plaza Medan Fair (DAMRI)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(kno.id)
+      && url.searchParams.get('to') === String(pmf.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: kno.id, to: pmf.id, at: '07:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIB');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('DM-KNO-PMF');
+  expect(data.routes[0].total_est_fare_idr).toBe(40000);
+  await expect(page.getByText('DM-KNO-PMF').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'sumut-damri-kno-pmf');
+
+  // Reverse after 19:00 WIB closing -> next_service_at 04:00
+  const closedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(pmf.id)
+      && url.searchParams.get('to') === String(kno.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: pmf.id, to: kno.id, at: '19:30' }));
+  const closedData = await (await closedWait).json();
+  expect(closedData.routes).toEqual([]);
+  expect(closedData.next_service_at).toBe('04:00');
 });
