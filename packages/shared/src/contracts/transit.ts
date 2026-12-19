@@ -76,6 +76,10 @@ export interface StopDetail {
 export interface StopsResponse {
   stops?: Stop[];
   count?: number;
+  total_count?: number;
+  has_more?: boolean;
+  truncated?: boolean;
+  next_cursor?: string | null;
   cached?: boolean;
   error?: string;
 }

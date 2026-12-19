@@ -39,6 +39,7 @@ export default function TransitMap({
   onReportStop,
   onNearby,
   onOpenSearch,
+  onViewportChange,
 }: TransitMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -51,6 +52,9 @@ export default function TransitMap({
   const pulseMapRef = useRef(new Map<number, L.Marker<unknown>>());
   const userMarkerRef = useRef<L.CircleMarker<unknown> | null>(null);
   const hasFitInitialRef = useRef(false);
+  const onViewportChangeRef = useRef(onViewportChange);
+  onViewportChangeRef.current = onViewportChange;
+  const lastBboxRef = useRef('');
   const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
 
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
@@ -117,7 +121,29 @@ export default function TransitMap({
 
     mapRef.current = map;
 
+    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
+    const emitViewport = () => {
+      const b = map.getBounds();
+      const minLng = Math.max(-180, Math.min(180, b.getWest()));
+      const maxLng = Math.max(-180, Math.min(180, b.getEast()));
+      const minLat = Math.max(-90, Math.min(90, b.getSouth()));
+      const maxLat = Math.max(-90, Math.min(90, b.getNorth()));
+      if (minLat >= maxLat || minLng === maxLng) return;
+      const bbox = `${minLng.toFixed(4)},${minLat.toFixed(4)},${maxLng.toFixed(4)},${maxLat.toFixed(4)}`;
+      if (bbox === lastBboxRef.current) return;
+      lastBboxRef.current = bbox;
+      onViewportChangeRef.current?.({ bbox, zoom: map.getZoom() });
+    };
+    const scheduleViewport = () => {
+      if (viewportTimer) clearTimeout(viewportTimer);
+      viewportTimer = setTimeout(emitViewport, 180);
+    };
+    map.on('moveend zoomend', scheduleViewport);
+    emitViewport();
+
     return () => {
+      if (viewportTimer) clearTimeout(viewportTimer);
+      map.off('moveend zoomend', scheduleViewport);
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;

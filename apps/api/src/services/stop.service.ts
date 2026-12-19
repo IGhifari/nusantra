@@ -58,6 +58,28 @@ export interface StopDetail {
   resolve_threshold: number;
 }
 
+export interface StopBbox {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+}
+
+export interface StopCursor {
+  hasReport: boolean;
+  mode: string;
+  name: string;
+  id: number;
+}
+
+export interface ListStopsResult {
+  stops: StopListRow[];
+  totalCount: number;
+  hasMore: boolean;
+  truncated: boolean;
+  nextCursor: string | null;
+}
+
 export interface ListStopsOptions {
   q?: unknown;
   mode?: unknown;
@@ -65,6 +87,67 @@ export interface ListStopsOptions {
   limit: number;
   regionCode?: string;
   regionCodes?: string[] | null;
+  bbox?: StopBbox | null;
+  cursor?: StopCursor | null;
+}
+
+export function parseBboxParam(raw: unknown): { bbox?: StopBbox; error?: string } {
+  if (raw === undefined || raw === null) return {};
+  const str = String(raw).trim();
+  if (!str) return {};
+  const parts = str.split(',');
+  if (parts.length !== 4) {
+    return { error: 'Invalid bbox parameter: expected minLng,minLat,maxLng,maxLat' };
+  }
+  const nums = parts.map((p) => Number(p.trim()));
+  if (nums.some((n) => !Number.isFinite(n))) {
+    return { error: 'Invalid bbox parameter: coordinates must be finite numbers' };
+  }
+  const [minLng, minLat, maxLng, maxLat] = nums;
+  if (
+    minLat < -90 ||
+    minLat > 90 ||
+    maxLat < -90 ||
+    maxLat > 90 ||
+    minLng < -180 ||
+    minLng > 180 ||
+    maxLng < -180 ||
+    maxLng > 180
+  ) {
+    return { error: 'Invalid bbox parameter: coordinates out of WGS84 range' };
+  }
+  if (minLat >= maxLat || minLng === maxLng) {
+    return { error: 'Invalid bbox parameter: minLat must be < maxLat and minLng != maxLng' };
+  }
+  return { bbox: { minLng, minLat, maxLng, maxLat } };
+}
+
+export function encodeStopCursor(cursor: StopCursor): string {
+  return Buffer.from(JSON.stringify([cursor.hasReport ? 1 : 0, cursor.mode, cursor.name, cursor.id]), 'utf8').toString(
+    'base64url'
+  );
+}
+
+export function decodeStopCursor(raw: unknown): { cursor?: StopCursor; error?: string } {
+  if (raw === undefined || raw === null) return {};
+  const str = String(raw).trim();
+  if (!str) return {};
+  if (str.length > 512) {
+    return { error: 'Invalid cursor parameter' };
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(str, 'base64url').toString('utf8'));
+    if (!Array.isArray(parsed) || parsed.length !== 4) {
+      return { error: 'Invalid cursor parameter' };
+    }
+    const [hr, mode, name, id] = parsed;
+    if ((hr !== 0 && hr !== 1) || typeof mode !== 'string' || typeof name !== 'string' || typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+      return { error: 'Invalid cursor parameter' };
+    }
+    return { cursor: { hasReport: hr === 1, mode, name, id } };
+  } catch {
+    return { error: 'Invalid cursor parameter' };
+  }
 }
 
 export interface FindNearbyStopsOptions {
@@ -91,10 +174,12 @@ export async function listStops({
   limit,
   regionCode = DEFAULT_REGION_CODE,
   regionCodes = null,
-}: ListStopsOptions): Promise<StopListRow[]> {
+  bbox = null,
+  cursor = null,
+}: ListStopsOptions): Promise<ListStopsResult> {
   const effectiveRegions =
     Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
-  const params: Array<string | number | string[]> = [effectiveRegions];
+  const params: Array<string | number | boolean | string[]> = [effectiveRegions];
   const where = ['s.is_active = TRUE', 's.region_code = ANY($1::text[])'];
 
   if (isTransitMode(mode)) {
@@ -103,6 +188,26 @@ export async function listStops({
   }
   if (hasReports) {
     where.push('sl.stop_id IS NOT NULL');
+  }
+  if (bbox) {
+    if (bbox.minLng < bbox.maxLng) {
+      params.push(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat);
+      const p1 = params.length - 3;
+      const p2 = params.length - 2;
+      const p3 = params.length - 1;
+      const p4 = params.length;
+      where.push(`ST_Intersects(s.geom, ST_MakeEnvelope($${p1}, $${p2}, $${p3}, $${p4}, 4326)::geography)`);
+    } else {
+      // Antimeridian split: [minLng..180] U [-180..maxLng]
+      params.push(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat);
+      const p1 = params.length - 3;
+      const p2 = params.length - 2;
+      const p3 = params.length - 1;
+      const p4 = params.length;
+      where.push(
+        `(ST_Intersects(s.geom, ST_MakeEnvelope($${p1}, $${p2}, 180, $${p4}, 4326)::geography) OR ST_Intersects(s.geom, ST_MakeEnvelope(-180, $${p2}, $${p3}, $${p4}, 4326)::geography))`
+      );
+    }
   }
 
   const trimmedQ = typeof q === 'string' ? q.trim() : '';
@@ -135,20 +240,75 @@ export async function listStops({
     `;
   }
 
-  params.push(limit);
+  // Base WHERE without cursor for exact total_count across all pages
+  const baseWhereSql = where.join(' AND ');
+  const pageWhere = [...where];
+  if (cursor && trimmedQ.length === 0) {
+    params.push(cursor.hasReport, cursor.mode, cursor.name, cursor.id);
+    const pHr = params.length - 3;
+    const pMode = params.length - 2;
+    const pName = params.length - 1;
+    const pId = params.length;
+    // Matches ORDER BY (sl.stop_id IS NOT NULL) DESC, s.mode ASC, s.name ASC, s.id ASC
+    pageWhere.push(
+      `(
+        ((sl.stop_id IS NOT NULL) < $${pHr}::boolean)
+        OR ((sl.stop_id IS NOT NULL) = $${pHr}::boolean AND (s.mode, s.name, s.id) > ($${pMode}::text, $${pName}::text, $${pId}::bigint))
+      )`
+    );
+  }
+
+  params.push(limit + 1);
+  const limitParam = `$${params.length}`;
   const sql = `
     ${LIVE_STATUS_CTE}
     SELECT
       s.id, s.external_id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata,
-      ${LIVE_STATUS_SELECT}
+      ${LIVE_STATUS_SELECT},
+      ${cursor ? 'NULL::int' : 'COUNT(*) OVER()::int'} AS _total_count
     FROM stops s
     LEFT JOIN stop_live sl ON sl.stop_id = s.id
-    WHERE ${where.join(' AND ')}
+    WHERE ${pageWhere.join(' AND ')}
     ORDER BY ${orderBy}
-    LIMIT $${params.length}
+    LIMIT ${limitParam}
   `;
-  const { rows } = await pool.query<StopListRow>(sql, params);
-  return rows;
+  const { rows } = await pool.query<StopListRow & { _total_count: number | null }>(sql, params);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const stops: StopListRow[] = pageRows.map(({ _total_count: _ignored, ...rest }) => rest);
+
+  let totalCount = 0;
+  if (!cursor) {
+    totalCount = rows.length > 0 && rows[0]._total_count !== null ? rows[0]._total_count : 0;
+  } else {
+    // Only when paginating with cursor: exact base count uses the same filter params (minus cursor + limit)
+    const countParams = params.slice(0, params.length - 5);
+    const countRes = await pool.query<{ total: number }>(
+      `${LIVE_STATUS_CTE} SELECT COUNT(*)::int AS total FROM stops s LEFT JOIN stop_live sl ON sl.stop_id = s.id WHERE ${baseWhereSql}`,
+      countParams
+    );
+    totalCount = countRes.rows[0]?.total ?? 0;
+  }
+
+  let nextCursor: string | null = null;
+  if (hasMore && trimmedQ.length === 0 && stops.length > 0) {
+    const last = stops[stops.length - 1];
+    nextCursor = encodeStopCursor({
+      hasReport: last.live_status !== null,
+      mode: last.mode,
+      name: last.name,
+      id: Number(last.id),
+    });
+  }
+
+  return {
+    stops,
+    totalCount,
+    hasMore,
+    truncated: hasMore,
+    nextCursor,
+  };
 }
 
 export async function findNearbyStops({

@@ -50,7 +50,16 @@ const searchFields = {
 };
 export const isSearchStop = objectOf<SearchStop>({ ...searchFields, latitude: optionalNumber, longitude: optionalNumber });
 export const isStop = objectOf<Stop>({ ...searchFields, latitude: isNumber, longitude: isNumber });
-export const isStopsResponse = objectOf<StopsResponse>({ stops: optional(arrayOf(isStop)), count: optionalNumber, cached: optionalBoolean, error: optionalText });
+export const isStopsResponse = objectOf<StopsResponse>({
+  stops: optional(arrayOf(isStop)),
+  count: optionalNumber,
+  total_count: optionalNumber,
+  has_more: optionalBoolean,
+  truncated: optionalBoolean,
+  next_cursor: optional(textOrNull),
+  cached: optionalBoolean,
+  error: optionalText,
+});
 export const isSearchResponse = objectOf<{ stops?: SearchStop[]; cached?: boolean; error?: string }>({ stops: optional(arrayOf(isSearchStop)), cached: optionalBoolean, error: optionalText });
 export const isReport = objectOf<Report>({
   id: isId, stop_id: optional(isId), category: isCategory, severity: isString,

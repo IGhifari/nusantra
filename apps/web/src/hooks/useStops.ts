@@ -32,6 +32,8 @@ export function useStops({
   const [stopsLoading, setStopsLoading] = useState(true);
   const [stopsError, setStopsError] = useState('');
   const [isStaleCache, setIsStaleCache] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
+  const [truncated, setTruncated] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const defaultsAppliedRef = useRef(false);
 
@@ -68,7 +70,11 @@ export function useStops({
           if (controller.signal.aborted) return;
           const fromCache = Boolean(data?.cached);
           const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+          const resolvedTotal = typeof data.total_count === 'number' ? data.total_count : (data.count ?? list.length);
+          const isTruncated = Boolean(data.truncated || data.has_more);
           setIsStaleCache(fromCache);
+          setTotalCount(resolvedTotal);
+          setTruncated(isTruncated);
 
           setStops(list);
           if (isDefaultFilters) setAllStops(list);
@@ -76,7 +82,9 @@ export function useStops({
           setStatus(
             fromCache
               ? `${list.length} perhentian tersimpan (offline)`
-              : `${data.count ?? list.length} perhentian ditemukan`
+              : isTruncated && resolvedTotal > list.length
+                ? `${list.length} dari ${resolvedTotal} perhentian dimuat`
+                : `${data.count ?? list.length} perhentian ditemukan`
           );
 
           if (isDefaultFilters && !defaultsAppliedRef.current && list.length >= 2 && onInitialDefaults) {
@@ -290,6 +298,8 @@ export function useStops({
     stopsLoading,
     stopsError,
     isStaleCache,
+    totalCount,
+    truncated,
     retryFetchStops,
     applyLiveReport,
     removeLiveReport,

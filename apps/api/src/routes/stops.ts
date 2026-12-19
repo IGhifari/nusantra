@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { resolveRegionParam, resolveRegionsParam } from '../services/region.service.js';
-import { findNearbyStops, getStopDetail, listStops } from '../services/stop.service.js';
+import { decodeStopCursor, findNearbyStops, getStopDetail, listStops, parseBboxParam } from '../services/stop.service.js';
 import { parsePositiveIntId } from '../utils/validators.js';
 
 const router = Router();
@@ -8,7 +8,18 @@ const router = Router();
 // FR-1 & FR-2: List or search stops by name, mode, optional has_reports=true, and optional region or regions
 router.get('/', async (req, res, next) => {
   try {
-    const { q, mode, has_reports, limit = 100, regions } = req.query;
+    const { q, mode, has_reports, limit = 100, regions, bbox: rawBbox, cursor: rawCursor } = req.query;
+    const bboxParsed = parseBboxParam(rawBbox);
+    if (bboxParsed.error) {
+      return res.status(400).json({ error: bboxParsed.error });
+    }
+    const cursorParsed = decodeStopCursor(rawCursor);
+    if (cursorParsed.error) {
+      return res.status(400).json({ error: cursorParsed.error });
+    }
+    if (cursorParsed.cursor && typeof q === 'string' && q.trim().length > 0) {
+      return res.status(400).json({ error: 'Cursor pagination cannot be combined with search query q' });
+    }
     let regionCodes: string[] | null = null;
     if (regions !== undefined && String(regions).trim() !== '') {
       const regionsRes = await resolveRegionsParam(regions);
@@ -27,14 +38,23 @@ router.get('/', async (req, res, next) => {
     const safeLimit = Math.min(Math.max(parseInt(String(limit), 10) || 100, 1), 5000);
     const hasReports = has_reports === 'true' || has_reports === '1';
 
-    const rows = await listStops({
+    const result = await listStops({
       q,
       mode,
       hasReports,
       limit: safeLimit,
       regionCodes,
+      bbox: bboxParsed.bbox ?? null,
+      cursor: cursorParsed.cursor ?? null,
     });
-    res.json({ count: rows.length, stops: rows });
+    res.json({
+      count: result.stops.length,
+      total_count: result.totalCount,
+      has_more: result.hasMore,
+      truncated: result.truncated,
+      next_cursor: result.nextCursor,
+      stops: result.stops,
+    });
   } catch (err) {
     next(err);
   }

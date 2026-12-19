@@ -19,6 +19,7 @@ export interface TransitMapProps {
   onReportStop?: StopAction;
   onNearby?: Action;
   onOpenSearch?: Action;
+  onViewportChange?: (viewport: { bbox: string; zoom: number }) => void;
 }
 export interface StopAutocompleteProps {
   label: string;
