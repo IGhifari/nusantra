@@ -1,11 +1,11 @@
 # Nusantra
 ## Kerja
 - PowerShell dari root, Node sesuai `.nvmrc`. Rencanakan tugas besar dahulu.
-- Cari jalur/simbol relevan dahulu via `rg -n`. Baca rentang baris, metadata atau SQL.
-- Hindari scan luas. Baca penuh migrasi/seed/output/dataset besar hanya bila perlu.
-- Pakai ulang pola dan bukti. Hindari baca ulang dan pengulangan perintah sukses tanpa alasan.
-- Gunakan ponytail (minimal), caveman (ringkas), skill khusus bila relevan.
-- Skill absen? Laporkan, terapkan prinsipnya. Tanpa instalasi otomatis skill/dependensi.
+- Cari jalur/simbol relevan dahulu via `rg -n`. Hindari scan luas.
+- Jangan buka penuh migrasi, seed, file hasil generate, atau dataset besar secara default; pakai `rg -n`, rentang baris terbatas, atau `Get-Content <file> -TotalCount 40`. Baca penuh hanya dengan alasan tugas yang jelas.
+- Pakai ulang pola dan bukti. Hindari baca ulang file tak berubah dan pengulangan perintah sukses tanpa alasan.
+- Gunakan `ponytail` (minimal), `caveman` (ringkas), dan skill khusus bila relevan dan tersedia; jika tidak tersedia, terapkan prinsipnya secara diam-diam tanpa berulang kali melaporkan absennya. Tanpa instalasi otomatis skill/dependensi.
+- Gaya ringkas tidak boleh menghilangkan bukti verifikasi wajib; format laporan akhir lebih diutamakan daripada kompresi gaya.
 
 ## Batas
 - Jangan akses `.env*`, `.omo/`, rahasia atau produksi. Dilarang git commit/push/reset/rebase/stash.
@@ -13,7 +13,7 @@
 - Pertahankan `@transit/*`. Dependensi baru wajib izin. Validasi input eksternal dengan guard.
 - TypeScript strict ESM (API/shared NodeNext, web bundler). Hanya TS/TSX di src.
 - Tanpa `any`, supresi TypeScript atau assertion selain `as const`.
-- Jangan karang halte, koordinat, jadwal, tarif atau transfer. Operasi dari operator/KAI/Dishub.
+- Jangan karang halte, koordinat, jadwal, tarif, atau transfer. Sumber data: operator, KAI, atau Dishub.
 - Geografi OSM (ODbL 1.0, API v0.6 bila Overpass timeout). PostGIS rel–bus/rel ≤450 m, bus–bus ≤300 m.
 - Migrasi baru idempoten di `db/migrations/`. Sinkronkan CHECK moda `db/schema.sql` dan `packages/shared/src/index.ts`.
 - PR fitur — di `README.md` hanya tabel angka. Cakupan/sumber di `docs/coverage-and-sources.md`, skrip/env di `docs/development.md`.
@@ -26,9 +26,12 @@
 - WCAG AA ≥4.5:1 terang/gelap, tanpa overflow horizontal 390px. Uji Playwright terkait. Jaga offline, jangan matikan service worker global.
 
 ## Verifikasi
-- Iterasi tes terfokus. Perluas bila berdampak lintas modul. Jangan lemahkan tes.
-- Dokumen/instruksi saja — cek referensi, konsistensi dan `git diff --check`.
-- Produksi/config/data — bersihkan scratch, verifikasi penuh setelah koreksi terakhir.
+- Iterasi tes terfokus; perluas bila berdampak lintas modul. Jangan lemahkan tes atau mengklaim gate yang tidak dijalankan sebagai lulus.
+- Dokumen/instruksi saja: cek referensi, konsistensi, anti-drift bila relevan, dan `git diff --check`.
+- Produksi risiko rendah: `typecheck`, `lint`, tes terkait, dan gate CI wajib sebelum merge.
+- Produksi risiko tinggi (routing, tarif, migrasi, kontrak bersama, autentikasi, batas keamanan, offline/service worker): bersihkan scratch, verifikasi penuh setelah koreksi terakhir, plus bukti API/browser aktual bila relevan.
+- Audit dependensi (`npm audit --omit=dev`, `npm audit`): wajib saat `package.json`/lockfile berubah, investigasi advisory relevan, atau audit keamanan/stabilisasi final. Jangan blokir tugas tak terkait karena advisory lama; laporkan severity, relevansi, dan risiko.
+- Output perintah sukses (tes/build/E2E/audit) maksimal 40 baris terakhir secara default (mis. simpan output lalu tampilkan `Select-Object -Last 40` sambil menjaga `$LASTEXITCODE` asli). Pertahankan diagnostik kegagalan; jangan sembunyikan tes gagal, peringatan penting, atau gate yang dilewati.
 - Dev web 3000, API 4000. Jangan set PORT global sebelum `npm run dev`. PostGIS Docker transit-db 5434.
 - Override hanya di proses anak. Kedua URL tes wajib seperti berikut. Jaga env induk, tutup server/pool sementara.
 - Wajib exit 0 tiap perintah. `npm run typecheck` mencakup `npm run audit:types`.
