@@ -1,3 +1,4 @@
+import { lookup } from '@transit/shared';
 import { getWibParts } from '../utils/wibTime.js';
 import type { FareRow } from '../types/db.js';
 
@@ -377,7 +378,7 @@ const REGIONAL_KA_LOKAL_FARE_SPECS: Readonly<Record<string, FareSpec>> = Object.
 
 function resolveRegionalKaLokalFareSpec(regionCode: string, routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
-  return REGIONAL_KA_LOKAL_FARE_SPECS[`${regionCode}/${normalized}`] ?? null;
+  return lookup(REGIONAL_KA_LOKAL_FARE_SPECS, `${regionCode}/${normalized}`) ?? null;
 }
 
 const GAPEKA_2026_FARE_CODES: Record<string, string> = {
@@ -515,7 +516,7 @@ const REGIONAL_MODE_PREFERRED_CODES: Readonly<Record<string, readonly string[]>>
 
 function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   const normalized = String(routeCode || '').trim().toUpperCase();
-  return { code: DAMRI_FARE_CODE_BY_ROUTE[normalized] ?? null, forceEstimated: true };
+  return { code: lookup(DAMRI_FARE_CODE_BY_ROUTE, normalized) ?? null, forceEstimated: true };
 }
 
 function computeGenericRegionFare(
@@ -646,7 +647,7 @@ function computeGenericRegionFare(
 
   const regionalKaLokalSpec =
     mode === 'ka_lokal' ? resolveRegionalKaLokalFareSpec(regionCode, routeCode) : null;
-  const standardPreferred = REGIONAL_MODE_PREFERRED_CODES[`${regionCode}/${mode}`];
+  const standardPreferred = lookup(REGIONAL_MODE_PREFERRED_CODES, `${regionCode}/${mode}`);
 
   if (regionalKaLokalSpec) {
     if (regionalKaLokalSpec.code) {
