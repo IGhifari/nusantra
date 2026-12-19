@@ -18,7 +18,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Bali / Sarbagita | 8 | 299 | 201 |
 | Sumatera Bagian Selatan | 7 | 58 | 2 |
 | Jambi | 1 | 1 | 0 |
-| Sumatera Barat | 4 | 20 | 0 |
+| Sumatera Barat | 5 | 22 | 2 |
 | Riau / Pekanbaru | 1 | 28 | 0 |
 | Sumatera Utara | 8 | 35 | 2 |
 | Aceh | 3 | 10 | 0 |
@@ -35,7 +35,7 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumbawa | 0 | 1 | 0 |
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **216** | **3.657** | **1.782** |
+| **Total** | **217** | **3.659** | **1.784** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 

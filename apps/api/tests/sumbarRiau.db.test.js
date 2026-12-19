@@ -70,7 +70,7 @@ const migration = new URL('../../../db/migrations/047_add_sumbar_riau_transit.sq
       SELECT t.trip_code, r.code, array_agg(s.code ORDER BY rs.stop_sequence) stops
       FROM route_trip_stops t JOIN routes r ON r.id=t.route_id JOIN stops s ON s.id=t.stop_id
       JOIN route_stops rs ON (rs.route_id,rs.direction_id,rs.stop_id)=(t.route_id,t.direction_id,t.stop_id)
-      WHERE r.region_code='sumbar' GROUP BY t.trip_code,r.code`);
+      WHERE r.region_code='sumbar' AND r.mode='ka_lokal' GROUP BY t.trip_code,r.code`);
     expect(rows).toHaveLength(28);
     expect(rows.filter((r) => r.code === 'SB-P-PD').map((r) => r.trip_code).sort()).toEqual(['B2', 'B5', 'B8', 'B9']);
     for (const row of rows.filter((r) => r.code === 'SB-P-PD')) {
@@ -133,7 +133,7 @@ const migration = new URL('../../../db/migrations/047_add_sumbar_riau_transit.sq
     const { rows: [counts] } = await pool.query(`SELECT count(*)::int n FROM transfers x
       JOIN stops a ON a.id=x.from_stop_id JOIN stops b ON b.id=x.to_stop_id
       WHERE a.region_code IN ('sumbar','riau') OR b.region_code IN ('sumbar','riau')`);
-    expect(counts.n).toBe(0);
+    expect(counts.n).toBe(2);
   });
 
   it('preserves counts, per-trip clocks, and nine shapes when migration is reapplied', async () => {
@@ -144,7 +144,7 @@ const migration = new URL('../../../db/migrations/047_add_sumbar_riau_transit.sq
       (SELECT count(*)::int FROM route_trip_stops s JOIN routes r ON r.id=s.route_id WHERE r.region_code='sumbar') calls,
       (SELECT count(*)::int FROM route_shapes s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumbar','riau')) shapes`)).rows[0];
     const before = await snapshot();
-    expect(before).toEqual({ stops: 48, routes: 5, route_stops: 119, calls: 298, shapes: 9 });
+    expect(before).toEqual({ stops: 50, routes: 6, route_stops: 123, calls: 302, shapes: 9 });
     await pool.query(await readFile(migration, 'utf8'));
     expect(await snapshot()).toEqual(before);
   });

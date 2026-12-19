@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3657);
+    expect(totalStops).toBe(3659);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -314,7 +314,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
       const response = await request.get(`${API_BASE_URL}/api/stops?regions=sumbar,riau&limit=5000`);
       expect(response.ok()).toBe(true);
       const { stops } = await response.json();
-      expect(stops).toHaveLength(48);
+      expect(stops).toHaveLength(50);
       const byExternal = new Map(stops.map((stop) => [stop.external_id, stop]));
       const padang = byExternal.get('sumbar:ka:PD');
       const pandau = byExternal.get('riau:tmp:12799691487');
@@ -785,4 +785,44 @@ test('Aceh Trans Koetaradja 2A plans WIB airport journey, Rp0 subsidized fare, a
   const closedData = await (await closedWait).json();
   expect(closedData.routes).toEqual([]);
   expect(closedData.next_service_at).toBe('06:00');
+});
+
+test('Sumbar DAMRI BIM to Bukittinggi plans WIB journey, Rp25.000 fare, and missed-service notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'sumbar', mode: 'damri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const bim = await findStop('Bandara Internasional Minangkabau (DAMRI)');
+  const bkt = await findStop('Bukittinggi Jam Gadang / Lapangan Kantin (DAMRI)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(bim.id)
+      && url.searchParams.get('to') === String(bkt.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: bim.id, to: bkt.id, at: '08:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIB');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('DM-BIM-BKT');
+  expect(data.routes[0].total_est_fare_idr).toBe(25000);
+  await expect(page.getByText('DM-BIM-BKT').first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'sumbar-damri-bim-bukittinggi');
+
+  // Missed 09:05 WIB -> next_service_at 09:00
+  const missedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(bim.id)
+      && url.searchParams.get('to') === String(bkt.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: bim.id, to: bkt.id, at: '09:05' }));
+  const missedData = await (await missedWait).json();
+  expect(missedData.routes).toEqual([]);
+  expect(missedData.next_service_at).toBe('09:00');
 });

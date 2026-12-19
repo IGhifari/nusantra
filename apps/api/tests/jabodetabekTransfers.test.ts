@@ -167,7 +167,7 @@ describeDb('Phase 15.4B — Jabodetabek Transfer Remediation', () => {
     expect(after.rows[0].cnt).toBe(before.rows[0].cnt);
     await pool.query(sql);
     expect((await pool.query('SELECT COUNT(*)::int AS cnt FROM transfers')).rows).toEqual(after.rows);
-    expect(after.rows[0].cnt).toBe(1782);
+    expect(after.rows[0].cnt).toBe(1784);
     expect((await pool.query(stateSql)).rows).toEqual(originalState.rows);
 
     const violations = await pool.query(

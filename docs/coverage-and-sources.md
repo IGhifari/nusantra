@@ -305,3 +305,6 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 
 ### Aceh — Trans Koetaradja Koridor 2A Bandara SIM (Phase 15.7D, Migrasi 075)
 - **Trans Koetaradja Koridor 2A (Pusat Kota / Masjid Raya Baiturrahman ↔ Bandara Sultan Iskandar Muda)** (`TKR-2A`, `bus_antarkota`, `aceh`, WIB `Asia/Jakarta`): 2 perhentian baru terverifikasi OSM (`aceh:bus:baiturrahman` `way/61164428`, `aceh:bus:bandara-sim` `way/302810274`), jendela layanan harian ketat `06:00–18:00` WIB (estimasi headway `30` menit, durasi `35` menit), tarif `ACEH-TKR-2A` **`Rp0` (gratis subsidi APBD Aceh)**. Tanpa transfer buatan (`2,95 km` ke Terminal Bus Batoh). Sumber: `data/aceh_airport_shuttle_sources.md`.
+
+### Sumatera Barat — DAMRI KSPN BIM–Bukittinggi (Phase 15.7E, Migrasi 076)
+- **DAMRI KSPN Bandara Internasional Minangkabau (BIM) ↔ Bukittinggi (Jam Gadang / Lapangan Kantin)** (`DM-BIM-BKT`, `damri`, `sumbar`, WIB `Asia/Jakarta`): 2 perhentian baru (`sumbar:damri:bim`, `sumbar:damri:bukittinggi` `way/1375076612`) + 2 transfer `0m` (`1.0m`) same-hub ke `sumbar:ka:BIM` (`SB-M`), jadwal harian estimasi `09:00` → `13:00` WIB (pergi) & `14:00` → `18:00` WIB (pulang), tarif `SUMBAR-DAMRI-BIM-BKT` `Rp25.000` estimasi. Sumber: `data/sumbar_damri_expansion_sources.md`.
