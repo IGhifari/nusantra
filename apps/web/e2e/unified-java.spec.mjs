@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3655);
+    expect(totalStops).toBe(3657);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -745,4 +745,44 @@ test('Lampung Airport Shuttle plans WIB journey, Rp25.000 fare, and after-closin
   const closedData = await (await closedWait).json();
   expect(closedData.routes).toEqual([]);
   expect(closedData.next_service_at).toBe('04:30');
+});
+
+test('Aceh Trans Koetaradja 2A plans WIB airport journey, Rp0 subsidized fare, and after-closing notice', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'aceh', mode: 'bus_antarkota', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const city = await findStop('Pusat Kota / Masjid Raya Baiturrahman (Trans Koetaradja)');
+  const sim = await findStop('Bandara Sultan Iskandar Muda (Trans Koetaradja)');
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(city.id)
+      && url.searchParams.get('to') === String(sim.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: city.id, to: sim.id, at: '09:00' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIB');
+  expect(data.routes.length).toBeGreaterThanOrEqual(1);
+  expect(data.routes[0].legs[0].route_code).toBe('TKR-2A');
+  expect(data.routes[0].total_est_fare_idr).toBe(0);
+  expect(data.routes[0].fare_unavailable).toBeFalsy();
+  await expectNoPageHorizontalOverflow(page, 'aceh-airport-shuttle');
+
+  // Near-closing 17:50 WIB (17:50 + 15m wait = 18:05 > 18:00 close) -> next_service_at 06:00
+  const closedWait = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(city.id)
+      && url.searchParams.get('to') === String(sim.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: city.id, to: sim.id, at: '17:50' }));
+  const closedData = await (await closedWait).json();
+  expect(closedData.routes).toEqual([]);
+  expect(closedData.next_service_at).toBe('06:00');
 });

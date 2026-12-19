@@ -78,10 +78,10 @@ const migration = new URL('../../../db/migrations/048_add_sumut_aceh_transit.sql
     expect(byCode['SU-DB'].trips).toBe(8);
     expect(byCode['AC-CM'].trips).toBe(8);
     const { rows: [aceh] } = await pool.query(`SELECT count(*)::int stops FROM stops WHERE region_code='aceh'`);
-    expect(aceh.stops).toBe(8);
+    expect(aceh.stops).toBe(10);
     const { rows: [busRoutes] } = await pool.query(
       `SELECT count(*)::int n FROM routes WHERE mode='bus_antarkota' AND region_code IN ('sumut','aceh')`);
-    expect(busRoutes.n).toBe(2);
+    expect(busRoutes.n).toBe(3);
   });
 
   it('returns unavailable fares for Datuk Belambangan through the public planner', async () => {
@@ -133,7 +133,7 @@ const migration = new URL('../../../db/migrations/048_add_sumut_aceh_transit.sql
       (SELECT count(*)::int FROM route_trip_stops s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumut','aceh')) calls,
       (SELECT count(*)::int FROM route_shapes s JOIN routes r ON r.id=s.route_id WHERE r.region_code IN ('sumut','aceh')) shapes`)).rows[0];
     const before = await snapshot();
-    expect(before).toEqual({ stops: 43, routes: 10, route_stops: 157, calls: 502, shapes: 16 });
+    expect(before).toEqual({ stops: 45, routes: 11, route_stops: 161, calls: 502, shapes: 16 });
     await pool.query(await readFile(migration, 'utf8'));
     expect(await snapshot()).toEqual(before);
     await pool.query(await readFile(new URL('../../../db/migrations/049_add_sumatra_intercity_bus_bridge.sql', import.meta.url), 'utf8'));
