@@ -91,6 +91,24 @@ describe('Declarative fare mapping parity and isolated fallback safety', () => {
       expect(res).toMatchObject({ fareIdr: null, estimated: true, unavailable: true, ruleCode: null });
     }
   );
+  it.each(['constructor', 'toString', '__proto__'])(
+    'ignores inherited Object.prototype key %s in fare lookup tables (CODE-P3-04)',
+    (protoKey) => {
+      const damri = computeFare('damri', 20, sampleRules, {
+        regionCode: 'sumut',
+        routeCode: protoKey,
+        now: new Date('2026-12-19T08:00:00+07:00'),
+      });
+      expect(damri).toMatchObject({ fareIdr: null, unavailable: true, ruleCode: null });
+
+      const rail = computeFare('ka_lokal', 20, sampleRules, {
+        regionCode: 'bandung_raya',
+        routeCode: protoKey,
+        now: new Date('2026-12-19T08:00:00+07:00'),
+      });
+      expect(rail.ruleCode).not.toBe(protoKey);
+    }
+  );
 });
 
 describe('Airport rail-DAMRI transfer uncertainty warning coverage (ARCH-03)', () => {

@@ -555,6 +555,9 @@ export default function TentangPage() {
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             Daftar di bawah dimuat langsung dari tabel metadata <code className="rounded bg-muted px-1 py-0.5 text-foreground">data_sources</code>. Peta dan koordinat memanfaatkan <strong>OpenStreetMap</strong> (&copy; OpenStreetMap contributors, ODbL) serta <strong>Wikidata</strong> (P625, CC0). Data GTFS TransJakarta bersumber dari <strong>PT Transportasi Jakarta</strong> (lisensi <strong>CC BY 4.0</strong>) dan TUMI Data Hub untuk proyek portofolio non-komersial.
           </p>
+          <div className="mt-3 rounded-control border border-border bg-muted/50 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">Cakupan &amp; tingkat keyakinan data:</strong> Wilayah aktif dapat berupa jaringan perkotaan luas, koridor terpilih, atau jaringan terisolasi; layanan tertunda (<em>deferred</em>) tidak dapat dirutekan. Status <strong>Terverifikasi</strong>, <strong>Estimasi</strong>, dan <strong>Tertunda</strong> berlaku terpisah per atribut (jadwal, interval, tarif, titik naik, dan jarak pindah) — tarif terverifikasi tidak berarti jadwal atau headway juga terverifikasi.
+          </div>
 
           <div className="mt-4">
             {loading ? (

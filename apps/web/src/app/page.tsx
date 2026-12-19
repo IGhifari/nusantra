@@ -156,7 +156,11 @@ export default function HomePage() {
     regionCodes,
     modeFilter: stopsState.modeFilter,
     onlyReported: stopsState.onlyReported,
-    enabled: networkReady && stopsState.query.trim().length === 0,
+    enabled:
+      networkReady &&
+      stopsState.query.trim().length === 0 &&
+      !stopsState.isStaleCache &&
+      (stopsState.allStops.length > 1500 || stopsState.truncated),
     viewport: mapViewport,
     fallbackStops: stopsState.allStops,
   });

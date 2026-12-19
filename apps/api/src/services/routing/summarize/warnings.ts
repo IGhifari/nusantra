@@ -15,9 +15,17 @@ const AIRPORT_RAIL_DAMRI_STOP_CODE_PAIRS: ReadonlyArray<readonly [string, string
 ]);
 
 const AIRPORT_RAIL_DAMRI_STOP_NAME_PAIRS: ReadonlyArray<readonly [string, string]> = Object.freeze([
+  ['Kualanamu', 'Bandara Internasional Kualanamu (DAMRI)'],
   ['Bandara Internasional Kualanamu', 'Bandara Internasional Kualanamu (DAMRI)'],
   ['Bandara Internasional Minangkabau', 'Bandara Internasional Minangkabau (DAMRI)'],
 ]);
+
+// Routes whose operating window is strictly enforced (is_assumed=false) while headway remains an estimate.
+const ESTIMATED_HEADWAY_WARNINGS: Readonly<Record<string, string>> = Object.freeze({
+  'TKR-2A': 'Interval keberangkatan ~30 menit merupakan estimasi; jam operasional 06:00–18:00 WIB.',
+  'TLP-TKG': 'Interval keberangkatan ~60 menit merupakan estimasi; jam operasional 04:30–21:00 WIB.',
+  'SB-TRK-TJS': 'Interval keberangkatan ~30 menit merupakan estimasi; jam operasional 07:00–16:10 WITA — konfirmasi jadwal speedboat di pelabuhan.',
+});
 
 function matchesUnorderedPair(
   a: string,
@@ -131,6 +139,10 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
     }
     if (scheduledNotice && leg.service_warning !== scheduledNotice) {
       pushWarning(`${leg.route_name}: ${scheduledNotice}`);
+    }
+    const headwayNotice = lookup(ESTIMATED_HEADWAY_WARNINGS, routeCode);
+    if (headwayNotice) {
+      pushWarning(`${leg.route_name}: ${headwayNotice}`);
     }
     if (leg.hours_assumed) {
       hasAssumedHours = true;
