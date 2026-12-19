@@ -557,7 +557,7 @@ FROM calls c JOIN routes r ON r.external_id=c.ext JOIN stops s ON s.external_id=
 WITH origins AS (
   SELECT t.route_id,t.direction_id,t.trip_code,min(t.departure_minute) departure
   FROM route_trip_stops t JOIN routes r ON r.id=t.route_id
-  WHERE r.region_code='sumbar' GROUP BY t.route_id,t.direction_id,t.trip_code
+  WHERE r.region_code='sumbar' AND r.mode='ka_lokal' GROUP BY t.route_id,t.direction_id,t.trip_code
 ), gaps AS (
   SELECT route_id,departure-lag(departure) OVER(PARTITION BY route_id,direction_id ORDER BY departure) gap
   FROM origins
