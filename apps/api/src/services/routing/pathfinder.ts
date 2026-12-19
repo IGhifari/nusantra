@@ -8,6 +8,10 @@ import { regionTimeZone } from '../region.service.js';
 const MINUTES_PER_DAY = 1440;
 const MINUTE_EPSILON = 1e-8;
 
+function baseStateKey(stop: number, route: number | null, direction: number | null) {
+  return `${stop}:${route ?? 'none'}:${direction ?? 'none'}`;
+}
+
 function isWhooshMainRoute(route: NetworkRoute | null | undefined) {
   return route?.mode === 'whoosh' && String(route.code || '').trim().toUpperCase() === 'WH';
 }
@@ -100,7 +104,7 @@ export function runDijkstra(
     excludedRouteIds = null,
   } = options;
   const boardingOpts = { transferPenalty, preferCheapModes, departInfo, enforceServiceHours };
-  const startKey = `${fromStopId}:none`;
+  const startKey = baseStateKey(fromStopId, null, null);
 
   const dist = new Map([[startKey, { cost: 0, scheduledBoardings: 0 }]]);
   const prev = new Map<string, PathStep>(); // stateKey -> { prevKey, edge, fromStopId, edgeSig, waitMin, serviceEval }
@@ -189,10 +193,19 @@ export function runDijkstra(
         dwellOrWait = Math.max(0, dwellOrWait);
       }
 
-      const nextKey = `${edge.toStopId}:${nextRouteId ?? 'none'}:${nextDirectionId ?? 'none'}` +
+      const nextKey = baseStateKey(edge.toStopId, nextRouteId, nextDirectionId) +
         (tripKey === null ? '' : `:trip:${tripKey}:${tripDay}:${edge.toCall ?? ''}`) +
         (nextWhooshState === 0 ? '' : `:w${nextWhooshState}`);
       if (visited.has(nextKey)) continue;
+      // A ride and a walk have different state keys at the same stop.
+      // Don't walk back to the alighting point just to advance the clock.
+      if (edge.kind === 'transfer') {
+        let step = prev.get(curr.key);
+        while (step?.edge.kind === 'transfer' && step.fromStopId !== edge.toStopId) {
+          step = prev.get(step.prevKey);
+        }
+        if (step?.edge.kind === 'transfer') continue;
+      }
 
       const boardingRide = tripKey === null
         ? curr.routeId !== nextRouteId || (curr.directionId !== nextDirectionId && !closesCirebonLoop)
