@@ -16,7 +16,7 @@ nusantra/
 │   └── shared/                               # @transit/shared — Konstanta bersama (28 moda, urutan & kategori moda, kontrak)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 51 migrasi SQL idempoten (001–051, termasuk geometri jalur OSM)
+│   ├── migrations/                           # 78 migrasi SQL idempoten (001–078, ~2,89 MiB total SQL)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
 ├── data/                                     # 29 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
@@ -146,7 +146,19 @@ npm run screenshots
 
 1. **Verifikasi & catat sumber:** kumpulkan daftar stasiun/halte, urutan per arah, koordinat terverifikasi (OSM/Wikidata/GTFS resmi), serta tarif/headway, lalu dokumentasikan pada file baru `data/<nama_lini>_sources.md` dan entri terkait di `data_sources` (dijaga oleh tes anti-drift).
 2. **Buat migrasi SQL idempoten:** tambahkan file baru di `db/migrations/` dengan nomor urut berikutnya (mis. `031_add_<nama>.sql`) dengan guard superset `DO $$` bila menambah nilai `mode`. Jangan mengubah file di `db/seeds/` atau migrasi lama.
-3. **Jalankan & uji migrasi:** `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs` memuat seluruh `db/migrations/*.sql` secara otomatis. Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi, lalu jalankan `npm run db:test:setup` dan tes API.
+3. **Jalankan & uji migrasi:** `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs` memuat seluruh `db/migrations/*.sql` secara berurutan (replay deterministik, tanpa tabel tracking atau squashing). Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi, lalu jalankan `npm run db:test:setup` dan tes API.
+
+### Strategi Migrasi & Standar Kontribusi Dataset (Phase 15.7H.9)
+- **Keputusan strategi:** Pertahankan migrasi SQL aditif idempoten di `db/migrations/` (78 file, ~2,89 MiB, replay CI ~22–36 dtk). Jangan menulis ulang atau melakukan *squash* migrasi historis. Tinjau ulang pemisahan seed/tracking hanya bila replay CI melampaui **60 detik** atau total SQL melampaui **10 MiB**.
+- **Aturan replay lintas fase:** Query `UPDATE`/`DELETE` dalam migrasi wajib dibatasi ke `external_id` atau `(region_code, mode)` milik migrasi tersebut (pelajaran dari insiden replay `047` setelah `076`).
+- **Checklist kontribusi dataset baru:**
+  1. Daftarkan `regions` & sinkronkan `CHECK` moda (`db/schema.sql` + `packages/shared/src/index.ts`) hanya bila menambah wilayah/moda baru.
+  2. Gunakan `external_id` stabil (`<region>:<mode>:<slug>`), kode rute/operator konsisten, dan urutan halte spesifik per arah (`direction_id`) tanpa membalik arah secara otomatis tanpa bukti.
+  3. Terapkan kebijakan **Verified / Estimated / Deferred**: sertakan kalender hari operasi (`service_days`), tanggal berlaku (`valid_from`/`valid_until`), offset lintas tengah malam, zona lokal (`WIB`/`WITA`/`WIT`), serta flag `time_estimated` / `is_assumed` atau peringatan headway estimasi.
+  4. Petakan tarif pada tabel deklaratif `fare.service.ts` (`DAMRI_FARE_CODE_BY_ROUTE`, `ISOLATED_DAMRI_REGIONS`, dll.) agar rute tak terpetakan mengembalikan `fare_unavailable: true`.
+  5. Dokumentasikan asal koordinat titik naik (OSM ODbL 1.0), batas transfer PostGIS (`≤450m` rel–bus/rel, `≤300m` bus–bus), asal geometri, dan alasan layanan *deferred*.
+  6. Patuhi konvensi anti-drift dokumentasi: `data/*_sources.md` wajib terdaftar di `data_sources`; gunakan `*_research.md` untuk riset/layanan tertunda dan `*_connectivity.md` untuk audit konektivitas.
+  7. Sertakan tes regresi DB + idempotensi 2-pass migrasi + tes E2E desktop/mobile yang relevan.
 
 ## Service Worker & Pembaruan Cache PWA
 
