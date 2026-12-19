@@ -6,6 +6,54 @@ const ASSUMED_HOURS_WARNING =
 export const TJ_TRANSIT_UNCERTAIN_WARNING =
   'Tarif transit TransJakarta perkiraan; cek aturan tap-out di halte';
 
+export const AIRPORT_INTERCHANGE_UNCERTAIN_WARNING =
+  'Waktu pindah antara kereta dan DAMRI di bandara hanya perkiraan. Jarak jalan kaki belum terukur. Siapkan waktu tambahan.';
+
+const AIRPORT_RAIL_DAMRI_STOP_CODE_PAIRS: ReadonlyArray<readonly [string, string]> = Object.freeze([
+  ['KNM', 'DMR-KNO'],
+  ['BIM', 'DMR-BIM'],
+]);
+
+const AIRPORT_RAIL_DAMRI_STOP_NAME_PAIRS: ReadonlyArray<readonly [string, string]> = Object.freeze([
+  ['Bandara Internasional Kualanamu', 'Bandara Internasional Kualanamu (DAMRI)'],
+  ['Bandara Internasional Minangkabau', 'Bandara Internasional Minangkabau (DAMRI)'],
+]);
+
+function matchesUnorderedPair(
+  a: string,
+  b: string,
+  pairs: ReadonlyArray<readonly [string, string]>
+): boolean {
+  if (!a || !b) return false;
+  return pairs.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+}
+
+function isAirportRailDamriTransfer(
+  leg: RouteLeg,
+  before?: RouteLeg,
+  after?: RouteLeg
+): boolean {
+  if (leg.type !== 'transfer') return false;
+  const fromCode = String(leg.from_stop?.code || '').trim().toUpperCase();
+  const toCode = String(leg.to_stop?.code || '').trim().toUpperCase();
+  if (matchesUnorderedPair(fromCode, toCode, AIRPORT_RAIL_DAMRI_STOP_CODE_PAIRS)) {
+    return true;
+  }
+  const fromName = String(leg.from_stop?.name || '').trim();
+  const toName = String(leg.to_stop?.name || '').trim();
+  if (matchesUnorderedPair(fromName, toName, AIRPORT_RAIL_DAMRI_STOP_NAME_PAIRS)) {
+    return true;
+  }
+  if (before?.type === 'ride' && after?.type === 'ride') {
+    const pair = [before.route_code, after.route_code];
+    return (
+      (pair.includes('SU-BA') && pair.includes('DM-KNO-PMF')) ||
+      (pair.includes('SB-M') && pair.includes('DM-BIM-BKT'))
+    );
+  }
+  return false;
+}
+
 const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   LM: 'Jadwal terbatas (~7 perjalanan PP/hari, 05:05–23:10 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
   PG: 'Jadwal terbatas (~4 perjalanan PP/hari, 05:10–21:40 WIB; tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi) — cek jadwal & kelas di Access by KAI.',
@@ -61,14 +109,8 @@ export function collectRouteWarnings(legs: RouteLeg[], { tjTransitFareUncertain 
   let hasAssumedHours = false;
   for (const [index, leg] of legs.entries()) {
     if (leg.type === 'transfer') {
-      const before = legs[index - 1];
-      const after = legs[index + 1];
-      if (before?.type === 'ride' && after?.type === 'ride') {
-        const pair = [before.route_code, after.route_code];
-        if ((pair.includes('SU-BA') && pair.includes('DM-KNO-PMF')) ||
-            (pair.includes('SB-M') && pair.includes('DM-BIM-BKT'))) {
-          pushWarning('Waktu pindah antara kereta dan DAMRI di bandara hanya perkiraan. Jarak jalan kaki belum terukur. Siapkan waktu tambahan.');
-        }
+      if (isAirportRailDamriTransfer(leg, legs[index - 1], legs[index + 1])) {
+        pushWarning(AIRPORT_INTERCHANGE_UNCERTAIN_WARNING);
       }
       continue;
     }

@@ -358,61 +358,26 @@ function computeWhooshFare(
   };
 }
 
-function resolveBandungRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
-  const normalized = String(routeCode || '').trim().toUpperCase();
-  if (normalized === 'CG') {
-    return { code: 'BDG-KA-PURWAKARTA', forceEstimated: true };
-  }
-  if (normalized === 'GR') {
-    return { code: 'BDG-KA-GARUT', forceEstimated: true };
-  }
-  if (normalized === 'GJ') {
-    return { code: 'JBR-KA-PANTURA', forceEstimated: true };
-  }
-  if (normalized === 'PN') {
-    return { code: 'JBR-KA-PANGANDARAN', forceEstimated: true };
-  }
-  if (normalized === 'LD') {
-    return { code: 'JAVA-KA-LODAYA', forceEstimated: true };
-  }
-  if (normalized === 'FU') {
-    return { code: 'JAVA-KA-FAJAR-UTAMA', forceEstimated: true };
-  }
-  if (normalized === 'B') {
-    return { code: 'BDG-KA-LOKAL', forceEstimated: false };
-  }
-  return null;
-}
+const REGIONAL_KA_LOKAL_FARE_SPECS: Readonly<Record<string, FareSpec>> = Object.freeze({
+  'bandung_raya/CG': { code: 'BDG-KA-PURWAKARTA', forceEstimated: true },
+  'bandung_raya/GR': { code: 'BDG-KA-GARUT', forceEstimated: true },
+  'bandung_raya/GJ': { code: 'JBR-KA-PANTURA', forceEstimated: true },
+  'bandung_raya/PN': { code: 'JBR-KA-PANGANDARAN', forceEstimated: true },
+  'bandung_raya/LD': { code: 'JAVA-KA-LODAYA', forceEstimated: true },
+  'bandung_raya/FU': { code: 'JAVA-KA-FAJAR-UTAMA', forceEstimated: true },
+  'bandung_raya/B': { code: 'BDG-KA-LOKAL', forceEstimated: false },
+  'semarang_raya/JM': { code: 'JTG-KA-JOGLOSEMARKERTO', forceEstimated: true },
+  'semarang_raya/KG': { code: 'JTG-KA-KALIGUNG', forceEstimated: true },
+  'surabaya_raya/SC': { code: 'JTG-KA-SANCAKA', forceEstimated: true },
+  'surabaya_raya/AE': { code: 'JTG-KA-AMBARAWA', forceEstimated: true },
+  'surabaya_raya/PN': { code: 'JTG-CL-PENATARAN', forceEstimated: false },
+  'surabaya_raya/PW': { code: 'JTG-KA-PROBOWANGI', forceEstimated: true },
+  'surabaya_raya/JG': { code: 'JTG-CL-JENGGALA', forceEstimated: false },
+});
 
-function resolveSemarangRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
+function resolveRegionalKaLokalFareSpec(regionCode: string, routeCode?: unknown): FareSpec | null {
   const normalized = String(routeCode || '').trim().toUpperCase();
-  if (normalized === 'JM') {
-    return { code: 'JTG-KA-JOGLOSEMARKERTO', forceEstimated: true };
-  }
-  if (normalized === 'KG') {
-    return { code: 'JTG-KA-KALIGUNG', forceEstimated: true };
-  }
-  return null;
-}
-
-function resolveSurabayaRayaKaLokalFareSpec(routeCode?: unknown): FareSpec | null {
-  const normalized = String(routeCode || '').trim().toUpperCase();
-  if (normalized === 'SC') {
-    return { code: 'JTG-KA-SANCAKA', forceEstimated: true };
-  }
-  if (normalized === 'AE') {
-    return { code: 'JTG-KA-AMBARAWA', forceEstimated: true };
-  }
-  if (normalized === 'PN') {
-    return { code: 'JTG-CL-PENATARAN', forceEstimated: false };
-  }
-  if (normalized === 'PW') {
-    return { code: 'JTG-KA-PROBOWANGI', forceEstimated: true };
-  }
-  if (normalized === 'JG') {
-    return { code: 'JTG-CL-JENGGALA', forceEstimated: false };
-  }
-  return null;
+  return REGIONAL_KA_LOKAL_FARE_SPECS[`${regionCode}/${normalized}`] ?? null;
 }
 
 const GAPEKA_2026_FARE_CODES: Record<string, string> = {
@@ -496,69 +461,61 @@ function computeGapeka2026Fare(
   return { fareIdr, estimated: fareIdr === null || forceEstimated, unavailable: fareIdr === null, ruleCode };
 }
 
+// Declarative DAMRI route-to-fare-rule mapping. Add new DAMRI corridors here.
+const DAMRI_FARE_CODE_BY_ROUTE: Readonly<Record<string, string>> = Object.freeze({
+  'DM-BIZAM': 'LOMBOK-DAMRI-BIZAM-MATARAM',
+  'DM-BDG': 'JBR-DAMRI-BDG',
+  'DM-CRB': 'JBR-DAMRI-CRB',
+  'DM-KNG': 'JBR-DAMRI-KNG',
+  'DM-IDM': 'JBR-DAMRI-IDM',
+  'DM-PND': 'JBR-DAMRI-PND',
+  'DM-SMD': 'JBR-DAMRI-SMD',
+  'DM-BKH': 'DAMRI-BAKAUHENI-TANJUNGKARANG',
+  'DM-IKN': 'KTI-DAMRI-IKN',
+  'DM-SMQ': 'KTI-DAMRI-SMQ',
+  'DM-BJM': 'KTI-DAMRI-BJM',
+  'DM-BJM-BPN': 'KTI-DAMRI-BJM',
+  'DM-BSH': 'SULSEL-DAMRI-BANDARA',
+  'DM-PRE': 'SULSEL-DAMRI-PAREPARE',
+  'DM-PNK-PR': 'KBR-DAMRI-PR',
+  'DM-PR-SMP': 'KTG-DAMRI-SMP',
+  'DM-PR-BJM': 'KTG-DAMRI-BJM',
+  'DM-BDJ': 'KSL-DAMRI-BDJ',
+  'DM-PLM-JMB': 'JAMBI-DAMRI-PLM-JMB',
+  'DM-BIM-BKT': 'SUMBAR-DAMRI-BIM-BKT',
+  'DM-KNO-PMF': 'SUMUT-DAMRI-KNO-PMF',
+});
+
+// Regions where unmapped DAMRI routes must return fare_unavailable instead of inheriting another rule.
+const ISOLATED_DAMRI_REGIONS: ReadonlySet<string> = new Set([
+  'kalbar',
+  'kalteng',
+  'kalsel',
+  'jambi',
+  'sumbar',
+  'sumut',
+]);
+
+// Declarative region/mode -> preferred fare rule code table for standard regional operators.
+const REGIONAL_MODE_PREFERRED_CODES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'bandung_raya/tmb': ['BDG-TMB'],
+  'semarang_raya/trans_semarang': ['SMG-TRANS-SEMARANG'],
+  'semarang_raya/trans_jateng': ['JTG-TRANS-JATENG'],
+  'diy_solo/batik_solo_trans': ['DIY-BST'],
+  'semarang_raya/trans_banyumas': ['JTG-TRANS-BANYUMAS'],
+  'surabaya_raya/suroboyo_bus': ['SBY-SUROBOYO-BUS'],
+  'surabaya_raya/trans_jatim': ['JTM-TRANS-JATIM'],
+  'bali/trans_metro_dewata': ['BALI-TMD'],
+  'bali/trans_sarbagita': ['BALI-TS1'],
+  'kalsel/trans_banjarbakula': ['KSL-BANJARBAKULA'],
+  'sulsel/trans_sulsel': ['SULSEL-TRANS-SULSEL'],
+  'sulut/trans_manado': ['SULUT-TRANS-MANADO'],
+  'sulteng/trans_palu': ['SULTENG-TRANS-PALU'],
+});
+
 function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
   const normalized = String(routeCode || '').trim().toUpperCase();
-  if (normalized === 'DM-BIZAM') {
-    return { code: 'LOMBOK-DAMRI-BIZAM-MATARAM', forceEstimated: true };
-  }
-  if (normalized === 'DM-BDG') {
-    return { code: 'JBR-DAMRI-BDG', forceEstimated: true };
-  }
-  if (normalized === 'DM-CRB') {
-    return { code: 'JBR-DAMRI-CRB', forceEstimated: true };
-  }
-  if (normalized === 'DM-KNG') {
-    return { code: 'JBR-DAMRI-KNG', forceEstimated: true };
-  }
-  if (normalized === 'DM-IDM') {
-    return { code: 'JBR-DAMRI-IDM', forceEstimated: true };
-  }
-  if (normalized === 'DM-PND') {
-    return { code: 'JBR-DAMRI-PND', forceEstimated: true };
-  }
-  if (normalized === 'DM-SMD') {
-    return { code: 'JBR-DAMRI-SMD', forceEstimated: true };
-  }
-  if (normalized === 'DM-BKH') {
-    return { code: 'DAMRI-BAKAUHENI-TANJUNGKARANG', forceEstimated: true };
-  }
-  if (normalized === 'DM-IKN') {
-    return { code: 'KTI-DAMRI-IKN', forceEstimated: true };
-  }
-  if (normalized === 'DM-SMQ') {
-    return { code: 'KTI-DAMRI-SMQ', forceEstimated: true };
-  }
-  if (normalized === 'DM-BJM' || normalized === 'DM-BJM-BPN') {
-    return { code: 'KTI-DAMRI-BJM', forceEstimated: true };
-  }
-  if (normalized === 'DM-BSH') {
-    return { code: 'SULSEL-DAMRI-BANDARA', forceEstimated: true };
-  }
-  if (normalized === 'DM-PRE') {
-    return { code: 'SULSEL-DAMRI-PAREPARE', forceEstimated: true };
-  }
-  if (normalized === 'DM-PNK-PR') {
-    return { code: 'KBR-DAMRI-PR', forceEstimated: true };
-  }
-  if (normalized === 'DM-PR-SMP') {
-    return { code: 'KTG-DAMRI-SMP', forceEstimated: true };
-  }
-  if (normalized === 'DM-PR-BJM') {
-    return { code: 'KTG-DAMRI-BJM', forceEstimated: true };
-  }
-  if (normalized === 'DM-BDJ') {
-    return { code: 'KSL-DAMRI-BDJ', forceEstimated: true };
-  }
-  if (normalized === 'DM-PLM-JMB') {
-    return { code: 'JAMBI-DAMRI-PLM-JMB', forceEstimated: true };
-  }
-  if (normalized === 'DM-BIM-BKT') {
-    return { code: 'SUMBAR-DAMRI-BIM-BKT', forceEstimated: true };
-  }
-  if (normalized === 'DM-KNO-PMF') {
-    return { code: 'SUMUT-DAMRI-KNO-PMF', forceEstimated: true };
-  }
-  return { code: null, forceEstimated: true };
+  return { code: DAMRI_FARE_CODE_BY_ROUTE[normalized] ?? null, forceEstimated: true };
 }
 
 function computeGenericRegionFare(
@@ -687,36 +644,19 @@ function computeGenericRegionFare(
   let preferredCodes: string[] = [];
   let forceEstimated = false;
 
-  if (regionCode === 'bandung_raya' && mode === 'ka_lokal') {
-    const spec = resolveBandungRayaKaLokalFareSpec(routeCode);
-    if (spec) {
-      const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0 && spec.code) {
+  const regionalKaLokalSpec =
+    mode === 'ka_lokal' ? resolveRegionalKaLokalFareSpec(regionCode, routeCode) : null;
+  const standardPreferred = REGIONAL_MODE_PREFERRED_CODES[`${regionCode}/${mode}`];
+
+  if (regionalKaLokalSpec) {
+    if (regionalKaLokalSpec.code) {
+      const matched = paidForMode.filter((f) => f.code === regionalKaLokalSpec.code);
+      if (matched.length > 0) {
         candidatePool = matched;
-        preferredCodes = [spec.code];
+        preferredCodes = [regionalKaLokalSpec.code];
       }
-      forceEstimated = Boolean(spec.forceEstimated);
     }
-  } else if (regionCode === 'semarang_raya' && mode === 'ka_lokal') {
-    const spec = resolveSemarangRayaKaLokalFareSpec(routeCode);
-    if (spec) {
-      const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0 && spec.code) {
-        candidatePool = matched;
-        preferredCodes = [spec.code];
-      }
-      forceEstimated = Boolean(spec.forceEstimated);
-    }
-  } else if (regionCode === 'surabaya_raya' && mode === 'ka_lokal') {
-    const spec = resolveSurabayaRayaKaLokalFareSpec(routeCode);
-    if (spec) {
-      const matched = paidForMode.filter((f) => f.code === spec.code);
-      if (matched.length > 0 && spec.code) {
-        candidatePool = matched;
-        preferredCodes = [spec.code];
-      }
-      forceEstimated = Boolean(spec.forceEstimated);
-    }
+    forceEstimated = Boolean(regionalKaLokalSpec.forceEstimated);
   } else if (mode === 'damri') {
     const spec = resolveDamriFareSpec(routeCode);
     if (spec.code) {
@@ -725,41 +665,17 @@ function computeGenericRegionFare(
         candidatePool = matched;
         preferredCodes = [spec.code];
       }
-    } else if (regionCode === 'kalbar' || regionCode === 'kalteng' || regionCode === 'kalsel' || regionCode === 'jambi' || regionCode === 'sumbar' || regionCode === 'sumut') {
+    } else if (ISOLATED_DAMRI_REGIONS.has(regionCode)) {
       return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
     }
     forceEstimated = Boolean(spec.forceEstimated);
-  } else if (regionCode === 'bandung_raya' && mode === 'tmb') {
-    preferredCodes = ['BDG-TMB'];
-  } else if (regionCode === 'semarang_raya' && mode === 'trans_semarang') {
-    preferredCodes = ['SMG-TRANS-SEMARANG'];
-  } else if (regionCode === 'semarang_raya' && mode === 'trans_jateng') {
-    preferredCodes = ['JTG-TRANS-JATENG'];
-  } else if (regionCode === 'diy_solo' && mode === 'batik_solo_trans') {
-    preferredCodes = ['DIY-BST'];
-  } else if (regionCode === 'semarang_raya' && mode === 'trans_banyumas') {
-    preferredCodes = ['JTG-TRANS-BANYUMAS'];
-  } else if (regionCode === 'surabaya_raya' && mode === 'suroboyo_bus') {
-    preferredCodes = ['SBY-SUROBOYO-BUS'];
-  } else if (regionCode === 'surabaya_raya' && mode === 'trans_jatim') {
-    preferredCodes = ['JTM-TRANS-JATIM'];
-  } else if (regionCode === 'bali' && mode === 'trans_metro_dewata') {
-    preferredCodes = ['BALI-TMD'];
-  } else if (regionCode === 'bali' && mode === 'trans_sarbagita') {
-    preferredCodes = ['BALI-TS1'];
+  } else if (standardPreferred) {
+    preferredCodes = [...standardPreferred];
   } else if (regionCode === 'kaltim' && mode === 'bacitra') {
     // K1 = jarak dekat (Rp2.000); K2A/K2B = jarak jauh (Rp4.500) — tarif resmi, bukan estimasi.
     preferredCodes = String(routeCode || '').trim().toUpperCase() === 'K1'
       ? ['KTI-BACITRA-SHRT']
       : ['KTI-BACITRA-LONG'];
-  } else if (regionCode === 'kalsel' && mode === 'trans_banjarbakula') {
-    preferredCodes = ['KSL-BANJARBAKULA'];
-  } else if (regionCode === 'sulsel' && mode === 'trans_sulsel') {
-    preferredCodes = ['SULSEL-TRANS-SULSEL'];
-  } else if (regionCode === 'sulut' && mode === 'trans_manado') {
-    preferredCodes = ['SULUT-TRANS-MANADO'];
-  } else if (regionCode === 'sulteng' && mode === 'trans_palu') {
-    preferredCodes = ['SULTENG-TRANS-PALU'];
   } else if (regionCode === 'sumbagsel' && mode === 'lrt') {
     // LRT Sumatera Selatan: tarif datar 2 tingkat, terisolasi dari LRT Jakarta/Jabodebek.
     const touchesAirport =
