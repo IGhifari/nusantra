@@ -9,7 +9,7 @@ flowchart LR
   User["Pengguna (Desktop / Mobile PWA)"] --> Web["@transit/web (Next.js 16 + React 19 + Leaflet + SW)"]
   Web -->|"REST (/api/stops?q=, /api/routes/plan?avoid_disruptions=)"| API["@transit/api (Express 4)"]
   Web <-->|"Real-time (/ws)"| WS["WebSocket Hub (ws)"]
-  API --> Cache["Cache Graf 15 Wilayah Jawa–Bali–Sumatra–Kalimantan (TTL 5 mnt)"]
+  API --> Cache["Cache Graf 24 Wilayah Aktif (TTL 5 mnt)"]
   API -->|"Segar saat avoid_disruptions=true"| Live["active_reports (Penalti Virtual)"]
   Cache --> DB[("PostgreSQL 16 + PostGIS 3.4")]
   Live --> DB
@@ -23,7 +23,7 @@ Seluruh graf transportasi dan aturan tarif disimpan lokal di PostgreSQL + PostGI
 
 ## 2. Model Jaringan & Skema Database
 
-Skema inti berada di `db/schema.sql` dan diperluas melalui **51 migrasi idempoten** (`db/migrations/001`–`051`), dimuat terpadu oleh `db/scripts/load-all.sh`:
+Skema inti berada di `db/schema.sql` dan diperluas melalui **78 migrasi idempoten** (`db/migrations/001`–`078`, ~2,89 MiB total SQL), dimuat terpadu oleh `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs`:
 
 - **Wilayah (`regions`):** menyimpan metadata wilayah (`code`, `name`, `island`, `timezone`, `center_lat`, `center_lng`, `default_zoom`, `status`). Lima wilayah Jawa aktif (**Jabodetabek**, **Bandung Raya & Jawa Barat**, **Semarang Raya**, **Yogyakarta–Solo**, dan **Surabaya Raya / Jawa Timur**) tergabung bersama **Bali** dan **Sumatera Bagian Selatan** dalam satu grup konektivitas (`CONNECTED_REGION_GROUPS = [['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'sumbagsel']]`, total **165 rute** & **3.466 perhentian**):
   - `jabodetabek`: **70 rute**, **1.013 perhentian**
@@ -32,7 +32,8 @@ Skema inti berada di `db/schema.sql` dan diperluas melalui **51 migrasi idempote
   - `diy_solo`: **20 rute**, **696 perhentian** (`ka_lokal` Prameks, Batara Kresna, dan BIAS, `krl_diy`, `ka_yia`, `trans_jogja`, serta `batik_solo_trans`: **Batik Solo Trans `BST-K1`–`K5`** 357 halte unik OSM).
   - `surabaya_raya`: **16 rute**, **195 perhentian**. Sebelas layanan `ka_lokal` memiliki 93 titik stasiun. Suroboyo Bus memiliki 46 halte pada dua arah Purabaya–Rajawali, dan Trans Jatim memiliki 55 halte pada arah terpetakan K1–K3. Feri Ketapang–Gilimanuk berangkat dari wilayah ini dan tiba di Bali.
   - `sumbagsel`: **6 rute**, **56 perhentian** (3 KA PSO Divre III/IV, feri Merak–Bakauheni, DAMRI Bakauheni–Tanjung Karang, dan LRT Sumatera Selatan; 40 stasiun KA, 13 stasiun LRT, Tanjungrambang dikecualikan).
-  Pemilih wilayah telah dihapus: peta, Tab Halte, autocomplete, dan perencanaan rute memuat satu pencarian terpadu 3.591 perhentian (15 wilayah Jawa, Bali, Sumatra, dan Kalimantan) dengan `fitBounds` Jawa–Sumatra–Bali–Kalimantan saat awal; parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  Pemilih wilayah telah dihapus: pencarian terpadu mencakup **24 wilayah aktif, 31 moda, 218 rute aktif, dan 3.661 perhentian** (lihat `docs/coverage-and-sources.md` sebagai acuan tunggal). `GET /api/stops` mendukung filter spasial PostGIS `?bbox=`, paginasi keyset `?cursor=`, dan metadata kelengkapan eksplisit (`total_count`, `has_more`, `truncated`, `next_cursor`) tanpa pemotongan senyap; peta beralih ke pemuatan `bbox` terbatas (`limit=1500`, cache LRU 16 entri) pada `zoom >= 9`, sementara pencarian global (`?q=`) dan resolusi halte terpilih (`/api/stops/:id`) tetap independen dari viewport. Parameter `?region=` legacy dibersihkan via `history.replaceState` tanpa menghapus parameter rute. Wilayah di luar grup terhubung (mis. `semarang_fixture` pada tes) tetap ditolak HTTP `400`.
+  - **Arsitektur tarif deklaratif (`fare.service.ts`):** pemetaan DAMRI (`DAMRI_FARE_CODE_BY_ROUTE`), isolasi DAMRI tak terpetakan (`ISOLATED_DAMRI_REGIONS`), `ka_lokal` regional (`REGIONAL_KA_LOKAL_FARE_SPECS`), dan aturan moda standar (`REGIONAL_MODE_PREFERRED_CODES`) memakai tabel deklaratif dengan `lookup()` aman *own-property* dari `@transit/shared`.
 - **Entitas inti ber-`region_code`:**
   - `stops`: stasiun/halte dengan kolom `geom` (`GEOGRAPHY(Point, 4326)`) + indeks GIST untuk pencarian terdekat (`ST_DWithin` / `ST_Distance`) serta indeks teks untuk pencarian *server-side* `GET /api/stops?q=` (3-tier ranking: *exact* → *prefix* → *contains*, mendukung multi-wilayah `?regions=`).
   - `routes`: lini/koridor beserta `mode` (**28 moda aktif** di `CHECK` constraint dengan guard superset idempoten `DO $$` hingga migrasi `051`), warna, `avg_headway_minutes`, dan `avg_stop_minutes`.
