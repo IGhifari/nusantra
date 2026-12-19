@@ -1,5 +1,5 @@
 'use client';
-import { readJson, isSearchResponse, errorName } from '../lib/contracts';
+import { readJson, isSearchResponse, isStopDetail, errorName } from '../lib/contracts';
 
 import { lookup } from '@transit/shared';
 
@@ -109,6 +109,25 @@ export default function StopAutocomplete({
       setText(selectedName);
     }
   }, [selectedName]);
+
+  // Resolve selected stop by ID even when it is outside the loaded map subset (e.g. URL ?from=&to= or truncated list).
+  useEffect(() => {
+    if (!valueId || selected) return;
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/stops/${encodeURIComponent(String(valueId))}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return readJson(res, isStopDetail);
+      })
+      .then((detail) => {
+        if (controller.signal.aborted || !detail?.stop) return;
+        setSelectedFallback(detail.stop);
+      })
+      .catch(() => {
+        // Ignore abort/offline errors; user can still search remotely
+      });
+    return () => controller.abort();
+  }, [valueId, selected]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {

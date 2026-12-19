@@ -20,6 +20,8 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
 import { useStops } from '../hooks/useStops';
+import { useViewportStops } from '../hooks/useViewportStops';
+import type { MapViewport } from '../hooks/useViewportStops';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { getDefaultWibHHMM } from '../lib/routePlanHelpers';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
@@ -144,10 +146,19 @@ export default function HomePage() {
     ]
   );
 
+  const [mapViewport, setMapViewport] = useState<MapViewport | null>(null);
   const stopsState = useStops({
     regionCodes,
     enabled: networkReady,
     onInitialDefaults: handleInitialDefaults,
+  });
+  const viewportStopsState = useViewportStops({
+    regionCodes,
+    modeFilter: stopsState.modeFilter,
+    onlyReported: stopsState.onlyReported,
+    enabled: networkReady && stopsState.query.trim().length === 0,
+    viewport: mapViewport,
+    fallbackStops: stopsState.allStops,
   });
   const {
     applyLiveReport,
@@ -308,6 +319,16 @@ export default function HomePage() {
     if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
   }, [originTimezone, routePlan.departMode, setDepartTime]);
 
+  const mapStops = useMemo(() => {
+    const base =
+      stopsState.query.trim().length > 0 || !viewportStopsState.hasLoaded
+        ? stopsState.stops
+        : viewportStopsState.stops;
+    if (!selectedStop) return base;
+    if (base.some((s) => Number(s.id) === Number(selectedStop.id))) return base;
+    return [...base, selectedStop];
+  }, [stopsState.query, stopsState.stops, viewportStopsState.hasLoaded, viewportStopsState.stops, selectedStop]);
+
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
       {/* Full-bleed monochrome interactive map canvas */}
@@ -315,7 +336,7 @@ export default function HomePage() {
         <TransitMap
           activeRegion={network}
           skipInitialFit={hasRouteDeepLink}
-          stops={stopsState.stops}
+          stops={mapStops}
           selectedStop={selectedStop}
           activeRoute={routePlan.activeRoute}
           userLocation={geo.userLocation}
@@ -324,6 +345,7 @@ export default function HomePage() {
           onReportStop={handleOpenReportSheet}
           onNearby={nearby.findNearby}
           onOpenSearch={handleOpenSearch}
+          onViewportChange={setMapViewport}
         />
       </div>
 
