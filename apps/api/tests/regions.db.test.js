@@ -221,6 +221,45 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
     if (pool) await pool.end();
   });
 
+  it('classifies coverage at both breadth thresholds without region lookups', async () => {
+    const { classifyCoverage } = await import('../src/services/region.service.js');
+    expect(classifyCoverage(0, 0)).toBe('unavailable');
+    expect(classifyCoverage(1, 100)).toBe('limited_corridor');
+    expect(classifyCoverage(2, 2)).toBe('partial_network');
+    expect(classifyCoverage(7, 100)).toBe('partial_network');
+    expect(classifyCoverage(8, 99)).toBe('partial_network');
+    expect(classifyCoverage(8, 100)).toBe('broader_network');
+  });
+
+  it('counts distinct served routes and stops independently of ownership, direction and fare rules', async () => {
+    const res = await request(app).get('/api/regions').expect(200);
+    const regions = new Map(res.body.regions.map(r => [r.code, r]));
+    const coverage = code => regions.get(code).coverage;
+    expect(regions.get('sumbawa').active_routes_count).toBe(0);
+    expect(coverage('sumbawa')).toMatchObject({
+      classification: 'limited_corridor', served_active_routes: 1, served_stops: 1,
+      confidence: { active_fare_rules: 0, zero_base_fare_rules: 0, fare_verification: 'unknown' },
+    });
+    expect(regions.get('sultra')).toMatchObject({
+      active_stops_count: 4, coverage: { classification: 'unavailable', served_active_routes: 0,
+        inactive_owned_routes: 2, served_stops: 0 },
+    });
+    for (const code of ['kaltara', 'timor', 'jambi']) {
+      expect(coverage(code)).toMatchObject({ classification: 'limited_corridor', served_active_routes: 1 });
+    }
+    expect(coverage('lombok')).toMatchObject({ classification: 'partial_network', served_active_routes: 3, served_stops: 4 });
+    for (const code of ['jabodetabek', 'bandung_raya']) expect(coverage(code).classification).toBe('broader_network');
+    for (const code of ['aceh', 'sumbagsel', 'kaltara']) {
+      expect(coverage(code).confidence).toMatchObject({ strict_window_routes: 1, headway_verification: 'unknown' });
+    }
+    expect(coverage('aceh').confidence.zero_base_fare_rules).toBe(1);
+    expect(coverage('semarang_fixture')).toMatchObject({
+      classification: 'partial_network', served_active_routes: 3, served_stops: 4,
+      confidence: { active_fare_rules: 2, scheduled_routes: 0, fare_verification: 'unknown' },
+    });
+    expect(coverage('sumut').confidence.scheduled_routes).toBeGreaterThan(0);
+  });
+
   it('GET /api/regions returns all regions with accurate active counts, available modes, and stable order', async () => {
     const res = await request(app).get('/api/regions');
     expect(res.status).toBe(200);

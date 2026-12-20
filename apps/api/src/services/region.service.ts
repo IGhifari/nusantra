@@ -1,5 +1,5 @@
 import { MODE_ORDER } from '@transit/shared';
-import type { Coordinates } from '@transit/shared';
+import type { Coordinates, CoverageClass, RegionCoverage } from '@transit/shared';
 import { pool } from '../config/db.js';
 import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.js';
 
@@ -44,6 +44,7 @@ export interface RegionsParamSuccess {
 }
 
 export interface RegionListItem {
+  coverage: RegionCoverage;
   code: string;
   name: string;
   island: string;
@@ -188,18 +189,53 @@ export async function resolveRegionsParam(rawRegions?: unknown): Promise<Regions
   return { regionCodes: unique };
 }
 
+export function classifyCoverage(routes: number, stops: number): CoverageClass {
+  if (!routes) return 'unavailable';
+  if (routes === 1) return 'limited_corridor';
+  return routes >= 8 && stops >= 100 ? 'broader_network' : 'partial_network';
+}
+
 /**
  * Lists all regions with active route/stop counts and available modes in deterministic order.
  */
 export async function listRegions(): Promise<RegionListItem[]> {
   const { rows } = await pool.query<RegionListRow>(`
-    WITH active_routes AS (
+    WITH membership AS (
+      SELECT s.region_code, s.id AS stop_id, rs.route_id
+      FROM route_stops rs
+      JOIN stops s ON s.id = rs.stop_id AND s.is_active
+      JOIN routes r ON r.id = rs.route_id AND r.is_active
+    ), scheduled AS (
+      SELECT route_id, bool_or(time_estimated) AS estimated
+      FROM (
+        SELECT route_id, time_estimated FROM route_trip_stops
+        UNION ALL SELECT route_id, false FROM route_trip_calls
+      ) trips GROUP BY route_id
+    ), windows AS (
+      SELECT route_id, bool_or(is_assumed) AS assumed, bool_or(NOT is_assumed) AS strict_hours
+      FROM route_service_windows GROUP BY route_id
+    ), served AS (
+      SELECT m.region_code, count(DISTINCT m.stop_id)::int AS served_stops,
+        count(DISTINCT m.route_id)::int AS served_active_routes,
+        count(DISTINCT t.route_id)::int AS scheduled_routes,
+        count(DISTINCT m.route_id) FILTER (WHERE t.estimated)::int AS estimated_time_routes,
+        count(DISTINCT m.route_id) FILTER (WHERE w.strict_hours)::int AS strict_window_routes,
+        count(DISTINCT m.route_id) FILTER (WHERE w.assumed)::int AS assumed_window_routes
+      FROM membership m
+      LEFT JOIN scheduled t USING (route_id)
+      LEFT JOIN windows w USING (route_id)
+      GROUP BY m.region_code
+    ), fare_counts AS (
+      SELECT region_code, count(*)::int AS active_fare_rules,
+        count(*) FILTER (WHERE base_fare_idr = 0)::int AS zero_base_fare_rules
+      FROM fares WHERE is_active GROUP BY region_code
+    ), active_routes AS (
       SELECT
         region_code,
-        COUNT(*)::int AS active_routes_count,
-        ARRAY_AGG(DISTINCT mode) AS route_modes
+        COUNT(*) FILTER (WHERE is_active)::int AS active_routes_count,
+        COUNT(*) FILTER (WHERE NOT is_active)::int AS inactive_owned_routes,
+        ARRAY_AGG(DISTINCT mode) FILTER (WHERE is_active) AS route_modes
       FROM routes
-      WHERE is_active = TRUE
       GROUP BY region_code
     ),
     active_stops AS (
@@ -213,6 +249,15 @@ export async function listRegions(): Promise<RegionListItem[]> {
     )
     SELECT
       r.code,
+      COALESCE(ar.inactive_owned_routes, 0) AS inactive_owned_routes,
+      COALESCE(s.served_active_routes, 0) AS served_active_routes,
+      COALESCE(s.served_stops, 0) AS served_stops,
+      COALESCE(s.scheduled_routes, 0) AS scheduled_routes,
+      COALESCE(s.estimated_time_routes, 0) AS estimated_time_routes,
+      COALESCE(s.strict_window_routes, 0) AS strict_window_routes,
+      COALESCE(s.assumed_window_routes, 0) AS assumed_window_routes,
+      COALESCE(f.active_fare_rules, 0) AS active_fare_rules,
+      COALESCE(f.zero_base_fare_rules, 0) AS zero_base_fare_rules,
       r.name,
       r.island,
       r.timezone,
@@ -225,6 +270,8 @@ export async function listRegions(): Promise<RegionListItem[]> {
       COALESCE(ar.route_modes, ARRAY[]::text[]) AS route_modes,
       COALESCE(ast.stop_modes, ARRAY[]::text[]) AS stop_modes
     FROM regions r
+    LEFT JOIN served s ON s.region_code = r.code
+    LEFT JOIN fare_counts f ON f.region_code = r.code
     LEFT JOIN active_routes ar ON ar.region_code = r.code
     LEFT JOIN active_stops ast ON ast.region_code = r.code
     ORDER BY
@@ -253,6 +300,22 @@ export async function listRegions(): Promise<RegionListItem[]> {
       active_routes_count: Number(row.active_routes_count),
       active_stops_count: Number(row.active_stops_count),
       available_modes: availableModes,
+      coverage: {
+        classification: classifyCoverage(row.served_active_routes, row.served_stops),
+        served_active_routes: row.served_active_routes,
+        served_stops: row.served_stops,
+        inactive_owned_routes: row.inactive_owned_routes,
+        confidence: {
+          scheduled_routes: row.scheduled_routes,
+          estimated_time_routes: row.estimated_time_routes,
+          strict_window_routes: row.strict_window_routes,
+          assumed_window_routes: row.assumed_window_routes,
+          active_fare_rules: row.active_fare_rules,
+          zero_base_fare_rules: row.zero_base_fare_rules,
+          headway_verification: 'unknown',
+          fare_verification: 'unknown',
+        },
+      },
     };
   });
 }

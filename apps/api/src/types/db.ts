@@ -279,6 +279,15 @@ export interface RegionCodeRow {
 }
 
 export interface RegionListRow {
+  served_active_routes: number;
+  served_stops: number;
+  inactive_owned_routes: number;
+  scheduled_routes: number;
+  estimated_time_routes: number;
+  strict_window_routes: number;
+  assumed_window_routes: number;
+  active_fare_rules: number;
+  zero_base_fare_rules: number;
   code: string;
   name: string;
   island: string;
