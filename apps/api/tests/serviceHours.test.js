@@ -158,6 +158,130 @@ describe('WIB (UTC+7) explicit time utilities & service window rules', () => {
     const mrtBefore = evaluateRouteService(mrt, { dayOfWeek: 1, minuteOfDay: 4 * 60 + 45 }, 10, { toleranceMinutes: 0 });
     expect(mrtBefore.operating).toBe(false);
   });
+
+  it('HW-01: validates estimated boarding across midnight for weekend-only 24h vs continuous daily 24h and overnight windows', () => {
+    // Boundary inclusivity rule: estimated boarding (clockMin + estWaitMin) <= continuousEnd is allowed;
+    // > continuousEnd is blocked (strictly closed when next day does not continue at 00:00).
+    const weekend24hWeekdayDaytime = [
+      { day_type: 'weekday', start_minute: 330, end_minute: 1290, headway_minutes: 75, is_assumed: false },
+      { day_type: 'weekend', start_minute: 0, end_minute: 1440, headway_minutes: 90, is_assumed: false },
+    ];
+
+    // 1. Saturday -> Sunday continuous 24h: Sat 23:30 & 23:59 WIT continue into Sun 00:00 without warning
+    for (const [h, m] of [[23, 30], [23, 59]]) {
+      const satLate = evaluateRouteService(
+        weekend24hWeekdayDaytime,
+        { dayOfWeek: 6, minuteOfDay: h * 60 + m },
+        75,
+        { zoneLabel: 'WIT' }
+      );
+      expect(satLate.operating).toBe(true);
+      expect(satLate.headwayMinutes).toBe(90);
+      expect(satLate.lastServiceWarning).toBeNull();
+    }
+
+    // 2. Sunday -> Monday (Monday opens 05:30, NOT 00:00): estWaitMin = 45m, continuousEnd = 1440
+    // Sun 23:14 (1394 + 45 = 1439 <= 1440): operating, boards before midnight, >45m remaining -> no warning
+    const sun2314 = evaluateRouteService(
+      weekend24hWeekdayDaytime,
+      { dayOfWeek: 0, minuteOfDay: 23 * 60 + 14 },
+      75,
+      { zoneLabel: 'WIT' }
+    );
+    expect(sun2314.operating).toBe(true);
+    expect(sun2314.headwayMinutes).toBe(90);
+    expect(sun2314.lastServiceWarning).toBeNull();
+
+    // Sun 23:15 (1395 + 45 = 1440 <= 1440): inclusive midnight boundary -> operating with 24:00 WIT last-service warning
+    const sun2315 = evaluateRouteService(
+      weekend24hWeekdayDaytime,
+      { dayOfWeek: 0, minuteOfDay: 23 * 60 + 15 },
+      75,
+      { zoneLabel: 'WIT' }
+    );
+    expect(sun2315.operating).toBe(true);
+    expect(sun2315.headwayMinutes).toBe(90);
+    expect(sun2315.lastServiceWarning).toContain('24:00 WIT');
+
+    // Sun 23:16, 23:30, 23:59 (est boarding > 1440 into closed Monday): blocked -> next service Mon 05:30 (1440 + 330 = 1770)
+    for (const [h, m] of [[23, 16], [23, 30], [23, 59]]) {
+      const sunBlocked = evaluateRouteService(
+        weekend24hWeekdayDaytime,
+        { dayOfWeek: 0, minuteOfDay: h * 60 + m },
+        75,
+        { zoneLabel: 'WIT' }
+      );
+      expect(sunBlocked.operating).toBe(false);
+      expect(sunBlocked.nextServiceMinute).toBe(1770);
+      expect(formatMinuteOfDayWib(sunBlocked.nextServiceMinute)).toBe('05:30');
+    }
+
+    // 3. Monday 00:00 blocked -> Mon 05:30 (330); Monday 05:30 operating
+    const mon0000 = evaluateRouteService(
+      weekend24hWeekdayDaytime,
+      { dayOfWeek: 1, minuteOfDay: 0 },
+      75,
+      { zoneLabel: 'WIT' }
+    );
+    expect(mon0000.operating).toBe(false);
+    expect(mon0000.nextServiceMinute).toBe(330);
+    expect(formatMinuteOfDayWib(mon0000.nextServiceMinute)).toBe('05:30');
+
+    const mon0530 = evaluateRouteService(
+      weekend24hWeekdayDaytime,
+      { dayOfWeek: 1, minuteOfDay: 330 },
+      75,
+      { zoneLabel: 'WIT' }
+    );
+    expect(mon0530.operating).toBe(true);
+    expect(mon0530.headwayMinutes).toBe(75);
+
+    // 4. Genuine daily 24-hour ferry (day_type='all', 0..1440, e.g. Ketapang-Gilimanuk): operates at Sun 23:30 & 23:59
+    const daily24hFerry = [
+      { day_type: 'all', start_minute: 0, end_minute: 1440, headway_minutes: 60, is_assumed: false },
+    ];
+    for (const dow of [0, 1, 5, 6]) {
+      for (const min of [0, 23 * 60 + 30, 23 * 60 + 59]) {
+        const res = evaluateRouteService(daily24hFerry, { dayOfWeek: dow, minuteOfDay: min }, 60, { zoneLabel: 'WIB' });
+        expect(res.operating).toBe(true);
+        expect(res.lastServiceWarning).toBeNull();
+      }
+    }
+
+    // 5. Existing strict weekday closing boundary (21:30 = 1290, hw=75 -> estWait=37.5): 20:52 allowed, 20:53 blocked
+    expect(evaluateRouteService(weekend24hWeekdayDaytime, { dayOfWeek: 1, minuteOfDay: 20 * 60 + 52 }, 75, { zoneLabel: 'WIT' }).operating).toBe(true);
+    const mon2053 = evaluateRouteService(weekend24hWeekdayDaytime, { dayOfWeek: 1, minuteOfDay: 20 * 60 + 53 }, 75, { zoneLabel: 'WIT' });
+    expect(mon2053.operating).toBe(false);
+    expect(mon2053.nextServiceMinute).toBe(1770);
+
+    // 6. Synthetic overnight window (weekday 22:00-02:00+1 = 1320..1560, hw=30 -> estWait=15)
+    const overnightOnly = [
+      { day_type: 'weekday', start_minute: 1320, end_minute: 1560, headway_minutes: 30, is_assumed: false },
+    ];
+    expect(evaluateRouteService(overnightOnly, { dayOfWeek: 5, minuteOfDay: 23 * 60 + 50 }, 30, { zoneLabel: 'WIT' }).operating).toBe(true);
+    const sat0145 = evaluateRouteService(overnightOnly, { dayOfWeek: 6, minuteOfDay: 1 * 60 + 45 }, 30, { zoneLabel: 'WIT' });
+    expect(sat0145.operating).toBe(true);
+    expect(sat0145.lastServiceWarning).toContain('02:00 WIT');
+    const sat0146 = evaluateRouteService(overnightOnly, { dayOfWeek: 6, minuteOfDay: 1 * 60 + 46 }, 30, { zoneLabel: 'WIT' });
+    expect(sat0146.operating).toBe(false);
+  });
+
+  it('HW-01: parses WIT timestamps host-timezone-independently and preserves next_service_at across midnight', () => {
+    const sun2330Wit = parseDepartAt('2026-12-27T23:30:00+09:00', new Date('2026-12-20T00:00:00Z'), 'Asia/Jayapura');
+    expect('error' in sun2330Wit).toBe(false);
+    if (!('error' in sun2330Wit)) {
+      expect(sun2330Wit.dayOfWeek).toBe(0);
+      expect(sun2330Wit.minuteOfDay).toBe(23 * 60 + 30);
+      expect(sun2330Wit.dayType).toBe('weekend');
+    }
+    const mon0000Wit = parseDepartAt('2026-12-28T00:00:00+09:00', new Date('2026-12-20T00:00:00Z'), 'Asia/Jayapura');
+    expect('error' in mon0000Wit).toBe(false);
+    if (!('error' in mon0000Wit)) {
+      expect(mon0000Wit.dayOfWeek).toBe(1);
+      expect(mon0000Wit.minuteOfDay).toBe(0);
+      expect(mon0000Wit.dayType).toBe('weekday');
+    }
+  });
 });
 
 describe('Bagian 1 & 2 routing behavior (mocked DB)', () => {
@@ -255,5 +379,60 @@ describe('Bagian 1 & 2 routing behavior (mocked DB)', () => {
     expect(closedRes.routes).toEqual([]);
     expect(closedRes.next_service_at).toBe('05:00');
     expect(closedRes.service_notice).toContain('05:00 WIB');
+  });
+
+  it('HW-01 (planRoutes): blocks Sunday 23:30 WIT weekend-only 24h boarding into closed Monday while allowing Sat 23:30 & Sun 23:14 WIT', async () => {
+    const setupMock = () => {
+      invalidateNetworkCache();
+      pool.query
+        .mockResolvedValueOnce({
+          rows: [
+            { id: 1, code: 'P1', name: 'Port A', mode: 'kapal_feri', region_code: 'maluku', latitude: -3.51, longitude: 128.34, metadata: {} },
+            { id: 2, code: 'P2', name: 'Port B', mode: 'kapal_feri', region_code: 'maluku', latitude: -3.33, longitude: 128.34, metadata: {} },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            { id: 10, code: 'F1', name: 'Weekend 24h Ferry', mode: 'kapal_feri', region_code: 'maluku', timezone: 'Asia/Jayapura', color_hex: '#0284C7', avg_headway_minutes: 75, avg_stop_minutes: 90, fare_code: 'TEST-FERI' },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            { route_id: 10, stop_id: 1, direction_id: 0, stop_sequence: 1, distance_from_prev_km: 0, est_minutes_from_prev: 0 },
+            { route_id: 10, stop_id: 2, direction_id: 0, stop_sequence: 2, distance_from_prev_km: 19.17, est_minutes_from_prev: 90 },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({
+          rows: [
+            { code: 'TEST-FERI', mode: 'kapal_feri', region_code: 'maluku', scheme: 'flat', base_fare_idr: 27500, max_fare_idr: 27500, valid_from: '2026-01-01', valid_to: null, is_active: true },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            { route_id: 10, day_type: 'weekday', start_minute: 330, end_minute: 1290, headway_minutes: 75, is_assumed: false, source_name: 'Test' },
+            { route_id: 10, day_type: 'weekend', start_minute: 0, end_minute: 1440, headway_minutes: 90, is_assumed: false, source_name: 'Test' },
+          ],
+        });
+    };
+
+    // Saturday 23:30 WIT -> Sunday is also weekend 24h -> operates, arrives Sun 01:45 WIT
+    setupMock();
+    const sat2330 = await planRoutes(1, 2, { departAt: '2026-12-26T23:30:00+09:00' });
+    expect(sat2330.routes).toHaveLength(1);
+    expect(sat2330.routes[0].est_arrival_at).toBe('2026-12-27T01:45:00+09:00');
+
+    // Sunday 23:14 WIT -> est board 23:59 <= 24:00 -> operates, arrives Mon 01:29 WIT (boards before close, arrives after close)
+    setupMock();
+    const sun2314 = await planRoutes(1, 2, { departAt: '2026-12-27T23:14:00+09:00' });
+    expect(sun2314.routes).toHaveLength(1);
+    expect(sun2314.routes[0].est_arrival_at).toBe('2026-12-28T01:29:00+09:00');
+
+    // Sunday 23:30 WIT -> est board Mon 00:15 > 24:00 while Mon opens 05:30 -> blocked with next_service_at 05:30 WIT besok
+    setupMock();
+    const sun2330 = await planRoutes(1, 2, { departAt: '2026-12-27T23:30:00+09:00' });
+    expect(sun2330.routes).toEqual([]);
+    expect(sun2330.next_service_at).toBe('05:30');
+    expect(sun2330.service_notice).toContain('05:30 WIT besok');
   });
 });

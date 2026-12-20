@@ -35,6 +35,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'jambi',
   'timor',
   'malut',
+  'maluku',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
