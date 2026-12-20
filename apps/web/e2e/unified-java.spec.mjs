@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3665);
+    expect(totalStops).toBe(3666);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -887,7 +887,7 @@ test('North Maluku KM Express Cantika 08 plans WIT journey, Rp65.000 estimated f
   const malut = regions.find(r => r.code === 'malut');
   expect(malut).toBeTruthy();
   expect(malut.timezone).toBe('Asia/Jayapura');
-  expect(malut.coverage.classification).toBe('limited_corridor');
+  expect(malut.coverage.classification).toBe('partial_network');
 
   const findStop = async (q) => {
     const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'malut', mode: 'kapal_feri', q }));
@@ -1004,4 +1004,57 @@ test('Maluku ASDP Hunimua to Waipirit plans WIT ferry, Rp27.500 estimated fare, 
   const satDayData = await satDay.json();
   expect(satDayData.routes).toHaveLength(1);
   expect(satDayData.routes[0].total_est_fare_idr).toBe(27500);
+});
+
+test('North Maluku KM Express Cantika 08 Ternate to Jailolo plans Fri-Sun WIT journey, Rp100.000 estimated fare, and excludes Mon-Thu', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'malut', mode: 'kapal_feri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const ahmadYani = await findStop('Pelabuhan Ahmad Yani (Ternate)');
+  const jailolo = await findStop('Pelabuhan Jailolo');
+
+  // Use deterministic Friday 2026-12-25 07:45 WIT against the live backend
+  await page.route('**/api/routes/plan*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('from') === String(ahmadYani.id) && url.searchParams.get('to') === String(jailolo.id)) {
+      url.searchParams.set('depart_at', '2026-12-25T07:45:00+09:00');
+      await route.continue({ url: url.toString() });
+      return;
+    }
+    await route.continue();
+  });
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(ahmadYani.id)
+      && url.searchParams.get('to') === String(jailolo.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: ahmadYani.id, to: jailolo.id, at: '07:45' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIT');
+  expect(data.routes).toHaveLength(1);
+  expect(data.routes[0].total_est_fare_idr).toBe(100000);
+  expect(data.routes[0].fare_estimated).toBe(true);
+  expect(data.routes[0].est_arrival_local).toBe('08:55');
+  expect(data.routes[0].arrival_zone_label).toBe('WIT');
+  await expect(page.getByText('EC08-TTE-JLO').first()).toBeVisible();
+  await expect(page.getByText(/WIT/).first()).toBeVisible();
+  await expect(page.getByText(/100\.000/).first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'malut-cantika-08-jailolo');
+
+  // Verify Monday exclusion (vessel serves Sofifi Mon-Thu) via live API
+  const monExcluded = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+    from: ahmadYani.id, to: jailolo.id, depart_at: '2026-12-21T07:30:00+09:00',
+  }));
+  const monData = await monExcluded.json();
+  expect(monData.routes).toEqual([]);
+  expect(monData.next_service_at).toBe('08:00');
+  expect(monData.depart_zone_label).toBe('WIT');
 });
