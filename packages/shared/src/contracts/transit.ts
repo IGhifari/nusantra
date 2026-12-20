@@ -84,8 +84,29 @@ export interface StopsResponse {
   error?: string;
 }
 
+export const COVERAGE_CLASSES = ['broader_network', 'partial_network', 'limited_corridor', 'unavailable'] as const;
+export type CoverageClass = typeof COVERAGE_CLASSES[number];
+
+export interface RegionCoverage {
+  classification: CoverageClass;
+  served_active_routes: number;
+  served_stops: number;
+  inactive_owned_routes: number;
+  confidence: {
+    scheduled_routes: number;
+    estimated_time_routes: number;
+    strict_window_routes: number;
+    assumed_window_routes: number;
+    active_fare_rules: number;
+    zero_base_fare_rules: number;
+    headway_verification: 'unknown';
+    fare_verification: 'unknown';
+  };
+}
+
 export interface Region {
-    timezone?: string;
+  coverage?: RegionCoverage;
+  timezone?: string;
   code: string;
   name: string;
   status: string;

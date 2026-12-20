@@ -515,6 +515,13 @@ export default function TentangPage() {
           </dl>
         </section>
 
+        <p className="text-sm leading-relaxed text-foreground">
+          Cakupan wilayah menghitung rute aktif yang melayani perhentian setempat, termasuk rute dari wilayah lain.
+          Tanpa rute berarti Belum tersedia. Satu rute berarti Koridor terbatas.
+          Mulai dua rute berarti Cakupan parsial, atau Jaringan luas jika sedikitnya 8 rute melayani
+          sedikitnya 100 perhentian berbeda. Label ini tidak menjamin cakupan lengkap, perjalanan dua arah,
+          sambungan antarrute, atau kepastian jadwal dan tarif.
+        </p>
         {/* Cakupan Lini (angka otomatis dari DB via /api/meta/sources?regions=) */}
         <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Cakupan Lini Saat Ini</h2>

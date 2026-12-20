@@ -316,6 +316,19 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 - **Hub Transfer**: 2 directed same-hub `0m` (`1.0m`) transfers `sumut:damri:kno ↔ sumut:ka:KNM` connecting `DM-KNO-PMF` to `SU-BA` (KA Bandara Kualanamu ↔ Stasiun Medan).
 - **Sources**: Perum DAMRI (`damri.co.id`), Bandara Internasional Kualanamu (`kualanamuairport.id`), Kompas, Kumparan, OSM ODbL 1.0 (`data/sumut_damri_kualanamu_sources.md`, observed `2026-12-19`).
 
+### Cakupan wilayah dari GET /api/regions
+
+Setiap wilayah tetap memiliki `active_routes_count` (rute aktif milik wilayah) dan `active_stops_count` (perhentian aktif yang bisa dicari, termasuk titik tertunda). Panel **Cakupan wilayah** memakai objek `coverage` dari respons yang sama. Memilih wilayah di panel hanya mengubah informasi yang ditampilkan.
+
+- `served_active_routes` menghitung ID rute aktif berbeda yang memiliki perhentian aktif setempat di `route_stops`. `served_stops` menghitung ID perhentian berbeda pada rute tersebut. Arah berulang tidak menggandakan hitungan. Rute lintas wilayah dihitung di setiap wilayah yang dilayani, jadi gunakan angka kepemilikan untuk total nasional.
+- `inactive_owned_routes` menghitung rute nonaktif milik wilayah. Status nonaktif tidak menjelaskan penyebabnya.
+- `classification` memakai urutan berikut untuk semua wilayah, termasuk wilayah baru. Nol rute yang melayani berarti `unavailable` (Belum tersedia). Satu berarti `limited_corridor` (Koridor terbatas), termasuk satu ujung feri atau layanan masuk saja. Sedikitnya 8 rute dan 100 perhentian yang dilayani berarti `broader_network` (Jaringan luas). Sisanya berarti `partial_network` (Cakupan parsial).
+- Ambang produk ini membedakan jaringan dengan banyak pilihan rute **dan** titik layanan dari simpul antarkota atau satu jalur panjang. Angka mengukur isi basis data, bukan kelengkapan di lapangan. Keanggotaan rute tidak menjamin hak naik dua arah, jadwal hari ini, atau koneksi antarkomponen. Contohnya Jambi hanya menerima perjalanan dari Palembang.
+
+Di dalam `coverage.confidence`, `scheduled_routes` menghitung rute yang dilayani dengan rekaman perjalanan di salah satu tabel jadwal. `estimated_time_routes` menghitung rute dengan setidaknya satu penanda `time_estimated`. `strict_window_routes` dan `assumed_window_routes` menghitung rute dengan setidaknya satu jendela ketat atau asumsi. Kelompok bisa tumpang tindih. Hitungan mengukur ketersediaan metadata tanpa menyaring tanggal keberangkatan.
+
+`active_fare_rules` dan `zero_base_fare_rules` menghitung aturan tarif aktif milik wilayah dan bagian dengan tarif dasar nol. Tidak ada aturan lokal bukan berarti perjalanan gratis atau tarif lintas wilayah tidak tersedia. Gunakan hasil perencanaan untuk tarif, estimasi dan status tarif tidak tersedia. `fare_verification` dan `headway_verification` bernilai `unknown` karena tidak ada bukti verifikasi menyeluruh. Jendela ketat tetap bisa memakai interval estimasi (TKR-2A, TLP-TKG, SB-TRK-TJS).
+
 ### Phase 15.7H.9–H.10 — Ringkasan Cakupan 24 Wilayah & Provenance Sumber (`DATA-P3-03`)
 - **Acuan tunggal baseline (`78` migrasi):** `24` wilayah aktif, `31` moda aktif, `218` rute aktif (`owned`), `3.661` perhentian aktif, `1.786` transfer, `164` geometri jalur, `214` jendela layanan.
 - **Koreksi klasifikasi Sumbawa & konektivitas Lombok–Sumbawa:**

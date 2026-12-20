@@ -1,7 +1,7 @@
-import { isOneOf, isRecord, TRANSIT_MODES } from '@transit/shared';
+import { COVERAGE_CLASSES, isOneOf, isRecord, TRANSIT_MODES } from '@transit/shared';
 import type {
   DisruptedStop, EntityId, LegStop, LineGeometry, LiveStatus, PlannedRoute,
-  Region, Report, ReportCategory, ReportMessage, RideLeg, RoutePlan, RouteShape,
+  Region, RegionCoverage, Report, ReportCategory, ReportMessage, RideLeg, RoutePlan, RouteShape,
   SearchStop, Stop, StopDetail, StopMetadata, StopsResponse, TransferLeg, TransitMode,
 } from '@transit/shared';
 import type { AdminReport, ModerationLog, SourceMetadata } from '../types/pages';
@@ -71,7 +71,19 @@ export const isStopDetail = objectOf<StopDetail>({
   stop: isStop, reports: arrayOf(isReport), summary: nullable(isSummary), resolve_threshold: optionalNumber,
   routes: optional(arrayOf(objectOf<NonNullable<StopDetail['routes']>[number]>({ id: isId, code: textOrNull, name: isString, mode: isMode }))),
 });
-const isRegion = objectOf<Region>({ code: isString, name: isString, status: isString, timezone: optional(isString), available_modes: arrayOf(isMode), active_routes_count: isNumber, active_stops_count: isNumber });
+const count: Guard<number> = (v): v is number => isNumber(v) && Number.isSafeInteger(v) && v >= 0;
+const unknownStatus: Guard<'unknown'> = (v): v is 'unknown' => v === 'unknown';
+const isCoverage = objectOf<RegionCoverage>({
+  classification: (v): v is RegionCoverage['classification'] =>
+    isOneOf(v, COVERAGE_CLASSES),
+  served_active_routes: count, served_stops: count, inactive_owned_routes: count,
+  confidence: objectOf<RegionCoverage['confidence']>({
+    scheduled_routes: count, estimated_time_routes: count, strict_window_routes: count,
+    assumed_window_routes: count, active_fare_rules: count, zero_base_fare_rules: count,
+    headway_verification: unknownStatus, fare_verification: unknownStatus,
+  }),
+});
+const isRegion = objectOf<Region>({ coverage: optional(isCoverage), code: isString, name: isString, status: isString, timezone: optional(isString), available_modes: arrayOf(isMode), active_routes_count: isNumber, active_stops_count: isNumber });
 export const isRegionsResponse = objectOf<{ regions?: Region[] }>({ regions: optional(arrayOf(isRegion)) });
 const isGeometry = objectOf<LineGeometry>({ type: (v): v is 'LineString' => v === 'LineString', coordinates: arrayOf(arrayOf(isNumber)) });
 const isShape = objectOf<RouteShape>({ route_id: isId, route_code: isString, direction_id: isNumber, mode: isMode, color_hex: textOrNull, geometry: isGeometry });

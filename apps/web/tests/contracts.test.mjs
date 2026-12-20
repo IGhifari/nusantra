@@ -2,8 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   isOwnReport, isSavedRoute, isReportMessage, isStopsResponse, isSearchResponse,
-  readApiJson, readJson, isUpvoteResult,
+  readApiJson, readJson, isUpvoteResult, isRegionsResponse,
 } from '../src/lib/contracts.ts';
+
+test('regions accept legacy metadata but reject invalid coverage and invented confidence', () => {
+  const region = { code: 'future', name: 'Future', status: 'active', available_modes: [],
+    active_routes_count: 0, active_stops_count: 1 };
+  const coverage = { classification: 'limited_corridor', served_active_routes: 1, served_stops: 1,
+    inactive_owned_routes: 0, confidence: { scheduled_routes: 0, estimated_time_routes: 0,
+      strict_window_routes: 0, assumed_window_routes: 0, active_fare_rules: 0, zero_base_fare_rules: 0,
+      headway_verification: 'unknown', fare_verification: 'unknown' } };
+  const accepts = value => isRegionsResponse({ regions: [{ ...region, coverage: value }] });
+  assert.ok(accepts(undefined));
+  assert.ok(accepts(coverage));
+  assert.ok(!accepts({ ...coverage, classification: 'complete' }));
+  assert.ok(!accepts({ ...coverage, served_stops: -1 }));
+  assert.ok(!accepts({ ...coverage, confidence: { ...coverage.confidence, fare_verification: 'verified' } }));
+});
 
 test('valid JSON keeps its identity, extra fields, and optional/null values', async () => {
   const payload = { count: 0, stops: [], cached: true, futureField: { preserved: true } };
