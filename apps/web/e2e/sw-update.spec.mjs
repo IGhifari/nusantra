@@ -89,6 +89,9 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
       await route.fulfill({ response });
     });
 
+    const initialStopsLoaded = page.waitForResponse(
+      (res) => res.url().includes('/api/stops') && res.ok()
+    );
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
 
@@ -115,6 +118,10 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
 
     // Instalasi pertama TIDAK boleh menampilkan toast "Versi baru tersedia"
     await expect(page.getByText('Versi baru tersedia')).toBeHidden();
+
+    // Tunggu permintaan awal /api/stops selesai sebelum melepas interceptor context.route
+    // agar fetch cross-origin dari dalam SW tidak terputus di tengah transisi unrouteAll().
+    await initialStopsLoaded;
 
     // 2. Lepas semua interceptor secara sinkron (tunggu handler in-flight selesai dulu)
     // agar registration.update() mengambil /sw.js produksi asli dan SW baru mengakses /api/stops langsung
