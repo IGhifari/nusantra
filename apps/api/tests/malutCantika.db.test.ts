@@ -53,9 +53,9 @@ if (isCi && !dbUrl) {
     expect(malut).toBeTruthy();
     expect(malut.timezone).toBe('Asia/Jayapura');
     expect(malut.coverage).toMatchObject({
-      classification: 'limited_corridor',
-      served_active_routes: 1,
-      served_stops: 2,
+      classification: 'partial_network',
+      served_active_routes: 2,
+      served_stops: 3,
     });
 
     // Cross-region isolation vs Jabodetabek -> HTTP 400

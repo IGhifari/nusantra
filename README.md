@@ -34,10 +34,10 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Lombok | 2 | 5 | 0 |
 | Sumbawa | 0 | 1 | 0 |
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
-| Maluku Utara | 1 | 2 | 0 |
+| Maluku Utara | 2 | 3 | 0 |
 | Maluku | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **220** | **3.665** | **1.786** |
+| **Total** | **221** | **3.666** | **1.786** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
