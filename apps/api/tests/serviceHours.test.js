@@ -282,6 +282,69 @@ describe('WIB (UTC+7) explicit time utilities & service window rules', () => {
       expect(mon0000Wit.dayType).toBe('weekday');
     }
   });
+
+  it('G.3 characterization: ranks overlapping windows (specific day_type > narrower span > shorter headway) and handles fractional waits', () => {
+    const overlapping = [
+      { day_type: 'all', start_minute: 300, end_minute: 1200, headway_minutes: 5, is_assumed: false },
+      { day_type: 'weekday', start_minute: 300, end_minute: 1200, headway_minutes: 15, is_assumed: false },
+      { day_type: 'weekday', start_minute: 420, end_minute: 540, headway_minutes: 9, is_assumed: false },
+      { day_type: 'weekday', start_minute: 420, end_minute: 540, headway_minutes: 7, is_assumed: false },
+    ];
+    // At 08:00 Mon (480): weekday beats 'all', narrower 420..540 beats 300..1200, shorter 7m beats 9m
+    const peak = evaluateRouteService(overlapping, { dayOfWeek: 1, minuteOfDay: 480 }, 10);
+    expect(peak.operating).toBe(true);
+    expect(peak.headwayMinutes).toBe(7);
+
+    // At 10:00 Mon (600): weekday 300..1200 (15m) beats 'all' 300..1200 (5m)
+    const offPeak = evaluateRouteService(overlapping, { dayOfWeek: 1, minuteOfDay: 600 }, 10);
+    expect(offPeak.operating).toBe(true);
+    expect(offPeak.headwayMinutes).toBe(15);
+
+    // Fractional wait boundary: hw=7 -> estWait=3.5; at 1196 (1196+3.5=1199.5 <= 1200) allowed; 1197 (1200.5 > 1200) blocked
+    const fractional = [{ day_type: 'all', start_minute: 300, end_minute: 1200, headway_minutes: 7, is_assumed: false }];
+    expect(evaluateRouteService(fractional, { dayOfWeek: 1, minuteOfDay: 1196 }, 7).operating).toBe(true);
+    expect(evaluateRouteService(fractional, { dayOfWeek: 1, minuteOfDay: 1197 }, 7).operating).toBe(false);
+  });
+
+  it('G.3 characterization: scans up to 7 days for nextServiceMinute and returns null when no day matches', () => {
+    // Weekday-only route at Friday 22:00 (dow=5, min=1320) -> next opening Monday 06:00 (360 + 3*1440 = 4680)
+    const weekdayOnly = [{ day_type: 'weekday', start_minute: 360, end_minute: 1200, headway_minutes: 20, is_assumed: false }];
+    const friLate = evaluateRouteService(weekdayOnly, { dayOfWeek: 5, minuteOfDay: 1320 }, 20);
+    expect(friLate.operating).toBe(false);
+    expect(friLate.nextServiceMinute).toBe(360 + 3 * 1440);
+
+    // Weekend-only route at Monday 08:00 (dow=1, min=480) -> next opening Saturday 07:00 (420 + 5*1440 = 7620)
+    const weekendOnly = [{ day_type: 'weekend', start_minute: 420, end_minute: 1080, headway_minutes: 30, is_assumed: false }];
+    const monMorning = evaluateRouteService(weekendOnly, { dayOfWeek: 1, minuteOfDay: 480 }, 30);
+    expect(monMorning.operating).toBe(false);
+    expect(monMorning.nextServiceMinute).toBe(420 + 5 * 1440);
+
+    // Non-matching day_type -> operating=false, nextServiceMinute=null
+    const impossible = [{ day_type: 'holiday_only', start_minute: 420, end_minute: 1080, headway_minutes: 30, is_assumed: false }];
+    const none = evaluateRouteService(impossible, { dayOfWeek: 1, minuteOfDay: 480 }, 30);
+    expect(none.operating).toBe(false);
+    expect(none.nextServiceMinute).toBeNull();
+  });
+
+  it('G.3 characterization: parses offset-less ISO timestamps in WITA/WIT and validates leap dates', () => {
+    const ref = new Date('2026-12-20T00:00:00Z');
+    const witaLocal = parseDepartAt('2026-12-21T08:15', ref, 'Asia/Makassar');
+    expect('error' in witaLocal).toBe(false);
+    if (!('error' in witaLocal)) {
+      expect(witaLocal.zoneLabel).toBe('WITA');
+      expect(witaLocal.isoWib).toBe('2026-12-21T08:15:00+08:00');
+    }
+
+    const witLocal = parseDepartAt('2026-12-21T08:15:30', ref, 'Asia/Jayapura');
+    expect('error' in witLocal).toBe(false);
+    if (!('error' in witLocal)) {
+      expect(witLocal.zoneLabel).toBe('WIT');
+      expect(witLocal.isoWib).toBe('2026-12-21T08:15:00+09:00');
+    }
+
+    expect('error' in parseDepartAt('2026-02-29T08:00:00+07:00', ref, 'Asia/Jakarta')).toBe(true);
+    expect('error' in parseDepartAt('2028-02-29T08:00:00+07:00', ref, 'Asia/Jakarta')).toBe(false);
+  });
 });
 
 describe('Bagian 1 & 2 routing behavior (mocked DB)', () => {
