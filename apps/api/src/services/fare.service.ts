@@ -9,6 +9,7 @@ export interface FareOptions {
   warn?: WarnFn;
   regionCode?: string;
   routeCode?: string | null;
+  fareCode?: string | null;
   fromCode?: string | null;
   toCode?: string | null;
   service?: string;
@@ -33,6 +34,7 @@ export interface FareComputationContext {
   warn?: WarnFn;
   regionCode: string;
   routeCode?: string | null;
+  fareCode?: string | null;
   fromCode?: string | null;
   toCode?: string | null;
 }
@@ -462,32 +464,7 @@ function computeGapeka2026Fare(
   return { fareIdr, estimated: fareIdr === null || forceEstimated, unavailable: fareIdr === null, ruleCode };
 }
 
-// Declarative DAMRI route-to-fare-rule mapping. Add new DAMRI corridors here.
-const DAMRI_FARE_CODE_BY_ROUTE: Readonly<Record<string, string>> = Object.freeze({
-  'DM-BIZAM': 'LOMBOK-DAMRI-BIZAM-MATARAM',
-  'DM-BDG': 'JBR-DAMRI-BDG',
-  'DM-CRB': 'JBR-DAMRI-CRB',
-  'DM-KNG': 'JBR-DAMRI-KNG',
-  'DM-IDM': 'JBR-DAMRI-IDM',
-  'DM-PND': 'JBR-DAMRI-PND',
-  'DM-SMD': 'JBR-DAMRI-SMD',
-  'DM-BKH': 'DAMRI-BAKAUHENI-TANJUNGKARANG',
-  'DM-IKN': 'KTI-DAMRI-IKN',
-  'DM-SMQ': 'KTI-DAMRI-SMQ',
-  'DM-BJM': 'KTI-DAMRI-BJM',
-  'DM-BJM-BPN': 'KTI-DAMRI-BJM',
-  'DM-BSH': 'SULSEL-DAMRI-BANDARA',
-  'DM-PRE': 'SULSEL-DAMRI-PAREPARE',
-  'DM-PNK-PR': 'KBR-DAMRI-PR',
-  'DM-PR-SMP': 'KTG-DAMRI-SMP',
-  'DM-PR-BJM': 'KTG-DAMRI-BJM',
-  'DM-BDJ': 'KSL-DAMRI-BDJ',
-  'DM-PLM-JMB': 'JAMBI-DAMRI-PLM-JMB',
-  'DM-BIM-BKT': 'SUMBAR-DAMRI-BIM-BKT',
-  'DM-KNO-PMF': 'SUMUT-DAMRI-KNO-PMF',
-});
-
-// Regions where unmapped DAMRI routes must return fare_unavailable instead of inheriting another rule.
+// Regions where unmapped DAMRI routes (routes.fare_code IS NULL) must return fare_unavailable.
 const ISOLATED_DAMRI_REGIONS: ReadonlySet<string> = new Set([
   'kalbar',
   'kalteng',
@@ -514,16 +491,11 @@ const REGIONAL_MODE_PREFERRED_CODES: Readonly<Record<string, readonly string[]>>
   'sulteng/trans_palu': ['SULTENG-TRANS-PALU'],
 });
 
-function resolveDamriFareSpec(routeCode?: unknown): FareSpec {
-  const normalized = String(routeCode || '').trim().toUpperCase();
-  return { code: lookup(DAMRI_FARE_CODE_BY_ROUTE, normalized) ?? null, forceEstimated: true };
-}
-
 function computeGenericRegionFare(
   mode: string,
   distanceKm: number,
   fareRules: FareRow[],
-  { today, warn, regionCode, routeCode, fromCode, toCode }: FareComputationContext
+  { today, warn, regionCode, routeCode, fareCode, fromCode, toCode }: FareComputationContext
 ): FareResult {
   if ((regionCode === 'sumut' || regionCode === 'aceh') && (mode === 'ka_lokal' || mode === 'ka_bandara')) {
     const route = String(routeCode || '').trim().toUpperCase();
@@ -645,6 +617,7 @@ function computeGenericRegionFare(
   let preferredCodes: string[] = [];
   let forceEstimated = false;
 
+  const explicitFareCode = typeof fareCode === 'string' && fareCode.trim().length > 0 ? fareCode.trim() : null;
   const regionalKaLokalSpec =
     mode === 'ka_lokal' ? resolveRegionalKaLokalFareSpec(regionCode, routeCode) : null;
   const standardPreferred = lookup(REGIONAL_MODE_PREFERRED_CODES, `${regionCode}/${mode}`);
@@ -659,17 +632,24 @@ function computeGenericRegionFare(
     }
     forceEstimated = Boolean(regionalKaLokalSpec.forceEstimated);
   } else if (mode === 'damri') {
-    const spec = resolveDamriFareSpec(routeCode);
-    if (spec.code) {
-      const matched = paidForMode.filter((f) => f.code === spec.code);
+    if (explicitFareCode) {
+      const matched = paidForMode.filter((f) => f.code === explicitFareCode);
       if (matched.length > 0) {
         candidatePool = matched;
-        preferredCodes = [spec.code];
+        preferredCodes = [explicitFareCode];
+      } else {
+        return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
       }
-    } else if (ISOLATED_DAMRI_REGIONS.has(regionCode)) {
+    } else if (ISOLATED_DAMRI_REGIONS.has(regionCode) || fareCode === null) {
       return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
     }
-    forceEstimated = Boolean(spec.forceEstimated);
+    forceEstimated = true;
+  } else if (explicitFareCode) {
+    const matched = paidForMode.filter((f) => f.code === explicitFareCode);
+    if (matched.length > 0) {
+      candidatePool = matched;
+      preferredCodes = [explicitFareCode];
+    }
   } else if (standardPreferred) {
     preferredCodes = [...standardPreferred];
   } else if (regionCode === 'kaltim' && mode === 'bacitra') {
@@ -749,6 +729,7 @@ export function computeFare(
       warn,
       regionCode,
       routeCode: options.routeCode,
+      fareCode: options.fareCode,
       fromCode: options.fromCode,
       toCode: options.toCode,
     });
@@ -760,6 +741,7 @@ export function computeFare(
       warn,
       regionCode,
       routeCode: options.routeCode,
+      fareCode: options.fareCode,
       fromCode: options.fromCode,
       toCode: options.toCode,
     });

@@ -18,6 +18,7 @@ describeWithDb('Kalimantan West & Central transit (DAMRI, migrasi 051)', () => {
   let ids;
   let computeFare;
   let fares;
+  let routeFareCodes;
 
   beforeAll(async () => {
     assertTestDatabaseUrl(testDatabaseUrl);
@@ -35,6 +36,10 @@ describeWithDb('Kalimantan West & Central transit (DAMRI, migrasi 051)', () => {
       (await pool.query('SELECT external_id,id FROM stops')).rows.map((row) => [row.external_id, row.id])
     );
     fares = (await pool.query("SELECT * FROM fares WHERE region_code IN ('kalbar','kalteng')")).rows;
+    routeFareCodes = new Map(
+      (await pool.query("SELECT code, fare_code FROM routes WHERE region_code IN ('kalbar','kalteng') AND is_active = TRUE"))
+        .rows.map((row) => [row.code, row.fare_code])
+    );
   });
 
   afterAll(async () => {
@@ -53,6 +58,7 @@ describeWithDb('Kalimantan West & Central transit (DAMRI, migrasi 051)', () => {
     computeFare('damri', distanceKm, fares, {
       regionCode,
       routeCode,
+      fareCode: routeFareCodes.get(routeCode) ?? null,
       fromCode,
       toCode,
       now: new Date('2026-12-10T09:00:00+07:00'),

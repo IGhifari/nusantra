@@ -38,7 +38,7 @@ export function summarizePath(pathEdges: PathStep[], network: NetworkData, depar
     fareUnavailable,
     tjTransitFareUncertain,
     sameStopTransfers,
-  } = priceRouteLegs(legs, stopsById, fareRules, departInfo, regionCode);
+  } = priceRouteLegs(legs, stopsById, fareRules, departInfo, regionCode, routesById);
 
   const { warnings, hasAssumedHours } = collectRouteWarnings(legs, {
     tjTransitFareUncertain,

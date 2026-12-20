@@ -27,7 +27,13 @@ describeDb('persisted calendars through the production loader and HTTP planner',
   });
   beforeEach(async () => {
     await client.query('BEGIN');
-    const spy = vi.spyOn(pool, 'query').mockImplementation(client.query.bind(client));
+    let queryChain: Promise<unknown> = Promise.resolve();
+    const rawQuery = client.query.bind(client);
+    const spy = vi.spyOn(pool, 'query').mockImplementation((...args: unknown[]) => {
+      const next = queryChain.then(() => Reflect.apply(rawQuery, client, args));
+      queryChain = next.catch(() => {});
+      return next;
+    });
     restoreQuery = () => spy.mockRestore();
     invalidateNetworkCache();
   });

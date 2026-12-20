@@ -1,9 +1,9 @@
 import type { FareRow } from '../../../types/db.js';
 import type { FareOptions } from '../../fare.service.js';
-import type { NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
+import type { NetworkRoute, NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
 interface RailGroup { distanceKm: number; paidSoFar: number | null }
 interface IntegrationGroup { active: boolean; elapsedMin: number }
-interface FareState { stopsById: Map<number, NetworkStop>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
+interface FareState { stopsById: Map<number, NetworkStop>; routesById?: Map<number, NetworkRoute>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
 import {
   computeFare,
   isTransJakartaBrtRoute,
@@ -385,6 +385,7 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
     ...fareOptsBase,
     regionCode,
     routeCode: leg.route_code,
+    fareCode: state.routesById ? (state.routesById.get(leg.route_id)?.fare_code ?? null) : undefined,
     fromCode: leg.from_stop?.code,
     toCode: leg.to_stop?.code,
     fareDistanceKm: leg.fare_distance_km,
@@ -420,12 +421,14 @@ export function priceRouteLegs(
   stopsById: Map<number, NetworkStop>,
   fareRules: FareRow[],
   departInfo: DepartInfo | null,
-  regionCode = DEFAULT_REGION_CODE
+  regionCode = DEFAULT_REGION_CODE,
+  routesById?: Map<number, NetworkRoute>
 ) {
   const isJabodetabek = regionCode === DEFAULT_REGION_CODE;
   const fareOptsBase = departInfo?.date ? { now: departInfo.date } : {};
   const state: FareState = {
     stopsById,
+    routesById,
     prevOperator: null,
     prevTjRouteCode: null,
     prevTjWalkTransfer: false,

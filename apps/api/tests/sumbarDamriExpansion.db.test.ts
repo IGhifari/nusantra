@@ -77,12 +77,17 @@ describe('Phase 15.7E — Sumbar DAMRI Expansion (DM-BIM-BKT)', () => {
     expect(rideCodes).toContain('SB-M');
     expect(rideCodes).toContain('DM-BIM-BKT');
 
-    // Narrow route-specific fare isolation
+    // Narrow route-specific fare isolation (data-driven routes.fare_code)
     const { rows: sumbarFares } = await pool.query("SELECT * FROM fares WHERE region_code = 'sumbar' AND is_active = TRUE");
-    const mapped = computeFare('damri', 85, sumbarFares, { regionCode: 'sumbar', routeCode: 'DM-BIM-BKT' });
+    const { rows: [routeRow] } = await pool.query("SELECT fare_code FROM routes WHERE code = 'DM-BIM-BKT' AND is_active = TRUE");
+    const mapped = computeFare('damri', 85, sumbarFares, {
+      regionCode: 'sumbar',
+      routeCode: 'DM-BIM-BKT',
+      fareCode: routeRow?.fare_code ?? null,
+    });
     expect(mapped.fareIdr).toBe(25000);
     expect(mapped.ruleCode).toBe('SUMBAR-DAMRI-BIM-BKT');
-    const unmapped = computeFare('damri', 85, sumbarFares, { regionCode: 'sumbar', routeCode: 'DM-SB-UNMAPPED' });
+    const unmapped = computeFare('damri', 85, sumbarFares, { regionCode: 'sumbar', routeCode: 'DM-SB-UNMAPPED', fareCode: null });
     expect(unmapped.fareIdr).toBeNull();
     expect(unmapped.unavailable).toBe(true);
   });
