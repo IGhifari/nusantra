@@ -2,46 +2,24 @@ import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { pool } from '../src/config/db.js';
-import { createApp } from '../src/app.js';
-import { createRateLimiters } from '../src/middleware/rateLimiters.js';
 import { isWitRegion, regionTimeZone } from '../src/services/region.service.js';
-import { invalidateNetworkCache } from '../src/services/routing/networkLoader.js';
-import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
+import { createDbRouteTestHarness, resolveDbTestUrl } from './helpers/dbRouteTestHarness.js';
+import type { DbRouteTestHarness } from './helpers/dbRouteTestHarness.js';
 
-const dbUrl = process.env.DATABASE_URL_TEST?.trim();
-const isCi = Boolean(process.env.CI && process.env.CI !== '0' && process.env.CI.toLowerCase() !== 'false');
+const dbUrl = resolveDbTestUrl('malukuHunimuaWaipirit.db.test.ts');
 const MIGRATION_082 = new URL('../../../db/migrations/082_add_maluku_hunimua_waipirit.sql', import.meta.url);
 
-if (isCi && !dbUrl) {
-  throw new Error('DATABASE_URL_TEST is required in CI for malukuHunimuaWaipirit.db.test.ts.');
-}
-
 (dbUrl ? describe : describe.skip)('Maluku (maluku, WIT) — ASDP Hunimua–Waipirit ferry (migration 082)', () => {
-  let app: ReturnType<typeof createApp>;
-  let idByExt: Map<string, string>;
+  let app: DbRouteTestHarness['app'];
+  let plan: DbRouteTestHarness['plan'];
 
   beforeAll(async () => {
-    assertTestDatabaseUrl(dbUrl);
-    assertTestDatabaseUrl(pool.options.connectionString);
-    app = createApp({
-      trustProxy: 1,
-      rateLimiters: createRateLimiters({ global: { limit: 1000 }, routePlan: { limit: 1000 } }),
-    });
-    const { rows } = await pool.query<{ external_id: string; id: string }>('SELECT external_id, id::text FROM stops');
-    idByExt = new Map(rows.map((r) => [r.external_id, r.id]));
-    invalidateNetworkCache();
+    ({ app, plan } = await createDbRouteTestHarness(dbUrl));
   });
 
   afterAll(async () => {
     await pool.end();
   });
-
-  const plan = (fromExt: string, toExt: string, departAt: string) =>
-    request(app).get('/api/routes/plan').query({
-      from: idByExt.get(fromExt),
-      to: idByExt.get(toExt),
-      depart_at: departAt,
-    });
 
   it('activates maluku as an independent WIT region with limited_corridor coverage and isolates maluku from malut', async () => {
     expect(isWitRegion('maluku')).toBe(true);
