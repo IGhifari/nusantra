@@ -54,48 +54,57 @@ export interface ExplorePanelProps {
   onResetFilters: Action;
 }
 export interface RoutePlannerProps {
-  originTimezone?: string;
-  availableModes: readonly TransitMode[];
+  planning: boolean;
+  planError: string;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  onRetry: Action;
+  endpoints: ReactNode;
+  filters: ReactNode;
+  quickPicks?: ReactNode;
+  children?: ReactNode;
+}
+export interface PlannerEndpointsProps {
   activeRegionCode?: string | null;
   regionCodes?: readonly string[] | null;
   showRegionLabels?: boolean;
   allStops: Stop[];
   fromId: string;
   toId: string;
-  selectedModes: string[];
   isFilteredByMode: boolean;
+  locatingOrigin: boolean;
+  originLocationHint: string;
+  originLocationError: string;
+  onSelectFrom: (id: string) => void;
+  onSelectTo: (id: string) => void;
+  onUseLocationAsOrigin: Action;
+  onSwap: Action;
+  onResetModes: Action;
+}
+export interface PlannerFiltersProps {
+  originTimezone?: string;
+  availableModes: readonly TransitMode[];
+  selectedModes: string[];
   modeHint: string;
   sortBy: string;
   departMode?: string;
   departTime?: string;
   avoidDisruptions?: boolean;
-  planning: boolean;
-  planError: string;
-  locatingOrigin: boolean;
-  originLocationHint: string;
-  originLocationError: string;
-  showPresets: boolean;
-  presets: Preset[];
-  favorites?: SavedRoute[];
-  history?: SavedRoute[];
-  onSelectFrom: (id: string) => void;
-  onSelectTo: (id: string) => void;
-  onUseLocationAsOrigin: Action;
-  onSwap: Action;
   onToggleMode: (mode: string) => void;
-  onResetModes: Action;
   onChangeSort: (sort: string) => void;
   onToggleAvoidDisruptions: Action;
   onChangeDepartMode: (mode: string) => void;
   onChangeDepartTime: (time: string) => void;
-  onSubmit: FormEventHandler<HTMLFormElement>;
-  onRetry: Action;
+}
+export interface PlannerQuickPicksProps {
+  availableModes: readonly TransitMode[];
+  presets: Preset[];
+  favorites?: SavedRoute[];
+  history?: SavedRoute[];
   onSelectPreset: (preset: Preset) => void;
   onSelectSavedRoute: (entry: SavedRoute) => void;
   onRemoveFavorite: (key: string) => void;
   onRemoveHistoryItem: (key: string) => void;
   onClearHistory: Action;
-  children?: ReactNode;
 }
 export interface RouteResultsProps {
   planning: boolean;

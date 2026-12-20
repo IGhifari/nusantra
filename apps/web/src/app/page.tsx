@@ -9,6 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
 import NavRail from '../components/NavRail';
 import RoutePlanner from '../components/RoutePlanner';
+import PlannerEndpoints from '../components/planner/PlannerEndpoints';
+import PlannerFilters from '../components/planner/PlannerFilters';
+import PlannerQuickPicks from '../components/planner/PlannerQuickPicks';
 import { RegionCoverageInfo } from '../components/RegionCoverageInfo';
 import RouteResults from '../components/RouteResults';
 import ExplorePanel from '../components/ExplorePanel';
@@ -401,50 +404,64 @@ export default function HomePage() {
           )}
           {activeTab === 'route' ? (
             <RoutePlanner
-              originTimezone={originTimezone}
-              availableModes={availableModes}
-              activeRegionCode={NETWORK_REGION_CODE}
-              regionCodes={regionCodes}
-              showRegionLabels
-              allStops={plannerAllStops}
-              fromId={routePlan.fromId}
-              toId={routePlan.toId}
-              selectedModes={routePlan.selectedModes}
-              isFilteredByMode={routePlan.isFilteredByMode}
-              modeHint={routePlan.modeHint}
-              sortBy={routePlan.sortBy}
-              departMode={routePlan.departMode}
-              departTime={routePlan.departTime}
-              avoidDisruptions={routePlan.avoidDisruptions}
               planning={routePlan.planning}
               planError={routePlan.planError}
-              locatingOrigin={locatingOrigin}
-              originLocationHint={originLocationHint}
-              originLocationError={originLocationError}
-              showPresets={!routePlan.planResult && !routePlan.planning}
-              presets={stopsState.presets}
-              favorites={regionFavorites}
-              history={regionHistory}
-              onSelectFrom={(id) => {
-                clearOriginLocationFeedback();
-                routePlan.setFromId(id);
-              }}
-              onSelectTo={routePlan.setToId}
-              onUseLocationAsOrigin={handleUseLocationAsOrigin}
-              onSwap={routePlan.handleSwap}
-              onToggleMode={routePlan.handleToggleMode}
-              onResetModes={routePlan.handleResetModes}
-              onChangeSort={routePlan.handleChangeSort}
-              onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
-              onChangeDepartMode={routePlan.handleChangeDepartMode}
-              onChangeDepartTime={routePlan.handleChangeDepartTime}
               onSubmit={handlePlanSubmit}
               onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
-              onSelectPreset={handleSelectPreset}
-              onSelectSavedRoute={handleSelectSavedRoute}
-              onRemoveFavorite={savedRoutes.removeFavorite}
-              onRemoveHistoryItem={savedRoutes.removeHistoryItem}
-              onClearHistory={savedRoutes.clearHistory}
+              endpoints={
+                <PlannerEndpoints
+                  activeRegionCode={NETWORK_REGION_CODE}
+                  regionCodes={regionCodes}
+                  showRegionLabels
+                  allStops={plannerAllStops}
+                  fromId={routePlan.fromId}
+                  toId={routePlan.toId}
+                  isFilteredByMode={routePlan.isFilteredByMode}
+                  locatingOrigin={locatingOrigin}
+                  originLocationHint={originLocationHint}
+                  originLocationError={originLocationError}
+                  onSelectFrom={(id) => {
+                    clearOriginLocationFeedback();
+                    routePlan.setFromId(id);
+                  }}
+                  onSelectTo={routePlan.setToId}
+                  onUseLocationAsOrigin={handleUseLocationAsOrigin}
+                  onSwap={routePlan.handleSwap}
+                  onResetModes={routePlan.handleResetModes}
+                />
+              }
+              filters={
+                <PlannerFilters
+                  originTimezone={originTimezone}
+                  availableModes={availableModes}
+                  selectedModes={routePlan.selectedModes}
+                  modeHint={routePlan.modeHint}
+                  sortBy={routePlan.sortBy}
+                  departMode={routePlan.departMode}
+                  departTime={routePlan.departTime}
+                  avoidDisruptions={routePlan.avoidDisruptions}
+                  onToggleMode={routePlan.handleToggleMode}
+                  onChangeSort={routePlan.handleChangeSort}
+                  onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
+                  onChangeDepartMode={routePlan.handleChangeDepartMode}
+                  onChangeDepartTime={routePlan.handleChangeDepartTime}
+                />
+              }
+              quickPicks={
+                !routePlan.planResult && !routePlan.planning ? (
+                  <PlannerQuickPicks
+                    availableModes={availableModes}
+                    presets={stopsState.presets}
+                    favorites={regionFavorites}
+                    history={regionHistory}
+                    onSelectPreset={handleSelectPreset}
+                    onSelectSavedRoute={handleSelectSavedRoute}
+                    onRemoveFavorite={savedRoutes.removeFavorite}
+                    onRemoveHistoryItem={savedRoutes.removeHistoryItem}
+                    onClearHistory={savedRoutes.clearHistory}
+                  />
+                ) : null
+              }
             >
               <RouteResults
                 planning={routePlan.planning}
