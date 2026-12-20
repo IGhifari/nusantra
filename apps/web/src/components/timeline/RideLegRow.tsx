@@ -1,0 +1,158 @@
+'use client';
+
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { LegStop, RideLeg } from '../../types/transit';
+import { formatLegModeName, formatRupiah } from '../../lib/transitMeta';
+
+export function formatRideLegFareLabel(leg: Pick<RideLeg, 'mode' | 'est_fare_idr'>): string {
+  if (leg.est_fare_idr === null || leg.est_fare_idr === undefined) {
+    return 'Tarif belum tersedia';
+  }
+  if (leg.est_fare_idr === 0) {
+    if (leg.mode === 'krl') return 'Terintegrasi (transit KRL)';
+    if (leg.mode === 'lrt') return 'Terintegrasi (transit LRT)';
+    if (leg.mode === 'bus_bodetabek') return 'Rp0 (gratis)';
+    if (leg.mode === 'whoosh') return 'Rp0 (gratis pemegang tiket Whoosh)';
+    if (leg.mode === 'mjt') return 'Rp0 (integrasi MJT 120 mnt)';
+    if (leg.mode === 'trans_metro_dewata') return 'Rp0 (integrasi Bali 180 mnt)';
+    if (leg.mode === 'trans_sarbagita') return 'Rp0 (TS1 gratis / integrasi Bali)';
+    return 'Gratis (transit BRT)';
+  }
+  return formatRupiah(leg.est_fare_idr);
+}
+
+export interface RideLegRowProps {
+  leg: RideLeg;
+  legColor?: string;
+  legAccent?: string;
+  isExpanded: boolean;
+  onToggleExpanded: (e: ReactMouseEvent) => void;
+  onReportStop?: (stop: LegStop) => void;
+}
+
+export default function RideLegRow({
+  leg,
+  legColor,
+  legAccent,
+  isExpanded,
+  onToggleExpanded,
+  onReportStop,
+}: RideLegRowProps) {
+  const intermediate = (leg.stops || []).slice(1, -1);
+
+  return (
+    <div className="text-[12px]">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {leg.from_stop.code && (
+            <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
+              {leg.from_stop.code}
+            </span>
+          )}
+          <span className="font-semibold text-foreground">{leg.from_stop.name}</span>
+        </div>
+        {onReportStop && (
+          <button
+            type="button"
+            onClick={() =>
+              onReportStop({
+                ...leg.from_stop,
+                mode: leg.from_stop.mode || leg.mode,
+              })
+            }
+            className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-brand"
+          >
+            Lapor kondisi
+          </button>
+        )}
+      </div>
+
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
+        <span
+          className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-white"
+          style={{ backgroundColor: legColor }}
+        >
+          {formatLegModeName(leg)}
+        </span>
+        <span className="font-mono tabular-nums">tunggu ~{leg.est_wait_minutes} mnt</span>
+        <span className="font-mono tabular-nums">· jalan ~{leg.est_ride_minutes} mnt</span>
+        <span className="font-mono font-semibold tabular-nums text-foreground">
+          · {formatRideLegFareLabel(leg)}
+        </span>
+        {leg.hours_assumed && (
+          <span className="rounded-pill bg-status-warning-bg px-1.5 py-0.5 text-[10.5px] font-bold text-status-warning-fg">
+            Jam perkiraan
+          </span>
+        )}
+      </div>
+
+      {leg.service_warning && (
+        <p className="mt-1 text-[11px] font-medium text-status-warning-fg">{leg.service_warning}</p>
+      )}
+
+      {intermediate.length > 0 && (
+        <div className="mt-1">
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={onToggleExpanded}
+            className="min-h-[36px] text-[11px] font-medium text-muted-foreground underline decoration-label underline-offset-2 hover:text-foreground"
+          >
+            {isExpanded ? (
+              'Sembunyikan perhentian'
+            ) : (
+              <span>
+                Lewati <span className="font-mono tabular-nums">{leg.stop_count}</span> perhentian (
+                <span className="font-mono tabular-nums">{leg.distance_km}</span> km)
+              </span>
+            )}
+          </button>
+          {isExpanded && (
+            <ul className="mt-1 space-y-0.5 border-l border-border pl-2.5 text-[11px] text-muted-foreground">
+              {intermediate.map((st) => (
+                <li key={st.id} className="flex items-center gap-1.5">
+                  {st.code && (
+                    <span className="font-mono text-[10px] font-semibold tabular-nums text-label">
+                      {st.code}
+                    </span>
+                  )}
+                  <span>{st.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div className="relative mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+        <span
+          aria-hidden="true"
+          className="absolute -left-[23px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] bg-card"
+          style={{ borderColor: legAccent }}
+        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          {leg.to_stop.code && (
+            <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
+              {leg.to_stop.code}
+            </span>
+          )}
+          <span className="font-semibold text-foreground">Turun di {leg.to_stop.name}</span>
+        </div>
+        {onReportStop && (
+          <button
+            type="button"
+            onClick={() =>
+              onReportStop({
+                ...leg.to_stop,
+                mode: leg.to_stop.mode || leg.mode,
+              })
+            }
+            className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-brand"
+          >
+            Lapor kondisi
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
