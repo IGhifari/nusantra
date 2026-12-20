@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor', 'malut'];
+const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor', 'malut', 'maluku'];
 const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3663);
+    expect(totalStops).toBe(3665);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -940,4 +940,68 @@ test('North Maluku KM Express Cantika 08 plans WIT journey, Rp65.000 estimated f
   expect(friData.routes).toEqual([]);
   expect(friData.next_service_at).toBe('07:00');
   expect(friData.depart_zone_label).toBe('WIT');
+});
+
+test('Maluku ASDP Hunimua to Waipirit plans WIT ferry, Rp27.500 estimated fare, daily regular window, and blocks unverified overnight hours', async ({ page, request }) => {
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'maluku', mode: 'kapal_feri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const hunimua = await findStop('Pelabuhan Penyeberangan Hunimua (Liang)');
+  const waipirit = await findStop('Pelabuhan Penyeberangan Waipirit');
+
+  // Use deterministic weekday Monday 2026-12-21 08:00 WIT against the live backend
+  await page.route('**/api/routes/plan*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('from') === String(hunimua.id) && url.searchParams.get('to') === String(waipirit.id)) {
+      url.searchParams.set('depart_at', '2026-12-21T08:00:00+09:00');
+      await route.continue({ url: url.toString() });
+      return;
+    }
+    await route.continue();
+  });
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(hunimua.id)
+      && url.searchParams.get('to') === String(waipirit.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: hunimua.id, to: waipirit.id, at: '08:00' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIT');
+  expect(data.routes).toHaveLength(1);
+  expect(data.routes[0].total_est_fare_idr).toBe(27500);
+  expect(data.routes[0].fare_estimated).toBe(true);
+  expect(data.routes[0].arrival_zone_label).toBe('WIT');
+  await expect(page.getByText('FERI-HW').first()).toBeVisible();
+  await expect(page.getByText(/WIT/).first()).toBeVisible();
+  await expect(page.getByText(/27\.500/).first()).toBeVisible();
+  await expect(page.getByText(/Ferizy/).first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'maluku-hunimua-waipirit');
+
+  // Verify after-closing (21:00 WIT) & unverified overnight (Sat 02:00 WIT) blocked, while weekend daytime (Sat 10:00 WIT) operates
+  const lateWeekday = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+    from: hunimua.id, to: waipirit.id, depart_at: '2026-12-21T21:00:00+09:00',
+  }));
+  expect((await lateWeekday.json()).routes).toEqual([]);
+
+  const satNight = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+    from: hunimua.id, to: waipirit.id, depart_at: '2026-12-26T02:00:00+09:00',
+  }));
+  const satNightData = await satNight.json();
+  expect(satNightData.routes).toEqual([]);
+  expect(satNightData.next_service_at).toBe('05:30');
+
+  const satDay = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+    from: hunimua.id, to: waipirit.id, depart_at: '2026-12-26T10:00:00+09:00',
+  }));
+  const satDayData = await satDay.json();
+  expect(satDayData.routes).toHaveLength(1);
+  expect(satDayData.routes[0].total_est_fare_idr).toBe(27500);
 });

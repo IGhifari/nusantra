@@ -244,30 +244,6 @@ function computeContinuousEndMinute(
   return end;
 }
 
-function isFullDay24h(windowsForDay: readonly ServiceWindowLike[]): boolean {
-  // Check coverage of [0, 1440) using intervals modulo 1440
-  const intervals: Array<[number, number]> = [];
-  for (const w of windowsForDay) {
-    const s = Number(w.start_minute);
-    const e = Number(w.end_minute);
-    if (e <= 1440) {
-      intervals.push([s, e]);
-    } else {
-      intervals.push([s, 1440]);
-      intervals.push([0, Math.min(1440, e - 1440)]);
-    }
-  }
-  if (intervals.length === 0) return false;
-  intervals.sort((a, b) => a[0] - b[0]);
-  let covered = 0;
-  for (const [s, e] of intervals) {
-    if (s > covered) return false;
-    covered = Math.max(covered, e);
-    if (covered >= 1440) return true;
-  }
-  return covered >= 1440;
-}
-
 /**
  * Evaluate a route's operating status & headway at a given WIB clock minute.
  *
@@ -340,17 +316,26 @@ export function evaluateRouteService(
 
     let lastServiceWarning: string | null = null;
     let boardingBeyondClose = false;
-    if (!isFullDay24h(todayWindows)) {
-      const continuousEnd = computeContinuousEndMinute(todayWindows, chosen.effectiveEnd);
-      const estWaitMin = Number((hw / 2).toFixed(1));
-      if (!isAssumed && clockMin + estWaitMin > continuousEnd) {
-        boardingBeyondClose = true;
-      } else {
-        const remainingMin = continuousEnd - clockMin;
-        if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
-          const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
-          lastServiceWarning = `Layanan terakhir sekitar ${endLabel} ${zoneLabel} (perkiraan, cek aplikasi operator)`;
-        }
+    const nextDayType = getEffectiveDayTypeForOffset(dayOfWeek, dayOffset + 1);
+    const continuityWindows: ServiceWindowLike[] = [
+      ...todayWindows,
+      ...windowList
+        .filter((w) => windowMatchesDayType(w, nextDayType))
+        .map((w) => ({
+          ...w,
+          start_minute: Number(w.start_minute) + 1440,
+          end_minute: Number(w.end_minute) + 1440,
+        })),
+    ];
+    const continuousEnd = computeContinuousEndMinute(continuityWindows, chosen.effectiveEnd);
+    const estWaitMin = Number((hw / 2).toFixed(1));
+    if (!isAssumed && clockMin + estWaitMin > continuousEnd) {
+      boardingBeyondClose = true;
+    } else {
+      const remainingMin = continuousEnd - clockMin;
+      if (remainingMin > 0 && remainingMin <= LAST_SERVICE_WARNING_THRESHOLD_MIN) {
+        const endLabel = formatMinuteOfDayWib(continuousEnd, { formatEndBoundary: true });
+        lastServiceWarning = `Layanan terakhir sekitar ${endLabel} ${zoneLabel} (perkiraan, cek aplikasi operator)`;
       }
     }
 

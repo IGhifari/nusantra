@@ -35,8 +35,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Sumbawa | 0 | 1 | 0 |
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Maluku Utara | 1 | 2 | 0 |
+| Maluku | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **219** | **3.663** | **1.786** |
+| **Total** | **220** | **3.665** | **1.786** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
