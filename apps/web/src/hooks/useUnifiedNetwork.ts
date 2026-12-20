@@ -34,6 +34,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'kaltara',
   'jambi',
   'timor',
+  'malut',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor'];
+const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor', 'malut'];
 const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
 
 async function setTheme(page, mode) {
@@ -65,7 +65,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3661);
+    expect(totalStops).toBe(3663);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -878,4 +878,66 @@ test('Sumut DAMRI KNO to Plaza Medan Fair plans WIB journey, Rp40.000 fare, and 
   const closedData = await (await closedWait).json();
   expect(closedData.routes).toEqual([]);
   expect(closedData.next_service_at).toBe('04:00');
+});
+
+test('North Maluku KM Express Cantika 08 plans WIT journey, Rp65.000 estimated fare, warning, and Fri-Sun exclusion', async ({ page, request }) => {
+  const regionsRes = await request.get(API_BASE_URL + '/api/regions');
+  expect(regionsRes.ok()).toBe(true);
+  const { regions } = await regionsRes.json();
+  const malut = regions.find(r => r.code === 'malut');
+  expect(malut).toBeTruthy();
+  expect(malut.timezone).toBe('Asia/Jayapura');
+  expect(malut.coverage.classification).toBe('limited_corridor');
+
+  const findStop = async (q) => {
+    const response = await request.get(API_BASE_URL + '/api/stops?' + new URLSearchParams({ region: 'malut', mode: 'kapal_feri', q }));
+    expect(response.ok()).toBe(true);
+    const { stops } = await response.json();
+    const stop = stops.find(s => s.name === q);
+    expect(stop).toBeTruthy();
+    return stop;
+  };
+  const ay = await findStop('Pelabuhan Ahmad Yani (Ternate)');
+  const gr = await findStop('Pelabuhan Guraping (Sofifi)');
+
+  // Use deterministic Monday 2026-12-21 06:30 WIT against the live backend regardless of host weekday
+  await page.route('**/api/routes/plan*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('from') === String(ay.id) && url.searchParams.get('to') === String(gr.id)) {
+      url.searchParams.set('depart_at', '2026-12-21T06:30:00+09:00');
+      await route.continue({ url: url.toString() });
+      return;
+    }
+    await route.continue();
+  });
+
+  const planned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/routes/plan' && url.searchParams.get('from') === String(ay.id)
+      && url.searchParams.get('to') === String(gr.id);
+  });
+  await page.goto('/?' + new URLSearchParams({ from: ay.id, to: gr.id, at: '06:30' }));
+  const res = await planned;
+  expect(res.ok()).toBe(true);
+  const data = await res.json();
+  expect(data.depart_zone_label).toBe('WIT');
+  expect(data.routes).toHaveLength(1);
+  expect(data.routes[0].total_est_fare_idr).toBe(65000);
+  expect(data.routes[0].fare_estimated).toBe(true);
+  expect(data.routes[0].arrival_zone_label).toBe('WIT');
+  await expect(page.getByText('EC08-TTE-SOF').first()).toBeVisible();
+  await expect(page.getByText(/WIT/).first()).toBeVisible();
+  await expect(page.getByText(/65\.000/).first()).toBeVisible();
+  await expect(page.getByText(/Februari 2026/).first()).toBeVisible();
+  await expectNoPageHorizontalOverflow(page, 'malut-cantika-08');
+
+  // Verify Friday exclusion directly via API
+  const friRes = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+    from: ay.id, to: gr.id, depart_at: '2026-12-25T06:30:00+09:00',
+  }));
+  expect(friRes.ok()).toBe(true);
+  const friData = await friRes.json();
+  expect(friData.routes).toEqual([]);
+  expect(friData.next_service_at).toBe('07:00');
+  expect(friData.depart_zone_label).toBe('WIT');
 });

@@ -650,6 +650,9 @@ function computeGenericRegionFare(
       candidatePool = matched;
       preferredCodes = [explicitFareCode];
     }
+    if (mode === 'kapal_feri') {
+      forceEstimated = true;
+    }
   } else if (standardPreferred) {
     preferredCodes = [...standardPreferred];
   } else if (regionCode === 'kaltim' && mode === 'bacitra') {
