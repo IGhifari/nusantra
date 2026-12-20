@@ -32,6 +32,7 @@ export interface NetworkRoute {
     color_hex: string | null;
     avg_headway_minutes: PgNumeric;
     avg_stop_minutes: PgNumeric;
+    fare_code?: string | null;
 }
 export interface NetworkWindow extends ServiceWindowLike {
     route_id: PgBigInt;

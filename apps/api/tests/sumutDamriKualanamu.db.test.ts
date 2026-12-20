@@ -83,13 +83,18 @@ const migration = new URL('../../../db/migrations/077_add_sumut_damri_kualanamu.
     expect(multiLegs.some((leg: { type: string }) => leg.type === 'transfer')).toBe(true);
     expect(multiLegs.some((leg: { route_code?: string }) => leg.route_code === 'DM-KNO-PMF')).toBe(true);
 
-    expect(computeFare('damri', 38, fares, { regionCode: 'sumut', routeCode: 'DM-KNO-PMF' })).toMatchObject({
+    const { rows: [routeRow] } = await pool.query("SELECT fare_code FROM routes WHERE code = 'DM-KNO-PMF' AND is_active = TRUE");
+    expect(computeFare('damri', 38, fares, {
+      regionCode: 'sumut',
+      routeCode: 'DM-KNO-PMF',
+      fareCode: routeRow?.fare_code ?? null,
+    })).toMatchObject({
       fareIdr: 40000,
       estimated: true,
       unavailable: false,
       ruleCode: 'SUMUT-DAMRI-KNO-PMF',
     });
-    expect(computeFare('damri', 38, fares, { regionCode: 'sumut', routeCode: 'DM-SU-UNMAPPED' })).toMatchObject({
+    expect(computeFare('damri', 38, fares, { regionCode: 'sumut', routeCode: 'DM-SU-UNMAPPED', fareCode: null })).toMatchObject({
       fareIdr: null,
       estimated: true,
       unavailable: true,

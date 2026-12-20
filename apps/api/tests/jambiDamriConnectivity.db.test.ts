@@ -75,12 +75,17 @@ describe('Phase 15.7B — Jambi DAMRI Connectivity (jambi / DM-PLM-JMB)', () => 
       .expect(200);
     expect(rev.body.routes).toEqual([]);
 
-    // Narrow route-specific fare isolation
+    // Narrow route-specific fare isolation (data-driven routes.fare_code)
     const { rows: jambiFares } = await pool.query("SELECT * FROM fares WHERE region_code = 'jambi' AND is_active = TRUE");
-    const mapped = computeFare('damri', 260, jambiFares, { regionCode: 'jambi', routeCode: 'DM-PLM-JMB' });
+    const { rows: [routeRow] } = await pool.query("SELECT fare_code FROM routes WHERE code = 'DM-PLM-JMB' AND is_active = TRUE");
+    const mapped = computeFare('damri', 260, jambiFares, {
+      regionCode: 'jambi',
+      routeCode: 'DM-PLM-JMB',
+      fareCode: routeRow?.fare_code ?? null,
+    });
     expect(mapped.fareIdr).toBe(150000);
     expect(mapped.ruleCode).toBe('JAMBI-DAMRI-PLM-JMB');
-    const unmapped = computeFare('damri', 260, jambiFares, { regionCode: 'jambi', routeCode: 'DM-JMB-UNMAPPED' });
+    const unmapped = computeFare('damri', 260, jambiFares, { regionCode: 'jambi', routeCode: 'DM-JMB-UNMAPPED', fareCode: null });
     expect(unmapped.fareIdr).toBeNull();
     expect(unmapped.unavailable).toBe(true);
   });

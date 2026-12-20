@@ -20,6 +20,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
   let ids;
   let computeFare;
   let fares;
+  let routeFareCodes;
 
   beforeAll(async () => {
     assertTestDatabaseUrl(testDatabaseUrl);
@@ -37,6 +38,10 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       (await pool.query('SELECT external_id,id FROM stops')).rows.map((row) => [row.external_id, row.id])
     );
     fares = (await pool.query("SELECT * FROM fares WHERE region_code IN ('kaltim','kalsel')")).rows;
+    routeFareCodes = new Map(
+      (await pool.query("SELECT code, fare_code FROM routes WHERE region_code IN ('kaltim','kalsel') AND fare_code IS NOT NULL"))
+        .rows.map((row) => [row.code, row.fare_code])
+    );
   });
 
   afterAll(async () => {
@@ -55,6 +60,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
     computeFare(mode, distanceKm, fares, {
       regionCode,
       routeCode,
+      fareCode: routeFareCodes.get(routeCode) ?? null,
       fromCode,
       toCode,
       now: new Date('2026-12-10T09:00:00+08:00'),

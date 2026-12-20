@@ -59,17 +59,18 @@ describe('Declarative fare mapping parity and isolated fallback safety', () => {
   ];
 
   it.each([
-    { mode: 'damri', region: 'jambi', route: 'DM-PLM-JMB', expectedFare: 150000, expectedCode: 'JAMBI-DAMRI-PLM-JMB', estimated: true },
-    { mode: 'damri', region: 'sumbar', route: 'DM-BIM-BKT', expectedFare: 25000, expectedCode: 'SUMBAR-DAMRI-BIM-BKT', estimated: true },
-    { mode: 'damri', region: 'sumut', route: 'DM-KNO-PMF', expectedFare: 40000, expectedCode: 'SUMUT-DAMRI-KNO-PMF', estimated: true },
-    { mode: 'damri', region: 'kaltim', route: 'DM-BJM-BPN', expectedFare: 310000, expectedCode: 'KTI-DAMRI-BJM', estimated: true },
-    { mode: 'ka_lokal', region: 'bandung_raya', route: 'B', expectedFare: 5000, expectedCode: 'BDG-KA-LOKAL', estimated: false },
-    { mode: 'ka_lokal', region: 'surabaya_raya', route: 'PN', expectedFare: 15000, expectedCode: 'JTG-CL-PENATARAN', estimated: false },
-    { mode: 'suroboyo_bus', region: 'surabaya_raya', route: 'R1', expectedFare: 5000, expectedCode: 'SBY-SUROBOYO-BUS', estimated: false },
-  ])('maps $region/$mode/$route to $expectedCode ($expectedFare IDR)', ({ mode, region, route, expectedFare, expectedCode, estimated }) => {
+    { mode: 'damri', region: 'jambi', route: 'DM-PLM-JMB', fareCode: 'JAMBI-DAMRI-PLM-JMB', expectedFare: 150000, expectedCode: 'JAMBI-DAMRI-PLM-JMB', estimated: true },
+    { mode: 'damri', region: 'sumbar', route: 'DM-BIM-BKT', fareCode: 'SUMBAR-DAMRI-BIM-BKT', expectedFare: 25000, expectedCode: 'SUMBAR-DAMRI-BIM-BKT', estimated: true },
+    { mode: 'damri', region: 'sumut', route: 'DM-KNO-PMF', fareCode: 'SUMUT-DAMRI-KNO-PMF', expectedFare: 40000, expectedCode: 'SUMUT-DAMRI-KNO-PMF', estimated: true },
+    { mode: 'damri', region: 'kaltim', route: 'DM-BJM-BPN', fareCode: 'KTI-DAMRI-BJM', expectedFare: 310000, expectedCode: 'KTI-DAMRI-BJM', estimated: true },
+    { mode: 'ka_lokal', region: 'bandung_raya', route: 'B', fareCode: null, expectedFare: 5000, expectedCode: 'BDG-KA-LOKAL', estimated: false },
+    { mode: 'ka_lokal', region: 'surabaya_raya', route: 'PN', fareCode: null, expectedFare: 15000, expectedCode: 'JTG-CL-PENATARAN', estimated: false },
+    { mode: 'suroboyo_bus', region: 'surabaya_raya', route: 'R1', fareCode: null, expectedFare: 5000, expectedCode: 'SBY-SUROBOYO-BUS', estimated: false },
+  ])('maps $region/$mode/$route to $expectedCode ($expectedFare IDR)', ({ mode, region, route, fareCode, expectedFare, expectedCode, estimated }) => {
     const res = computeFare(mode, 20, sampleRules, {
       regionCode: region,
       routeCode: route,
+      fareCode,
       now: new Date('2026-12-19T08:00:00+07:00'),
     });
     expect(res).toMatchObject({

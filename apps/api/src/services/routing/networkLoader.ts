@@ -267,7 +267,7 @@ async function fetchRegionsNetworkDataFromDb(
     await Promise.all([
       loadNetworkStops(regionCodes),
       pool.query<NetworkRoute>(
-        'SELECT r.id, r.code, r.name, r.mode, r.region_code, r.color_hex, r.avg_headway_minutes, r.avg_stop_minutes, rg.timezone FROM routes r JOIN regions rg ON rg.code = r.region_code WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])',
+        'SELECT r.id, r.code, r.name, r.mode, r.region_code, r.color_hex, r.avg_headway_minutes, r.avg_stop_minutes, r.fare_code, rg.timezone FROM routes r JOIN regions rg ON rg.code = r.region_code WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])',
         [regionCodes]
       ),
       loadRouteStops(regionCodes),
