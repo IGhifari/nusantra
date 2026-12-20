@@ -61,8 +61,8 @@ Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Fitur Utama
 
-- Pencarian halte terpadu di Jawa, Bali, Sumatra, dan Kalimantan, dengan cache lokal saat offline.
-- Perencana rute multimoda Jawa–Sumatra–Bali–Kalimantan melalui kereta, feri Merak–Bakauheni, feri Ketapang–Gilimanuk, dan bus penghubung.
+- Pencarian halte terpadu di **24 wilayah aktif** (Jawa, Bali, Sumatra, Kalimantan, Sulawesi, dan Nusa Tenggara; sebagian wilayah memiliki cakupan parsial/terbatas), dengan cache lokal saat offline.
+- Perencana rute multimoda pada koridor terhubung (Jawa–Sumatra–Bali–Lombok, Aceh–Sumut–Riau, serta Kalbar–Kalteng–Kalsel–Kaltim) melalui kereta, feri, dan bus penghubung; wilayah tanpa koneksi langsung tetap terisolasi.
 - Pilihan rute tercepat dan termurah, beserta tarif operator dan integrasi tarif yang berlaku.
 - Peta Leaflet mengikuti geometri rel dan jalan yang sudah tervalidasi dari OpenStreetMap; koridor lain memakai urutan halte.
 - Informasi waktu layanan lokal WIB dan WITA, termasuk jadwal per perjalanan untuk layanan kereta yang tersedia.
@@ -84,10 +84,10 @@ flowchart LR
   Web["Web: Next.js PWA + Leaflet"] -->|REST| API["API: Express + routing + tarif"]
   Web <-->|WebSocket laporan| API
   API --> DB[(PostgreSQL + PostGIS)]
-  DB --> Java["5 wilayah Jawa; WIB"]
-  DB --> Sumatra["5 wilayah Sumatra; WIB"]
-  DB --> Bali["Bali terhubung feri; WITA"]
-  DB --> Kalimantan["Kalbar-Kalteng-Kalsel terhubung; Kaltim terisolasi; WIB/WITA"]
+  DB --> Java["Jawa–Bali–Sumbagsel–Jambi–Lombok; WIB/WITA"]
+  DB --> Sumatra["Aceh–Sumut–Riau; Sumbar terisolasi; WIB"]
+  DB --> Kalimantan["Kalbar–Kalteng–Kalsel–Kaltim; Kaltara terisolasi; WIB/WITA"]
+  DB --> East["Sulawesi & Nusa Tenggara (cakupan parsial/terbatas); WITA"]
 ```
 
 Stack: **TypeScript strict / TSX**, Next.js PWA + Leaflet, Express, dan PostgreSQL/PostGIS. Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
@@ -110,7 +110,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **369 tes API**, **29 tes unit web**, dan **94 tes Playwright E2E** dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px.
+Suite saat ini: **599 tes API**, **33 tes unit web**, dan **138 tes Playwright E2E** (**770 tes regresi utama**) dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px, ditambah **243 kasus golden routing**.
 
 ```powershell
 npm run audit:types

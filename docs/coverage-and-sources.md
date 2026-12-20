@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan setelah migrasi `001`?`064` (17 Desember 2026): **20 wilayah aktif**, **204 rute aktif**, **3.639 perhentian aktif**, **1.778 transfer**, **31 moda**, **164 route shapes**, **209 jendela layanan**, dan **123 entri `data_sources`**. Kalender `063` tidak menambah layanan atau wilayah. Jawa?Bali?Lombok?Sumbagsel, Aceh?Sumut?Riau, dan Kalbar?Kalteng?Kalsel merupakan tiga grup konektivitas terpisah; region lain tetap terisolasi sesuai edge transportasi terverifikasi.
+Jaringan setelah migrasi `001`–`080` (20 Desember 2026): **24 wilayah aktif**, **218 rute aktif**, **3.661 perhentian aktif**, **1.786 transfer**, **31 moda**, **164 route shapes**, dan **214 jendela layanan** (cakupan bersifat parsial/terbatas di sejumlah wilayah luar Jawa; jadwal dan tarif estimasi ditandai eksplisit di API/UI). Tiga grup konektivitas aktif terpisah: Jawa–Bali–Sumbagsel–Jambi–Lombok–Sumbawa, Aceh–Sumut–Riau, dan Kalbar–Kalteng–Kalsel–Kaltim; wilayah lain tetap terisolasi sesuai edge transportasi terverifikasi.
 
 | Wilayah | Rute | Perhentian | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -10,28 +10,32 @@ Jaringan setelah migrasi `001`?`064` (17 Desember 2026): **20 wilayah aktif**, *
 | Semarang Raya | 10 | 449 | 134 |
 | Surabaya Raya / Jawa Timur | 16 | 195 | 21 |
 | Bali / Sarbagita | 8 | 299 | 201 |
-| Sumatera Bagian Selatan | 6 | 56 | 2 |
-| Sumatera Barat | 4 | 20 | 0 |
+| Sumatera Bagian Selatan | 7 | 58 | 2 |
+| Jambi | 1 | 1 | 0 |
+| Sumatera Barat | 5 | 22 | 2 |
 | Riau / Pekanbaru | 1 | 28 | 0 |
-| Sumatera Utara | 8 | 35 | 2 |
-| Aceh | 2 | 8 | 0 |
-| Kalimantan Barat | 1 | 1 | 0 |
-| Kalimantan Tengah | 2 | 2 | 0 |
-| Kalimantan Timur | 5 | 23 | 0 |
-| Kalimantan Selatan | 2 | 8 | 1 |
+| Sumatera Utara | 9 | 37 | 4 |
+| Aceh | 3 | 10 | 0 |
+| Kalimantan Barat | 3 | 3 | 0 |
+| Kalimantan Tengah | 3 | 3 | 0 |
+| Kalimantan Timur | 6 | 25 | 0 |
+| Kalimantan Selatan | 4 | 10 | 5 |
+| Kalimantan Utara | 1 | 2 | 0 |
 | Sulawesi Selatan | 8 | 26 | 6 |
 | Sulawesi Utara | 2 | 9 | 0 |
 | Sulawesi Tengah | 2 | 4 | 0 |
 | Sulawesi Tenggara | 0 | 4 | 0 |
-| Lombok | 1 | 4 | 0 |
+| Lombok | 2 | 5 | 0 |
+| Sumbawa | 0 | 1 | 0 |
+| Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **204** | **3.639** | **1.778** |
+| **Total** | **218** | **3.661** | **1.786** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Ringkasan angka di atas mencerminkan database setelah migrasi `064`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Dua belas titik inventaris terisolasi memiliki pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
+Ringkasan angka di atas mencerminkan database setelah migrasi `080`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Sebelas titik inventaris terisolasi memiliki dokumentasi/pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
