@@ -112,10 +112,16 @@ describe('Declarative fare mapping parity and isolated fallback safety', () => {
   );
 });
 
-describe('Airport rail-DAMRI transfer uncertainty warning coverage (ARCH-03)', () => {
-  it('emits warning on initial, final, and intermediate KNO and BIM walking transfers without duplication', () => {
-    const knoWalk = mkTransferLeg('Bandara Internasional Kualanamu', 'Bandara Internasional Kualanamu (DAMRI)');
-    const bimWalk = mkTransferLeg('Bandara Internasional Minangkabau (DAMRI)', 'Bandara Internasional Minangkabau');
+describe('Airport rail-DAMRI transfer uncertainty warning coverage (ARCH-03 / Phase 15.7I.4)', () => {
+  it('emits warning on initial, final, and intermediate uncertain walking transfers without duplication', () => {
+    const knoWalk = {
+      ...mkTransferLeg('Bandara Internasional Kualanamu', 'Bandara Internasional Kualanamu (DAMRI)'),
+      transfer_uncertain: true,
+    };
+    const bimWalk = {
+      ...mkTransferLeg('Bandara Internasional Minangkabau (DAMRI)', 'Bandara Internasional Minangkabau'),
+      transfer_uncertain: true,
+    };
 
     // Initial walking transfer
     const initial = collectRouteWarnings([knoWalk, mkRideLeg('DM-KNO-PMF', 'damri')]);

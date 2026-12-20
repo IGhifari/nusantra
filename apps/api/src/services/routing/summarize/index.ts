@@ -42,6 +42,8 @@ export function summarizePath(pathEdges: PathStep[], network: NetworkData, depar
 
   const { warnings, hasAssumedHours } = collectRouteWarnings(legs, {
     tjTransitFareUncertain,
+    routesById,
+    pathEdges,
   });
 
   const hasJabodetabekLeg =

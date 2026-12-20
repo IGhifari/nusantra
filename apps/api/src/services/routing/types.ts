@@ -33,6 +33,7 @@ export interface NetworkRoute {
     avg_headway_minutes: PgNumeric;
     avg_stop_minutes: PgNumeric;
     fare_code?: string | null;
+    service_warning?: string | null;
 }
 export interface NetworkWindow extends ServiceWindowLike {
     route_id: PgBigInt;
@@ -63,6 +64,7 @@ export interface NetworkTransferRow {
     walk_minutes: PgNumeric;
     is_bidirectional: boolean;
     notes: string | null;
+    transfer_uncertain?: boolean | null;
 }
 interface EdgeBase {
     toStopId: number;
@@ -108,6 +110,7 @@ export interface TransferEdge extends EdgeBase {
     routeId: null;
     walkDistanceM: number | null;
     notes: string | null;
+    transferUncertain?: boolean;
     directionId?: never;
     distanceKm?: never;
     tripCode?: never;
@@ -244,6 +247,7 @@ export interface TransferLeg extends LegBase {
     walk_distance_m: number | null;
     est_minutes: number;
     notes: string | null;
+    transfer_uncertain?: boolean;
 }
 export type RouteLeg = RideLeg | TransferLeg;
 export interface RouteSummary {
