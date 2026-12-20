@@ -1,5 +1,5 @@
 import type { FareRow } from '../../types/db.js';
-import type { NetworkData, NetworkCacheEntry, NetworkStop, NetworkStopRow, NetworkRoute, NetworkWindow, NetworkRouteStopRow, NetworkTransferRow, GraphEdge, AddEdge } from './types.js';
+import type { NetworkData, NetworkCacheEntry, NetworkStop, NetworkStopRow, NetworkRoute, NetworkWindow, NetworkRouteStopRow, NetworkTransferRow, GraphEdge, TransferEdge, AddEdge } from './types.js';
 import { pool } from '../../config/db.js';
 import { DEFAULT_REGION_CODE } from '../region.service.js';
 
@@ -110,23 +110,32 @@ export function buildRideEdges(routeStopsRows: NetworkRouteStopRow[], stopsById:
 }
 
 export function buildTransferEdges(transferRows: NetworkTransferRow[], stopsById: Map<number, NetworkStop>, addEdge: AddEdge) {
-  const seen = new Set<string>();
+  const edgeByKey = new Map<string, TransferEdge>();
   for (const tr of transferRows) {
     const fromId = Number(tr.from_stop_id);
     const toId = Number(tr.to_stop_id);
     if (!stopsById.has(fromId) || !stopsById.has(toId)) continue;
+    const transferUncertain = Boolean(tr.transfer_uncertain);
     const base = {
       kind: 'transfer' as const,
       routeId: null,
       minutes: Number(tr.walk_minutes),
       walkDistanceM: tr.walk_distance_m,
       notes: tr.notes,
+      ...(transferUncertain ? { transferUncertain: true } : {}),
     };
     const addWalk = (from: number, to: number) => {
       const key = JSON.stringify([from, to, base.minutes, base.walkDistanceM, base.notes]);
-      if (seen.has(key)) return;
-      seen.add(key);
-      addEdge(from, { ...base, toStopId: to });
+      const existing = edgeByKey.get(key);
+      if (existing) {
+        if (transferUncertain && !existing.transferUncertain) {
+          existing.transferUncertain = true;
+        }
+        return;
+      }
+      const edge: TransferEdge = { ...base, toStopId: to };
+      edgeByKey.set(key, edge);
+      addEdge(from, edge);
     };
     addWalk(fromId, toId);
     if (tr.is_bidirectional) addWalk(toId, fromId);
@@ -267,13 +276,13 @@ async function fetchRegionsNetworkDataFromDb(
     await Promise.all([
       loadNetworkStops(regionCodes),
       pool.query<NetworkRoute>(
-        'SELECT r.id, r.code, r.name, r.mode, r.region_code, r.color_hex, r.avg_headway_minutes, r.avg_stop_minutes, r.fare_code, rg.timezone FROM routes r JOIN regions rg ON rg.code = r.region_code WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])',
+        'SELECT r.id, r.code, r.name, r.mode, r.region_code, r.color_hex, r.avg_headway_minutes, r.avg_stop_minutes, r.fare_code, r.service_warning, rg.timezone FROM routes r JOIN regions rg ON rg.code = r.region_code WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])',
         [regionCodes]
       ),
       loadRouteStops(regionCodes),
       pool.query<NetworkTransferRow>(
         `
-        SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes
+        SELECT t.from_stop_id, t.to_stop_id, t.walk_distance_m, t.walk_minutes, t.is_bidirectional, t.notes, t.transfer_uncertain
         FROM transfers t
         JOIN stops s1 ON s1.id = t.from_stop_id
         JOIN stops s2 ON s2.id = t.to_stop_id
@@ -286,7 +295,7 @@ async function fetchRegionsNetworkDataFromDb(
       ]),
       pool.query<NetworkWindow>(
         `
-        SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, rsw.source_name, rsw.notes
+        SELECT rsw.route_id, rsw.day_type, rsw.start_minute, rsw.end_minute, rsw.headway_minutes, rsw.is_assumed, (rsw.headway_estimated OR r.headway_estimated) AS headway_estimated, rsw.source_name, rsw.notes
         FROM route_service_windows rsw
         JOIN routes r ON r.id = rsw.route_id
         WHERE r.is_active = TRUE AND r.region_code = ANY($1::text[])

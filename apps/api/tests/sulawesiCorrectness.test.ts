@@ -59,10 +59,15 @@ describe('Sulawesi correctness remediation', () => {
     expect(result.warnings.join(' ')).toMatch(/DAMRI Apps/);
   });
 
-  it('retains the Kertajati warning for its actual airport route', () => {
+  it('retains the Kertajati warning for its actual airport route', async () => {
+    const { rows: [route] } = await pool.query<{ id: string; code: string; name: string; mode: string; region_code: string; color_hex: string | null; avg_headway_minutes: string; avg_stop_minutes: string; service_warning: string | null }>(
+      "SELECT id::text, code, name, mode, region_code, color_hex, avg_headway_minutes::text, avg_stop_minutes::text, service_warning FROM routes WHERE external_id = 'bdg:damri:bdg'"
+    );
     const leg = ride('DM-BDG', 10, 45, 'damri');
     leg.region_code = 'bandung_raya';
-    expect(collectRouteWarnings([leg]).warnings.join(' ')).toMatch(/Kertajati/);
+    leg.route_id = Number(route.id);
+    const routesById = new Map([[Number(route.id), route]]);
+    expect(collectRouteWarnings([leg], { routesById }).warnings.join(' ')).toMatch(/Kertajati/);
   });
 
   it('does not offer an unverified ferry departure at 22:00 WITA', async () => {

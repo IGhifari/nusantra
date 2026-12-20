@@ -38,6 +38,7 @@ export interface ServiceWindowLike {
   end_minute: number | string;
   headway_minutes: number | string;
   is_assumed?: boolean | null;
+  headway_estimated?: boolean | null;
 }
 
 export interface ServiceEvaluationContext {
@@ -54,6 +55,10 @@ export interface ServiceEvaluationResult {
   operating: boolean;
   headwayMinutes: number;
   isAssumed: boolean;
+  headwayEstimated?: boolean;
+  windowStartMinute?: number | null;
+  windowEndMinute?: number | null;
+  windowZoneLabel?: string | null;
   lastServiceWarning: string | null;
   assumedWarning: string | null;
   nextServiceMinute: number | null;
@@ -354,6 +359,10 @@ export function evaluateRouteService(
         operating: true,
         headwayMinutes: hw,
         isAssumed,
+        headwayEstimated: Boolean(chosen.win.headway_estimated),
+        windowStartMinute: Number(chosen.win.start_minute),
+        windowEndMinute: Number(chosen.win.end_minute),
+        windowZoneLabel: zoneLabel,
         lastServiceWarning,
         assumedWarning: isAssumed
           ? 'Jam operasional berupa jam perkiraan — cek aplikasi operator'
