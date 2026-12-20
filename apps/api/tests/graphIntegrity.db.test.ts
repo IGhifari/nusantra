@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/config/db.js';
 import { getCombinedNetwork } from '../src/services/routing/networkLoader.js';
 import { getConnectedRegionCodes } from '../src/services/region.service.js';
+import { runMigrationIdempotencyInRollback } from './helpers/migrationRollback.js';
 
 const app = createApp();
 const MIGRATION_062 = path.resolve(
@@ -102,15 +102,19 @@ describe('Phase 15.4D — Production Graph Integrity & DM-BJM Deferral', () => {
     // Cross-region Gambut <-> Batu Ampar now connects via Phase 15.6G DM-BJM-BPN (HTTP 200) while DM-BJM stays inactive
     expect(crossRes.status).toBe(200);
 
-    // Migration 062 idempotence
-    const sql = await readFile(MIGRATION_062, 'utf8');
-    const before = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM route_service_windows) windows"
-    );
-    await pool.query(sql);
-    const after = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM route_service_windows) windows"
-    );
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    // Migration 062 idempotence (isolated in rollback so superseded 069 Gambut recovery is preserved)
+    await runMigrationIdempotencyInRollback({
+      migrationPath: MIGRATION_062,
+      passes: 1,
+      snapshot: async (client) => {
+        const res = await client.query(
+          "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM route_service_windows) windows"
+        );
+        return res.rows[0];
+      },
+      assert: ({ before, after }) => {
+        expect(after).toEqual(before);
+      },
+    });
   });
 });

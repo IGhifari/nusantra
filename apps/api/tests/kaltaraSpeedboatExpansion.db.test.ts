@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/config/db.js';
 import { computeFare } from '../src/services/fare.service.js';
 import { isWitaRegion, regionTimeZone, areRegionsConnected } from '../src/services/region.service.js';
+import { runMigrationIdempotencyInRollback } from './helpers/migrationRollback.js';
 
 const app = createApp();
 const MIGRATION_071 = path.resolve(
@@ -109,15 +109,18 @@ describe('Phase 15.6F — Kalimantan Utara Speedboat Expansion (kaltara / SB-TRK
   });
 
   it('keeps migration 071 idempotent (2-pass)', async () => {
-    const sql = await readFile(MIGRATION_071, 'utf8');
-    const before = await pool.query(
-      "SELECT (SELECT count(*)::int FROM regions WHERE status = 'active') regions, (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_service_windows) rsw, (SELECT count(*)::int FROM fares WHERE is_active) fares, (SELECT count(*)::int FROM data_sources) ds"
-    );
-    await pool.query(sql);
-    await pool.query(sql);
-    const after = await pool.query(
-      "SELECT (SELECT count(*)::int FROM regions WHERE status = 'active') regions, (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_service_windows) rsw, (SELECT count(*)::int FROM fares WHERE is_active) fares, (SELECT count(*)::int FROM data_sources) ds"
-    );
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    await runMigrationIdempotencyInRollback({
+      migrationPath: MIGRATION_071,
+      passes: 2,
+      snapshot: async (client) => {
+        const res = await client.query(
+          "SELECT (SELECT count(*)::int FROM regions WHERE status = 'active') regions, (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_service_windows) rsw, (SELECT count(*)::int FROM fares WHERE is_active) fares, (SELECT count(*)::int FROM data_sources) ds"
+        );
+        return res.rows[0];
+      },
+      assert: ({ before, after }) => {
+        expect(after).toEqual(before);
+      },
+    });
   });
 });
