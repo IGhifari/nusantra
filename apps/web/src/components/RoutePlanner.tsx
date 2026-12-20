@@ -79,7 +79,12 @@ export default function RoutePlanner({
   onClearHistory,
   children,
 }: RoutePlannerProps) {
-  const clockLabel = originTimezone === 'Asia/Makassar' ? 'WITA' : 'WIB';
+  const clockLabel =
+    originTimezone === 'Asia/Jayapura'
+      ? 'WIT'
+      : originTimezone === 'Asia/Makassar'
+        ? 'WITA'
+        : 'WIB';
   const modeOptions = getRouteModeOptions(availableModes);
 
   return (
