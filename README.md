@@ -36,8 +36,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Timor & Kupang (incl. Rote) | 1 | 2 | 0 |
 | Maluku Utara | 2 | 3 | 0 |
 | Maluku | 1 | 2 | 0 |
+| Sorong–Raja Ampat | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **221** | **3.666** | **1.786** |
+| **Total** | **222** | **3.668** | **1.786** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 

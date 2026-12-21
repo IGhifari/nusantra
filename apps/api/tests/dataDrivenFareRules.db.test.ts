@@ -135,7 +135,7 @@ describeDb('Data-driven routes.fare_code (Phase 15.7I.3, migration 079)', () => 
       ).rows[0];
 
     const before = await snapshot();
-    expect(before).toEqual({ mapped_routes: 24, mapped_damri: 21, orphan_refs: 0 });
+    expect(before).toEqual({ mapped_routes: 25, mapped_damri: 21, orphan_refs: 0 });
 
     await client.query(sql);
     await client.query(sql);
