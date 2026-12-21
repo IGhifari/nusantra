@@ -103,6 +103,7 @@ describeWithDb(
         'malut',
         'riau',
         'semarang_raya',
+        'sorong',
         'sulsel',
         'sulteng',
         'sultra',
