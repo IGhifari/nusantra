@@ -37,6 +37,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'malut',
   'maluku',
   'sorong',
+  'cenderawasih',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';

@@ -57,4 +57,45 @@ export function registerPapuaCorridorTests() {
     expect(missedData.routes).toEqual([]);
     expect(missedData.next_service_at).toBe('14:00');
   });
+
+  test('Papua Teluk Cenderawasih ASDP KMP Masirei plans weekly Tuesday WIT overnight service, unavailable fare, warning, and non-Tuesday notice', async ({ page, request }) => {
+    const regionsRes = await request.get(API_BASE_URL + '/api/regions');
+    expect(regionsRes.ok()).toBe(true);
+    const { regions } = await regionsRes.json();
+    const cend = regions.find((r) => r.code === 'cenderawasih');
+    expect(cend).toBeTruthy();
+    expect(cend.timezone).toBe('Asia/Jayapura');
+    expect(cend.coverage.classification).toBe('limited_corridor');
+
+    const serui = await findStop(request, { region: 'cenderawasih', mode: 'kapal_feri', q: 'Pelabuhan Serui' });
+    const waren = await findStop(request, { region: 'cenderawasih', mode: 'kapal_feri', q: 'Pelabuhan Waren' });
+    const nabire = await findStop(request, { region: 'cenderawasih', mode: 'kapal_feri', q: 'Pelabuhan Penyeberangan Nabire' });
+
+    // Tuesday Serui -> Waren -> Nabire through-trip (13:00 WIT -> Wed 06:00 WIT)
+    await pinDepartAt(page, serui.id, nabire.id, '2026-12-22T12:30:00+09:00');
+    const planned = waitForPlan(page, serui.id, nabire.id);
+    await page.goto('/?' + new URLSearchParams({ from: serui.id, to: nabire.id, at: '12:30' }));
+    const res = await planned;
+    expect(res.ok()).toBe(true);
+    const data = await res.json();
+    expect(data.depart_zone_label).toBe('WIT');
+    expect(data.routes).toHaveLength(1);
+    expect(data.routes[0].total_est_fare_idr).toBeNull();
+    expect(data.routes[0].fare_unavailable).toBe(true);
+    expect(data.routes[0].est_arrival_local).toBe('06:00');
+    expect(data.routes[0].arrival_zone_label).toBe('WIT');
+    await expect(page.getByText('ASDP-MASIREI').first()).toBeVisible();
+    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByText(/Tarif belum tersedia/i).first()).toBeVisible();
+    await expectNoPageHorizontalOverflow(page, 'cenderawasih-asdp-masirei');
+
+    // Non-Tuesday (Monday) -> no route, next Tuesday notice
+    const monRes = await request.get(API_BASE_URL + '/api/routes/plan?' + new URLSearchParams({
+      from: serui.id, to: waren.id, depart_at: '2026-12-21T12:00:00+09:00',
+    }));
+    expect(monRes.ok()).toBe(true);
+    const monData = await monRes.json();
+    expect(monData.routes).toEqual([]);
+    expect(monData.next_service_at).toBe('13:00');
+  });
 }
