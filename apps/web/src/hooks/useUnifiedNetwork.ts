@@ -41,6 +41,7 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
+export const NATIONAL_REGIONS_PARAM = 'all';
 
 export const MODE_DISPLAY_ORDER: readonly TransitMode[] = Object.freeze([
   'krl',
@@ -111,11 +112,23 @@ function stripLegacyRegionState() {
 }
 
 function buildUnifiedNetwork(apiRegions: Region[]) {
-  const byCode = new Map((apiRegions || []).map((r) => [r && r.code, r]));
-  const active = SUPPORTED_REGION_CODES.map((code) => byCode.get(code)).filter(
-    (r): r is Region => r?.status === 'active'
-  );
-  if (active.length === 0) return UNIFIED_NETWORK_FALLBACK;
+  const activeAll = (apiRegions || []).filter((r): r is Region => r?.status === 'active');
+  if (activeAll.length === 0) return UNIFIED_NETWORK_FALLBACK;
+
+  const byCode = new Map(activeAll.map((r) => [r.code, r]));
+  const ordered: Region[] = [];
+  const seen = new Set<string>();
+  for (const code of SUPPORTED_REGION_CODES) {
+    const found = byCode.get(code);
+    if (found) {
+      ordered.push(found);
+      seen.add(code);
+    }
+  }
+  const extra = activeAll
+    .filter((r) => !seen.has(r.code))
+    .sort((a, b) => a.code.localeCompare(b.code));
+  const active = [...ordered, ...extra];
 
   const modeSet = new Set<TransitMode>();
   let routes = 0;

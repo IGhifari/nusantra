@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorName, isSearchResponse, isStopDetail, readJson } from '../lib/contracts';
 import { API_URL } from '../lib/transitMeta';
+import { NATIONAL_REGIONS_PARAM, NETWORK_REGION_CODE } from './useUnifiedNetwork';
 import type { EntityId, SearchStop } from '../types/transit';
 
 export const REMOTE_SEARCH_MIN_CHARS = 2;
@@ -176,7 +177,12 @@ export function useStopAutocompleteSearch({
     [regionCodes, activeRegionCode]
   );
 
-  const regionsParam = useMemo(() => orderedRegions.join(','), [orderedRegions]);
+  const regionsParam = useMemo(() => {
+    if (activeRegionCode === NETWORK_REGION_CODE || !Array.isArray(regionCodes) || regionCodes.length === 0) {
+      return NATIONAL_REGIONS_PARAM;
+    }
+    return orderedRegions.join(',');
+  }, [activeRegionCode, regionCodes, orderedRegions]);
   const modeParam = mode || '';
 
   // Resolve selected stop by ID even when it is outside the loaded map subset (e.g. URL ?from=&to= or truncated list).

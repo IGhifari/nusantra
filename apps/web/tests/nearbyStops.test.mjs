@@ -43,6 +43,22 @@ test('buildNearbyStopsUrl emits a single multi-region URL with deduplicated supp
   assert.deepEqual(regions, [...SUPPORTED_REGION_CODES]);
 });
 
+test('buildNearbyStopsUrl emits regions=all when national regionsParam is requested', () => {
+  const url = buildNearbyStopsUrl({
+    apiUrl: 'http://localhost:4100',
+    lat: -6.175392,
+    lng: 106.827153,
+    radius: 5000,
+    limit: 50,
+    regionsParam: 'all',
+  });
+
+  const parsed = new URL(url);
+  assert.equal(parsed.pathname, '/api/stops/nearby');
+  assert.equal(parsed.searchParams.get('regions'), 'all');
+  assert.equal(parsed.searchParams.get('region'), null);
+});
+
 test('fetchNearbyStops issues exactly one HTTP request and sorts stops nearest-first', async () => {
   const calls = [];
   const mockFetch = async (url, init) => {

@@ -6,6 +6,7 @@ import type { RegionCodeRow, RegionListRow, RegionLookupRow } from '../types/db.
 export { MODE_ORDER };
 
 export const DEFAULT_REGION_CODE = 'jabodetabek';
+export const ALL_REGIONS_SENTINEL = 'all';
 export const SUPPORTED_ROUTING_TIMEZONE = 'Asia/Jakarta';
 export const REGION_SLUG_RE = /^[a-z0-9_]+$/;
 export const MAX_REGIONS_PARAM = 30;
@@ -28,6 +29,7 @@ export interface RegionError {
   regionCode?: undefined;
   region?: undefined;
   regionCodes?: undefined;
+  allActive?: undefined;
 }
 
 export interface RegionParamSuccess {
@@ -39,6 +41,7 @@ export interface RegionParamSuccess {
 
 export interface RegionsParamSuccess {
   regionCodes: string[];
+  allActive?: boolean;
   status?: undefined;
   error?: undefined;
 }
@@ -137,7 +140,10 @@ export async function resolveRegionParam(rawRegion?: unknown): Promise<RegionPar
  * Validates comma-separated ?regions= query parameter (e.g., ?regions=jabodetabek,bandung_raya).
  * Returns { regionCodes } or { status: 400, error }.
  */
-export async function resolveRegionsParam(rawRegions?: unknown): Promise<RegionsParamSuccess | RegionError> {
+export async function resolveRegionsParam(
+  rawRegions?: unknown,
+  options?: { expandAll?: boolean }
+): Promise<RegionsParamSuccess | RegionError> {
   const rawString = rawRegions === undefined || rawRegions === null ? '' : String(rawRegions);
   const trimmedRaw = rawString.trim();
   if (trimmedRaw === '') {
@@ -155,6 +161,22 @@ export async function resolveRegionsParam(rawRegions?: unknown): Promise<Regions
       error:
         'Format parameter wilayah (regions) tidak valid. Gunakan huruf kecil, angka, dan garis bawah.',
     };
+  }
+
+  if (parts.includes(ALL_REGIONS_SENTINEL)) {
+    if (parts.length > 1) {
+      return {
+        status: 400,
+        error: 'Parameter wilayah (regions) tidak boleh mencampur "all" dengan kode wilayah lain.',
+      };
+    }
+    if (options?.expandAll === false) {
+      return { regionCodes: [], allActive: true };
+    }
+    const activeRes = await pool.query<RegionCodeRow>(
+      "SELECT code FROM regions WHERE status = 'active' ORDER BY code"
+    );
+    return { regionCodes: activeRes.rows.map((r) => r.code), allActive: true };
   }
 
   if (parts.length > MAX_REGIONS_PARAM * 2) {

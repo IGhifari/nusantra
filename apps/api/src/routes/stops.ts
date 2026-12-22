@@ -21,12 +21,14 @@ router.get('/', async (req, res, next) => {
       return res.status(400).json({ error: 'Cursor pagination cannot be combined with search query q' });
     }
     let regionCodes: string[] | null = null;
+    let allActiveRegions = false;
     if (regions !== undefined && String(regions).trim() !== '') {
-      const regionsRes = await resolveRegionsParam(regions);
+      const regionsRes = await resolveRegionsParam(regions, { expandAll: false });
       if (regionsRes.error) {
         return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
       }
       regionCodes = regionsRes.regionCodes!;
+      allActiveRegions = Boolean(regionsRes.allActive);
     } else {
       const regionRes = await resolveRegionParam(req.query.region);
       if (regionRes.error) {
@@ -44,6 +46,7 @@ router.get('/', async (req, res, next) => {
       hasReports,
       limit: safeLimit,
       regionCodes,
+      allActiveRegions,
       bbox: bboxParsed.bbox ?? null,
       cursor: cursorParsed.cursor ?? null,
     });
@@ -82,12 +85,14 @@ router.get('/nearby', async (req, res, next) => {
     }
 
     let regionCodes: string[];
+    let allActiveRegions = false;
     if (hasRegions) {
-      const regionsRes = await resolveRegionsParam(req.query.regions);
+      const regionsRes = await resolveRegionsParam(req.query.regions, { expandAll: false });
       if (regionsRes.error || !regionsRes.regionCodes) {
         return res.status(regionsRes.status || 400).json({ error: regionsRes.error });
       }
       regionCodes = regionsRes.regionCodes;
+      allActiveRegions = Boolean(regionsRes.allActive);
     } else {
       const regionRes = await resolveRegionParam(req.query.region);
       if (regionRes.error || !regionRes.regionCode) {
@@ -102,6 +107,7 @@ router.get('/nearby', async (req, res, next) => {
       radius,
       limit,
       regionCodes,
+      allActiveRegions,
     });
     res.json({ count: rows.length, stops: rows });
   } catch (err) {

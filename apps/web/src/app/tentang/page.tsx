@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import OfflineBanner from '../../components/OfflineBanner';
 import ThemeToggle from '../../components/ThemeToggle';
 import { ErrorState, SkeletonCardList } from '../../components/StateFeedback';
-import { SUPPORTED_REGION_CODES } from '../../hooks/useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM } from '../../hooks/useUnifiedNetwork';
 import { API_URL } from '../../lib/transitMeta';
 
 const MODE_DESCRIPTIONS_BY_REGION = {
@@ -411,7 +411,7 @@ export default function TentangPage() {
     let active = true;
     setLoading(true);
     setError('');
-    const query = `?regions=${encodeURIComponent(SUPPORTED_REGION_CODES.join(','))}`;
+    const query = `?regions=${NATIONAL_REGIONS_PARAM}`;
     fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
         const { ok, data: json } = await readApiJson(res, isSourceMetadata);
