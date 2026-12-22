@@ -87,7 +87,7 @@ describeWithDb(
 
       const activeRegions = res.body.regions.filter((r) => r.status === 'active');
       const activeCodes = activeRegions.map((r) => r.code).sort();
-      expect(activeCodes).toEqual(['aceh', 'bali', 'bandung_raya', 'cenderawasih', 'diy_solo', 'jabodetabek', 'jambi', 'kalbar', 'kalsel', 'kaltara', 'kalteng', 'kaltim', 'lombok', 'maluku', 'malut', 'riau', 'semarang_raya', 'sorong', 'sulsel', 'sulteng', 'sultra', 'sulut', 'sumbagsel', 'sumbar', 'sumbawa', 'sumut', 'surabaya_raya', 'timor']);
+      expect(activeCodes).toEqual(['aceh', 'bali', 'bandung_raya', 'cenderawasih', 'diy_solo', 'jabodetabek', 'jambi', 'kalbar', 'kalsel', 'kaltara', 'kalteng', 'kaltim', 'lombok', 'madura', 'maluku', 'malut', 'riau', 'semarang_raya', 'sorong', 'sulsel', 'sulteng', 'sultra', 'sulut', 'sumbagsel', 'sumbar', 'sumbawa', 'sumut', 'surabaya_raya', 'timor']);
 
       const byCode = new Map(res.body.regions.map((r) => [r.code, r]));
       expect(byCode.get('semarang_raya')).toMatchObject({

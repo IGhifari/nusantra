@@ -18,7 +18,7 @@ export const MAX_REGIONS_PARAM = 30;
 // Kalimantan west-central bridge (051): Kalbar <-> Kalteng (DAMRI) <-> Kalsel (DAMRI KM6 transfer �%450 m).
 // Any other unconnected region (e.g., sumbar, kaltim, dummy test regions such as semarang_fixture) remains strictly isolated (HTTP 400).
 export const CONNECTED_REGION_GROUPS = Object.freeze([
-  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'bali', 'lombok', 'sumbawa', 'sumbagsel', 'jambi']),
+  Object.freeze(['bandung_raya', 'diy_solo', 'jabodetabek', 'semarang_raya', 'surabaya_raya', 'madura', 'bali', 'lombok', 'sumbawa', 'sumbagsel', 'jambi']),
   Object.freeze(['aceh', 'sumut', 'riau']),
   Object.freeze(['kalbar', 'kalteng', 'kalsel', 'kaltim']),
 ]);

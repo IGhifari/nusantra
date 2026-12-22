@@ -148,7 +148,7 @@ describeDb('Data-driven service & transfer warnings (Phase 15.7I.4, migration 08
       ).rows[0];
 
     const before = await snapshot();
-    expect(before).toEqual({ est_headway_routes: 4, route_warnings: 15, uncertain_transfers: 4 });
+    expect(before).toEqual({ est_headway_routes: 5, route_warnings: 16, uncertain_transfers: 4 });
 
     await client.query(sql);
     await client.query(sql);

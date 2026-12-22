@@ -6,9 +6,7 @@ import { registerKalimantanCorridorTests } from './corridors/kalimantan.mjs';
 import { registerSumatraCorridorTests } from './corridors/sumatra.mjs';
 import { registerMalukuCorridorTests } from './corridors/maluku.mjs';
 import { registerPapuaCorridorTests } from './corridors/papua.mjs';
-
-const SUPPORTED_REGION_CODES = ['jabodetabek', 'bandung_raya', 'semarang_raya', 'diy_solo', 'surabaya_raya', 'bali', 'sumbagsel', 'sumbar', 'riau', 'sumut', 'aceh', 'kalbar', 'kalteng', 'kaltim', 'kalsel', 'sulsel', 'sulut', 'sulteng', 'sultra', 'lombok', 'sumbawa', 'kaltara', 'jambi', 'timor', 'malut', 'maluku', 'sorong', 'cenderawasih'];
-const UNIFIED_REGIONS_PARAM = SUPPORTED_REGION_CODES.join(',');
+import { registerMaduraCorridorTests } from './corridors/madura.mjs';
 
 async function setTheme(page, mode) {
   await page.evaluate((nextMode) => {
@@ -45,7 +43,7 @@ async function expectNoA11yViolations(page, label) {
 
 async function fetchUnifiedStopCount(request) {
   const res = await request.get(
-    `${API_BASE_URL}/api/stops?regions=${UNIFIED_REGIONS_PARAM}&limit=5000`
+    `${API_BASE_URL}/api/stops?regions=all&limit=5000`
   );
   expect(res.ok()).toBe(true);
   const json = await res.json();
@@ -62,7 +60,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3671);
+    expect(totalStops).toBe(3672);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -88,7 +86,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await expect(exploreModeGroup.getByRole('button', { name: 'Trans Sarbagita' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Bacitra' })).toBeVisible();
     await expect(exploreModeGroup.getByRole('button', { name: 'Banjarbakula' })).toBeVisible();
-    for (const [label, count] of [['Suroboyo Bus', 46], ['Trans Jatim', 55], ['Trans Metro Dewata', 265], ['Trans Sarbagita', 29], ['Trans Metro Pekanbaru', 27], ['Bacitra Balikpapan', 21], ['Trans Banjarbakula', 6], ['Trans Sulsel', 11], ['Trans Manado', 9], ['Trans Palu', 4]]) {
+    for (const [label, count] of [['Suroboyo Bus', 46], ['Trans Jatim', 56], ['Trans Metro Dewata', 265], ['Trans Sarbagita', 29], ['Trans Metro Pekanbaru', 27], ['Bacitra Balikpapan', 21], ['Trans Banjarbakula', 6], ['Trans Sulsel', 11], ['Trans Manado', 9], ['Trans Palu', 4]]) {
       const button = exploreModeGroup.getByRole('button', { name: label, exact: true });
       await button.click();
       await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -393,3 +391,4 @@ registerKalimantanCorridorTests();
 registerSumatraCorridorTests();
 registerMalukuCorridorTests();
 registerPapuaCorridorTests();
+registerMaduraCorridorTests();
