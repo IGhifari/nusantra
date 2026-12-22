@@ -88,6 +88,7 @@ describeWithDb(
         .sort();
       expect(activeCodes).toEqual([
         'aceh',
+        'babel',
         'bali',
         'bandung_raya',
         'cenderawasih',

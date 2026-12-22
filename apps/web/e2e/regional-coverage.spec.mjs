@@ -16,6 +16,7 @@ test('regional coverage follows the live API without filtering the network', asy
     ['cenderawasih', 'Koridor terbatas', 1, 3],
     ['madura', 'Koridor terbatas', 1, 1],
     ['kepri', 'Koridor terbatas', 1, 2],
+    ['babel', 'Koridor terbatas', 1, 2],
     ['sultra', 'Belum tersedia', 0, 4],
   ]) {
     await select.selectOption(code);
@@ -24,7 +25,7 @@ test('regional coverage follows the live API without filtering the network', asy
   }
   await expect(status).toContainText('Rute belum tersedia. Perhentian tetap dapat dicari.');
   await expect(status).toContainText('2 rute lokal tidak aktif.');
-  await expect(page.getByRole('tab', { name: /Halte \(3674\)/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Halte \(3676\)/ })).toBeVisible();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   const results = await new AxeBuilder({ page }).include('[data-testid="region-coverage"]').analyze();
   expect(results.violations).toEqual([]);

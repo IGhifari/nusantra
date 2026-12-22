@@ -8,6 +8,7 @@ import { registerMalukuCorridorTests } from './corridors/maluku.mjs';
 import { registerPapuaCorridorTests } from './corridors/papua.mjs';
 import { registerMaduraCorridorTests } from './corridors/madura.mjs';
 import { registerKepriCorridorTests } from './corridors/kepri.mjs';
+import { registerBabelCorridorTests } from './corridors/babel.mjs';
 
 async function setTheme(page, mode) {
   await page.evaluate((nextMode) => {
@@ -61,7 +62,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     request,
   }) => {
     const totalStops = await fetchUnifiedStopCount(request);
-    expect(totalStops).toBe(3674);
+    expect(totalStops).toBe(3676);
     await page.goto('/');
 
     await expect(page.getByRole('group', { name: 'Pilih wilayah layanan' })).toHaveCount(0);
@@ -394,3 +395,4 @@ registerMalukuCorridorTests();
 registerPapuaCorridorTests();
 registerMaduraCorridorTests();
 registerKepriCorridorTests();
+registerBabelCorridorTests();

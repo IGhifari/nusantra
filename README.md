@@ -40,8 +40,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Teluk Cenderawasih | 1 | 3 | 0 |
 | Madura | 1 | 1 | 0 |
 | Kepulauan Riau | 1 | 2 | 0 |
+| Bangka Belitung | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **225** | **3.674** | **1.786** |
+| **Total** | **226** | **3.676** | **1.786** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
