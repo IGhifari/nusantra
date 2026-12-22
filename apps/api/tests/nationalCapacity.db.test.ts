@@ -6,8 +6,8 @@ import type { DbRouteTestHarness } from './helpers/dbRouteTestHarness.js';
 
 const dbUrl = resolveDbTestUrl('nationalCapacity.db.test.ts');
 
-const ACTIVE_29_CSV =
-  'jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya,madura,bali,sumbagsel,sumbar,riau,sumut,aceh,kalbar,kalteng,kaltim,kalsel,sulsel,sulut,sulteng,sultra,lombok,sumbawa,kaltara,jambi,timor,malut,maluku,sorong,cenderawasih';
+const ACTIVE_30_CSV =
+  'jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya,madura,bali,sumbagsel,sumbar,riau,sumut,aceh,kalbar,kalteng,kaltim,kalsel,sulsel,sulut,sulteng,sultra,lombok,sumbawa,kaltara,jambi,timor,malut,maluku,sorong,cenderawasih,kepri';
 
 (dbUrl ? describe : describe.skip)('Phase 15.9H: National network discovery (regions=all) & synthetic 28-100 region capacity', () => {
   let app: DbRouteTestHarness['app'];
@@ -26,7 +26,7 @@ const ACTIVE_29_CSV =
     // 1. Overview parity
     const [allOverview, csvOverview] = await Promise.all([
       request(app).get('/api/stops').query({ regions: 'all', limit: 5000 }).expect(200),
-      request(app).get('/api/stops').query({ regions: ACTIVE_29_CSV, limit: 5000 }).expect(200),
+      request(app).get('/api/stops').query({ regions: ACTIVE_30_CSV, limit: 5000 }).expect(200),
     ]);
     expect(allOverview.body.count).toBe(csvOverview.body.count);
     expect(allOverview.body.total_count).toBe(csvOverview.body.total_count);
@@ -39,7 +39,7 @@ const ACTIVE_29_CSV =
     // 2. Search parity
     const [allSearch, csvSearch] = await Promise.all([
       request(app).get('/api/stops').query({ regions: 'all', q: 'Manggarai', limit: 25 }).expect(200),
-      request(app).get('/api/stops').query({ regions: ACTIVE_29_CSV, q: 'Manggarai', limit: 25 }).expect(200),
+      request(app).get('/api/stops').query({ regions: ACTIVE_30_CSV, q: 'Manggarai', limit: 25 }).expect(200),
     ]);
     expect(allSearch.body.count).toBe(csvSearch.body.count);
     expect(allSearch.body.total_count).toBe(csvSearch.body.total_count);
@@ -51,7 +51,7 @@ const ACTIVE_29_CSV =
     const bbox = '106.7,-6.3,106.95,-6.1';
     const [allBbox, csvBbox] = await Promise.all([
       request(app).get('/api/stops').query({ regions: 'all', bbox, limit: 1500 }).expect(200),
-      request(app).get('/api/stops').query({ regions: ACTIVE_29_CSV, bbox, limit: 1500 }).expect(200),
+      request(app).get('/api/stops').query({ regions: ACTIVE_30_CSV, bbox, limit: 1500 }).expect(200),
     ]);
     expect(allBbox.body.count).toBe(csvBbox.body.count);
     expect(allBbox.body.total_count).toBe(csvBbox.body.total_count);
@@ -76,7 +76,7 @@ const ACTIVE_29_CSV =
     // 5. Nearby parity
     const [allNearby, csvNearby] = await Promise.all([
       request(app).get('/api/stops/nearby').query({ regions: 'all', lat: -6.175392, lng: 106.827153, radius: 5000, limit: 50 }).expect(200),
-      request(app).get('/api/stops/nearby').query({ regions: ACTIVE_29_CSV, lat: -6.175392, lng: 106.827153, radius: 5000, limit: 50 }).expect(200),
+      request(app).get('/api/stops/nearby').query({ regions: ACTIVE_30_CSV, lat: -6.175392, lng: 106.827153, radius: 5000, limit: 50 }).expect(200),
     ]);
     expect(allNearby.body.count).toBe(csvNearby.body.count);
     expect(allNearby.body.count).toBeLessThanOrEqual(50);
@@ -87,14 +87,14 @@ const ACTIVE_29_CSV =
     // 6. has_reports parity
     const [allRep, csvRep] = await Promise.all([
       request(app).get('/api/stops').query({ regions: 'all', has_reports: 'true', limit: 100 }).expect(200),
-      request(app).get('/api/stops').query({ regions: ACTIVE_29_CSV, has_reports: 'true', limit: 100 }).expect(200),
+      request(app).get('/api/stops').query({ regions: ACTIVE_30_CSV, has_reports: 'true', limit: 100 }).expect(200),
     ]);
     expect(allRep.body.count).toBe(csvRep.body.count);
 
     // 7. /api/meta/sources?regions=all parity
     const [allMeta, csvMeta] = await Promise.all([
       request(app).get('/api/meta/sources').query({ regions: 'all' }).expect(200),
-      request(app).get('/api/meta/sources').query({ regions: ACTIVE_29_CSV }).expect(200),
+      request(app).get('/api/meta/sources').query({ regions: ACTIVE_30_CSV }).expect(200),
     ]);
     expect(allMeta.body.coverage).toEqual(csvMeta.body.coverage);
   });
@@ -128,9 +128,9 @@ const ACTIVE_29_CSV =
       );
 
       let insertedActive = 0;
-      const tiers = [30, 31, 38, 50, 100]; // total active = 29 + insertedActive
+      const tiers = [31, 38, 50, 100]; // total active = 30 + insertedActive
       for (const targetTotal of tiers) {
-        const needed = targetTotal - 29;
+        const needed = targetTotal - 30;
         while (insertedActive < needed) {
           insertedActive += 1;
           const slug = `syn_cap_${String(insertedActive).padStart(3, '0')}`;
@@ -185,7 +185,7 @@ const ACTIVE_29_CSV =
 
         // Explicit CSV with 31 active regions remains rejected with HTTP 400
         if (targetTotal >= 31) {
-          const csv31 = `${ACTIVE_29_CSV},syn_cap_001,syn_cap_002`;
+          const csv31 = `${ACTIVE_30_CSV},syn_cap_001`;
           await request(app).get('/api/stops').query({ regions: csv31, limit: 10 }).expect(400);
           await request(app)
             .get('/api/stops/nearby')
