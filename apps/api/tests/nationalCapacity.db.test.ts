@@ -8,6 +8,7 @@ const dbUrl = resolveDbTestUrl('nationalCapacity.db.test.ts');
 
 const ACTIVE_30_CSV =
   'jabodetabek,bandung_raya,semarang_raya,diy_solo,surabaya_raya,madura,bali,sumbagsel,sumbar,riau,sumut,aceh,kalbar,kalteng,kaltim,kalsel,sulsel,sulut,sulteng,sultra,lombok,sumbawa,kaltara,jambi,timor,malut,maluku,sorong,cenderawasih,kepri';
+const ACTUAL_31_CSV = `${ACTIVE_30_CSV},babel`;
 
 (dbUrl ? describe : describe.skip)('Phase 15.9H: National network discovery (regions=all) & synthetic 28-100 region capacity', () => {
   let app: DbRouteTestHarness['app'];
@@ -22,18 +23,18 @@ const ACTIVE_30_CSV =
     await pool.end();
   });
 
-  it('matches 28-region explicit CSV across overview, search, bbox, cursor pagination, nearby, has_reports, and /api/meta/sources', async () => {
-    // 1. Overview parity
-    const [allOverview, csvOverview] = await Promise.all([
+  it('supports actual 31-region national discovery via regions=all while preserving 30-region CSV subset validity and rejecting 31-region CSV', async () => {
+    // 1. Overview: regions=all returns all 31 active regions (3,676 stops); 30-CSV returns 30-region subset (3,674); 31-CSV returns HTTP 400
+    const [allOverview, csv30Overview] = await Promise.all([
       request(app).get('/api/stops').query({ regions: 'all', limit: 5000 }).expect(200),
       request(app).get('/api/stops').query({ regions: ACTIVE_30_CSV, limit: 5000 }).expect(200),
     ]);
-    expect(allOverview.body.count).toBe(csvOverview.body.count);
-    expect(allOverview.body.total_count).toBe(csvOverview.body.total_count);
-    expect(allOverview.body.has_more).toBe(csvOverview.body.has_more);
-    expect(allOverview.body.truncated).toBe(csvOverview.body.truncated);
-    expect(allOverview.body.stops.map((s: { id: number }) => s.id)).toEqual(
-      csvOverview.body.stops.map((s: { id: number }) => s.id)
+    await request(app).get('/api/stops').query({ regions: ACTUAL_31_CSV, limit: 5000 }).expect(400);
+    await request(app).get('/api/stops/nearby').query({ regions: ACTUAL_31_CSV, lat: -6.175392, lng: 106.827153, radius: 5000, limit: 50 }).expect(400);
+    expect(allOverview.body.total_count).toBe(csv30Overview.body.total_count + 2);
+    expect(allOverview.body.stops.filter((s: { region_code: string }) => s.region_code === 'babel')).toHaveLength(2);
+    expect(allOverview.body.stops.filter((s: { region_code: string }) => s.region_code !== 'babel').map((s: { id: number }) => s.id)).toEqual(
+      csv30Overview.body.stops.map((s: { id: number }) => s.id)
     );
 
     // 2. Search parity
@@ -91,12 +92,13 @@ const ACTIVE_30_CSV =
     ]);
     expect(allRep.body.count).toBe(csvRep.body.count);
 
-    // 7. /api/meta/sources?regions=all parity
+    // 7. /api/meta/sources?regions=all includes all 31 active regions (+1 route, +2 stops vs 30-CSV)
     const [allMeta, csvMeta] = await Promise.all([
       request(app).get('/api/meta/sources').query({ regions: 'all' }).expect(200),
       request(app).get('/api/meta/sources').query({ regions: ACTIVE_30_CSV }).expect(200),
     ]);
-    expect(allMeta.body.coverage).toEqual(csvMeta.body.coverage);
+    expect(allMeta.body.coverage.total_routes).toBe(csvMeta.body.coverage.total_routes + 1);
+    expect(allMeta.body.coverage.total_stops).toBe(csvMeta.body.coverage.total_stops + 2);
   });
 
   it('rejects mixed sentinel, unknown/malformed slugs, and preserves omitted-region default', async () => {
@@ -128,9 +130,9 @@ const ACTIVE_30_CSV =
       );
 
       let insertedActive = 0;
-      const tiers = [31, 38, 50, 100]; // total active = 30 + insertedActive
+      const tiers = [38, 50, 100]; // total active = 31 + insertedActive
       for (const targetTotal of tiers) {
-        const needed = targetTotal - 30;
+        const needed = targetTotal - 31;
         while (insertedActive < needed) {
           insertedActive += 1;
           const slug = `syn_cap_${String(insertedActive).padStart(3, '0')}`;

@@ -1,6 +1,6 @@
 # Cakupan Jaringan dan Sumber Data
 
-Jaringan setelah migrasi `001`–`087` (22 Desember 2026): **30 wilayah aktif**, **225 rute aktif**, **3.674 perhentian aktif**, **1.786 transfer**, **31 moda**, **164 route shapes**, dan **217 jendela layanan** (cakupan bersifat parsial/terbatas di sejumlah wilayah luar Jawa; jadwal dan tarif estimasi ditandai eksplisit di API/UI; mendukung zona waktu WIB, WITA, dan WIT). Tiga grup konektivitas aktif terpisah: Jawa–Madura–Bali–Sumbagsel–Jambi–Lombok–Sumbawa, Aceh–Sumut–Riau, dan Kalbar–Kalteng–Kalsel–Kaltim; wilayah lain termasuk Maluku Utara, Maluku, Sorong–Raja Ampat, Teluk Cenderawasih, dan Kepulauan Riau tetap terisolasi sesuai edge transportasi terverifikasi.
+Jaringan setelah migrasi `001`–`088` (22 Desember 2026): **31 wilayah aktif**, **226 rute aktif**, **3.676 perhentian aktif**, **1.786 transfer**, **31 moda**, **164 route shapes**, dan **217 jendela layanan** (cakupan bersifat parsial/terbatas di sejumlah wilayah luar Jawa; jadwal dan tarif estimasi ditandai eksplisit di API/UI; mendukung zona waktu WIB, WITA, dan WIT). Tiga grup konektivitas aktif terpisah: Jawa–Madura–Bali–Sumbagsel–Jambi–Lombok–Sumbawa, Aceh–Sumut–Riau, dan Kalbar–Kalteng–Kalsel–Kaltim; wilayah lain termasuk Maluku Utara, Maluku, Sorong–Raja Ampat, Teluk Cenderawasih, Kepulauan Riau, dan Bangka Belitung tetap terisolasi sesuai edge transportasi terverifikasi.
 
 | Wilayah | Rute | Perhentian | Transfer internal |
 | --- | ---: | ---: | ---: |
@@ -34,14 +34,15 @@ Jaringan setelah migrasi `001`–`087` (22 Desember 2026): **30 wilayah aktif**,
 | Teluk Cenderawasih | 1 | 3 | 0 |
 | Madura | 1 | 1 | 0 |
 | Kepulauan Riau | 1 | 2 | 0 |
+| Bangka Belitung | 1 | 2 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **225** | **3.674** | **1.786** |
+| **Total** | **226** | **3.676** | **1.786** |
 
 Transfer internal dan lintas wilayah dihitung dari titik asal dan tujuan aktif. Jabodetabek + Bandung Raya memiliki 1.155 transfer bila 10 transfer antara keduanya ikut dihitung.
 
 ## Rincian Cakupan per Wilayah
 
-Ringkasan angka di atas mencerminkan database setelah migrasi `087`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Sebelas titik inventaris terisolasi memiliki dokumentasi/pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
+Ringkasan angka di atas mencerminkan database setelah migrasi `088`. Rincian historis per migrasi di bawah mempertahankan konteks sumber dan keterbatasan masing-masing dataset. Sebelas titik inventaris terisolasi memiliki dokumentasi/pemberitahuan layanan; tidak ada titik aktif terisolasi tanpa penjelasan.
 
 ### 1. Jabodetabek – Jawa Barat (`jabodetabek` + `bandung_raya`) — 106 rute, 1.772 perhentian, 1.155 transfer
 
