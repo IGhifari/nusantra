@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isStopsResponse, readApiJson } from '../lib/contracts';
 import { API_URL } from '../lib/transitMeta';
 import type { Stop } from '../types/transit';
-import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
 
 export interface MapViewport {
   bbox: string;
@@ -34,7 +34,7 @@ function filterStopsByBbox(stops: Stop[], bbox: string): Stop[] {
 }
 
 interface UseViewportStopsOptions {
-  regionCodes?: readonly string[];
+  regionCodes?: readonly string[] | null;
   modeFilter: string;
   onlyReported: boolean;
   enabled: boolean;
@@ -43,7 +43,7 @@ interface UseViewportStopsOptions {
 }
 
 export function useViewportStops({
-  regionCodes = SUPPORTED_REGION_CODES,
+  regionCodes = null,
   modeFilter,
   onlyReported,
   enabled,
@@ -60,9 +60,10 @@ export function useViewportStops({
   fallbackRef.current = fallbackStops;
 
   const regionsKey = useMemo(() => {
-    const list: readonly string[] =
-      Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : SUPPORTED_REGION_CODES;
-    return [...new Set(list)].join(',');
+    if (Array.isArray(regionCodes) && regionCodes.length > 0) {
+      return [...new Set(regionCodes)].join(',');
+    }
+    return NATIONAL_REGIONS_PARAM;
   }, [regionCodes]);
 
   const bbox = viewport && viewport.zoom >= VIEWPORT_MIN_ZOOM ? viewport.bbox : '';

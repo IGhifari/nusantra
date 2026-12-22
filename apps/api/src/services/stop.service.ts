@@ -87,6 +87,7 @@ export interface ListStopsOptions {
   limit: number;
   regionCode?: string;
   regionCodes?: string[] | null;
+  allActiveRegions?: boolean;
   bbox?: StopBbox | null;
   cursor?: StopCursor | null;
 }
@@ -157,6 +158,7 @@ export interface FindNearbyStopsOptions {
   limit: number;
   regionCode?: string;
   regionCodes?: string[] | null;
+  allActiveRegions?: boolean;
 }
 
 function escapeLikePattern(value: string): string {
@@ -174,13 +176,19 @@ export async function listStops({
   limit,
   regionCode = DEFAULT_REGION_CODE,
   regionCodes = null,
+  allActiveRegions = false,
   bbox = null,
   cursor = null,
 }: ListStopsOptions): Promise<ListStopsResult> {
   const effectiveRegions =
     Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
-  const params: Array<string | number | boolean | string[]> = [effectiveRegions];
-  const where = ['s.is_active = TRUE', 's.region_code = ANY($1::text[])'];
+  const params: Array<string | number | boolean | string[]> = allActiveRegions ? [] : [effectiveRegions];
+  const fromJoin = allActiveRegions
+    ? 'FROM stops s INNER JOIN regions rg ON rg.code = s.region_code LEFT JOIN stop_live sl ON sl.stop_id = s.id'
+    : 'FROM stops s LEFT JOIN stop_live sl ON sl.stop_id = s.id';
+  const where = allActiveRegions
+    ? ['s.is_active = TRUE', "rg.status = 'active'"]
+    : ['s.is_active = TRUE', 's.region_code = ANY($1::text[])'];
 
   if (isTransitMode(mode)) {
     params.push(mode);
@@ -232,7 +240,7 @@ export async function listStops({
         WHEN s.name ILIKE ${prefixParam} ESCAPE '\\' OR COALESCE(s.code, '') ILIKE ${prefixParam} ESCAPE '\\' THEN 1
         ELSE 2
       END ASC,
-      array_position($1::text[], s.region_code) ASC,
+      ${allActiveRegions ? 's.region_code ASC' : 'array_position($1::text[], s.region_code) ASC'},
       LENGTH(s.name) ASC,
       (sl.stop_id IS NOT NULL) DESC,
       s.name ASC,
@@ -266,8 +274,7 @@ export async function listStops({
       s.id, s.external_id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata,
       ${LIVE_STATUS_SELECT},
       ${cursor ? 'NULL::int' : 'COUNT(*) OVER()::int'} AS _total_count
-    FROM stops s
-    LEFT JOIN stop_live sl ON sl.stop_id = s.id
+    ${fromJoin}
     WHERE ${pageWhere.join(' AND ')}
     ORDER BY ${orderBy}
     LIMIT ${limitParam}
@@ -285,7 +292,7 @@ export async function listStops({
     // Only when paginating with cursor: exact base count uses the same filter params (minus cursor + limit)
     const countParams = params.slice(0, params.length - 5);
     const countRes = await pool.query<{ total: number }>(
-      `${LIVE_STATUS_CTE} SELECT COUNT(*)::int AS total FROM stops s LEFT JOIN stop_live sl ON sl.stop_id = s.id WHERE ${baseWhereSql}`,
+      `${LIVE_STATUS_CTE} SELECT COUNT(*)::int AS total ${fromJoin} WHERE ${baseWhereSql}`,
       countParams
     );
     totalCount = countRes.rows[0]?.total ?? 0;
@@ -318,7 +325,27 @@ export async function findNearbyStops({
   limit,
   regionCode = DEFAULT_REGION_CODE,
   regionCodes = null,
+  allActiveRegions = false,
 }: FindNearbyStopsOptions): Promise<StopNearbyRow[]> {
+  if (allActiveRegions) {
+    const sql = `
+      ${LIVE_STATUS_CTE}
+      SELECT
+        s.id, s.external_id, s.code, s.name, s.mode, s.region_code, s.latitude, s.longitude, s.metadata,
+        ROUND(ST_Distance(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography))::int AS distance_m,
+        ${LIVE_STATUS_SELECT}
+      FROM stops s
+      INNER JOIN regions rg ON rg.code = s.region_code
+      LEFT JOIN stop_live sl ON sl.stop_id = s.id
+      WHERE s.is_active = TRUE
+        AND rg.status = 'active'
+        AND ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+      ORDER BY distance_m ASC, s.id ASC
+      LIMIT $4
+    `;
+    const { rows } = await pool.query<StopNearbyRow>(sql, [lng, lat, radius, limit]);
+    return rows;
+  }
   const effectiveRegions =
     Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : [regionCode];
   const sql = `

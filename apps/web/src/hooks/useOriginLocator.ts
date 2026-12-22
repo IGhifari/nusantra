@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/contracts';
 import { fetchNearbyStops, selectNearestOriginStop } from '../lib/nearbyStops';
 import { API_URL } from '../lib/transitMeta';
-import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
 import type { Coordinates } from '../types/transit';
 
 interface OriginLocatorOptions {
@@ -64,7 +64,7 @@ export function useOriginLocator({
             lng,
             radius: 5000,
             limit: 50,
-            regionCodes: SUPPORTED_REGION_CODES,
+            regionsParam: NATIONAL_REGIONS_PARAM,
             signal: controller.signal,
             fallbackError: 'Gagal mendeteksi titik keberangkatan terdekat.',
           });

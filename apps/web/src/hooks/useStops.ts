@@ -7,19 +7,19 @@ import type { Stop, Report, EntityId } from '../types/transit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countStopsByMode } from '../lib/stopCounts';
 import { API_URL } from '../lib/transitMeta';
-import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
 
 const STOPS_LIMIT = '5000';
 const SEARCH_DEBOUNCE_MS = 200;
 
 interface StopsOptions {
-  regionCodes?: readonly string[];
+  regionCodes?: readonly string[] | null;
   enabled?: boolean;
   onInitialDefaults?: (from: string, to: string) => void;
 }
 
 export function useStops({
-  regionCodes = SUPPORTED_REGION_CODES,
+  regionCodes = null,
   enabled = true,
   onInitialDefaults,
 }: StopsOptions) {
@@ -38,9 +38,10 @@ export function useStops({
   const defaultsAppliedRef = useRef(false);
 
   const regionsKey = useMemo(() => {
-    const list: readonly string[] =
-      Array.isArray(regionCodes) && regionCodes.length > 0 ? regionCodes : SUPPORTED_REGION_CODES;
-    return [...new Set(list)].join(',');
+    if (Array.isArray(regionCodes) && regionCodes.length > 0) {
+      return [...new Set(regionCodes)].join(',');
+    }
+    return NATIONAL_REGIONS_PARAM;
   }, [regionCodes]);
 
   // Single fetch pipeline keeps allStops (counts/presets/planner) independent from filtered view.

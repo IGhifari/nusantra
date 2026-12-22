@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/contracts';
 import { fetchNearbyStops } from '../lib/nearbyStops';
 import { API_URL } from '../lib/transitMeta';
-import { SUPPORTED_REGION_CODES } from './useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
 import type { Stop } from '../types/transit';
 import type { useGeolocation } from './useGeolocation';
 
@@ -31,7 +31,7 @@ export function useNearbyStops({
   const regionsKey =
     Array.isArray(regionCodes) && regionCodes.length > 0
       ? [...new Set(regionCodes)].join(',')
-      : SUPPORTED_REGION_CODES.join(',');
+      : NATIONAL_REGIONS_PARAM;
 
   useEffect(() => {
     return () => {
@@ -59,14 +59,15 @@ export function useNearbyStops({
         abortControllerRef.current = controller;
 
         try {
-          const targetRegions = regionsKey.split(',').filter(Boolean);
+          const isNational = regionsKey === NATIONAL_REGIONS_PARAM;
           const stops = await fetchNearbyStops({
             apiUrl: API_URL,
             lat,
             lng,
             radius: 3000,
             limit: 20,
-            regionCodes: targetRegions,
+            regionsParam: isNational ? NATIONAL_REGIONS_PARAM : undefined,
+            regionCodes: isNational ? null : regionsKey.split(',').filter(Boolean),
             signal: controller.signal,
             fallbackError: 'Gagal memuat data perhentian terdekat.',
           });

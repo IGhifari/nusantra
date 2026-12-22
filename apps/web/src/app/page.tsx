@@ -57,8 +57,8 @@ export default function HomePage() {
   const { recordHistory, toggleFavorite } = savedRoutes;
 
   const allowedRegionCodes = useMemo(
-    () => new Set([...SUPPORTED_REGION_CODES, NETWORK_REGION_CODE]),
-    []
+    () => new Set([...SUPPORTED_REGION_CODES, ...regionCodes, NETWORK_REGION_CODE]),
+    [regionCodes]
   );
 
   const regionFavorites = useMemo(
@@ -152,12 +152,10 @@ export default function HomePage() {
 
   const [mapViewport, setMapViewport] = useState<MapViewport | null>(null);
   const stopsState = useStops({
-    regionCodes,
     enabled: networkReady,
     onInitialDefaults: handleInitialDefaults,
   });
   const viewportStopsState = useViewportStops({
-    regionCodes,
     modeFilter: stopsState.modeFilter,
     onlyReported: stopsState.onlyReported,
     enabled:
@@ -199,7 +197,6 @@ export default function HomePage() {
   const geo = useGeolocation();
   const { requestLocation } = geo;
   const nearby = useNearbyStops({
-    regionCodes,
     requestLocation,
     onBeforeLocate: useCallback(() => {
       setActiveTab('explore');

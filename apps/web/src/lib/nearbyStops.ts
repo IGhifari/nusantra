@@ -7,7 +7,8 @@ export interface FetchNearbyStopsParams {
   lng: number;
   radius: number;
   limit: number;
-  regionCodes: readonly string[];
+  regionCodes?: readonly string[] | null;
+  regionsParam?: string;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   fallbackError: string;
@@ -20,16 +21,25 @@ export function buildNearbyStopsUrl({
   radius,
   limit,
   regionCodes,
-}: Pick<FetchNearbyStopsParams, 'apiUrl' | 'lat' | 'lng' | 'radius' | 'limit' | 'regionCodes'>): string {
-  const uniqueRegions = [...new Set(regionCodes.map((r) => r.trim()).filter(Boolean))];
+  regionsParam,
+}: Pick<
+  FetchNearbyStopsParams,
+  'apiUrl' | 'lat' | 'lng' | 'radius' | 'limit' | 'regionCodes' | 'regionsParam'
+>): string {
   const params = new URLSearchParams({
     lat: String(lat),
     lng: String(lng),
     radius: String(radius),
     limit: String(limit),
   });
-  if (uniqueRegions.length > 0) {
-    params.set('regions', uniqueRegions.join(','));
+  const trimmedRegionsParam = typeof regionsParam === 'string' ? regionsParam.trim() : '';
+  if (trimmedRegionsParam) {
+    params.set('regions', trimmedRegionsParam);
+  } else if (Array.isArray(regionCodes) && regionCodes.length > 0) {
+    const uniqueRegions = [...new Set(regionCodes.map((r) => r.trim()).filter(Boolean))];
+    if (uniqueRegions.length > 0) {
+      params.set('regions', uniqueRegions.join(','));
+    }
   }
   return `${apiUrl}/api/stops/nearby?${params.toString()}`;
 }
@@ -41,11 +51,12 @@ export async function fetchNearbyStops({
   radius,
   limit,
   regionCodes,
+  regionsParam,
   signal,
   fetchImpl = fetch,
   fallbackError,
 }: FetchNearbyStopsParams): Promise<Stop[]> {
-  const url = buildNearbyStopsUrl({ apiUrl, lat, lng, radius, limit, regionCodes });
+  const url = buildNearbyStopsUrl({ apiUrl, lat, lng, radius, limit, regionCodes, regionsParam });
   const res = await fetchImpl(url, signal ? { signal } : undefined);
   const { ok, data } = await readApiJson(res, isStopsResponse);
   if (!ok) {
