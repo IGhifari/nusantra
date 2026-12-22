@@ -79,7 +79,7 @@ export function getConnectedRegionCodes(regionCode?: string | null): string[] {
 // Regions that observe WITA (Asia/Makassar, UTC+8). Extend when a new
 // WITA network region is activated �?" keep in sync with `regions.timezone`.
 export const WITA_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['bali', 'lombok', 'sumbawa', 'timor', 'kaltim', 'kalsel', 'kaltara', 'sulsel', 'sulut', 'sulteng', 'sultra']));
-export const WIT_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['malut', 'maluku', 'sorong']));
+export const WIT_REGION_CODES: ReadonlySet<string> = Object.freeze(new Set(['malut', 'maluku', 'sorong', 'cenderawasih']));
 
 export function isWitaRegion(regionCode: string): boolean {
   return WITA_REGION_CODES.has(regionCode);

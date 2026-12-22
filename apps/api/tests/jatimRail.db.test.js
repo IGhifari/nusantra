@@ -90,6 +90,7 @@ describeWithDb(
         'aceh',
         'bali',
         'bandung_raya',
+        'cenderawasih',
         'diy_solo',
         'jabodetabek',
         'jambi',
