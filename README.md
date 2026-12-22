@@ -38,8 +38,9 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Maluku | 1 | 2 | 0 |
 | Sorong–Raja Ampat | 1 | 2 | 0 |
 | Teluk Cenderawasih | 1 | 3 | 0 |
+| Madura | 1 | 1 | 0 |
 | Lintas wilayah | — | — | 69 |
-| **Total** | **223** | **3.671** | **1.786** |
+| **Total** | **224** | **3.672** | **1.786** |
 
 Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
