@@ -99,6 +99,7 @@ describeWithDb(
         'kaltara',
         'kalteng',
         'kaltim',
+        'kepri',
         'lombok',
         'madura',
         'maluku',
