@@ -156,6 +156,7 @@ function buildUnifiedNetwork(apiRegions: Region[]) {
 export function useUnifiedNetwork() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [network, setNetwork] = useState(UNIFIED_NETWORK_FALLBACK);
+  const [cached, setCached] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -165,10 +166,12 @@ export function useUnifiedNetwork() {
     fetch(`${API_URL}/api/regions`)
       .then(async (res) => {
         if (!res.ok) throw new Error('Gagal memuat jaringan wilayah.');
-        return readJson(res, isRegionsResponse);
+        const data = await readJson(res, isRegionsResponse);
+        return { ...data, cached: data.cached === true || res.headers.get('X-Transit-Cache') === 'stale' };
       })
       .then((data) => {
         if (!active) return;
+        setCached(data.cached);
         setRegions(data?.regions || []);
         setNetwork(buildUnifiedNetwork(data?.regions || []));
       })
@@ -187,5 +190,5 @@ export function useUnifiedNetwork() {
   const availableModes = useMemo(() => network.available_modes || [], [network]);
   const regionCodes = useMemo(() => network.regionCodes || SUPPORTED_REGION_CODES, [network]);
 
-  return { network, availableModes, regionCodes, regions, ready };
+  return { network, availableModes, regionCodes, regions, ready, cached };
 }

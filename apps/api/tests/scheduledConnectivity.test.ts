@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runDijkstra } from '../src/services/routing/pathfinder.js';
 import { buildTransferEdges } from '../src/services/routing/networkLoader.js';
 import { summarizePath } from '../src/services/routing/summarize/index.js';
@@ -44,6 +44,41 @@ function summary(at: string, data: NetworkData, to = 2) {
 }
 
 describe('Scheduled connectivity capability gate (synthetic, no active services)', () => {
+  it('keeps the same run through a repeated origin across midnight', () => {
+    const data = network(1430, 1440);
+    const ride = data.adj.get(1)?.[0];
+    if (ride?.kind !== 'ride') throw new Error('Missing synthetic ride');
+    const first = { ...ride, validFrom: '2026-12-15', toStopId: 3 };
+    data.adj.set(1, [first, { ...first, fromCall: 3, toCall: 4, departure: 1450, arrival: 1460, toStopId: 2 }]);
+    data.adj.set(3, [{ ...first, fromCall: 2, toCall: 3, departure: 1440, arrival: 1450, toStopId: 1 }]);
+    // At 00:05 the 24:10 call would otherwise refer to yesterday's invalid run.
+    expect(path('2026-12-15T00:05:00+08:00', data)?.map(s => s.boardingRide)).toEqual([true, false, false]);
+  });
+
+  it('skips dead branches only for a closed sole entrance with no through ride', () => {
+    const data = network();
+    const direct = { kind: 'ride', routeId: 1, directionId: 0, toStopId: 2, minutes: 5, distanceKm: 1 } as const;
+    const walk = { kind: 'transfer', toStopId: 3, minutes: 2, routeId: null, walkDistanceM: 100, notes: null } as const;
+    data.serviceWindowsByRouteId.set(1, [{ route_id: 1, day_type: 'all', start_minute: 1320,
+      end_minute: 1500, headway_minutes: 10, source_name: 'probe', notes: null }]);
+    data.adj.set(1, [direct, walk]);
+    const at = '2026-12-15T21:59:00+08:00';
+    const get = vi.spyOn(data.adj, 'get');
+    expect(path(at, data)).toBeNull();
+    expect(get).not.toHaveBeenCalledWith(3);
+    get.mockRestore();
+    expect(path('2026-12-15T00:15:00+08:00', data)?.length).toBe(1);
+    data.adj.set(3, [{ ...direct, toStopId: 1 }]);
+    expect(path(at, data)?.map(s => s.edge.toStopId)).toEqual([3, 1, 2]);
+    data.adj.set(3, [{ ...direct }]);
+    expect(path(at, data)?.map(s => s.edge.toStopId)).toEqual([3, 2]);
+    const departInfo = parseDepartAt(at, new Date(at), 'Asia/Makassar');
+    if ('error' in departInfo) throw new Error(departInfo.error);
+    expect(runDijkstra(1, 2, data, new Map(), { departInfo, directRouteId: 1 })).toBeNull();
+    data.adj.set(3, [{ ...walk, toStopId: 2 }]);
+    expect(path(at, data)?.map(s => s.edge.kind)).toEqual(['transfer', 'transfer']);
+  });
+
   it('cannot unlock tomorrow by walking in circles, but can arrive on foot after midnight', () => {
     const data = network(480, 555);
     const walk = { kind: 'transfer', minutes: 2, routeId: null, walkDistanceM: 100, notes: null } as const;
@@ -52,6 +87,39 @@ describe('Scheduled connectivity capability gate (synthetic, no active services)
     const at = '2026-12-15T23:59:00+08:00';
     expect(path(at, data)).toBeNull();
     expect(path(at, data, 3, 2)?.map(s => s.edge.kind)).toEqual(['transfer', 'ride']);
+  });
+
+  it('cannot ride back to the origin to unlock tomorrow, but keeps a directed alternative', () => {
+    const data = network(480, 555);
+    const ride = data.adj.get(1)?.[0];
+    if (ride?.kind !== 'ride') throw new Error('Missing synthetic ride');
+    const at = '2026-12-15T22:59:00+08:00';
+    data.adj.get(1)?.push({ ...ride, tripCode: 'late', minutes: 60, departure: 1380, arrival: 1440, toStopId: 3 });
+    data.adj.set(3, [{ ...ride, tripCode: 'back', minutes: 2, departure: 1, arrival: 3, toStopId: 1 }]);
+    expect(path(at, data)).toBeNull();
+    data.adj.get(3)?.push({ ...ride, tripCode: 'onward', minutes: 596, departure: 4, arrival: 600 });
+    expect(path(at, data)?.map(step => step.edge.tripCode)).toEqual(['late', 'onward']);
+  });
+
+  it.each(['walk', 'scheduled ride'])('preserves a ticket-qualified %s from the origin to a Whoosh feeder', connector => {
+    const data = network(600, 610);
+    const route = data.routesById.get(1);
+    const ride = data.adj.get(1)?.[0];
+    if (!route || ride?.kind !== 'ride') throw new Error('Missing synthetic ride');
+    data.routesById.set(1, { ...route, mode: 'whoosh', code: 'WH' });
+    data.routesById.set(2, { ...route, id: 2, mode: 'whoosh', code: 'WF' });
+    data.routesById.set(3, { ...route, id: 3 });
+    data.adj.get(1)?.push(connector === 'walk'
+      ? { kind: 'transfer', toStopId: 3, minutes: 1, routeId: null, walkDistanceM: 50, notes: null }
+      : { ...ride, routeId: 3, tripCode: 'connector', departure: 622, arrival: 632, toStopId: 3 });
+    data.adj.set(2, [{ ...ride, tripCode: 'return', departure: 611, arrival: 621, toStopId: 1 }]);
+    data.adj.set(3, [{ ...ride, tripCode: 'feeder', routeId: 2, departure: 635, arrival: 645, toStopId: 4 }]);
+    expect(path('2026-12-15T09:59:00+08:00', data, 1, 4)?.map(step => step.edge.toStopId))
+      .toEqual([2, 1, 3, 4]);
+    // A missed unrelated departure cannot be unlocked by riding WH into tomorrow.
+    data.adj.set(2, [{ ...ride, tripCode: 'return', departure: 1431, arrival: 1441, toStopId: 1 }]);
+    data.adj.set(3, [{ ...ride, tripCode: 'ordinary', routeId: 3, departure: 480, arrival: 490, toStopId: 4 }]);
+    expect(path('2026-12-15T09:59:00+08:00', data, 1, 4)).toBeNull();
   });
 
   it('rejects a walk back to the alighting stop but allows a return by another trip', () => {

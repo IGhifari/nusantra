@@ -19,7 +19,7 @@ const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   CG: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 04:25–22:15 WIB; tarif acuan Rp7.000–Rp8.000) — cek jadwal pasti & pesan tiket di Access by KAI.',
   GR: 'Jadwal terbatas (~2–3 perjalanan PP/hari, 05:35–22:15 WIB; tarif acuan Rp6.000, kisaran Rp6.000–Rp14.000 tergantung relasi) — cek jadwal pasti & pesan tiket di Access by KAI.',
   GJ: 'KA Gunungjati / Cakrabuana (~4–5 perjalanan PP/hari, 05:40–22:00 WIB; tarif acuan Ekonomi mulai Rp150.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
-  PN: 'KA Pangandaran (09:00–22:30 WIB; tarif acuan Ekonomi ruas Bandung–Banjar mulai Rp100.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
+  'bandung_raya/PN': 'KA Pangandaran (09:00–22:30 WIB; tarif acuan Ekonomi ruas Bandung–Banjar mulai Rp100.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
   LD: 'KA Lodaya (2x PP/hari, 06:30–23:30 WIB; tarif acuan Ekonomi mulai Rp270.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
   FU: 'KA Fajar / Senja Utama Solo (2x PP/hari, 05:40–23:00 WIB; tarif acuan Ekonomi mulai Rp370.000) — cek kelas, jadwal pasti, & pesan tiket di Access by KAI.',
   JM: 'KA Joglosemarkerto (lingkar Jateng, 05:10–23:59 WIB; tarif acuan Ekonomi mulai Rp130.000) — cek relasi, kelas, jadwal pasti, & pesan tiket di Access by KAI.',
@@ -115,7 +115,7 @@ export function collectRouteWarnings(
     const dbServiceWarning = routesById?.get(leg.route_id)?.service_warning?.trim() || null;
     const scheduledNotice =
       leg.mode === 'ka_lokal'
-        ? dbServiceWarning || lookup(SCHEDULED_RAIL_WARNINGS, routeCode) || null
+        ? dbServiceWarning || lookup(SCHEDULED_RAIL_WARNINGS, routeCode === 'PN' ? `${leg.region_code}/PN` : routeCode) || null
         : leg.mode === 'whoosh'
           ? dbServiceWarning || lookup(WHOOSH_WARNINGS, routeCode) || null
           : leg.mode === 'damri'

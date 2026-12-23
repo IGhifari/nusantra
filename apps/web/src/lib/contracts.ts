@@ -84,7 +84,7 @@ const isCoverage = objectOf<RegionCoverage>({
   }),
 });
 const isRegion = objectOf<Region>({ coverage: optional(isCoverage), code: isString, name: isString, status: isString, timezone: optional(isString), available_modes: arrayOf(isMode), active_routes_count: isNumber, active_stops_count: isNumber });
-export const isRegionsResponse = objectOf<{ regions?: Region[] }>({ regions: optional(arrayOf(isRegion)) });
+export const isRegionsResponse = objectOf<{ regions?: Region[]; cached?: boolean }>({ regions: optional(arrayOf(isRegion)), cached: optionalBoolean });
 const isGeometry = objectOf<LineGeometry>({ type: (v): v is 'LineString' => v === 'LineString', coordinates: arrayOf(arrayOf(isNumber)) });
 const isShape = objectOf<RouteShape>({ route_id: isId, route_code: isString, direction_id: isNumber, mode: isMode, color_hex: textOrNull, geometry: isGeometry });
 export const isShapesResponse = objectOf<{ shapes?: RouteShape[] }>({ shapes: optional(arrayOf(isShape)) });
@@ -92,7 +92,7 @@ const isLegStop = objectOf<LegStop>({ id: isId, code: optional(textOrNull), name
 const legFields = { from_stop: isLegStop, to_stop: isLegStop, stops: arrayOf(isLegStop), geometry: optional(isGeometry), geometry_source: optionalText };
 const isRide = objectOf<RideLeg>({
   ...legFields, type: (v): v is 'ride' => v === 'ride', mode: isMode, route_id: isNumber,
-  direction_id: isNumber, route_code: textOrNull, route_name: isString, color_hex: textOrNull,
+  direction_id: isNumber, region_code: optional(textOrNull), route_code: textOrNull, route_name: isString, color_hex: textOrNull,
   trip_code: optionalText, est_fare_idr: optional(numberOrNull), distance_km: isNumber,
   est_wait_minutes: isNumber, est_ride_minutes: isNumber, stop_count: isNumber,
   hours_assumed: optional(nullable(isBoolean)), service_warning: optional(textOrNull),
@@ -134,7 +134,7 @@ const isAdminReport = objectOf<AdminReport>({
 const isLog = objectOf<ModerationLog>({ id: isId, report_id: isId, created_at: isString, action: isString, actor: isString, reason: textOrNull });
 export const isAdminResponse = objectOf<{ reports?: AdminReport[]; logs?: ModerationLog[]; count?: number }>({ reports: optional(arrayOf(isAdminReport)), logs: optional(arrayOf(isLog)), count: optionalNumber });
 export const isSourceMetadata = objectOf<SourceMetadata>({
-  error: optionalText, last_verified_at: textOrNull,
+  cached: optionalBoolean, error: optionalText, last_verified_at: textOrNull,
   coverage: objectOf<SourceMetadata['coverage']>({ total_routes: isNumber, total_stops: isNumber, total_transfers: isNumber, by_mode: recordOf(objectOf<{ routes: number; stops: number }>({ routes: isNumber, stops: isNumber })) }),
   sources: arrayOf(objectOf<SourceMetadata['sources'][number]>({ code: isString, status: isString, service_label: isString, source_name: isString, source_url: textOrNull, license: textOrNull, verified_at: textOrNull, coverage_notes: textOrNull, doc_path: textOrNull })),
 });

@@ -34,7 +34,7 @@ test.describe('Service Worker: Header No-Cache, Alur Update Ramah, dan Pembersih
     expect(manifest.name).toBe('Nusantra — Panduan Transportasi Umum Indonesia');
     expect(manifest.short_name).toBe('Nusantra');
     expect(manifest.description).toBe(
-      'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.'
+      'Panduan rute, estimasi tarif, dan laporan penumpang untuk transportasi umum darat dan laut di wilayah yang tersedia.'
     );
   });
 

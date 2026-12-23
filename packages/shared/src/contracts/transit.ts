@@ -147,6 +147,7 @@ interface LegBase {
 }
 
 export interface RideLeg extends LegBase {
+  region_code?: string | null;
   type: 'ride';
   mode: TransitMode;
   route_id: number;

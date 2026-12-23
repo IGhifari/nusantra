@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import OfflineBanner from '../../components/OfflineBanner';
 import ThemeToggle from '../../components/ThemeToggle';
 import { ErrorState, SkeletonCardList } from '../../components/StateFeedback';
-import { NATIONAL_REGIONS_PARAM } from '../../hooks/useUnifiedNetwork';
+import { NATIONAL_REGIONS_PARAM, useUnifiedNetwork } from '../../hooks/useUnifiedNetwork';
 import { API_URL } from '../../lib/transitMeta';
 
 const MODE_DESCRIPTIONS_BY_REGION = {
@@ -401,6 +401,28 @@ function StatusMiniIcon({ icon }: { icon: string }) {
   );
 }
 
+function RegionDisclosure() {
+  const { regions, ready, cached } = useUnifiedNetwork();
+  if (!ready) return <p>Memuat cakupan wilayah...</p>;
+  const active = regions.filter(region => region.status === 'active');
+  if (!active.length || active.some(region => !region.coverage)) {
+    return <p>Rincian cakupan wilayah belum tersedia.</p>;
+  }
+  const classes = active.map(region => region.coverage?.classification);
+  const broader = classes.filter(value => value === 'broader_network').length;
+  const partial = classes.filter(value => value === 'partial_network').length;
+  const limited = classes.filter(value => value === 'limited_corridor').length;
+  const unavailable = classes.filter(value => value === 'unavailable').length;
+  return (
+    <p>
+      <strong>{cached ? 'Cakupan tersimpan (mungkin sudah berubah):' : 'Cakupan saat ini:'}</strong>{' '}
+      {active.length} wilayah aktif terdaftar. Layanan dimodelkan di {broader + partial + limited} wilayah
+      ({broader} jaringan luas, {partial} jaringan parsial, {limited} koridor terbatas).
+      Layanan belum tersedia di {unavailable} wilayah. Tidak semua wilayah terhubung satu sama lain.
+    </p>
+  );
+}
+
 export default function TentangPage() {
   const [meta, setMeta] = useState<SourceMetadata | null>(null);
   const [loading, setLoading] = useState(true);
@@ -416,7 +438,7 @@ export default function TentangPage() {
       .then(async (res) => {
         const { ok, data: json } = await readApiJson(res, isSourceMetadata);
         if (!ok) throw new Error(json.error || 'Gagal memuat metadata sumber data.');
-        return json;
+        return { ...json, cached: json.cached === true || res.headers.get('X-Transit-Cache') === 'stale' };
       })
       .then((json) => {
         if (active) setMeta(json);
@@ -471,13 +493,13 @@ export default function TentangPage() {
             Nusantra
           </h1>
           <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
-            Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.
+            Panduan rute, estimasi tarif, dan laporan penumpang untuk transportasi umum darat dan laut di wilayah yang tersedia.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
           <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-bold text-foreground">Cakupan saat ini:</span> 15 wilayah aktif; tiga belas di antaranya terhubung melalui rel, feri, dan bus (termasuk bus antarkota Aceh-Medan-Pekanbaru serta DAMRI Kalimantan Barat–Tengah–Selatan) — <strong>Jabodetabek</strong> (KRL Commuter Line, KA Bandara, TransJakarta, MRT Jakarta, LRT Jabodebek, LRT Jakarta, Bus Bodetabek termasuk Trans Wibawa Mukti Kab. Bekasi, KA Lokal Merak/Pangrango/Walahar/Siliwangi, serta Kereta Cepat Whoosh), <strong>Jawa Barat / Bandung Raya</strong> (Commuter Line Bandung Raya, Commuter Line Garut Purwakarta–Padalarang &amp; Cicalengka–Cibatu–Garut, Kereta Cepat Whoosh &amp; KA Feeder Whoosh, Metro Jabar Trans K1–K6 + Feeder FD1/FD2 dengan integrasi gratis 120 menit, Trans Metro Bandung TMB K1–K5, KA Gunungjati / Cakrabuana Pantura hingga Cirebon, BRT Trans Cirebon Koridor 2, KA Pangandaran hingga Banjar, DAMRI Bandara Kertajati &amp; Regional Pangandaran/Sumedang, serta penghubung lintas Jawa KA Lodaya &amp; KA Fajar Utama Solo), <strong>Semarang Raya / Jawa Tengah</strong> (KA Joglosemarkerto lingkar Jateng Purwokerto–Tegal–Semarang–Solo Balapan, KA Kaligung Pantura Cirebon–Tegal–Semarang Tawang, Trans Semarang K1 &amp; K2, BRT Trans Jateng Kedungsepur K1 Bawen, K2 Kendal/Weleri, &amp; K3 Gubug/Godong, serta Trans Banyumas Purwokerto K2 &amp; K3), serta <strong>Yogyakarta–Solo</strong> (KRL Yogyakarta–Palur, KA Bandara YIA, Trans Jogja 10 koridor utama, dan Batik Solo Trans BST K1–K5), serta <strong>Surabaya Raya / Jawa Timur</strong> (KA Sancaka SC Yogyakarta–Surabaya Gubeng, KA Ambarawa Ekspres AE Semarang Tawang–Surabaya Pasarturi, Commuter Line Penataran PN Surabaya Kota–Malang, KA Probowangi PW Surabaya Gubeng–Ketapang, dan Commuter Line Jenggala JG Surabaya Pasarturi–Mojokerto). <strong>Bali / Sarbagita</strong> mencakup TMD K1-K5 dan TS1, dengan tarif integrasi 180 menit dan jam WITA. <strong>Sumatera Bagian Selatan</strong> mencakup KA Ekspres Rajabasa, KA Kuala Stabas, KA Bukit Serelo, feri Merak–Bakauheni, dan DAMRI Bakauheni–Tanjung Karang; Selat Sunda menghubungkan Jawa dan Sumatra. Sumatera Barat memiliki tiga layanan KA; region ini bersama Kalimantan Timur (Bacitra Balikpapan K1/K2A/K2B, DAMRI antarkota ke IKN/Samarinda/Banjarmasin) dan Kalimantan Selatan (Trans Banjarbakula subset 1B/3) belum terhubung ke jaringan Jawa-Sumatra bagian selatan-Bali. Tarif DAMRI Kalimantan ditandai estimasi. Perjalanan ke wilayah yang belum terhubung, moda udara, serta kota lain di Indonesia merupakan arah pengembangan (<em>akan datang</em>).
+            <RegionDisclosure key={reloadNonce} />
           </div>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
@@ -490,7 +512,8 @@ export default function TentangPage() {
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <span className="text-xs font-semibold text-label">
-              Statistik &amp; sumber Jawa, Bali, Sumatra, dan Kalimantan (agregat 15 wilayah):
+              Statistik dan sumber data seluruh wilayah terdaftar:
+              {meta && (meta.cached || error || loading) && ' Data tersimpan, mungkin sudah berubah.'}
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-3">

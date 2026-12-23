@@ -18,6 +18,26 @@ const MIGRATION_086 = new URL('../../../db/migrations/086_add_madura_trans_jatim
     ({ app, plan } = await createDbRouteTestHarness(dbUrl));
   });
 
+  it.each(['fastest', 'cheapest', 'fewest_transfers'])('respects K5 cutoff both ways without cycling back (%s)', async sort => {
+    const a = 'sby:tj:11126772859';
+    const b = 'madura:tj:bangkalan';
+    for (const [from, to] of [[a, b], [b, a]] as const) {
+      for (const time of ['20:52', '04:59', '21:01', '05:00', '20:51']) {
+        const { body } = await plan(from, to, `2026-12-23T${time}:00+07:00`).query({ sort }).expect(200);
+        if (time === '05:00' || time === '20:51') {
+          expect(body.routes[0]).toMatchObject({
+            total_est_minutes: 109, total_est_fare_idr: 5000,
+            legs: [{ route_code: 'TJ-K5' }],
+            warnings: expect.arrayContaining([expect.stringContaining('terminal-ke-terminal')]),
+          });
+        } else {
+          expect(body.routes.length).toBe(0);
+          expect(body.next_service_at).toBe('05:00');
+        }
+      }
+    }
+  }, 20000);
+
   afterAll(async () => {
     await pool.end();
   });
