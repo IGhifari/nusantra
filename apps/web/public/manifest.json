@@ -1,7 +1,7 @@
 {
   "name": "Nusantra — Panduan Transportasi Umum Indonesia",
   "short_name": "Nusantra",
-  "description": "Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.",
+  "description": "Panduan rute, estimasi tarif, dan laporan penumpang untuk transportasi umum darat dan laut di wilayah yang tersedia.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",

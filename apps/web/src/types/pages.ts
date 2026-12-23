@@ -18,6 +18,7 @@ export interface ModerationLog {
   reason: string | null;
 }
 export interface SourceMetadata {
+  cached?: boolean;
   error?: string;
   last_verified_at: string | null;
   coverage: { total_routes: number; total_stops: number; total_transfers: number; by_mode: Record<string, { routes: number; stops: number }> };

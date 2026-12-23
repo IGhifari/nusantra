@@ -199,6 +199,8 @@ describeWithDb(
       );
       expect(pnRoute).toBeDefined();
       const pnLeg = pnRoute.legs.find((l) => l.type === 'ride' && l.route_code === 'PN');
+      expect(pnLeg.route_name).toContain('Penataran');
+      expect(pnRoute.warnings.join(' ')).not.toMatch(/Pangandaran|Bandung.Banjar/);
       expect(pnLeg.est_fare_idr).toBe(12000);
       expect(pnRoute.total_est_fare_idr).toBe(12000);
       expect(pnRoute.fare_estimated).toBe(false);

@@ -117,7 +117,7 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     await expect(page.getByRole('heading', { level: 1, name: 'Nusantra' })).toBeVisible();
     await expect(
       page.getByText(
-        'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.'
+        'Panduan rute, estimasi tarif, dan laporan penumpang untuk transportasi umum darat dan laut di wilayah yang tersedia.'
       )
     ).toBeVisible();
     await expect(page.getByText(/Cakupan saat ini:/i)).toBeVisible();

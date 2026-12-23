@@ -5,7 +5,7 @@ import PwaRegister from '../components/PwaRegister';
 
 const SITE_TITLE = 'Nusantra — Panduan Transportasi Umum Indonesia';
 const SITE_DESCRIPTION =
-  'Panduan rute, estimasi tarif, dan laporan langsung transportasi umum darat, laut, dan udara se-Indonesia — dimulai dari Jabodetabek.';
+  'Panduan rute, estimasi tarif, dan laporan penumpang untuk transportasi umum darat dan laut di wilayah yang tersedia.';
 
 export const metadata: Metadata = {
   title: SITE_TITLE,

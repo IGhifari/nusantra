@@ -422,6 +422,11 @@ export function getStopColor(stop: Partial<Stop> | null | undefined) {
   return MODE_COLORS.transjakarta;
 }
 
+function pnLabel(region: string | null | undefined, pangandaran: string, fallback: string) {
+  if (region === 'surabaya_raya') return 'Commuter Line Penataran';
+  return region === 'bandung_raya' ? pangandaran : fallback;
+}
+
 export function getStopLineLabel(stop: Stop | null | undefined) {
   if (!stop) return '';
   const code = String(stop.code || '');
@@ -463,7 +468,7 @@ export function getStopLineLabel(stop: Stop | null | undefined) {
       return 'KA Gunungjati / Cakrabuana (Pantura)';
     }
     if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
-      return 'KA Pangandaran (Priangan Timur)';
+      return pnLabel(stop.region_code, 'KA Pangandaran (Priangan Timur)', stop.name);
     }
     if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) {
       return 'KA Lodaya (Bandung – Yogyakarta – Solo)';
@@ -593,7 +598,7 @@ export function getStopPopupModeLabel(stop: Stop | null | undefined) {
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) return 'KA GUNUNGJATI';
-    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return 'KA PANGANDARAN';
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return pnLabel(stop.region_code, 'KA Pangandaran', stop.name).toUpperCase();
     if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) return 'KA LODAYA';
     if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) return 'KA FAJAR UTAMA';
     if (stop.metadata?.line === 'JM' || /^JM\d+/i.test(code)) return 'KA JOGLOSEMARKERTO';
@@ -670,7 +675,7 @@ export function formatLegModeName(leg: RideLeg) {
     if (code === 'CG') return 'Commuter Line Garut (Purwakarta–Padalarang)';
     if (code === 'GR') return 'Commuter Line Garut (Cicalengka–Garut)';
     if (code === 'GJ') return 'KA Gunungjati / Cakrabuana';
-    if (code === 'PN') return 'KA Pangandaran';
+    if (code === 'PN') return pnLabel(leg.region_code, 'KA Pangandaran', leg.route_name);
     if (code === 'LD') return 'KA Lodaya';
     if (code === 'FU') return 'KA Fajar Utama Solo';
     if (code === 'JM') return 'KA Joglosemarkerto';

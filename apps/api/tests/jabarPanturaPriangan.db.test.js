@@ -120,6 +120,8 @@ describeDb('Paket B Jawa Barat — Pantura (GJ + TC-K2) & Priangan Timur (PN) DB
       expect(rides).toHaveLength(1);
       expect(rides[0].mode).toBe('ka_lokal');
       expect(rides[0].route_code).toBe('PN');
+      expect(rides[0].route_name).toContain('Pangandaran');
+      expect(best.warnings.join(' ')).toContain('KA Pangandaran');
       expect(rides[0].est_fare_idr).toBe(100000);
       expect(best.total_est_fare_idr).toBe(100000);
       expect(best.fare_estimated).toBe(true);

@@ -7,6 +7,8 @@ import { regionTimeZone } from '../region.service.js';
 
 const MINUTES_PER_DAY = 1440;
 const MINUTE_EPSILON = 1e-8;
+// A fresh leg after returning with a WH ticket must actually use it on WF.
+const NEEDS_FEEDER = 3;
 
 function baseStateKey(stop: number, route: number | null, direction: number | null) {
   return `${stop}:${route ?? 'none'}:${direction ?? 'none'}`;
@@ -67,6 +69,19 @@ function evaluateBoardingStep(edge: RideEdge, edgeRoute: NetworkRoute | null | u
   }
 
   return { blocked: false, extraCost, waitMin, serviceEval };
+}
+
+// Only called on a blocked first boarding. Check even excluded edges so this
+// proof never depends on a particular sort, penalty or mode restriction.
+function isOnlyEntrance(adj: NetworkData['adj'], origin: number, direct: RideEdge) {
+  for (const [from, edges] of adj) {
+    for (const edge of edges) {
+      if (edge.toStopId === direct.toStopId && (from !== origin || edge !== direct)) return false;
+      if (edge.toStopId === origin && edge.routeId === direct.routeId &&
+          edge.directionId === direct.directionId) return false;
+    }
+  }
+  return true;
 }
 
 function reconstructPath(prev: Map<string, PathStep>, bestEndKey: string) {
@@ -136,7 +151,7 @@ export function runDijkstra(
     if (visited.has(curr.key)) continue;
     visited.add(curr.key);
 
-    if (curr.stopId === toStopId && curr.whooshState !== 2) {
+    if (curr.stopId === toStopId && curr.whooshState !== 2 && curr.whooshState !== NEEDS_FEEDER) {
       bestEndKey = curr.key;
       bestEndCost = curr.cost;
       break;
@@ -153,9 +168,10 @@ export function runDijkstra(
         if (allowedModes && (!edgeRoute || !allowedModes.has(edgeRoute.mode))) continue;
 
         if (isWhooshMainRoute(edgeRoute)) {
+          if (curr.whooshState === NEEDS_FEEDER) continue;
           nextWhooshState = 1;
         } else if (isWhooshFeederRoute(edgeRoute)) {
-          nextWhooshState = curr.whooshState === 1 ? 1 : 2;
+          nextWhooshState = curr.whooshState === 1 || curr.whooshState === NEEDS_FEEDER ? 1 : 2;
         } else if (curr.whooshState === 2) {
           // Once KA Feeder Whoosh (WF) is boarded prior to WH, passengers may only transfer to WH
           continue;
@@ -166,7 +182,8 @@ export function runDijkstra(
       const nextDirectionId = edge.kind === 'ride' ? edge.directionId : null;
       // TC-K2 is mapped as a loop split across directions 0 and 1.
       // Both joins continue on the same vehicle, unlike a normal direction change.
-      const closesCirebonLoop = edgeRoute?.code === 'TC-K2' &&
+      const continuesAcrossDirections = edgeRoute?.code === 'TC-K2';
+      const closesCirebonLoop = continuesAcrossDirections &&
         curr.routeId === nextRouteId && curr.directionId !== null &&
         curr.directionId !== nextDirectionId;
       const nextTripCode = edge.tripCode ?? null;
@@ -174,6 +191,14 @@ export function runDijkstra(
       const staysOnTrip = tripKey !== null && curr.routeId === nextRouteId && curr.tripKey === tripKey;
       if (directRouteId !== null && curr.tripKey !== null && !staysOnTrip) continue;
       if (staysOnTrip && curr.tripCall !== (edge.fromCall ?? null)) continue;
+
+      const boardingRide = tripKey === null
+        ? curr.routeId !== nextRouteId || (curr.directionId !== nextDirectionId && !closesCirebonLoop)
+        : !staysOnTrip;
+      if (curr.stopId === fromStopId && curr.key !== startKey && (edge.kind === 'transfer' || boardingRide)) {
+        if (curr.whooshState !== 1 || isWhooshMainRoute(edgeRoute)) continue;
+        if (!isWhooshFeederRoute(edgeRoute)) nextWhooshState = NEEDS_FEEDER;
+      }
 
       let tripDay: number | null = null;
       let dwellOrWait = 0;
@@ -207,9 +232,6 @@ export function runDijkstra(
         if (step?.edge.kind === 'transfer') continue;
       }
 
-      const boardingRide = tripKey === null
-        ? curr.routeId !== nextRouteId || (curr.directionId !== nextDirectionId && !closesCirebonLoop)
-        : !staysOnTrip;
       let rideMinutes = edge.minutes;
       let extraCost = 0;
       let waitMin = 0;
@@ -228,7 +250,14 @@ export function runDijkstra(
           serviceWindowsByRouteId,
           boardingOpts
         );
-        if (boarding.blocked) continue;
+        if (boarding.blocked) {
+          // A fresh ordinary ride ending here cannot satisfy a pending feeder.
+          // Keep general search for ticket services and direction-changing loops.
+          if (curr.key === startKey && edge.toStopId === toStopId && edgeRoute &&
+              edgeRoute.mode !== 'whoosh' && !continuesAcrossDirections &&
+              isOnlyEntrance(adj, fromStopId, edge)) return null;
+          continue;
+        }
         waitMin = boarding.waitMin;
         serviceEval = boarding.serviceEval;
         extraCost = boarding.extraCost;
