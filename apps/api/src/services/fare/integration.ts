@@ -178,15 +178,22 @@ export function calculateJakLingkoIntegration(legs: TransitLeg[] = []): JakLingk
     let chainDistanceKm = 0;
     let chainDurationMin = 0;
     let chainNormalFare = 0;
+    let chainHasUnavailableFare = false;
     let seenFirstEligibleRide = false;
 
     for (const item of chain) {
       if (item.elMode) {
         modesInChain.add(item.elMode);
         chainDistanceKm += getLegDistanceKm(item.leg);
-        const legFare = Number(item.leg.est_fare_idr);
-        if (Number.isFinite(legFare) && legFare > 0) {
-          chainNormalFare += legFare;
+        if (item.leg.est_fare_idr === null || item.leg.est_fare_idr === undefined) {
+          chainHasUnavailableFare = true;
+        } else {
+          const legFare = Number(item.leg.est_fare_idr);
+          if (Number.isFinite(legFare) && legFare > 0) {
+            chainNormalFare += legFare;
+          } else if (!Number.isFinite(legFare)) {
+            chainHasUnavailableFare = true;
+          }
         }
         // Per PT JakLingko Indonesia FAQ, the 180-minute window starts at the FIRST tap-out
         // (end of the first eligible ride leg) and ends at the LAST tap-out.
@@ -200,7 +207,7 @@ export function calculateJakLingkoIntegration(legs: TransitLeg[] = []): JakLingk
       }
     }
 
-    if (modesInChain.size < 2) continue;
+    if (modesInChain.size < 2 || chainHasUnavailableFare) continue;
     if (chainDurationMin > JAKLINGKO_MAX_DURATION_MINUTES) continue;
 
     const roundedDistKm = Number(chainDistanceKm.toFixed(2));

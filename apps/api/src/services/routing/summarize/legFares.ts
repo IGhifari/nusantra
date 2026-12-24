@@ -3,7 +3,7 @@ import type { FareOptions } from '../../fare.service.js';
 import type { NetworkRoute, NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
 interface RailGroup { distanceKm: number; paidSoFar: number | null }
 interface IntegrationGroup { active: boolean; elapsedMin: number }
-interface FareState { stopsById: Map<number, NetworkStop>; routesById?: Map<number, NetworkRoute>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
+interface FareState { stopsById: Map<number, NetworkStop>; routesById?: Map<number, NetworkRoute>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; prevTjFareUnavailable: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
 import {
   computeFare,
   isTransJakartaBrtRoute,
@@ -50,15 +50,29 @@ function priceIntegratedRailLeg(leg: RideLeg, mode: string, operatorKey: string,
   if (state.prevOperator === operatorKey) {
     group.distanceKm = Number((group.distanceKm + leg.distance_km).toFixed(2));
     const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
-    leg.est_fare_idr = Math.max(0, Number(fareResult.fareIdr) - Number(group.paidSoFar));
-    group.paidSoFar = fareResult.fareIdr;
-    if (fareResult.estimated) state.fareEstimated = true;
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      group.paidSoFar = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = Math.max(0, Number(fareResult.fareIdr) - Number(group.paidSoFar ?? 0));
+      group.paidSoFar = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
   } else {
     group.distanceKm = leg.distance_km;
     const fareResult = computeFare(mode, group.distanceKm, fareRules, computeOpts);
-    leg.est_fare_idr = fareResult.fareIdr;
-    group.paidSoFar = fareResult.fareIdr;
-    if (fareResult.estimated) state.fareEstimated = true;
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      group.paidSoFar = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = fareResult.fareIdr;
+      group.paidSoFar = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
   }
   state.prevOperator = operatorKey;
 }
@@ -97,11 +111,18 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
       routeCode: 'LJ',
       service: 'lrt_jakarta',
     });
-    leg.est_fare_idr = fareResult.fareIdr;
-    if (fareResult.estimated) state.fareEstimated = true;
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
     state.prevOperator = 'lrt_jakarta';
     state.prevTjRouteCode = null;
     state.prevTjWalkTransfer = false;
+    state.prevTjFareUnavailable = false;
     return;
   }
 
@@ -129,11 +150,18 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
       fromCode: leg.from_stop?.code,
       toCode: leg.to_stop?.code,
     });
-    leg.est_fare_idr = fareResult.fareIdr;
-    if (fareResult.estimated) state.fareEstimated = true;
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
+      leg.est_fare_idr = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+    }
     state.prevOperator = 'mrt';
     state.prevTjRouteCode = null;
     state.prevTjWalkTransfer = false;
+    state.prevTjFareUnavailable = false;
     return;
   }
 
@@ -203,7 +231,13 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
   }
 
   if (leg.mode === 'transjakarta' && state.prevOperator === 'transjakarta') {
-    leg.est_fare_idr = 0;
+    if (state.prevTjFareUnavailable) {
+      leg.est_fare_idr = null;
+      state.fareUnavailable = true;
+      state.fareEstimated = true;
+    } else {
+      leg.est_fare_idr = 0;
+    }
     // Flag uncertainty without altering fare amount when free TJ transfer involves
     // a non-BRT route (e.g. P11) or a walking transfer leg (not same-stop BRT -> BRT).
     const involvesNonBrt =
@@ -220,8 +254,16 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
 
   resetRailGroups();
   const fareResult = computeFare(leg.mode, leg.distance_km, fareRules, fareOptsBase);
-  leg.est_fare_idr = fareResult.fareIdr;
-  if (fareResult.estimated) state.fareEstimated = true;
+  if (fareResult.unavailable || fareResult.fareIdr === null) {
+    leg.est_fare_idr = null;
+    state.fareUnavailable = true;
+    state.fareEstimated = true;
+    state.prevTjFareUnavailable = leg.mode === 'transjakarta';
+  } else {
+    leg.est_fare_idr = fareResult.fareIdr;
+    if (fareResult.estimated) state.fareEstimated = true;
+    state.prevTjFareUnavailable = false;
+  }
   state.prevOperator = leg.mode;
   state.prevTjRouteCode = leg.mode === 'transjakarta' ? leg.route_code || null : null;
   state.prevTjWalkTransfer = false;
@@ -447,6 +489,7 @@ export function priceRouteLegs(
     prevOperator: null,
     prevTjRouteCode: null,
     prevTjWalkTransfer: false,
+    prevTjFareUnavailable: false,
     krl: { distanceKm: 0, paidSoFar: 0 },
     lrtJb: { distanceKm: 0, paidSoFar: 0 },
     mjt: { active: false, elapsedMin: 0 },
@@ -524,6 +567,7 @@ export function priceRouteLegs(
         state.prevOperator = null;
         state.prevTjRouteCode = null;
         state.prevTjWalkTransfer = false;
+        state.prevTjFareUnavailable = false;
         state.krl.distanceKm = 0;
         state.krl.paidSoFar = 0;
         state.lrtJb.distanceKm = 0;

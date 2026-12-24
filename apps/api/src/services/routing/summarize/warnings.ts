@@ -1,12 +1,43 @@
 import { lookup } from '@transit/shared';
-import { formatMinuteOfDayWib, type ServiceEvaluationResult } from '../../../utils/wibTime.js';
-import type { NetworkRoute, PathStep, RideLeg, RouteLeg } from '../types.js';
+import { formatMinuteOfDayWib, getWibParts, type ServiceEvaluationResult } from '../../../utils/wibTime.js';
+import type { DepartInfo, NetworkRoute, PathStep, RideLeg, RouteLeg } from '../types.js';
 
 const ASSUMED_HOURS_WARNING =
   'Sebagian layanan memakai jam perkiraan — cek aplikasi operator sebelum berangkat.';
 
 export const TJ_TRANSIT_UNCERTAIN_WARNING =
   'Tarif transit TransJakarta perkiraan; cek aturan tap-out di halte';
+
+export const NATARU_RP1_PROMO_DATES: ReadonlySet<string> = new Set([
+  '2026-12-24',
+  '2026-12-25',
+  '2026-12-31',
+  '2027-01-01',
+]);
+
+export const NATARU_RP1_PROMO_WARNING =
+  'Promo tarif khusus Rp1 Pemprov DKI Jakarta berlaku pada 24–25 Des 2026 & 31 Des 2026–1 Jan 2027 (00.00–23.59 WIB) untuk layanan berbayar Transjakarta, MRT Jakarta, dan LRT Jakarta (Mikrotrans tetap Rp0; tap-in/tap-out wajib). Total tarif perencana rute tidak memperhitungkan promo ini.';
+
+export const TJ_2027_TARIFF_UNAVAILABLE_WARNING =
+  'Tarif reguler Transjakarta & Transjabodetabek mulai 1 Jan 2027 belum tersedia karena nominal penyesuaian resmi Pemprov DKI Jakarta belum ditetapkan.';
+
+export const TJ_2027_PAGI_UNCERTAIN_WARNING =
+  'Tarif pagi Transjakarta Rp2.000 (05.00–07.00 WIB) mulai 1 Jan 2027 bersifat perkiraan; kebijakan tarif pagi setelah penyesuaian tarif 2027 Pemprov DKI Jakarta belum dikonfirmasi resmi.';
+
+function isFreeTransJakartaServiceLeg(leg: RideLeg, prevRideLeg: RideLeg | null): boolean {
+  if (leg.mode !== 'transjakarta') return false;
+  const code = String(leg.route_code || '').trim().toUpperCase();
+  if (/^JAK\d|^MIKRO/i.test(code) || /mikrotrans/i.test(leg.route_name || '')) return true;
+  // A standalone Rp0 Transjakarta leg (not a free internal transfer from a prior paid TJ leg) is a free service.
+  return leg.est_fare_idr === 0 && prevRideLeg?.mode !== 'transjakarta';
+}
+
+function isJakartaNataruRp1EligibleLeg(leg: RideLeg, prevRideLeg: RideLeg | null): boolean {
+  if (leg.region_code && leg.region_code !== 'jabodetabek') return false;
+  if (leg.mode === 'transjakarta') return !isFreeTransJakartaServiceLeg(leg, prevRideLeg);
+  if (leg.mode === 'mrt') return true;
+  return leg.mode === 'lrt' && String(leg.route_code || '').trim().toUpperCase() === 'LJ';
+}
 
 export const AIRPORT_INTERCHANGE_UNCERTAIN_WARNING =
   'Waktu pindah antara kereta dan DAMRI di bandara hanya perkiraan. Jarak jalan kaki belum terukur. Siapkan waktu tambahan.';
@@ -82,6 +113,7 @@ export interface CollectRouteWarningsOptions {
   tjTransitFareUncertain?: boolean;
   routesById?: Map<number, NetworkRoute>;
   pathEdges?: PathStep[];
+  departInfo?: DepartInfo | null;
 }
 
 /**
@@ -90,7 +122,7 @@ export interface CollectRouteWarningsOptions {
  */
 export function collectRouteWarnings(
   legs: RouteLeg[],
-  { tjTransitFareUncertain = false, routesById, pathEdges }: CollectRouteWarningsOptions = {}
+  { tjTransitFareUncertain = false, routesById, pathEdges, departInfo }: CollectRouteWarningsOptions = {}
 ) {
   const warnings: string[] = [];
   const seenWarnings = new Set<string>();
@@ -117,9 +149,12 @@ export function collectRouteWarnings(
   }
 
   let hasAssumedHours = false;
+  let elapsedMinutes = 0;
+  let prevRideLeg: RideLeg | null = null;
   for (let legIdx = 0; legIdx < legs.length; legIdx++) {
     const leg = legs[legIdx];
     if (leg.type === 'transfer') {
+      elapsedMinutes += Number(leg.est_minutes) || 0;
       let isUncertain = leg.transfer_uncertain === true;
       if (!isUncertain && uncertainTransferPairs.size > 0 && Array.isArray(leg.stops)) {
         for (let i = 1; i < leg.stops.length; i++) {
@@ -172,6 +207,27 @@ export function collectRouteWarnings(
     if (leg.mode === 'trans_manado') {
       pushWarning('Tarif Trans Manado dan integrasi 90 menit merupakan estimasi; acuan waktu naik digunakan karena aturan pembayaran resmi belum terverifikasi. Konfirmasi ke operator.');
     }
+    if (departInfo?.date) {
+      const boardingDate = new Date(departInfo.date.getTime() + Math.round(elapsedMinutes * 60_000));
+      const legWib = getWibParts(boardingDate);
+      const legWibDate = legWib.isoDate;
+      if (isJakartaNataruRp1EligibleLeg(leg, prevRideLeg) && NATARU_RP1_PROMO_DATES.has(legWibDate)) {
+        pushWarning(NATARU_RP1_PROMO_WARNING);
+      }
+      if (
+        leg.mode === 'transjakarta' &&
+        (!leg.region_code || leg.region_code === 'jabodetabek') &&
+        legWibDate >= '2027-01-01'
+      ) {
+        if (leg.est_fare_idr === null) {
+          pushWarning(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
+        } else if (leg.est_fare_idr === 2000 && legWib.hour >= 5 && legWib.hour < 7) {
+          pushWarning(TJ_2027_PAGI_UNCERTAIN_WARNING);
+        }
+      }
+    }
+    prevRideLeg = leg;
+    elapsedMinutes += (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
   }
   if (hasAssumedHours) {
     pushWarning(ASSUMED_HOURS_WARNING);

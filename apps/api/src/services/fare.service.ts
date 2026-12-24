@@ -282,7 +282,9 @@ export function computeFare(
     });
   }
 
-  const activeForMode = (fareRules || []).filter((f) => f && f.is_active && f.mode === mode);
+  const activeForMode = (fareRules || []).filter(
+    (f) => f && f.is_active && f.mode === mode && (!f.region_code || f.region_code === 'jabodetabek')
+  );
   if (activeForMode.length === 0) {
     throw new Error(`No active fare rules found for mode "${mode}"`);
   }
@@ -339,6 +341,23 @@ export function computeFare(
     return computeJabodetabekKaLokalFare(activeForMode, today, warn, options);
   }
 
+  // Mikrotrans (JAK*) remains free Rp0 when TJ-MIKRO is active and valid
+  const normalizedTjRoute = String(options.routeCode || '').trim().toUpperCase();
+  if (/^JAK\d|^MIKRO/i.test(normalizedTjRoute)) {
+    const mikroRule = activeForMode.find(
+      (f) => f.code === 'TJ-MIKRO' && isRuleValidOnDate(f, today)
+    );
+    if (mikroRule) {
+      return {
+        fareIdr: calculateFlatNonNegativeAmount(mikroRule),
+        estimated: false,
+        unavailable: false,
+        ruleCode: mikroRule.code,
+      };
+    }
+    return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+  }
+
   // TransJakarta BRT / Non-BRT (exclude free TJ-MIKRO Rp0 rule from paid fallback)
   const paidTjPool = activeForMode.filter(
     (f) => f.code !== 'TJ-MIKRO' && Number(f.base_fare_idr) > 0
@@ -348,17 +367,44 @@ export function computeFare(
   }
 
   const preferMorning = wibHour >= 5 && wibHour < 7;
-  const preferredCodes = preferMorning ? ['TJ-PAGI', 'TJ-REG'] : ['TJ-REG'];
+  const isPagiRule = (code: string) => code === 'TJ-PAGI' || /^TJ-PAGI-\d{4}/.test(code);
+  const isRegRule = (code: string) => code === 'TJ-REG' || /^TJ-REG-\d{4}/.test(code);
+  const timeScopedPool = preferMorning
+    ? paidTjPool
+    : paidTjPool.filter((f) => !isPagiRule(f.code));
+  const validTjPool = timeScopedPool.filter((f) => isRuleValidOnDate(f, today));
+  if (validTjPool.length === 0) {
+    if (typeof warn === 'function') {
+      warn(
+        `[fare.service] No valid paid TransJakarta fare rule on ${today}; marking fare unavailable.`
+      );
+    }
+    return {
+      fareIdr: null,
+      estimated: true,
+      unavailable: true,
+      ruleCode: null,
+    };
+  }
+
+  const regRule = validTjPool.find((f) => isRegRule(f.code));
+  const pagiRule = validTjPool.find((f) => isPagiRule(f.code));
+  const preferredCodes = preferMorning
+    ? [pagiRule?.code, regRule?.code].filter((c): c is string => Boolean(c))
+    : [regRule?.code].filter((c): c is string => Boolean(c));
   const { rule, estimated } = pickPreferredRule(
-    paidTjPool,
-    preferredCodes,
+    validTjPool,
+    preferredCodes.length > 0 ? preferredCodes : preferMorning ? ['TJ-PAGI', 'TJ-REG'] : ['TJ-REG'],
     today,
     warn,
     'TransJakarta'
   );
+  // Policy A3: TJ-PAGI (05:00-06:59 WIB) is preserved without confirmed expiry when TJ-REG is expired on >=2027-01-01;
+  // mark estimated=true so callers disclose pending-adjustment uncertainty.
+  const morningPending2027 = rule.code === 'TJ-PAGI' && today >= '2027-01-01' && !regRule;
   return {
     fareIdr: calculateFlatPaidAmount(rule),
-    estimated,
+    estimated: estimated || morningPending2027,
     ruleCode: rule.code,
   };
 }
