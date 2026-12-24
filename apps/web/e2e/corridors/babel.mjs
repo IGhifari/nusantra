@@ -45,12 +45,13 @@ export function registerBabelCorridorTests() {
     const dataOut = await resOut.json();
     expect(dataOut.depart_zone_label).toBe('WIB');
     expect(dataOut.routes).toHaveLength(1);
-    expect(dataOut.routes[0].total_est_fare_idr).toBeNull();
-    expect(dataOut.routes[0].fare_unavailable).toBe(true);
+    expect(dataOut.routes[0].total_est_fare_idr).toBe(260000);
+    expect(dataOut.routes[0].fare_estimated).toBe(true);
+    expect(dataOut.routes[0].fare_unavailable).toBeUndefined();
     expect(dataOut.routes[0].est_arrival_local).toBe('17:30');
     expect(dataOut.routes[0].legs[0].route_code).toBe('EB-PGK-TJQ');
     await expect(page.getByText(/Express Bahari/i).first()).toBeVisible();
-    await expect(page.getByText(/Tarif belum tersedia/i).first()).toBeVisible();
+    await expect(page.getByText(/Rp260\.000/).first()).toBeVisible();
     await expect(page.getByText(/4,5–5 jam/).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'babel-express-bahari');
 

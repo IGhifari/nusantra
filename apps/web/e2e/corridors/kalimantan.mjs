@@ -45,7 +45,9 @@ export function registerKalimantanCorridorTests() {
     expect(outData.routes.length).toBeGreaterThanOrEqual(1);
     expect(outData.routes[0].legs[0].route_code).toBe('DM-PNK-SKW');
     expect(outData.routes[0].legs[0].est_ride_minutes).toBe(240);
-    expect(outData.routes[0].fare_unavailable).toBe(true);
+    expect(outData.routes[0].total_est_fare_idr).toBe(110000);
+    expect(outData.routes[0].fare_estimated).toBe(true);
+    expect(outData.routes[0].fare_unavailable).toBeUndefined();
     await expect(page.getByText('DM-PNK-SKW').first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'kalbar-damri-outbound');
 
@@ -78,7 +80,9 @@ export function registerKalimantanCorridorTests() {
     expect(outData.routes.length).toBeGreaterThanOrEqual(1);
     expect(outData.routes[0].legs[0].route_code).toBe('DM-PR-PKB');
     expect(outData.routes[0].legs[0].est_ride_minutes).toBe(630);
-    expect(outData.routes[0].fare_unavailable).toBe(true);
+    expect(outData.routes[0].total_est_fare_idr).toBe(220000);
+    expect(outData.routes[0].fare_estimated).toBe(true);
+    expect(outData.routes[0].fare_unavailable).toBeUndefined();
     await expect(page.getByText('DM-PR-PKB').first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'kalteng-damri-outbound');
 

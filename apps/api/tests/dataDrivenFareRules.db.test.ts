@@ -135,7 +135,7 @@ describeDb('Data-driven routes.fare_code (Phase 15.7I.3, migration 079)', () => 
       ).rows[0];
 
     const before = await snapshot();
-    expect(before).toEqual({ mapped_routes: 27, mapped_damri: 21, orphan_refs: 0 });
+    expect(before).toEqual({ mapped_routes: 31, mapped_damri: 24, orphan_refs: 0 });
 
     await client.query(sql);
     await client.query(sql);
@@ -144,7 +144,7 @@ describeDb('Data-driven routes.fare_code (Phase 15.7I.3, migration 079)', () => 
     const { rows: unmapped } = await client.query<{ code: string }>(
       `SELECT code FROM routes WHERE mode = 'damri' AND is_active = TRUE AND fare_code IS NULL ORDER BY code`
     );
-    expect(unmapped.map((row) => row.code)).toEqual(['DM-PNK-SKW', 'DM-PNK-STG', 'DM-PR-PKB']);
+    expect(unmapped.map((row) => row.code)).toEqual([]);
   });
 
   it('resolves new synthetic DAMRI routes and shared fare_code purely from DB metadata with zero TS edits', async () => {

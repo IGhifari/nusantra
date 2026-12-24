@@ -51,9 +51,10 @@ describe('Phase 15.6C — Kalimantan Tengah DAMRI Expansion (DM-PR-PKB)', () => 
     expect(outLeg.route_code).toBe('DM-PR-PKB');
     expect(outLeg.est_wait_minutes).toBe(30);
     expect(outLeg.est_ride_minutes).toBe(630);
-    expect(outLeg.est_fare_idr).toBeNull();
-    expect(out.body.routes[0].total_est_fare_idr).toBeNull();
-    expect(out.body.routes[0].fare_unavailable).toBe(true);
+    expect(outLeg.est_fare_idr).toBe(220000);
+    expect(out.body.routes[0].total_est_fare_idr).toBe(220000);
+    expect(out.body.routes[0].fare_estimated).toBe(true);
+    expect(out.body.routes[0].fare_unavailable).toBeUndefined();
 
     // Exact boundary 08:00 WIB -> 0m wait
     const outExact = await request(app)
@@ -81,8 +82,9 @@ describe('Phase 15.6C — Kalimantan Tengah DAMRI Expansion (DM-PR-PKB)', () => 
     expect(inLeg.route_code).toBe('DM-PR-PKB');
     expect(inLeg.est_wait_minutes).toBe(30);
     expect(inLeg.est_ride_minutes).toBe(630);
-    expect(inLeg.est_fare_idr).toBeNull();
-    expect(inbound.body.routes[0].fare_unavailable).toBe(true);
+    expect(inLeg.est_fare_idr).toBe(220000);
+    expect(inbound.body.routes[0].fare_estimated).toBe(true);
+    expect(inbound.body.routes[0].fare_unavailable).toBeUndefined();
 
     // Missed inbound 19:05 WIB -> provisional next_service_at 19:00
     const inMissed = await request(app)

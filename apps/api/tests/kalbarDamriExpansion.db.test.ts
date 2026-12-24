@@ -46,9 +46,10 @@ describe('Phase 15.6B — Kalimantan Barat DAMRI Expansion', () => {
     expect(skwLeg.route_code).toBe('DM-PNK-SKW');
     expect(skwLeg.est_wait_minutes).toBe(30);
     expect(skwLeg.est_ride_minutes).toBe(240);
-    expect(skwLeg.est_fare_idr).toBeNull();
-    expect(skw.body.routes[0].total_est_fare_idr).toBeNull();
-    expect(skw.body.routes[0].fare_unavailable).toBe(true);
+    expect(skwLeg.est_fare_idr).toBe(110000);
+    expect(skw.body.routes[0].total_est_fare_idr).toBe(110000);
+    expect(skw.body.routes[0].fare_estimated).toBe(true);
+    expect(skw.body.routes[0].fare_unavailable).toBeUndefined();
 
     // Exact boundary 08:00 WIB -> 0m wait, 240m ride
     const skwExact = await request(app)
@@ -75,9 +76,10 @@ describe('Phase 15.6B — Kalimantan Barat DAMRI Expansion', () => {
     expect(stgOut.body.routes.length).toBeGreaterThanOrEqual(1);
     expect(stgOut.body.routes[0].legs[0].route_code).toBe('DM-PNK-STG');
     expect(stgOut.body.routes[0].legs[0].est_ride_minutes).toBe(480);
-    expect(stgOut.body.routes[0].legs[0].est_fare_idr).toBeNull();
-    expect(stgOut.body.routes[0].total_est_fare_idr).toBeNull();
-    expect(stgOut.body.routes[0].fare_unavailable).toBe(true);
+    expect(stgOut.body.routes[0].legs[0].est_fare_idr).toBe(160000);
+    expect(stgOut.body.routes[0].total_est_fare_idr).toBe(160000);
+    expect(stgOut.body.routes[0].fare_estimated).toBe(true);
+    expect(stgOut.body.routes[0].fare_unavailable).toBeUndefined();
 
     // Sintang -> Ambawang (07:30 WIB -> 08:00 departure, 30m wait, 480m ride)
     const stgIn = await request(app)
