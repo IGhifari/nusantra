@@ -433,7 +433,7 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
       expect(after.rows[0]).toEqual({
         stops: 317,
         routes: 12,
-        fares: 6,
+        fares: 7,
         sources: 6,
       });
     } finally {
