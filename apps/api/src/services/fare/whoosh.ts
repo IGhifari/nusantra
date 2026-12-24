@@ -2,6 +2,7 @@ import type { FareRow } from '../../types/db.js';
 import {
   calculateFlatNonNegativeAmount,
   calculateFlatPaidAmount,
+  isRuleValidOnDate,
   pickPreferredRule,
   type FareComputationContext,
   type FareResult,
@@ -42,8 +43,12 @@ export function computeWhooshFare(
       (f) => f.code === 'BDG-WHOOSH-FEEDER' || Number(f.base_fare_idr) === 0
     );
     if (feederPool.length > 0) {
+      const validFeeder = feederPool.filter((f) => isRuleValidOnDate(f, today));
+      if (validFeeder.length === 0) {
+        return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+      }
       const { rule, estimated } = pickPreferredRule(
-        feederPool,
+        validFeeder,
         ['BDG-WHOOSH-FEEDER'],
         today,
         warn,

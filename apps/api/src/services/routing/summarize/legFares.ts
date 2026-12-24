@@ -246,7 +246,12 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
         ...fareOptsBase, regionCode, routeCode: leg.route_code,
       });
       leg.est_fare_idr = result.fareIdr;
-      if (result.estimated) state.fareEstimated = true;
+      if (result.unavailable || result.fareIdr === null) {
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+      } else if (result.estimated) {
+        state.fareEstimated = true;
+      }
       state.bali.active = result.fareIdr !== null;
       state.bali.elapsedMin = duration;
     }
@@ -268,7 +273,12 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
         ...fareOptsBase, regionCode, routeCode: leg.route_code,
       });
       leg.est_fare_idr = result.fareIdr;
-      if (result.estimated) state.fareEstimated = true;
+      if (result.unavailable || result.fareIdr === null) {
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+      } else if (result.estimated) {
+        state.fareEstimated = true;
+      }
       state.bacitra.active = result.fareIdr !== null && result.fareIdr > 0;
       state.bacitra.elapsedMin = duration;
     }
@@ -324,7 +334,12 @@ function priceGenericRegionRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsB
         ...fareOptsBase, regionCode, routeCode: leg.route_code,
       });
       leg.est_fare_idr = result.fareIdr;
-      if (result.estimated) state.fareEstimated = true;
+      if (result.unavailable || result.fareIdr === null) {
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+      } else if (result.estimated) {
+        state.fareEstimated = true;
+      }
       state.banjarbakula.active = result.fareIdr !== null && result.fareIdr > 0;
       state.banjarbakula.elapsedMin = duration;
     }
@@ -460,6 +475,9 @@ export function priceRouteLegs(
       const legFareRules = (fareRules || []).filter(
         (f) => !f?.region_code || f.region_code === legRegion
       );
+      const legFareOpts = departInfo?.date
+        ? { now: new Date(departInfo.date.getTime() + Math.round(totalMinutes * 60_000)) }
+        : fareOptsBase;
       if (legRegion === DEFAULT_REGION_CODE) {
         state.mjt.active = false;
         state.mjt.elapsedMin = 0;
@@ -471,9 +489,9 @@ export function priceRouteLegs(
         state.banjarbakula.elapsedMin = 0;
         state.manado.active = false;
         state.manado.elapsedMin = 0;
-        priceJabodetabekRideLeg(leg, legFareRules, fareOptsBase, state);
+        priceJabodetabekRideLeg(leg, legFareRules, legFareOpts, state);
       } else {
-        priceGenericRegionRideLeg(leg, legFareRules, fareOptsBase, legRegion, state);
+        priceGenericRegionRideLeg(leg, legFareRules, legFareOpts, legRegion, state);
       }
       if (typeof leg.est_fare_idr === 'number') {
         totalFareIdr += leg.est_fare_idr;
