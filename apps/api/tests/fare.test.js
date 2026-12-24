@@ -81,21 +81,20 @@ describe('Part 1: Fare calculation & expired fare fallback', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('falls back to latest known TJ fare on 2027-01-15 with estimated=true and never returns Rp0 TJ-MIKRO', () => {
+  it('marks expired TJ fare unavailable on 2027-01-15 without stale Rp3.500/Rp2.000 fallback or Rp0 TJ-MIKRO leakage', () => {
     const warn = vi.fn();
     // 2027-01-15 03:00 UTC = 10:00 WIB (after 2026-12-31 expiry)
     const expiredNow = new Date('2027-01-15T03:00:00Z');
     const resReg = computeFare('transjakarta', 10, SEED_FARES_PRE_MIGRATION, { now: expiredNow, warn });
 
-    expect(resReg).toEqual({ fareIdr: 3500, estimated: true, ruleCode: 'TJ-REG' });
-    expect(resReg.fareIdr).toBeGreaterThan(0);
+    expect(resReg).toEqual({ fareIdr: null, estimated: true, unavailable: true, ruleCode: null });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain('TJ-REG');
+    expect(warn.mock.calls[0][0]).toContain('TransJakarta');
 
-    // Morning hours on 2027-01-15 (05:30 WIB) -> falls back to TJ-PAGI (2000)
+    // Morning hours on 2027-01-15 (05:30 WIB) -> also unavailable (never Rp2.000 fallback or Rp0)
     const expiredMorning = new Date('2027-01-14T22:30:00Z');
     const resMorning = computeFare('transjakarta', 10, SEED_FARES_PRE_MIGRATION, { now: expiredMorning, warn });
-    expect(resMorning).toEqual({ fareIdr: 2000, estimated: true, ruleCode: 'TJ-PAGI' });
+    expect(resMorning).toEqual({ fareIdr: null, estimated: true, unavailable: true, ruleCode: null });
     expect(warn).toHaveBeenCalledTimes(2);
   });
 

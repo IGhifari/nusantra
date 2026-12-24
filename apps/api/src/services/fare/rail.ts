@@ -313,7 +313,15 @@ export function computeJabodetabekMrtFare(
     throw new Error('No paid MRT fare rules configured');
   }
 
-  const { rule, estimated } = pickPreferredRule(mrtPool, ['MRT-REG'], today, warn, 'MRT');
+  const validMrtPool = mrtPool.filter((f) => isRuleValidOnDate(f, today));
+  if (validMrtPool.length === 0) {
+    if (typeof warn === 'function') {
+      warn(`[fare.service] No valid MRT fare rule on ${today}; marking fare unavailable.`);
+    }
+    return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+  }
+
+  const { rule, estimated } = pickPreferredRule(validMrtPool, ['MRT-REG'], today, warn, 'MRT');
   const matrixFare = lookupMrtMatrixFareIdr(options.fromCode, options.toCode);
   if (matrixFare !== null) {
     return {
@@ -350,7 +358,14 @@ export function computeJabodetabekLrtFare(
   if (isLrtJakarta) {
     const jktPool = lrtPool.filter((f) => f.code === 'LRT-JKT' || f.scheme === 'flat');
     const pool = jktPool.length > 0 ? jktPool : lrtPool;
-    const { rule, estimated } = pickPreferredRule(pool, ['LRT-JKT'], today, warn, 'LRT Jakarta');
+    const validJktPool = pool.filter((f) => isRuleValidOnDate(f, today));
+    if (validJktPool.length === 0) {
+      if (typeof warn === 'function') {
+        warn(`[fare.service] No valid LRT Jakarta fare rule on ${today}; marking fare unavailable.`);
+      }
+      return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
+    }
+    const { rule, estimated } = pickPreferredRule(validJktPool, ['LRT-JKT'], today, warn, 'LRT Jakarta');
     return {
       fareIdr: calculateFlatPaidAmount(rule),
       estimated,

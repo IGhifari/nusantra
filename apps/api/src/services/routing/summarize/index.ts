@@ -44,6 +44,7 @@ export function summarizePath(pathEdges: PathStep[], network: NetworkData, depar
     tjTransitFareUncertain,
     routesById,
     pathEdges,
+    departInfo,
   });
 
   const hasJabodetabekLeg =
