@@ -1,5 +1,6 @@
 import { lookup } from '@transit/shared';
-import { getWibParts } from '../utils/wibTime.js';
+import { getWibParts, getZoneParts } from '../utils/wibTime.js';
+import { regionTimeZone } from './region.service.js';
 import type { FareRow } from '../types/db.js';
 import {
   calculateDistanceAmount,
@@ -205,8 +206,18 @@ function computeGenericRegionFare(
     forceEstimated = true;
   }
 
+  const validCandidates = candidatePool.filter((f) => isRuleValidOnDate(f, today));
+  if (validCandidates.length === 0) {
+    return {
+      fareIdr: null,
+      estimated: true,
+      unavailable: true,
+      ruleCode: null,
+    };
+  }
+
   const { rule, estimated } = pickPreferredRule(
-    candidatePool,
+    validCandidates,
     preferredCodes,
     today,
     warn,
@@ -239,9 +250,8 @@ export function computeFare(
   const now = options.now instanceof Date ? options.now : new Date();
   const warn = options.warn ?? console.warn;
   const regionCode = options.regionCode || 'jabodetabek';
-  const wib = getWibParts(now);
-  const today = wib.isoDate;
-  const wibHour = wib.hour;
+  const today = getZoneParts(now, regionTimeZone(regionCode)).isoDate;
+  const wibHour = getWibParts(now).hour;
 
   if (mode === 'ka_lokal') {
     const gapekaFare = resolveGapeka2026KaLokalFare(regionCode, fareRules, today, options);
@@ -291,14 +301,16 @@ export function computeFare(
       (f) => Number.isFinite(Number(f.base_fare_idr)) && Number(f.base_fare_idr) >= 0
     );
     const preferredCode = resolveBusBodetabekFareCode(options.routeCode);
+    const versionedCodeRe = preferredCode ? new RegExp(`^${preferredCode}-\\d{4}`) : null;
     const operatorPool = preferredCode
-      ? validPool.filter((f) => f.code === preferredCode)
+      ? validPool.filter((f) => f.code === preferredCode || Boolean(versionedCodeRe?.test(f.code)))
       : validPool;
+    const activeTodayPool = operatorPool.filter((f) => isRuleValidOnDate(f, today));
 
-    if (operatorPool.length === 0) {
+    if (activeTodayPool.length === 0) {
       if (typeof warn === 'function') {
         warn(
-          `[fare.service] No active Bus Bodetabek fare rule found for routeCode "${options.routeCode || ''}"; marking fare unavailable.`
+          `[fare.service] No valid Bus Bodetabek fare rule found for routeCode "${options.routeCode || ''}" on ${today}; marking fare unavailable.`
         );
       }
       return {
@@ -310,7 +322,7 @@ export function computeFare(
     }
 
     const { rule, estimated } = pickPreferredRule(
-      operatorPool,
+      activeTodayPool,
       preferredCode ? [preferredCode] : [],
       today,
       warn,

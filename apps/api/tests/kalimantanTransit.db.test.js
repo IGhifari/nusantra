@@ -48,7 +48,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
     if (pool) await pool.end();
   });
 
-  const plan = (from, to, modes, departAt = '2026-12-10T08:00:00+08:00') =>
+  const plan = (from, to, modes, departAt = '2026-12-11T08:00:00+08:00') =>
     request(app).get('/api/routes/plan').query({
       from: ids.get(from),
       to: ids.get(to),
@@ -63,7 +63,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       fareCode: routeFareCodes.get(routeCode) ?? null,
       fromCode,
       toCode,
-      now: new Date('2026-12-10T09:00:00+08:00'),
+      now: new Date('2026-12-11T09:00:00+08:00'),
     });
 
   it('activates kaltim/kalsel as WITA regions with the new modes', async () => {
@@ -175,7 +175,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       legs,
       new Map(),
       rules,
-      { date: new Date('2026-12-10T08:00:00+08:00') },
+      { date: new Date('2026-12-11T08:00:00+08:00') },
       'kaltim'
     );
     expect(legs[1].est_fare_idr).toBe(0);
@@ -187,7 +187,7 @@ describeWithDb('Kalimantan East & South transit (Bacitra, Banjarbakula, DAMRI)',
       expired,
       new Map(),
       rules,
-      { date: new Date('2026-12-10T08:00:00+08:00') },
+      { date: new Date('2026-12-11T08:00:00+08:00') },
       'kaltim'
     );
     expect(pricedExpired.totalFareIdr).toBe(4000);
