@@ -200,6 +200,6 @@ describeDb('Paket C Jawa Barat — DAMRI Bandara Kertajati (BIJB) DB integration
     const after = await queryCounts();
 
     expect(after.rows[0]).toEqual(before.rows[0]);
-    expect(after.rows[0]).toEqual({ stops: 35, routes: 23, fares: 20, sources: 14 });
+    expect(after.rows[0]).toEqual({ stops: 35, routes: 23, fares: 23, sources: 14 });
   });
 });

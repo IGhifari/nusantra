@@ -57,14 +57,14 @@ const MIGRATION_088 = new URL('../../../db/migrations/088_add_babel_express_baha
     expect(outBefore.body.routes).toHaveLength(1);
     const r0 = outBefore.body.routes[0];
     expect(r0).toMatchObject({
-      total_est_fare_idr: null,
-      fare_unavailable: true,
+      total_est_fare_idr: 260000,
       fare_estimated: true,
       est_arrival_local: '17:30',
       est_arrival_at: '2026-12-23T17:30:00+07:00',
       arrival_zone_label: 'WIB',
       transfer_count: 0,
     });
+    expect(r0.fare_unavailable).toBeUndefined();
     expect(r0.legs[0]).toMatchObject({
       route_code: 'EB-PGK-TJQ',
       mode: 'kapal_feri',
@@ -92,11 +92,12 @@ const MIGRATION_088 = new URL('../../../db/migrations/088_add_babel_express_baha
     const revBefore = await plan('babel:feri:tanjung-pandan', 'babel:feri:pangkalbalam', '2026-12-27T06:59:00+07:00').expect(200);
     expect(revBefore.body.routes).toHaveLength(1);
     expect(revBefore.body.routes[0]).toMatchObject({
-      total_est_fare_idr: null,
-      fare_unavailable: true,
+      total_est_fare_idr: 260000,
+      fare_estimated: true,
       est_arrival_local: '11:30',
       est_arrival_at: '2026-12-27T11:30:00+07:00',
     });
+    expect(revBefore.body.routes[0].fare_unavailable).toBeUndefined();
     const revExact = await plan('babel:feri:tanjung-pandan', 'babel:feri:pangkalbalam', '2026-12-27T00:00:00Z').expect(200);
     expect(revExact.body.routes[0].legs[0].est_wait_minutes).toBe(0);
     const revMissed = await plan('babel:feri:tanjung-pandan', 'babel:feri:pangkalbalam', '2026-12-27T07:01:00+07:00').expect(200);
@@ -122,15 +123,15 @@ const MIGRATION_088 = new URL('../../../db/migrations/088_add_babel_express_baha
     expect((await plan('babel:feri:pangkalbalam', 'babel:feri:tanjung-pandan', '2026-11-30T12:30:00+07:00').expect(200)).body.routes).toEqual([]);
   });
 
-  it('keeps babel fare unavailable without borrowing Kepri/Sorong/Maluku ferry fares', async () => {
+  it('prices babel with its own estimated fare without borrowing Kepri/Sorong/Maluku ferry fares', async () => {
     const { rows: ferryFares } = await pool.query("SELECT * FROM fares WHERE mode = 'kapal_feri' AND is_active = TRUE");
     expect(
       computeFare('kapal_feri', 181.43, ferryFares, {
         regionCode: 'babel',
         routeCode: 'EB-PGK-TJQ',
-        fareCode: null,
+        fareCode: 'BABEL-EXPRESS-BAHARI-EXEC',
       })
-    ).toEqual({ fareIdr: null, estimated: true, unavailable: true, ruleCode: null });
+    ).toEqual({ fareIdr: 260000, estimated: true, unavailable: false, ruleCode: 'BABEL-EXPRESS-BAHARI-EXEC' });
 
     expect(
       computeFare('kapal_feri', 10.38, ferryFares, {
@@ -165,7 +166,23 @@ const MIGRATION_088 = new URL('../../../db/migrations/088_add_babel_express_baha
       transfers: 0,
     });
 
-    await pool.query(await readFile(MIGRATION_088, 'utf8'));
-    expect(await snapshot()).toEqual(before);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query((await readFile(MIGRATION_088, 'utf8')).replace(/^(?:BEGIN|COMMIT);\r?$/gm, ''));
+      const after = await client.query(`
+        SELECT
+          (SELECT count(*)::int FROM stops WHERE region_code = 'babel' AND is_active = TRUE) AS stops,
+          (SELECT count(*)::int FROM routes WHERE region_code = 'babel' AND is_active = TRUE) AS routes,
+          (SELECT count(*)::int FROM route_stops rs JOIN routes r ON r.id = rs.route_id WHERE r.external_id = 'babel:feri:express-bahari-pgk-tjq') AS route_stops,
+          (SELECT count(*)::int FROM route_trip_stops ts JOIN routes r ON r.id = ts.route_id WHERE r.external_id = 'babel:feri:express-bahari-pgk-tjq') AS trip_stops,
+          (SELECT count(*)::int FROM data_sources WHERE region_code = 'babel') AS sources,
+          (SELECT count(*)::int FROM transfers t JOIN stops s ON s.id IN (t.from_stop_id, t.to_stop_id) WHERE s.region_code = 'babel') AS transfers
+      `);
+      expect(after.rows[0]).toEqual(before);
+    } finally {
+      await client.query('ROLLBACK').catch(() => {});
+      client.release();
+    }
   });
 });
