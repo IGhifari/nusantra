@@ -30,7 +30,8 @@
     "screenshots": "node scripts/capture-screenshots.mjs",
     "db:psql": "docker compose exec db psql -U postgres -d transit_companion",
     "pretypecheck": "npm run audit:types && npm run build --workspace=@transit/shared",
-    "audit:types": "node scripts/audit-typescript-source.mjs"
+    "audit:types": "node scripts/audit-typescript-source.mjs",
+    "audit:fares": "node scripts/audit-fare-validity.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

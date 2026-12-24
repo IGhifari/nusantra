@@ -54,6 +54,7 @@ Batas JSON API/WebSocket dan localStorage diperiksa di `apps/web/src/lib/contrac
 | `npm run build` | Build produksi berurutan: `@transit/shared` ? `@transit/api` (`dist/`) ? `@transit/web` (`.next/`) |
 | `npm run typecheck` | Audit source, build deklarasi shared, lalu periksa semua workspace dengan TypeScript strict tanpa emit aplikasi |
 | `npm run audit:types` | Pastikan source hanya TS/TSX, tanpa `any`, suppression, atau assertion selain `as const` |
+| `npm run audit:fares` | Audit read-only batas masa berlaku tarif (`valid_from`/`valid_to`), transisi, dan celah pengganti (lihat [`docs/fare-validity-monitoring.md`](fare-validity-monitoring.md)) |
 | `npm run test:unit --workspace=@transit/web` | Tes kontrak JSON/storage/WebSocket dan helper peta (`tsx` di `@transit/web`) |
 | `npm run lint` | Menjalankan ESLint di seluruh workspace (`@transit/api`, `@transit/web`, `@transit/shared`) |
 | `npm run test` | Menjalankan test seluruh workspace yang memiliki script `test` (Vitest di `@transit/api`) |
