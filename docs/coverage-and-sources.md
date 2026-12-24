@@ -287,12 +287,12 @@ Sultra (`sultra`, WITA) mempertahankan inventaris 4 pelabuhan OSM. Migrasi 058 m
 ## Ekspansi DAMRI Kalimantan Barat (Phase 15.6B — Migrasi 067)
 
 - **Layanan aktif (`ESTIMATED`)**:
-  - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Singkawang (Singkawang Grand Mall)** (`DM-PNK-SKW`, `damri`, `kalbar`, jadwal harian estimasi `08:00–15:00` WIB, ~`420 mnt`, indikatif Rp100.000).
-  - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Sintang (Sungai Durian)** (`DM-PNK-STG`, `damri`, `kalbar`, jadwal harian estimasi `08:00–16:00` WIB, ~`480 mnt`, indikatif Rp180.000).
+  - **DAMRI Pontianak (ALBN Sei Ambawang) → Singkawang (Singkawang Grand Mall)** (`DM-PNK-SKW`, `damri`, `kalbar`, arah pergi `08:00–12:00` WIB, ~`240 mnt`, tarif acuan estimasi `KALBAR-DAMRI-SINGKAWANG` Rp110.000 via migrasi `090`).
+  - **DAMRI Pontianak (ALBN Sei Ambawang) ↔ Sintang (Sungai Durian)** (`DM-PNK-STG`, `damri`, `kalbar`, jadwal harian estimasi `08:00–16:00` WIB, ~`480 mnt`, tarif acuan estimasi `KALBAR-DAMRI-SINTANG` Rp160.000 via migrasi `090`).
 - Berbagi simpul eksisting `kalbar:damri:ambawang` sehingga terhubung ke jaringan `kalbar`–`kalteng`–`kalsel` tanpa transfer buatan; rincian di `data/kalbar_damri_expansion_sources.md`.
 
-### Kalimantan Tengah — Ekspansi DAMRI (Phase 15.6C, Migrasi 068)
-- **DAMRI Palangka Raya (Terminal W.A. Gara) ↔ Pangkalan Bun (Terminal Natai Suka)** (`DM-PR-PKB`, `damri`, `kalteng`, WIB `Asia/Jakarta`): 1 perhentian baru terverifikasi OSM (`kalteng:damri:pangkalan-bun`, `node/4763212489`, `-2.6740379, 111.6526669`), berbagi `kalteng:damri:wagara`. Jadwal estimasi harian (`service_days = 127`, `time_estimated = TRUE`): pergi `08:00` → `18:30` WIB (`630` menit / 10,5 jam), pulang `19:00` → `05:30+1` WIB (overnight). Tarif dinamis (`fare_unavailable: true`, terisolasi dari `KTG-DAMRI-SMP` & `KTG-DAMRI-BJM`). Sumber: `data/kalteng_damri_expansion_sources.md`.
+### Kalimantan Tengah — Ekspansi DAMRI (Phase 15.6C, Migrasi 068; tarif estimasi Migrasi 090)
+- **DAMRI Palangka Raya (Terminal W.A. Gara) ↔ Pangkalan Bun (Terminal Natai Suka)** (`DM-PR-PKB`, `damri`, `kalteng`, WIB `Asia/Jakarta`): 1 perhentian baru terverifikasi OSM (`kalteng:damri:pangkalan-bun`, `node/4763212489`, `-2.6740379, 111.6526669`), berbagi `kalteng:damri:wagara`. Jadwal estimasi harian (`service_days = 127`, `time_estimated = TRUE`): pergi `08:00` → `18:30` WIB (`630` menit / 10,5 jam), pulang `19:00` → `05:30+1` WIB (overnight). Tarif acuan estimasi `KALTENG-DAMRI-PKB` Rp220.000 (`fare_estimated: true`, terisolasi dari `KTG-DAMRI-SMP` & `KTG-DAMRI-BJM`). Sumber: `data/kalteng_damri_expansion_sources.md`.
 
 ### Kalimantan Selatan — DAMRI Bandara Syamsudin Noor (Phase 15.6D, Migrasi 069)
 - **DAMRI Bandara Syamsudin Noor ↔ Terminal Gambut Barakat Km 17 ↔ Siring Km 0 Banjarmasin** (`DM-BDJ`, `damri`, `kalsel`, WITA `Asia/Makassar`): 2 perhentian baru (`kalsel:damri:syamsudin-noor`, `kalsel:damri:siring`), pemulihan sah `kalsel:damri:gambut`, 4 transfer 0 m same-hub (`Gambut Barakat` & `Siring Km 0`), batas jadwal harian WITA (`09:30` & `19:00` dari Bandara, `07:00` & `17:00` dari Siring, durasi ~`60` menit), tarif `KSL-DAMRI-BDJ` `Rp75.000` estimasi. `DM-BJM` tetap nonaktif dan `kalsel:bbk:syamsudin-noor` mempertahankan pemberitahuan tunda. Sumber: `data/kalsel_airport_damri_sources.md`.

@@ -8,6 +8,10 @@
 --   3. KALBAR-DAMRI-SINTANG      (DM-PNK-STG, Rp160.000 est. Executive)
 --   4. KALTENG-DAMRI-PKB         (DM-PR-PKB, Rp220.000 est. Patas/Executive)
 --
+-- Validity date note: valid_from = 2026-12-01 (valid_to = NULL) is an assumed
+-- modeling baseline date aligned with existing schedule coverage (e.g. migration
+-- 088), NOT an official operator tariff decree effective date.
+--
 -- Deferred (kept fare_unavailable): ACL (SS-MGL pairs), SU-DB (8-stop distance
 -- band unverified), ASDP-MASIREI (3-port per-segment tariffs unverified).
 -- ============================================================================
@@ -109,6 +113,8 @@ SET fare_code = 'KALTENG-DAMRI-PKB', updated_at = NOW()
 WHERE external_id = 'kalteng:damri:pangkalan-bun'
   AND region_code = 'kalteng';
 
+-- Provenance updates below record source access date (2026-12-24) and estimated
+-- fare notes while preserving status = 'partial' (not verified fixed tariffs).
 UPDATE data_sources
 SET
   verified_at = DATE '2026-12-24',

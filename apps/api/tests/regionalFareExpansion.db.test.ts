@@ -9,7 +9,7 @@ import type { FareRow } from '../src/types/db.js';
 import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
 
 const describeDb = process.env.DATABASE_URL_TEST ? describe : describe.skip;
-const MIGRATION_090 = new URL('../../../db/migrations/090_add_verified_regional_fares.sql', import.meta.url);
+const MIGRATION_090 = new URL('../../../db/migrations/090_add_estimated_regional_fares.sql', import.meta.url);
 const app = createApp();
 
 describeDb('Phase 16.3B: Estimated regional fares and deferred-route isolation (migration 090)', () => {
