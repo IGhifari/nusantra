@@ -37,5 +37,6 @@
 
 - **Tarif (`SULSEL-TRANS-SULSEL`):** Tarif umum resmi **Rp4.600** non-tunai (e-money / QRIS, `estimated: false`). Tarif khusus Rp2.000 (pelajar/mahasiswa/lansia/disabilitas) memerlukan pendaftaran dan tidak diterapkan otomatis.
 - **Jam operasional:** `05:30–21:00 WITA` (`start_minute = 330`, `end_minute = 1260`), `headway_minutes = 15`, `is_assumed = TRUE`.
+- [detikSulsel, 8 November 2026](https://www.detik.com/sulsel/berita/d-8743887/rute-lengkap-bus-trans-sulsel-terbaru-2026-lengkap-koridor-1-2-5) mengutip Pemprov untuk jam harian seluruh jaringan dan merinci K1, K2, K5. Diakses 24 Desember 2026. Jam kedua arah tetap asumsi, interval 15 menit estimasi. K4 tidak tercantum sehingga URL jendelanya tetap kosong.
 - **Transfer terverifikasi:** `sulsel:ts:mandai` ↔ `sulsel:ka:mandai` (estimasi jalan kaki **80 m** / `2 mnt` dari pelataran halte bus ke gedung stasiun, memenuhi batas `<= 450 m` rel↔bus; koordinat keduanya merujuk kompleks `way/1203531897`). Persimpangan bus–bus K2↔K5 di `Halte Unhas Tamalanrea` dan K1↔K4 arah pergi di `Halte Pantai Losari` memakai halte fisik bersama tanpa baris transfer redundan.
 - **Keterbatasan:** Halte antara non-simpul yang belum terverifikasi di OSM tidak dikarang; `route_shapes` ditiadakan karena Overpass tidak tersedia.

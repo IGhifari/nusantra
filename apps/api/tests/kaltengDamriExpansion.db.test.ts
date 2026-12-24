@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFile } from 'node:fs/promises';
+import { runMigrationIdempotencyInRollback } from './helpers/migrationRollback.js';
 import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -113,15 +113,13 @@ describe('Phase 15.6C — Kalimantan Tengah DAMRI Expansion (DM-PR-PKB)', () => 
       .map((l: { route_code: string }) => l.route_code);
     expect(rideCodes.slice(0, 2)).toEqual(['DM-PR-PKB', 'DM-PR-BJM']);
 
-    const sql = await readFile(MIGRATION_068, 'utf8');
-    const before = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts, (SELECT count(*)::int FROM data_sources) ds"
-    );
-    await pool.query(sql);
-    await pool.query(sql);
-    const after = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts, (SELECT count(*)::int FROM data_sources) ds"
-    );
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    const { before, after } = await runMigrationIdempotencyInRollback({
+      migrationPath: MIGRATION_068,
+      passes: 2,
+      snapshot: async (client) => (await client.query(
+        "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts, (SELECT count(*)::int FROM data_sources) ds"
+      )).rows[0],
+    });
+    expect(after).toEqual(before);
   });
 });

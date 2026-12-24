@@ -16,6 +16,8 @@ Diverifikasi 10 Desember 2026. Sumbar dan Riau aktif dalam pencarian terpadu, WI
 
 GAPEKA menulis `Berh/Sb` tanpa jam pada sebagian panggilan. Sebanyak 142 dari 298 panggilan tidak mencantumkan jam. Hanya waktu antara anchor tersebut diinterpolasi dan disimpan `time_estimated=TRUE`, sesuai kontrak jadwal migrasi 036; angka ini bukan jadwal resmi. Jam terminal dan anchor yang dicetak tetap persis sumber. Penumpang harus mengonfirmasi jam panggilan tak berangka melalui Access by KAI. Pada migrasi `092` (diakses `2026-12-24`), `TMP-1` (`riau:tmp:k1`) menggunakan jendela layanan harian `06:00–20:00` WIB (`is_assumed = FALSE`, `headway_estimated = TRUE`, headway perkiraan `~15` menit / kisaran 10–15 menit; bus terakhir ~19:10–20:00 WIB) sehingga tidak lagi diasumsikan beroperasi 24 jam sambil tetap mengungkapkan bahwa jadwal & headway bersifat estimasi.
 
+**Batas bukti TMP-1 (24 Desember 2026).** [Majalah Pemko Pekanbaru](https://www.pekanbaru.go.id/berkas_file/majalah/emag-2025-01-103-30643.pdf) tidak dapat dibuka saat pemeriksaan. Jam jaringan tidak membuktikan keberangkatan Pandau–Ramayana STC. Batas jam dan interval K1 pada migrasi 092 tetap estimasi.
+
 Tarif selalu non-JakLingko dan dibatasi `region_code='sumbar'` + rute + pasangan stasiun. Pariaman Rp5.000. Minangkabau Rp10.000 hanya PLA - BIM. Lembah Anai Rp5.000 hanya KTN - PD; Rp3.000 hanya KTN - DUK dan PD - DUK. Pasangan lain mengembalikan `fare_unavailable`; tidak memakai tarif generik termurah atau asumsi berdasarkan jarak.
 
 | KA | Varian | Asal | Tujuan | Berangkat WIB | Tiba WIB |

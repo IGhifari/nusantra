@@ -84,6 +84,8 @@ if (hasLoadAll.status === 0) {
       `PGUSER=${pgUser}`,
       '-e',
       `PGDATABASE=${testDb}`,
+      '-e',
+      'DATABASE_URL=',
       'db',
       'sh',
       '/db/scripts/load-all.sh',

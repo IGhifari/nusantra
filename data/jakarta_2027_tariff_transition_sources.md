@@ -6,9 +6,9 @@ Registered in migration `091_update_jakarta_2027_fare_validity.sql` (`data_sourc
 1. **PT Transportasi Jakarta (Official Press Release, published `2026-12-23`):**
    - URL: https://transjakarta.co.id/berita/pemprov-dki-jakarta-dan-transjakarta-hadirkan-tarif-khusus-rp1-selama-libur-natal-dan-tahun-baru
    - Claims: Pemprov DKI Jakarta and Transjakarta apply a special **Rp1** tariff on **24 Dec 2026, 25 Dec 2026, 31 Dec 2026, and 1 Jan 2027** (`00:00–23:59 WIB`) for paid Pemprov DKI BUMD transit services (**Transjakarta** BRT, Non-BRT, Transjabodetabek; **MRT Jakarta**; **LRT Jakarta**). Tap-in/tap-out with KUE or app remains mandatory; existing free services (Mikrotrans Rp0) remain free. Does **not** apply Dec 26–30, nor to KRL Commuter Line or LRT Jabodebek.
-2. **Pemprov DKI Jakarta / Governor Pramono Anung Tariff Adjustment Announcements (corroborated via ANTARA, Detik, Kompas, DPRD DKI; accessed `2026-12-24`):**
-   - Official portal reference: https://www.beritajakarta.id/ & https://dprd-dkijakartaprov.go.id/
-   - Claims: Pemprov DKI Jakarta scheduled the regular **Transjakarta & Transjabodetabek** tariff adjustment effective **1 January 2027** (replacing the 20-year-old Rp3.500 regular tariff from SK Gubernur No. 1912/2005) alongside expanding free-ride categories from 15 to 21 groups. **No final replacement nominal has been officially enacted via Pergub** (DTKJ's Rp5.000 proposal remains a recommendation). Official statements do **not** explicitly confirm expiry or abolition of the Rp2.000 morning tier (`05:00–07:00 WIB`).
+2. **Pemprov DKI Jakarta / Governor Pramono Anung (accessed `2026-12-24`):**
+   - [Beritajakarta, 3 December 2026](https://www.beritajakarta.id/read/157243/pramono-pastikan-masyarakat-rentan-terproteksi-penyesuaian-tarif-transjakarta) reports the planned 1 January adjustment and expansion from 15 to 21 groups. It does not establish a replacement amount or a change to TJ-PAGI.
+   - The announcement concerns Transjakarta. The planner's cutoff for the shared regular fare is a precaution. This report alone does not establish a separate Transjabodetabek tariff or a legally binding effective date.
 
 ## Per-Rule Decision Matrix
 
