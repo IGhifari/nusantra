@@ -68,7 +68,7 @@ Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Fitur Utama
 
-- Pencarian halte terpadu di **24 wilayah aktif** (Jawa, Bali, Sumatra, Kalimantan, Sulawesi, dan Nusa Tenggara; sebagian wilayah memiliki cakupan parsial/terbatas), dengan cache lokal saat offline.
+- Pencarian halte terpadu di seluruh wilayah aktif dengan cache lokal saat offline. Lihat [cakupan layanan dan konektivitas antarwilayah](docs/coverage-and-sources.md).
 - Perencana rute multimoda pada koridor terhubung (Jawa–Sumatra–Bali–Lombok, Aceh–Sumut–Riau, serta Kalbar–Kalteng–Kalsel–Kaltim) melalui kereta, feri, dan bus penghubung; wilayah tanpa koneksi langsung tetap terisolasi.
 - Pilihan rute tercepat dan termurah, beserta tarif operator dan integrasi tarif yang berlaku.
 - Peta Leaflet mengikuti geometri rel dan jalan yang sudah tervalidasi dari OpenStreetMap; koridor lain memakai urutan halte.

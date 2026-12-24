@@ -34,6 +34,26 @@ for (const [name, origin, destination, at, fare, label] of pairs) {
   });
 }
 
+test('About separates national mode totals from selected regional examples', async ({ page, request }) => {
+  const { coverage } = await (await request.get(API_BASE_URL + '/api/meta/sources?regions=all')).json();
+  const { routes, stops } = coverage.by_mode.damri;
+  await page.goto('/tentang');
+  await expect(page.getByText(/31 wilayah aktif terdaftar.*30 wilayah/)).toBeVisible();
+  const cards = page.getByRole('article');
+  await expect.soft(cards.filter({ hasText: 'Cut Meutia' })).toContainText(/BA-M.*Aceh.*Sumatera Utara/);
+  await expect.soft(cards.filter({ hasText: 'Trans Metro Pekanbaru K1' })).toContainText(/MP-B.*Sumatera Utara.*Riau/);
+  await expect.soft(cards.filter({ hasText: 'Torobulu' })).toContainText('Perencanaan rute belum tersedia');
+  await expect.soft(page.getByText(/(Aceh|Riau) belum terhubung|agregat Jawa, Bali/)).toHaveCount(0);
+  await expect.soft(cards.filter({ hasText: new RegExp(routes + ' rute · ' + stops + ' ') })).toHaveCount(0);
+  await expect.soft(page.getByRole('heading', { name: 'Contoh layanan di wilayah terpilih' })).toBeVisible();
+  const stats = page.locator('details').filter({ hasText: 'Statistik nasional per moda' });
+  await stats.locator('summary').click();
+  await expect(stats.getByRole('listitem').filter({ hasText: 'DAMRI' })).toHaveText(
+    new RegExp('DAMRI.*' + routes + ' rute · ' + stops + ' titik')
+  );
+  await expectNoPageHorizontalOverflow(page, 'national mode totals');
+});
+
 test('Regional disclosure uses active membership and labels cached or missing metadata', async ({ page, request }) => {
   const { regions } = await (await request.get(API_BASE_URL + '/api/regions')).json();
   await page.goto('/tentang');

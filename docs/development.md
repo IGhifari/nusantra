@@ -149,7 +149,7 @@ npm run screenshots
 3. **Jalankan & uji migrasi:** `db/scripts/load-all.sh` dan `db/scripts/migrate.mjs` memuat seluruh `db/migrations/*.sql` secara berurutan (replay deterministik, tanpa tabel tracking atau squashing). Jalankan `npm run db:migrate` **dua kali** berturut-turut untuk memastikan idempotensi, lalu jalankan `npm run db:test:setup` dan tes API.
 
 ### Strategi Migrasi & Standar Kontribusi Dataset (Phase 15.7H.9)
-- **Keputusan strategi:** Pertahankan migrasi SQL aditif idempoten di `db/migrations/` (**80 file**, `001`–`080`, replay CI ~22–36 dtk). Jangan menulis ulang atau melakukan *squash* migrasi historis. Tinjau ulang pemisahan seed/tracking hanya bila replay CI melampaui **60 detik** atau total SQL melampaui **10 MiB**.
+- **Keputusan strategi:** Pertahankan migrasi SQL aditif idempoten di `db/migrations/`. Lihat [cakupan dan rentang migrasi terkini](coverage-and-sources.md). Jangan menulis ulang atau melakukan *squash* migrasi historis. Tinjau ulang pemisahan seed/tracking hanya bila replay CI melampaui **60 detik** atau total SQL melampaui **10 MiB**.
 - **Aturan replay lintas fase:** Query `UPDATE`/`DELETE` dalam migrasi wajib dibatasi ke `external_id` atau `(region_code, mode)` milik migrasi tersebut (pelajaran dari insiden replay `047` setelah `076`).
 - **Checklist kontribusi dataset baru:**
   1. Daftarkan `regions` & sinkronkan `CHECK` moda (`db/schema.sql` + `packages/shared/src/index.ts`) hanya bila menambah wilayah/moda baru.
