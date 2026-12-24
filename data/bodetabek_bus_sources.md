@@ -15,7 +15,7 @@ Dokumen ini mencatat sumber data geografis, tarif, jam operasional, atribusi lis
 | Operator & Kota | Kode Rute | Relasi / Node / POI OSM | Halte Unik | Tarif (Des 2026) | Jam Operasional (WIB) | Hub Transfer `<= 450m` | Status |
 |---|---|---|---:|---|---|---|:-:|
 | **Bus Tayo / Trans Tangerang Ayo** (Kota Tangerang) | `TY-K1` – `TY-K4` (4 koridor, 2 arah) | `rel/17772209`, `17772230`, `17776265`, `17776488`, `17770414`, `17770465`, `17777595`, `17777726` | **100** | **Rp2.000** (non-tunai) | `05:00–19:00` | KRL Batu Ceper (204m), KRL Tanah Tinggi (47–312m), KRL Tangerang (297m), TJ CBD Ciledug (15–19m) | `partial` |
-| **BisKita Trans Depok** (Kota Depok) | `TD-K1` (Terminal Depok – LRT Harjamukti, 2 arah) | `rel/18350459`, `rel/18350573` + platform `network="Trans Depok"` (`node/7241946904`, `node/11684382598`, `node/12644276447`–`12644276490`) | **45** | **Rp0** (promo non-tunai Des 2026; rencana **Rp6.000** mulai **1 Jan 2027**) | `05:00–21:00` | KRL Depok Baru (65m; ITC/Saladin/Balaikota 343–419m), LRT Harjamukti (107m), TJ Buperta Cibubur (354m) | `partial` |
+| **BisKita Trans Depok** (Kota Depok) | `TD-K1` (Terminal Depok – LRT Harjamukti, 2 arah) | `rel/18350459`, `rel/18350573` + platform `network="Trans Depok"` (`node/7241946904`, `node/11684382598`, `node/12644276447`–`12644276490`) | **45** | **Rp0** hingga **31 Des 2026**, lalu **Rp6.000** umum (**Rp4.000** khusus) mulai **1 Jan 2027** | `05:00–21:00` | KRL Depok Baru (65m; ITC/Saladin/Balaikota 343–419m), LRT Harjamukti (107m), TJ Buperta Cibubur (354m) | `partial` |
 | **BisKita Trans Bekasi Patriot** (Kota Bekasi) | `BK-K1` (Summarecon Bekasi – Pasar Alam Vida, 2 arah) | Platform `network="Trans Bekasi Patriot"` (`node/7702011865`, `node/12385033079`–`12385033091`, `node/12646523960`–`12646533248`) + `Summarecon Bekasi` (`node/9201422134`) | **50** | **Rp6.000** (non-tunai) | `05:00–21:00` | LRT Bekasi Barat (63m; Revo Mall/Tol Barat/Simpang Pekayon 261–421m), transfer same-stop ke Trans Beken K1 | `partial` |
 | **Trans Beken / Trans Bekasi Keren** (Kota Bekasi) | `TB-K1` (Terminal Bekasi – Harapan Indah, 2 arah) | Node/way halte & simpul OSM (`way/1218797417`, `node/5155429394`, `way/339671040`, `node/12594368782`, `node/13081235455`, `way/659857170`, `node/13081261401`, `way/409719045`, `way/120193531`, `way/258733740`, `node/3469731328`, `way/28994077`, `way/626583660`, `node/4148235211`, `node/316743611`, `way/304755891`, `way/1049506899`, `node/11925077201`, `node/11925077203`, `way/518507175`) + 2 halte bersama `BK-K1` (`Revo Mall` & `Stasiun LRT Bekasi Barat`) | **20 baru** *(22 perhentian di koridor)* | **Rp4.500** (non-tunai) | `05:00–21:00` | KRL Bekasi Timur (0m), LRT Jatimulya (30m), LRT Bekasi Barat (63m & 261m), KRL Bekasi (0m), KRL Kranji (0m), & BisKita Patriot `BK-K1` | `partial` |
 | **BisKita Trans Pakuan** (Kota Bogor) | `TP-K1`, `TP-K2`, `TP-K5`, `TP-K6` (4 koridor, 2 arah) | `rel/20237323` (`TP-K1`, 16 platform) + 35 node/way/POI OSM terverifikasi untuk `TP-K2` (Bubulak–Ciawi, 18 perhentian), `TP-K5` (Ciparigi–Stasiun Bogor, 15 perhentian), & `TP-K6` (Parung Banteng–Stasiun Bogor, 16 perhentian) | **51** | **Rp4.000** (non-tunai; rencana **Rp5.000** Jan 2027) | `05:00–21:00` | **KRL Stasiun Bogor** (Halte Taman Topi 210m, Jembatan Merah 234m, Katedral 301m, Bappeda 337m, Balaikota 347m), TJ P11 Botani Square (Cidangiang 92m, Baranangsiang 241m) | `partial` |
@@ -33,13 +33,13 @@ Total cakupan `bus_bodetabek` di wilayah `jabodetabek`: **12 rute**, **317 halte
    - Kode aturan tarif DB: `BODETABEK-TANGERANG` (prefiks rute `TY-`).
    - Rujukan resmi: https://tangerangkota.go.id
 
-2. **BisKita Trans Depok (Dishub Kota Depok / BPTJ)**
-   - Tarif per Desember 2026: **Rp0** (masa subsidi/uji coba gratis, tetap melakukan tap kartu uang elektronik non-tunai).
-   - **Catatan rencana tarif 2027:** Berdasarkan pengumuman Pemkot/Dishub Depok, tarif berbayar **Rp6.000** direncanakan berlaku mulai **1 Januari 2027**. Perbarui baris `BODETABEK-DEPOK` pada tabel `fares` saat SK tarif resmi mulai diberlakukan.
-   - **Status Koridor 2 Depok:** Koridor 2 (Bojongsari) masih berstatus *coming soon* / belum beroperasi penuh dengan daftar halte OSM resmi sehingga belum dimasukkan.
+2. **BisKita Trans Depok (Dishub Kota Depok / Pemkot Depok)**
+   - Tarif promo hingga **31 Desember 2026**: **Rp0** (`BODETABEK-DEPOK`, `valid_from = 2024-07-14`, `valid_to = 2026-12-31`, wajib tap kartu uang elektronik non-tunai).
+   - **Tarif resmi mulai 1 Januari 2027** (migrasi `089`, diakses `2026-12-24`): **Rp6.000** flat umum (`BODETABEK-DEPOK-2027`, `valid_from = 2027-01-01`, `valid_to = NULL`, pembayaran non-tunai e-Money/Flazz/TapCash/BRIZZI). Tarif khusus **Rp4.000** berlaku bagi pelajar (7–18 tahun), lansia (≥60 tahun), dan penyandang disabilitas (dicatat sebagai referensi, tidak diterapkan otomatis ke penumpang umum).
+   - **Status Koridor 2 Depok:** Koridor 2 (Sawangan/Bojongsari) belum memiliki relasi halte OSM terverifikasi sehingga belum dimasukkan.
    - Jam operasional: `05:00–21:00 WIB`.
-   - Kode aturan tarif DB: `BODETABEK-DEPOK` (prefiks rute `TD-`).
-   - Rujukan resmi: https://depok.go.id
+   - Kode aturan tarif DB: `BODETABEK-DEPOK` (s.d. 31 Des 2026) dan `BODETABEK-DEPOK-2027` (mulai 1 Jan 2027), prefiks rute `TD-`.
+   - Rujukan resmi: https://berita.depok.go.id/mulai-1-januari-2027-biskita-trans-depok-koridor-1-berlaku-tarif-rp6000 dan https://berita.depok.go.id/tahun-2027-tarif-biskita-depok-koridor-1-jadi-rp6000-koridor-2-segera-beroperasi
 
 3. **BisKita Trans Bekasi Patriot (Dishub Kota Bekasi / BPTJ)**
    - Tarif resmi non-tunai: **Rp6.000** flat per perjalanan (kartu uang elektronik).

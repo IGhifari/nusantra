@@ -48,7 +48,7 @@ const MODE_DESCRIPTIONS_BY_REGION = {
       label: 'Bus Bodetabek',
       badgeClass: 'bg-transit-bus-bodetabek text-white',
       details:
-        'Bus perkotaan Bodetabek non-JakLingko dengan tarif terpisah per operator: Bus Tayo Tangerang K1–K4 (Rp2.000), BisKita Trans Depok K1 Terminal Depok–LRT Harjamukti (Rp0 per Des 2026; rencana Rp6.000 Jan 2027), BisKita Trans Bekasi Patriot K1 Summarecon–Pasar Alam Vida (Rp6.000), Trans Beken Bekasi K1 Terminal Bekasi–Harapan Indah (Rp4.500), BisKita Trans Wibawa Mukti Kab. Bekasi WB-K1 Stasiun Cikarang–LRT Jatimulya (Rp4.300 per Nov 2026), dan BisKita Trans Pakuan Bogor K1/K2/K5/K6 (Rp4.000; rencana Rp5.000 Jan 2027).',
+        'Bus perkotaan Bodetabek non-JakLingko dengan tarif terpisah per operator: Bus Tayo Tangerang K1–K4 (Rp2.000), BisKita Trans Depok K1 Terminal Depok–LRT Harjamukti (Rp0 hingga 31 Des 2026; Rp6.000 mulai 1 Jan 2027), BisKita Trans Bekasi Patriot K1 Summarecon–Pasar Alam Vida (Rp6.000), Trans Beken Bekasi K1 Terminal Bekasi–Harapan Indah (Rp4.500), BisKita Trans Wibawa Mukti Kab. Bekasi WB-K1 Stasiun Cikarang–LRT Jatimulya (Rp4.300 per Nov 2026), dan BisKita Trans Pakuan Bogor K1/K2/K5/K6 (Rp4.000; rencana Rp5.000 Jan 2027).',
     },
     {
       key: 'ka_lokal',
