@@ -432,10 +432,12 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
 
   let serviceNotice: string | null = null;
   let nextServiceAt: string | null = null;
+  let nextServiceDepartAt: string | null = null;
   if (rankedResults.length === 0) {
     const nextInfo = findNextServiceInfo(fromStopId, toStopId, network, allowedModes, departInfo);
     serviceNotice = nextInfo.service_notice;
     nextServiceAt = nextInfo.next_service_at;
+    nextServiceDepartAt = nextInfo.next_service_depart_at;
   }
 
   const topRoutes = rankedResults.slice(0, 3);
@@ -464,6 +466,7 @@ export async function planRoutes(fromStopId: number, toStopId: number, options: 
     day_type: departInfo.dayType,
     service_notice: serviceNotice,
     next_service_at: nextServiceAt,
+    next_service_depart_at: nextServiceDepartAt,
     assumptions: ROUTING_ASSUMPTIONS_TEXT,
     disruption_avoidance: disruptionAvoidanceSummary,
     routes: topRoutes,

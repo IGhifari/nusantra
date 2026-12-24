@@ -26,6 +26,7 @@ import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '
 import { useStops } from '../hooks/useStops';
 import { useViewportStops } from '../hooks/useViewportStops';
 import type { MapViewport } from '../hooks/useViewportStops';
+import { extractDepartTimeHHMM, isValidDepartIso } from '../lib/routePlanHelpers';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
 import { getDefaultWibHHMM } from '../lib/routePlanHelpers';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
@@ -102,6 +103,7 @@ export default function HomePage() {
     setSortBy,
     setDepartMode,
     setDepartTime,
+    setDepartAtIso,
     setAvoidDisruptions,
     executePlan,
     selectedModes,
@@ -121,8 +123,12 @@ export default function HomePage() {
         setSortBy(urlParams.sortBy);
         setAvoidDisruptions(Boolean(urlParams.avoidDisruptions));
         if (urlParams.departAt) {
-          setDepartMode('custom');
-          setDepartTime(urlParams.departAt);
+          const hhmm = extractDepartTimeHHMM(urlParams.departAt);
+          if (hhmm) {
+            setDepartMode('custom');
+            setDepartTime(hhmm);
+            setDepartAtIso(isValidDepartIso(urlParams.departAt) ? urlParams.departAt : null);
+          }
         }
         executePlan(urlParams.from, urlParams.to, {
           modes: urlParams.modes,
@@ -145,6 +151,7 @@ export default function HomePage() {
       setSortBy,
       setDepartMode,
       setDepartTime,
+      setDepartAtIso,
       setAvoidDisruptions,
       executePlan,
     ]

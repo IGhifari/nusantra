@@ -16,7 +16,8 @@ export function formatRideLegFareLabel(leg: Pick<RideLeg, 'mode' | 'est_fare_idr
     if (leg.mode === 'mjt') return 'Rp0 (integrasi MJT 120 mnt)';
     if (leg.mode === 'trans_metro_dewata') return 'Rp0 (integrasi Bali 180 mnt)';
     if (leg.mode === 'trans_sarbagita') return 'Rp0 (TS1 gratis / integrasi Bali)';
-    return 'Gratis (transit BRT)';
+    if (leg.mode === 'transjakarta') return 'Gratis (transit BRT)';
+    return 'Rp0 (gratis)';
   }
   return formatRupiah(leg.est_fare_idr);
 }

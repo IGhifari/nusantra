@@ -292,6 +292,7 @@ export interface RoutingSuccess {
     day_type: string;
     service_notice: string | null;
     next_service_at: string | null;
+    next_service_depart_at: string | null;
     assumptions: string;
     disruption_avoidance: {
         enabled: boolean;

@@ -76,3 +76,34 @@ test('Regional disclosure uses active membership and labels cached or missing me
   await page.reload();
   await expect(body).toContainText('Rincian cakupan wilayah belum tersedia.');
 });
+
+test('Next-service retry preserves suggested date/timezone and zero-fare/uncertain disclosures render accurately', async ({ page, request }) => {
+  const { stops } = await (await request.get(API_BASE_URL + '/api/stops?regions=all&limit=5000')).json();
+  const findId = (region, pattern) => stops.find(s => s.region_code === region && pattern.test(s.name))?.id;
+  const pgb = findId('babel', /Pangkalbalam/i);
+  const tjq = findId('babel', /Tanjung Pandan/i);
+  const btr = findId('aceh', /Masjid Raya Baiturrahman/i);
+  const sim = findId('aceh', /Bandara.*Sultan Iskandar Muda/i);
+  expect(pgb && tjq && btr && sim).toBeTruthy();
+
+  // Babel Tuesday 09:00 WIB -> retry button must send Wednesday 2026-12-23T13:00:00+07:00
+  await page.goto(`/?from=${pgb}&to=${tjq}&at=2026-12-22T09:00:00%2B07:00`);
+  const retryBtn = page.getByRole('button', { name: 'Coba jam 13:00 WIB (2026-12-23)' });
+  await expect(retryBtn).toBeVisible();
+  const retryReqPromise = page.waitForRequest(req =>
+    req.url().includes('/api/routes/plan') && req.url().includes('depart_at=2026-12-23T13%3A00%3A00%2B07%3A00')
+  );
+  await retryBtn.click();
+  await retryReqPromise;
+  await expect(page.getByText(/Express Bahari/i).first()).toBeVisible();
+
+  // Aceh TKR-2A single-leg Rp0 -> neutral "Rp0 (gratis)", not "Gratis (transit BRT)"
+  await page.goto(`/?from=${btr}&to=${sim}&at=2026-12-21T09:00:00%2B07:00`);
+  await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+  await expect(page.getByText('Rp0 (gratis)')).toBeVisible();
+  await expect(page.getByText('Gratis (transit BRT)')).toHaveCount(0);
+
+  // Sulsel About clarifies verified station-pair tariff scope
+  await page.goto('/tentang');
+  await expect(page.getByRole('article').filter({ hasText: 'KA Perintis Trans-Sulawesi' })).toContainText(/Mangilu–Garongkong.*tarif belum tersedia/i);
+});

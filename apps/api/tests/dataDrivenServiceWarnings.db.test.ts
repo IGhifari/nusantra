@@ -5,7 +5,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 import { buildTransferEdges, invalidateNetworkCache } from '../src/services/routing/networkLoader.js';
-import { AIRPORT_INTERCHANGE_UNCERTAIN_WARNING } from '../src/services/routing/summarize/warnings.js';
+import { AIRPORT_INTERCHANGE_UNCERTAIN_WARNING, GENERIC_TRANSFER_UNCERTAIN_WARNING } from '../src/services/routing/summarize/warnings.js';
 import type { GraphEdge, NetworkStop, NetworkTransferRow } from '../src/services/routing/types.js';
 import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
 
@@ -206,7 +206,8 @@ describeDb('Data-driven service & transfer warnings (Phase 15.7I.4, migration 08
       .expect(200);
     expect(uncertain.body.routes.length).toBeGreaterThanOrEqual(1);
     const warnings: string[] = uncertain.body.routes[0].warnings;
-    expect(warnings.filter((w) => w === AIRPORT_INTERCHANGE_UNCERTAIN_WARNING)).toHaveLength(1);
+    expect(warnings.filter((w) => w === GENERIC_TRANSFER_UNCERTAIN_WARNING)).toHaveLength(1);
+    expect(warnings).not.toContain(AIRPORT_INTERCHANGE_UNCERTAIN_WARNING);
   });
 
   it('preserves transferUncertain when equivalent transfer rows are deduplicated without creating duplicate edges', () => {
