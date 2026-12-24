@@ -132,8 +132,9 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     await expect(page.getByText(/LRT Jabodebek/i).first()).toBeVisible();
     await expect(page.getByText(/CC BY 4\.0/i).first()).toBeVisible();
     await expect(page.getByText('data/service_hours_sources.md')).toBeVisible();
-    await expect(page.getByText('Suroboyo Bus', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Trans Jatim reguler (K1–K3)', { exact: true })).toBeVisible();
+    const regionalCards = page.getByRole('article');
+    await expect(regionalCards.getByText('Suroboyo Bus', { exact: true })).toBeVisible();
+    await expect(regionalCards.getByText('Trans Jatim reguler (K1–K3)', { exact: true })).toBeVisible();
     await expect(page.getByText('data/surabaya_bus_sources.md').first()).toBeVisible();
     await expect(page.getByText('data/java_local_rail_2026_sources.md').first()).toBeVisible();
     await expect(page.getByText(/Prameks, Batara Kresna, dan KA Bandara Adi Soemarmo/)).toBeVisible();
