@@ -34,11 +34,10 @@
 - Output perintah sukses (tes/build/E2E/audit) maksimal 40 baris terakhir secara default (mis. simpan output lalu tampilkan `Select-Object -Last 40` sambil menjaga `$LASTEXITCODE` asli). Pertahankan diagnostik kegagalan; jangan sembunyikan tes gagal, peringatan penting, atau gate yang dilewati.
 - Dev web 3000, API 4000. Jangan set PORT global sebelum `npm run dev`. PostGIS Docker transit-db 5434.
 - Override hanya di proses anak. Kedua URL tes wajib seperti berikut. Jaga env induk, tutup server/pool sementara.
+- Sebelum menulis DB tes, cocokkan host/port dan `current_database()` dengan target, set `POSTGRES_DB` (migrasi) dan `POSTGRES_TEST_DB` (setup) ke `transit_companion_test` di proses anak yang sama dengan kedua URL. Hentikan jika berbeda.
 - Wajib exit 0 tiap perintah. `npm run typecheck` mencakup `npm run audit:types`.
 
 ```powershell
-npm run db:migrate
-npm run db:test:setup
 npm run typecheck
 npm run lint
 npm run test:unit --workspace=@transit/web
@@ -46,6 +45,11 @@ powershell.exe -NoProfile -Command {
   $env:TZ='UTC'
   $env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
   $env:DATABASE_URL=$env:DATABASE_URL_TEST
+  $env:POSTGRES_DB=$env:POSTGRES_TEST_DB='transit_companion_test'
+  npm run db:test:setup
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npm run db:migrate
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
   npm run test --workspace=@transit/api
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
   $env:NEXT_PUBLIC_API_URL='http://localhost:4100'

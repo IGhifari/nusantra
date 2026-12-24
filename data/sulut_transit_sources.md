@@ -27,5 +27,6 @@
 
 ## 3. Tarif, Jadwal, & Layanan Ditunda
 - **Tarif (`SULUT-TRANS-MANADO`):** Acuan Rp6.000 dan integrasi 90 menit belum memiliki URL kebijakan resmi yang dapat ditelusuri dalam bukti tersimpan. Migrasi 058 menandainya estimasi. Perhitungan memakai asumsi waktu naik pertama: tunggu sebelum naik pertama dikecualikan; perjalanan, jalan kaki dan tunggu berikutnya dihitung sampai naik berikutnya (batas inklusif 90 menit). Ini bukan jaminan aturan tap/pembayaran operator. API/UI meminta konfirmasi operator. Moda angkutan lain memutus integrasi; tarif khusus tidak diterapkan otomatis. OSM/Nominatim tidak membuktikan kebijakan tarif.
-- **Jam operasional:** `05:00–21:00 WITA`, `headway_minutes = 15`, `is_assumed = TRUE`, `source_url = NULL`.
+- **Jam operasional:** `05:00–21:00 WITA`, `headway_minutes = 15`, `is_assumed = TRUE`.
+- [Manado Post, 28 November 2025](https://manadopost.jawapos.com/kapol/2511280042/bus-bts-trans-manado-mulai-beroperasi-dari-pukul-0500-2100) melaporkan jam harian seluruh armada saat peluncuran. Diakses 24 Desember 2026. K1 dan K2 memakai jam jaringan sebagai asumsi untuk kedua arah. Interval 15 menit dan jadwal terkini per terminal belum terkonfirmasi.
 - **Ditunda:** DAMRI Bandara Sam Ratulangi ↔ Tomohon / Bitung (hanya 2 keberangkatan/hari dengan tarif minimum "mulai Rp30.000" tanpa tarif pasti per rute) dan `route_shapes` (Overpass tidak tersedia).

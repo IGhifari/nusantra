@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { runMigrationIdempotencyInRollback } from './helpers/migrationRollback.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { pool } from '../src/config/db.js';
@@ -126,10 +126,11 @@ const MIGRATION_082 = new URL('../../../db/migrations/082_add_maluku_hunimua_wai
   });
 
   it('keeps migration 082 idempotent (2-pass) with stable counts', async () => {
-    const sql = await readFile(MIGRATION_082, 'utf8');
-    const snapshot = async () =>
-      (
-        await pool.query(`
+    const { before, after } = await runMigrationIdempotencyInRollback({
+      migrationPath: MIGRATION_082,
+      passes: 2,
+      snapshot: async (client) => (
+        await client.query(`
           SELECT
             (SELECT count(*)::int FROM regions WHERE status = 'active') AS regions,
             (SELECT count(*)::int FROM routes WHERE is_active) AS routes,
@@ -138,10 +139,8 @@ const MIGRATION_082 = new URL('../../../db/migrations/082_add_maluku_hunimua_wai
             (SELECT count(*)::int FROM fares WHERE is_active) AS fares,
             (SELECT count(*)::int FROM data_sources) AS ds
         `)
-      ).rows[0];
-    const before = await snapshot();
-    await pool.query(sql);
-    await pool.query(sql);
-    expect(await snapshot()).toEqual(before);
+      ).rows[0],
+    });
+    expect(after).toEqual(before);
   });
 });

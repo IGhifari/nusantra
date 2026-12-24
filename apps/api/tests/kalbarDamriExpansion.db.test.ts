@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFile } from 'node:fs/promises';
+import { runMigrationIdempotencyInRollback } from './helpers/migrationRollback.js';
 import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -115,15 +115,13 @@ describe('Phase 15.6B — Kalimantan Barat DAMRI Expansion', () => {
       'DM-PNK-PR',
     ]);
 
-    const sql = await readFile(MIGRATION_067, 'utf8');
-    const before = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts"
-    );
-    await pool.query(sql);
-    await pool.query(sql);
-    const after = await pool.query(
-      "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts"
-    );
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    const { before, after } = await runMigrationIdempotencyInRollback({
+      migrationPath: MIGRATION_067,
+      passes: 2,
+      snapshot: async (client) => (await client.query(
+        "SELECT (SELECT count(*)::int FROM routes WHERE is_active) routes, (SELECT count(*)::int FROM stops WHERE is_active) stops, (SELECT count(*)::int FROM route_stops) rs, (SELECT count(*)::int FROM route_trip_stops) rts"
+      )).rows[0],
+    });
+    expect(after).toEqual(before);
   });
 });

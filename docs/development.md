@@ -122,17 +122,31 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 Suite otomatis mencakup **29 tes unit frontend**, **369 tes API** (56 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS), dan **94 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`), plus pemeriksaan kerentanan dependensi via `npm audit --omit=dev`. Tes E2E yang mem-mock respons API memakai `test.use({ serviceWorkers: 'block' })` secara terisolasi per file agar tidak berbenturan dengan Service Worker, sementara cakupan Service Worker nyata tetap diuji penuh pada `sw-update.spec.mjs` dan `theme-offline-about.spec.mjs`.
 
 ```powershell
-npm run db:migrate
-npm run db:test:setup
-npm run typecheck
-npm run test:unit --workspace=@transit/web
-$env:NEXT_PUBLIC_API_URL='http://localhost:4100'; npm run build
-npm run lint
-$env:TZ='UTC'
-$env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
-npm run test --workspace=@transit/api
-npx --workspace=@transit/web playwright install chromium   # sekali saja
-$env:E2E_USE_PROD_BUILD='1'; npm run test:e2e
+powershell.exe -NoProfile -Command {
+  $env:POSTGRES_DB=$env:POSTGRES_TEST_DB='transit_companion_test'
+  $env:DATABASE_URL=$env:DATABASE_URL_TEST='postgresql://postgres:postgres@127.0.0.1:5434/transit_companion_test'
+  npm run db:test:setup
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npm run db:migrate
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npm run typecheck
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npm run test:unit --workspace=@transit/web
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  $env:NEXT_PUBLIC_API_URL='http://localhost:4100'
+  npm run build
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npm run lint
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  $env:TZ='UTC'
+  npm run test --workspace=@transit/api
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  npx --workspace=@transit/web playwright install chromium   # sekali saja
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  $env:E2E_USE_PROD_BUILD='1'
+  npm run test:e2e
+  exit $LASTEXITCODE
+}
 ```
 
 *(Jika port PostgreSQL lokal berbeda dari `5434`, sesuaikan port pada `DATABASE_URL_TEST` sesuai `.env`.)*
