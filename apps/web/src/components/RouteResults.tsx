@@ -8,6 +8,33 @@ import type { RoutePlan } from '../types/transit';
 
 import RouteTimeline from './RouteTimeline';
 import { EmptyState, SkeletonCardList } from './StateFeedback';
+import { extractDepartIsoDate, extractDepartTimeHHMM, isValidDepartIso, isValidTimeHHMM } from '../lib/routePlanHelpers';
+
+export function resolveSuggestedRetry(planResult: RoutePlan): { value: string; label: string } | null {
+  if (!planResult.service_notice) return null;
+  const zone = planResult.depart_zone_label || 'WIB';
+  const rawIso = planResult.next_service_depart_at;
+  if (rawIso !== undefined && rawIso !== null) {
+    if (!isValidDepartIso(rawIso)) return null;
+    const clean = rawIso.trim();
+    const suggestedDate = extractDepartIsoDate(clean);
+    const suggestedHHMM = extractDepartTimeHHMM(clean);
+    if (!suggestedDate || !suggestedHHMM) return null;
+    const requestedDate = extractDepartIsoDate(planResult.depart_at);
+    const sameDay = Boolean(requestedDate && suggestedDate === requestedDate);
+    const label = sameDay || !requestedDate
+      ? `Coba jam ${suggestedHHMM} ${zone}`
+      : `Coba jam ${suggestedHHMM} ${zone} (${suggestedDate})`;
+    return { value: sameDay ? suggestedHHMM : clean, label };
+  }
+  if (isValidTimeHHMM(planResult.next_service_at)) {
+    // Older cached payload without date: only offer retry when unambiguously same-day.
+    if (/\b\d{4}-\d{2}-\d{2}\b|\bbesok\b/i.test(planResult.service_notice)) return null;
+    const clean = planResult.next_service_at.trim();
+    return { value: clean, label: `Coba jam ${clean} ${zone}` };
+  }
+  return null;
+}
 
 function formatStopNameList(stops: DisruptedStop[]) {
   if (!Array.isArray(stops) || stops.length === 0) return '';
@@ -238,38 +265,41 @@ export default function RouteResults({
         />
       )}
 
-      {planResult.routes.length === 0 ? (
-        <EmptyState
-          title={
-            planResult.service_notice
-              ? 'Belum ada layanan beroperasi'
-              : isFilteredByMode
-                ? 'Rute tidak ditemukan untuk moda terpilih'
-                : 'Rute tidak ditemukan'
-          }
-          description={
-            planResult.service_notice
-              ? planResult.service_notice
-              : isFilteredByMode
-                ? 'Kombinasi moda yang dipilih belum menghubungkan dua titik ini. Aktifkan semua moda untuk melihat jalur alternatif.'
-                : 'Belum ada jalur langsung atau transit yang menghubungkan dua titik ini. Coba pilih stasiun atau halte terdekat di koridor utama.'
-          }
-          actionLabel={
-            planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
-              ? `Coba jam ${planResult.next_service_at} ${planResult.depart_zone_label || 'WIB'}`
-              : isFilteredByMode
-                ? 'Aktifkan semua moda'
-                : 'Reset pilihan'
-          }
-          onAction={
-            planResult.service_notice && planResult.next_service_at && onApplySuggestedTime
-              ? () => onApplySuggestedTime!(planResult.next_service_at!)
-              : isFilteredByMode
-                ? onResetModes
-                : onResetPlan
-          }
-        />
-      ) : (
+      {planResult.routes.length === 0 ? (() => {
+        const retry = onApplySuggestedTime ? resolveSuggestedRetry(planResult) : null;
+        return (
+          <EmptyState
+            title={
+              planResult.service_notice
+                ? 'Belum ada layanan beroperasi'
+                : isFilteredByMode
+                  ? 'Rute tidak ditemukan untuk moda terpilih'
+                  : 'Rute tidak ditemukan'
+            }
+            description={
+              planResult.service_notice
+                ? planResult.service_notice
+                : isFilteredByMode
+                  ? 'Kombinasi moda yang dipilih belum menghubungkan dua titik ini. Aktifkan semua moda untuk melihat jalur alternatif.'
+                  : 'Belum ada jalur langsung atau transit yang menghubungkan dua titik ini. Coba pilih stasiun atau halte terdekat di koridor utama.'
+            }
+            actionLabel={
+              retry
+                ? retry.label
+                : isFilteredByMode
+                  ? 'Aktifkan semua moda'
+                  : 'Reset pilihan'
+            }
+            onAction={
+              retry
+                ? () => onApplySuggestedTime!(retry.value)
+                : isFilteredByMode
+                  ? onResetModes
+                  : onResetPlan
+            }
+          />
+        );
+      })() : (
         planResult.routes.map((route, idx) => (
           <RouteTimeline
             key={idx}

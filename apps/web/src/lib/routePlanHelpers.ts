@@ -43,9 +43,36 @@ export const ROUTE_SORT_OPTIONS = Object.freeze([
 const VALID_MODES_SET = new Set(KNOWN_TRANSIT_MODES);
 export const VALID_SORTS_SET = new Set(ROUTE_SORT_OPTIONS.map((o) => o.id));
 const VALID_AT_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const VALID_ISO_DEPART_RE = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 export function isValidTimeHHMM(val: unknown): val is string {
   return typeof val === 'string' && VALID_AT_RE.test(val.trim());
+}
+
+export function isValidDepartIso(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const m = VALID_ISO_DEPART_RE.exec(val.trim());
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === mo && dt.getUTCDate() === d;
+}
+
+export function isValidDepartAt(val: unknown): val is string {
+  return isValidTimeHHMM(val) || isValidDepartIso(val);
+}
+
+export function extractDepartTimeHHMM(val: unknown): string | null {
+  if (isValidTimeHHMM(val)) return val.trim();
+  if (isValidDepartIso(val)) return val.trim().slice(11, 16);
+  return null;
+}
+
+export function extractDepartIsoDate(val: unknown): string | null {
+  if (isValidDepartIso(val)) return val.trim().slice(0, 10);
+  return null;
 }
 
 export function getDefaultWibHHMM(timeZone = 'Asia/Jakarta'): string {
@@ -144,7 +171,7 @@ export function applyRouteUrlParams(
   } else {
     url.searchParams.delete('route');
   }
-  if (isValidTimeHHMM(departAt)) {
+  if (isValidDepartAt(departAt)) {
     url.searchParams.set('at', departAt.trim());
   } else {
     url.searchParams.delete('at');
@@ -191,7 +218,7 @@ export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUT
   const routeIdx = Number.isInteger(rawRoute) && rawRoute >= 0 ? rawRoute : 0;
 
   const rawAt = (sp.get('at') || '').trim();
-  const departAt = isValidTimeHHMM(rawAt) ? rawAt : null;
+  const departAt = isValidDepartAt(rawAt) ? rawAt : null;
 
   const rawAvoid = (sp.get('avoid_disruptions') || '').trim().toLowerCase();
   const avoidDisruptions = rawAvoid === '1' || rawAvoid === 'true';

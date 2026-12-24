@@ -24,6 +24,9 @@ function appendTransferStep(legs: RouteLeg[], edge: TransferEdge, fromStop: Netw
     lastLeg.to_stop = toTransferStop(toStop);
     lastLeg.walk_distance_m = (lastLeg.walk_distance_m || 0) + (edge.walkDistanceM || 0);
     lastLeg.est_minutes = Math.round(lastLeg.est_minutes + edge.minutes);
+    if (edge.transferUncertain) {
+      lastLeg.transfer_uncertain = true;
+    }
     lastLeg.stops.push(toTransferStop(toStop));
     return;
   }
@@ -36,6 +39,7 @@ function appendTransferStep(legs: RouteLeg[], edge: TransferEdge, fromStop: Netw
     walk_distance_m: edge.walkDistanceM,
     est_minutes: Math.round(edge.minutes),
     notes: edge.notes || null,
+    ...(edge.transferUncertain ? { transfer_uncertain: true } : {}),
     stops: [toTransferStop(fromStop), toTransferStop(toStop)],
   });
 }

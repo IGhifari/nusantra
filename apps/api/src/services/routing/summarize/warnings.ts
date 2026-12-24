@@ -11,6 +11,28 @@ export const TJ_TRANSIT_UNCERTAIN_WARNING =
 export const AIRPORT_INTERCHANGE_UNCERTAIN_WARNING =
   'Waktu pindah antara kereta dan DAMRI di bandara hanya perkiraan. Jarak jalan kaki belum terukur. Siapkan waktu tambahan.';
 
+export const GENERIC_TRANSFER_UNCERTAIN_WARNING =
+  'Waktu dan jarak pindah di titik transit ini hanya perkiraan. Siapkan waktu tambahan.';
+
+const RAIL_MODES = new Set(['krl', 'ka_lokal', 'ka_bandara', 'ka_yia', 'krl_diy', 'mrt', 'lrt', 'whoosh']);
+
+function isAirportRailDamriTransfer(legs: RouteLeg[], index: number): boolean {
+  const leg = legs[index];
+  if (!leg || leg.type !== 'transfer') return false;
+  const prev = legs[index - 1];
+  const next = legs[index + 1];
+  const prevMode = prev?.type === 'ride' ? prev.mode : null;
+  const nextMode = next?.type === 'ride' ? next.mode : null;
+  if (prevMode && nextMode) {
+    return (prevMode === 'damri' && RAIL_MODES.has(nextMode)) ||
+      (nextMode === 'damri' && RAIL_MODES.has(prevMode));
+  }
+  const singleMode = prevMode || nextMode;
+  if (!singleMode || (singleMode !== 'damri' && !RAIL_MODES.has(singleMode))) return false;
+  const stopText = `${leg.from_stop?.name || ''} ${leg.to_stop?.name || ''}`;
+  return /bandara|damri/i.test(stopText);
+}
+
 const SCHEDULED_RAIL_WARNINGS = Object.freeze({
   LM: 'Jadwal terbatas (~7 perjalanan PP/hari, 05:05–23:10 WIB) — cek jadwal pasti & pesan tiket di Access by KAI.',
   PG: 'Jadwal terbatas (~4 perjalanan PP/hari, 05:10–21:40 WIB; tarif Ekonomi mulai Rp45.000 / Eksekutif lebih tinggi) — cek jadwal & kelas di Access by KAI.',
@@ -95,7 +117,8 @@ export function collectRouteWarnings(
   }
 
   let hasAssumedHours = false;
-  for (const leg of legs) {
+  for (let legIdx = 0; legIdx < legs.length; legIdx++) {
+    const leg = legs[legIdx];
     if (leg.type === 'transfer') {
       let isUncertain = leg.transfer_uncertain === true;
       if (!isUncertain && uncertainTransferPairs.size > 0 && Array.isArray(leg.stops)) {
@@ -107,7 +130,11 @@ export function collectRouteWarnings(
         }
       }
       if (isUncertain) {
-        pushWarning(AIRPORT_INTERCHANGE_UNCERTAIN_WARNING);
+        pushWarning(
+          isAirportRailDamriTransfer(legs, legIdx)
+            ? AIRPORT_INTERCHANGE_UNCERTAIN_WARNING
+            : GENERIC_TRANSFER_UNCERTAIN_WARNING
+        );
       }
       continue;
     }

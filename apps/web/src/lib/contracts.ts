@@ -97,7 +97,7 @@ const isRide = objectOf<RideLeg>({
   est_wait_minutes: isNumber, est_ride_minutes: isNumber, stop_count: isNumber,
   hours_assumed: optional(nullable(isBoolean)), service_warning: optional(textOrNull),
 });
-const isTransfer = objectOf<TransferLeg>({ ...legFields, type: (v): v is 'transfer' => v === 'transfer', mode: (v): v is 'walk' => v === 'walk', est_minutes: isNumber, walk_distance_m: numberOrNull });
+const isTransfer = objectOf<TransferLeg>({ ...legFields, type: (v): v is 'transfer' => v === 'transfer', mode: (v): v is 'walk' => v === 'walk', est_minutes: isNumber, walk_distance_m: numberOrNull, notes: optional(textOrNull), transfer_uncertain: optionalBoolean });
 const isDisruptedStop = objectOf<DisruptedStop>({ stop_id: isNumber, stop_name: isString, category: isString, severity: isString, report_count: isNumber, penalty_minutes: isNumber });
 const isRoute = objectOf<PlannedRoute>({
   legs: arrayOf((v): v is RideLeg | TransferLeg => isRide(v) || isTransfer(v)),
@@ -110,8 +110,8 @@ const isRoute = objectOf<PlannedRoute>({
 });
 export const isRoutePlan = objectOf<RoutePlan>({
   origin: isStop, destination: isStop, routes: arrayOf(isRoute), error: optionalText,
-  assumptions: optionalText, depart_time_wib: optionalText, depart_zone_label: optionalText,
-  next_service_at: optional(textOrNull), service_notice: optional(textOrNull),
+  assumptions: optionalText, depart_at: optionalText, depart_time_wib: optionalText, depart_zone_label: optionalText,
+  next_service_at: optional(textOrNull), next_service_depart_at: optional(textOrNull), service_notice: optional(textOrNull),
   disruption_avoidance: optional(objectOf<NonNullable<RoutePlan['disruption_avoidance']>>({ enabled: isBoolean, avoided_stops: arrayOf(isDisruptedStop), affected_stops_on_route: arrayOf(isDisruptedStop) })),
 });
 export const isSavedRoute = objectOf<SavedRoute>({

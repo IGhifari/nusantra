@@ -10,7 +10,10 @@ import {
   buildPlanQueryParams,
   buildShareUrl,
   copyTextToClipboard,
+  extractDepartTimeHHMM,
   getDefaultWibHHMM,
+  isValidDepartAt,
+  isValidDepartIso,
   isValidTimeHHMM,
   parseRouteUrlParams,
   syncBrowserUrl,
@@ -43,6 +46,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const [sortBy, setSortBy] = useState('fastest');
   const [departMode, setDepartMode] = useState<'now' | 'custom'>('now');
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
+  const [departAtIso, setDepartAtIso] = useState<string | null>(null);
   const [avoidDisruptions, setAvoidDisruptions] = useState(false);
   const [planResult, setPlanResult] = useState<RoutePlan | null>(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
@@ -55,7 +59,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const planSeqRef = useRef(0);
 
   const activeDepartAt =
-    departMode === 'custom' && isValidTimeHHMM(departTime) ? departTime.trim() : null;
+    departMode === 'custom'
+      ? departAtIso ?? (isValidTimeHHMM(departTime) ? departTime.trim() : null)
+      : null;
 
   const executePlan = useCallback(
     async (srcId: EntityId, dstId: EntityId, opts: PlanOverrides = {}) => {
@@ -64,7 +70,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       const preferredRouteIdx = Number.isInteger(opts.routeIdx) ? opts.routeIdx! : 0;
       const effectiveDepartAt =
         opts.departAt !== undefined
-          ? isValidTimeHHMM(opts.departAt)
+          ? isValidDepartAt(opts.departAt)
             ? opts.departAt.trim()
             : null
           : activeDepartAt;
@@ -178,17 +184,22 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     (nextMode: string) => {
       const normalized = nextMode === 'custom' ? 'custom' : 'now';
       setDepartMode(normalized);
-      const nextAt = normalized === 'custom' && isValidTimeHHMM(departTime) ? departTime.trim() : null;
+      if (normalized === 'now') setDepartAtIso(null);
+      const nextAt =
+        normalized === 'custom'
+          ? departAtIso ?? (isValidTimeHHMM(departTime) ? departTime.trim() : null)
+          : null;
       if (planResult && fromId && toId) {
         executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: nextAt });
       }
     },
-    [departTime, planResult, fromId, toId, selectedModes, sortBy, executePlan]
+    [departAtIso, departTime, planResult, fromId, toId, selectedModes, sortBy, executePlan]
   );
 
   const handleChangeDepartTime = useCallback(
     (nextTime: string) => {
       setDepartTime(nextTime);
+      setDepartAtIso(null);
       setDepartMode('custom');
       if (isValidTimeHHMM(nextTime) && planResult && fromId && toId) {
         executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: nextTime.trim() });
@@ -198,11 +209,14 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleApplySuggestedTime = useCallback(
-    (suggestedHHMM: unknown) => {
-      if (!isValidTimeHHMM(suggestedHHMM)) return;
-      const clean = suggestedHHMM.trim();
+    (suggested: unknown) => {
+      if (!isValidDepartAt(suggested)) return;
+      const clean = suggested.trim();
+      const hhmm = extractDepartTimeHHMM(clean);
+      if (!hhmm) return;
       setDepartMode('custom');
-      setDepartTime(clean);
+      setDepartTime(hhmm);
+      setDepartAtIso(isValidDepartIso(clean) ? clean : null);
       if (fromId && toId) {
         executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: clean });
       }
@@ -331,6 +345,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     setDepartMode,
     departTime,
     setDepartTime,
+    setDepartAtIso,
     activeDepartAt,
     avoidDisruptions,
     setAvoidDisruptions,

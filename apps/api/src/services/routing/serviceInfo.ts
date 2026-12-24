@@ -4,6 +4,15 @@ import { evaluateRouteService, getZoneParts, zoneOffsetMinutes } from '../../uti
 import { regionTimeZone } from '../region.service.js';
 import { runDijkstra } from './pathfinder.js';
 
+function addDaysIsoDate(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yr = dt.getUTCFullYear();
+  const mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const da = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yr}-${mo}-${da}`;
+}
+
 /**
  * When no routes operate at `departInfo`, compute the next time the
  * physical route becomes available (based on official route_service_windows).
@@ -11,12 +20,12 @@ import { runDijkstra } from './pathfinder.js';
 export function findNextServiceInfo(fromStopId: number, toStopId: number, network: NetworkData, allowedModes: Set<string> | null, departInfo: DepartInfo) {
   const originNotice = network.stopsById.get(fromStopId)?.metadata.routing_origin_unavailable_reason;
   if (typeof originNotice === 'string' && originNotice.trim()) {
-    return { service_notice: originNotice, next_service_at: null };
+    return { service_notice: originNotice, next_service_at: null, next_service_depart_at: null };
   }
   for (const stopId of [fromStopId, toStopId]) {
     const notice = network.stopsById.get(stopId)?.metadata.routing_unavailable_reason;
     if (typeof notice === 'string' && notice.trim()) {
-      return { service_notice: notice, next_service_at: null };
+      return { service_notice: notice, next_service_at: null, next_service_depart_at: null };
     }
   }
   const timeZone = departInfo.timeZone || 'Asia/Jakarta';
@@ -27,7 +36,7 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
     enforceServiceHours: false,
   });
   if (!unconstrained) {
-    return { service_notice: null, next_service_at: null };
+    return { service_notice: null, next_service_at: null, next_service_depart_at: null };
   }
 
   const scheduled = unconstrained.find((step) => step.edge.tripCode);
@@ -63,10 +72,11 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
             ? `Perkiraan perjalanan ${vehicle} berikutnya menurut katalog operator ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel}; konfirmasi keberangkatan, bukan jaminan boarding.`
             : `Perjalanan ${vehicle} berikutnya tersedia ${boardDate.isoDate} pukul ${hhmm} ${zoneLabel} (cek jadwal operator).`,
           next_service_at: hhmm,
+          next_service_depart_at: boardDate.isoWib,
         };
       }
     }
-    return { service_notice: `Tidak ada keberangkatan terjadwal yang terkonfirmasi dalam 7 hari berikutnya (${zoneLabel}); cek jadwal operator.`, next_service_at: null };
+    return { service_notice: `Tidak ada keberangkatan terjadwal yang terkonfirmasi dalam 7 hari berikutnya (${zoneLabel}); cek jadwal operator.`, next_service_at: null, next_service_depart_at: null };
   }
 
   const routeIds = [
@@ -102,15 +112,22 @@ export function findNextServiceInfo(fromStopId: number, toStopId: number, networ
     return {
       service_notice: `Tidak ada layanan beroperasi pada pukul ${departInfo.hhmm} ${zoneLabel} untuk rute ini. Coba pilih jam keberangkatan lain.`,
       next_service_at: null,
+      next_service_depart_at: null,
     };
   }
 
   const nextOrigin = getZoneParts(new Date(latestOpeningAt), timeZone);
   const nextHhmm = nextOrigin.hhmm;
-  const isNextDay = nextOrigin.isoDate > departInfo.isoDate;
-  const dayHint = isNextDay ? ' besok' : '';
+  const tomorrowIso = addDaysIsoDate(departInfo.isoDate, 1);
+  const dayHint =
+    nextOrigin.isoDate === departInfo.isoDate
+      ? ''
+      : nextOrigin.isoDate === tomorrowIso
+        ? ' besok'
+        : ` pada ${nextOrigin.isoDate}`;
   return {
     service_notice: `Tidak ada layanan beroperasi pada pukul ${departInfo.hhmm} ${zoneLabel}. Layanan pertama untuk rute ini tersedia sekitar ${nextHhmm} ${zoneLabel}${dayHint} (perkiraan, cek aplikasi operator).`,
     next_service_at: nextHhmm,
+    next_service_depart_at: nextOrigin.isoWib,
   };
 }

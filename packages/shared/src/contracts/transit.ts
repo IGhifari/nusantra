@@ -170,6 +170,8 @@ export interface TransferLeg extends LegBase {
   mode: 'walk';
   est_minutes: number;
   walk_distance_m: number | null;
+  notes?: string | null;
+  transfer_uncertain?: boolean;
 }
 
 export type RouteLeg = RideLeg | TransferLeg;
@@ -209,9 +211,11 @@ export interface RoutePlan {
   routes: PlannedRoute[];
   error?: string;
   assumptions?: string;
+  depart_at?: string;
   depart_time_wib?: string;
   depart_zone_label?: string;
   next_service_at?: string | null;
+  next_service_depart_at?: string | null;
   service_notice?: string | null;
   disruption_avoidance?: {
     enabled: boolean;

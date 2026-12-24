@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   isOwnReport, isSavedRoute, isReportMessage, isStopsResponse, isSearchResponse,
-  readApiJson, readJson, isUpvoteResult, isRegionsResponse,
+  readApiJson, readJson, isUpvoteResult, isRegionsResponse, isRoutePlan,
 } from '../src/lib/contracts.ts';
 
 test('regions accept legacy metadata but reject invalid coverage and invented confidence', () => {
@@ -70,4 +70,21 @@ test('WebSocket guards ignore unknown/malformed messages and preserve valid remo
   assert.equal(isReportMessage({ type: 'new_report', data: { id: 1 } }), false);
   assert.equal(isReportMessage({ type: 'report_removed', stop_id: '3', report_id: 7 }), true);
   assert.equal(isReportMessage({ type: 'report_removed', stop_id: {} }), false);
+});
+
+test('RoutePlan guard accepts optional next_service_depart_at and TransferLeg transfer_uncertain while staying backward compatible', () => {
+  const stop = { id: 1, code: 'S1', name: 'Stop 1', mode: 'krl', region_code: 'jabodetabek', latitude: -6.2, longitude: 106.8 };
+  const legStop = { id: 1, name: 'Stop 1', latitude: -6.2, longitude: 106.8 };
+  const transfer = { type: 'transfer', mode: 'walk', from_stop: legStop, to_stop: legStop, stops: [legStop, legStop], est_minutes: 1, walk_distance_m: 0 };
+  const route = {
+    legs: [{ ...transfer, transfer_uncertain: true, notes: null }],
+    total_est_minutes: 1, total_est_fare_idr: 0, transfer_count: 1, total_distance_km: 0,
+    normal_est_fare_idr: 0, fare_estimated: false, warnings: [], jaklingko: { applied: false, savings_idr: 0 },
+  };
+  const basePlan = { origin: stop, destination: stop, routes: [route], next_service_at: '13:00', service_notice: 'notice' };
+  assert.equal(isRoutePlan(basePlan), true);
+  assert.equal(isRoutePlan({ ...basePlan, depart_at: '2026-12-22T09:00:00+07:00', next_service_depart_at: '2026-12-23T13:00:00+07:00' }), true);
+  assert.equal(isRoutePlan({ ...basePlan, next_service_depart_at: null }), true);
+  assert.equal(isRoutePlan({ ...basePlan, next_service_depart_at: 12345 }), false);
+  assert.equal(isRoutePlan({ ...basePlan, routes: [{ ...route, legs: [{ ...transfer, transfer_uncertain: 'yes' }] }] }), false);
 });
