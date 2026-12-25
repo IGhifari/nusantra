@@ -301,3 +301,65 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     });
   }
 });
+
+test('Tab abandons an edit without selecting the highlighted stop', async ({ page }) => {
+  await page.goto('/');
+  const input = page.getByRole('combobox', { name: /halte asal/ });
+  await expect(input).not.toHaveValue('');
+  const original = await input.inputValue();
+  await input.fill('Kualanamu');
+  await expect(page.getByRole('option').filter({ hasText: /Kualanamu/i }).first()).toBeVisible();
+  await input.press('Tab');
+  await expect(input).toHaveAttribute('aria-expanded', 'false');
+  await expect(input).toHaveValue(original);
+  await expect(input).not.toBeFocused();
+});
+
+test('Search feedback waits for completion and distinguishes a failed request', async ({ page }) => {
+  await page.route('**/api/stops?*', async route => {
+    const query = new URL(route.request().url()).searchParams.get('q');
+    if (query === 'zzempty') {
+      await new Promise(resolve => setTimeout(resolve, 450));
+      await route.fulfill({ json: { stops: [] } });
+    } else if (query === 'zzerror') {
+      await route.fulfill({ status: 503 });
+    } else await route.continue();
+  });
+  await page.goto('/');
+  const input = page.getByRole('combobox', { name: /halte asal/ });
+  await expect(input).not.toHaveValue('');
+  const original = await input.inputValue();
+  await input.fill('zzempty');
+  const list = page.getByRole('listbox');
+  await expect(list).toContainText('Mencari halte');
+  await expect(list).not.toContainText('Tidak ada');
+  await expect(list).toContainText('Tidak ada stasiun');
+  await input.fill('zzerror');
+  await expect(list).toContainText('Pencarian tidak tersedia');
+  await input.press('Escape');
+  await expect(input).toHaveValue(original);
+  await expect(input).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Regional labels, touch or pointer selection and swap clearance', async ({ page, isMobile }) => {
+  await page.goto('/');
+  const input = page.getByRole('combobox', { name: /halte asal/ });
+  await expect(input).not.toHaveValue('');
+  await input.fill('Kualanamu');
+  await expect(input.locator('..').locator('span[style]')).toHaveCount(0);
+  const option = page.getByRole('option').filter({ hasText: /Kualanamu/i }).first();
+  await expect(option).toContainText('Sumatera Utara');
+  if (isMobile) await option.tap();
+  else await option.click();
+  await expect(input).toHaveValue(/Kualanamu/i);
+  const swap = page.getByRole('button', { name: 'Tukar asal dan tujuan' });
+  const box = await swap.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(isMobile ? 44 : 32);
+  expect(box.height).toBeGreaterThanOrEqual(isMobile ? 44 : 32);
+  for (const endpoint of await page.getByRole('combobox', { name: /halte (asal|tujuan)/ }).all()) {
+    const field = await endpoint.locator('..').boundingBox();
+    expect(field.x + field.width).toBeLessThanOrEqual(box.x);
+  }
+  await swap.click();
+  await expect(page.getByRole('combobox', { name: /halte tujuan/ })).toHaveValue(/Kualanamu/i);
+});

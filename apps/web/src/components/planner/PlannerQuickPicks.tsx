@@ -5,6 +5,7 @@ import type { PlannerQuickPicksProps } from '../../types/components';
 import { formatRupiah, getRouteModeOptions, getShortModeBadge } from '../../lib/transitMeta';
 
 const PRESET_BADGE_CLASSES = {
+  'kapal-feri': 'bg-transit-kapal-feri text-white',
   lime: 'bg-brand text-brand-ink',
   mrt: 'bg-transit-mrt text-white',
   'lrt-bekasi': 'bg-transit-lrt-bekasi text-white',

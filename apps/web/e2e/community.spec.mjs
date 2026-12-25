@@ -63,8 +63,8 @@ test.describe('Laporan Komunitas Real-Time, Moderasi Admin, dan Penanganan Error
       ]);
 
       // Tunggu WebSocket tersambung di kedua konteks
-      await expect(pageA.getByText('LIVE WEBSOCKET')).toBeVisible();
-      await expect(pageB.getByText('LIVE WEBSOCKET')).toBeVisible();
+      await expect(pageA.getByText('Pembaruan langsung')).toBeVisible();
+      await expect(pageB.getByText('Pembaruan langsung')).toBeVisible();
 
       // 1. Konteks A membuat laporan #1 -> langsung muncul real-time di Konteks B
       await pageA.getByRole('button', { name: 'Laporkan kondisi' }).click();

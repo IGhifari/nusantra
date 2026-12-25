@@ -85,7 +85,7 @@ export default function StopDetailPage() {
                 : 'bg-muted text-muted-foreground'
             }`}
           >
-            {wsConnected ? 'LIVE WEBSOCKET' : 'POLLING OTOMATIS'}
+            {wsConnected ? 'Pembaruan langsung' : 'Pembaruan berkala'}
           </span>
           <ThemeToggle variant="icon" />
         </div>

@@ -57,7 +57,7 @@ export default function MapControls({
         <button
           type="button"
           onClick={onRecenter}
-          aria-label="Pusatkan tampilan peta Jabodetabek"
+          aria-label="Pusatkan peta"
           title="Pusatkan peta"
           className="flex h-11 w-11 items-center justify-center rounded-control border border-border bg-card text-foreground shadow-control transition-colors hover:border-primary lg:h-10 lg:w-10"
         >

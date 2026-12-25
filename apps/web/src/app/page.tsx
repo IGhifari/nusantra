@@ -414,6 +414,7 @@ export default function HomePage() {
               onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
               endpoints={
                 <PlannerEndpoints
+                  regions={regions}
                   activeRegionCode={NETWORK_REGION_CODE}
                   regionCodes={regionCodes}
                   showRegionLabels

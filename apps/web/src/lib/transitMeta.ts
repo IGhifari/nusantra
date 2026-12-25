@@ -379,7 +379,7 @@ export function getShortModeBadge(mode?: string) {
   if (mode === 'batik_solo_trans') return 'Batik Solo';
   if (mode === 'trans_banyumas') return 'Trans Banyumas';
   if (isOneOf(mode, ['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula', 'trans_sulsel', 'trans_manado', 'trans_palu'])) return MODE_UI_META[mode].label;
-  return 'TJ';
+  return mode === 'transjakarta' ? 'TJ' : 'Transportasi';
 }
 
 export function getStopColor(stop: Partial<Stop> | null | undefined) {
