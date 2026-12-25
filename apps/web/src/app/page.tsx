@@ -19,7 +19,7 @@ import SummaryCard from '../components/SummaryCard';
 import ReportSheet from '../components/ReportSheet';
 import ToastStack from '../components/ToastStack';
 import RouteAlertStrip from '../components/RouteAlertStrip';
-import HomeDrawerHeader from '../components/home/HomeDrawerHeader';
+import HomeDrawerHeader, { HOME_TAB_IDS, HOME_TABPANEL_IDS } from '../components/home/HomeDrawerHeader';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
@@ -402,7 +402,11 @@ export default function HomePage() {
       />
 
       {/* Floating main drawer card (left on desktop, bottom sheet on mobile) */}
-      <main className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-card shadow-float lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-card shadow-float focus:outline-none lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border"
+      >
         <div
           aria-hidden="true"
           className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-pill bg-border lg:hidden"
@@ -420,7 +424,12 @@ export default function HomePage() {
         />
 
         {/* Scrollable Drawer Body */}
-        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div
+          id={activeTab === 'route' ? HOME_TABPANEL_IDS.route : HOME_TABPANEL_IDS.explore}
+          role="tabpanel"
+          aria-labelledby={activeTab === 'route' ? HOME_TAB_IDS.route : HOME_TAB_IDS.explore}
+          className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        >
           {activeTab === 'route' && (
             <RegionCoverageInfo regions={regions.filter(r => r.status === 'active' && regionCodes.includes(r.code))}
               ready={networkReady} origin={originCode} />

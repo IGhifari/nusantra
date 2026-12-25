@@ -436,7 +436,7 @@ export default function TentangPage() {
   const sources = meta?.sources || [];
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none">
       <div className="mb-3 overflow-hidden rounded-card">
         <OfflineBanner message="Mode offline — halaman informasi tetap dapat dibaca." />
       </div>
@@ -513,7 +513,7 @@ export default function TentangPage() {
           </dl>
           {coverage && (
             <details className="mt-3 text-sm text-foreground">
-              <summary className="cursor-pointer font-semibold">Statistik nasional per moda</summary>
+              <summary className="min-h-[44px] cursor-pointer py-2.5 font-semibold lg:min-h-0 lg:py-1">Statistik nasional per moda</summary>
               <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
                 {Object.entries(coverage.by_mode).map(([mode, stats]) => (
                   <li key={mode}>

@@ -98,7 +98,7 @@ export default function RideLegRow({
             type="button"
             aria-expanded={isExpanded}
             onClick={onToggleExpanded}
-            className="min-h-[36px] text-[11px] font-medium text-muted-foreground underline decoration-label underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center text-[11px] font-medium text-muted-foreground underline decoration-label underline-offset-2 hover:text-foreground lg:min-h-[36px]"
           >
             {isExpanded ? (
               'Sembunyikan perhentian'

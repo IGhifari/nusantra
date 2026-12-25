@@ -40,6 +40,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-brand selection:text-brand-ink">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[900] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-pill focus:border focus:border-border focus:bg-brand focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-brand-ink focus:shadow-float"
+        >
+          Lewati ke konten utama
+        </a>
         <PwaRegister />
         {children}
       </body>

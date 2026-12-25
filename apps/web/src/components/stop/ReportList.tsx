@@ -64,7 +64,7 @@ export default function ReportList({
                 role="radio"
                 aria-checked={sortBy === opt.id}
                 onClick={() => setSortBy(opt.id)}
-                className={`min-h-[36px] rounded-pill px-3 text-[11px] font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-pill px-3 text-[11px] font-semibold transition-colors lg:min-h-[36px] ${
                   sortBy === opt.id
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'

@@ -102,7 +102,7 @@ export default function PlannerEndpoints({
           <button
             type="button"
             onClick={onResetModes}
-            className="min-h-[36px] text-[11px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground lg:min-h-[36px]"
           >
             Semua moda
           </button>

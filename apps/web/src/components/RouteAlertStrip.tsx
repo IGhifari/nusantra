@@ -28,7 +28,7 @@ export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAler
         {alert.stopId && (
           <Link
             href={`/stops/${alert.stopId}`}
-            className="rounded-pill border border-current/40 px-2.5 py-0.5 text-[11px] font-bold hover:opacity-80"
+            className="inline-flex min-h-[44px] items-center rounded-pill border border-current/40 px-2.5 py-0.5 text-[11px] font-bold hover:opacity-80 lg:min-h-[30px]"
           >
             Lihat halte
           </Link>
@@ -37,7 +37,7 @@ export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAler
           type="button"
           onClick={onDismiss}
           aria-label="Tutup peringatan rute"
-          className="flex h-7 w-7 items-center justify-center rounded-pill hover:bg-black/10"
+          className="flex h-11 w-11 items-center justify-center rounded-pill hover:bg-black/10 lg:h-7 lg:w-7"
         >
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <line x1="18" y1="6" x2="6" y2="18" />
