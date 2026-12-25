@@ -128,6 +128,7 @@ test.describe('Congestion-Aware Routing (Hindari gangguan/padat)', () => {
     );
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
 
+    await page.getByRole('button', { name: /Filter & Opsi/ }).click();
     const toggle = page.getByRole('switch', { name: /Hindari gangguan\/padat/i });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle).toBeVisible();

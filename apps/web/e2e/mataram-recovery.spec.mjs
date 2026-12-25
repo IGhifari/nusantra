@@ -12,7 +12,7 @@ test('Pool Mataram recovery shows WITA catalogue times, estimated fare and no bo
   expect(to).toBeTruthy();
   await page.goto(`/?from=${from.id}&to=${to.id}&modes=damri&at=08:55`);
   await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
-  await expect(page.getByText('08:55 WITA')).toBeVisible();
+  await expect(page.getByText('08:55 WITA', { exact: true })).toBeVisible();
   await expect(page.getByText(/bukan jaminan boarding/).first()).toBeVisible();
   await expect(page.getByText(/35[.]000/).first()).toBeVisible();
   await expect(page.getByText('Jam perkiraan').first()).toBeVisible();

@@ -72,6 +72,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
       page.getByRole('tab', { name: new RegExp(`Halte \\(${totalStops}\\)`) })
     ).toBeVisible();
 
+    await openPlannerOptions(page);
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
     await expect(routeModeGroup.getByRole('button')).toHaveCount(31);
     for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal', 'Suroboyo Bus', 'Trans Jatim', 'TMD', 'Sarbagita', 'Bacitra', 'Banjarbakula', 'Trans Sulsel', 'Trans Manado', 'Trans Palu']) {
@@ -130,6 +131,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     expect(origin).toBeTruthy();
     expect(destination).toBeTruthy();
     await page.goto(`/?from=${origin.id}&to=${destination.id}`);
+    await openPlannerOptions(page);
     await expect(page.getByText('Waktu keberangkatan (WITA)')).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'Bali WITA');
   });
@@ -196,6 +198,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await expect(destOption).toBeVisible();
     await destOption.click();
 
+    await openPlannerOptions(page);
     const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
     await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
     await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
@@ -259,7 +262,9 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     for (const trip of trips) {
       await page.goto(`/?from=${byCode.get(trip.from).id}&to=${byCode.get(trip.to).id}&modes=${trip.mode}&at=08:00`);
       const route = page.getByRole('article', { name: /Rute aktif/ });
-      await expect(route.getByText(trip.label, { exact: true })).toHaveCSS('background-color', trip.color);
+      const badges = route.getByText(trip.label, { exact: true });
+      await expect(badges).toHaveCount(2);
+      for (const badge of await badges.all()) await expect(badge).toHaveCSS('background-color', trip.color);
       await expect(route.getByText('Rp5.000', { exact: true })).toBeVisible();
       await expect(page.locator('.tc-route-shape-leg').first()).toBeVisible();
       await expect(page.locator(`.tc-route-shape-corridor-${trip.code}`).first()).toBeVisible();
@@ -337,6 +342,7 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     test(`audit Axe WCAG 2A/2AA jaringan terpadu (tema ${theme})`, async ({ page }) => {
       await page.goto('/');
       await setTheme(page, theme);
+      await openPlannerOptions(page);
       const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
       const suroboyo = routeModeGroup.getByRole('button', { name: 'Suroboyo Bus', exact: true });
       const jatim = routeModeGroup.getByRole('button', { name: 'Trans Jatim', exact: true });
@@ -371,6 +377,7 @@ for (const [region, zone, offset] of [['jabodetabek','WIB','+07:00'], ['sulut','
     const data = await api.json();
     expect(data.depart_at.endsWith('T08:00:00'+offset)).toBe(true);
     expect(data.depart_zone_label).toBe(zone);
+    await openPlannerOptions(page);
     await expect(page.getByText('Waktu keberangkatan ('+zone+')')).toBeVisible();
     await expect(page.getByLabel('Jam keberangkatan ('+zone+')', { exact: true })).toHaveValue('08:00');
     await expectNoPageHorizontalOverflow(page, region+' departure');
@@ -396,3 +403,9 @@ registerPapuaCorridorTests();
 registerMaduraCorridorTests();
 registerKepriCorridorTests();
 registerBabelCorridorTests();
+
+async function openPlannerOptions(page) {
+  if (page.viewportSize().width < 1024) {
+    await page.getByRole('button', { name: /Filter & Opsi/ }).click();
+  }
+}

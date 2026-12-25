@@ -43,6 +43,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await bhiOption.click();
 
     // Pilih jam siang deterministik (08:00 WIB) agar tes stabil pada jam berapa pun (termasuk CI UTC malam)
+    await openPlannerOptions(page);
     const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
     await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
     await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
@@ -97,7 +98,8 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     );
 
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
-    await expect(page.getByText('08:00 WIB')).toBeVisible();
+    await expect(page.getByText('08:00 WIB', { exact: true })).toBeVisible();
+    await openPlannerOptions(page);
     await expect(
       page
         .getByRole('radiogroup', { name: 'Urutan alternatif rute' })
@@ -153,6 +155,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await expect(page.getByText(/Riwayat pencarian/i)).toBeVisible();
 
     // Klik rute favorit untuk memutar ulang pencarian (pakai jam 08:00 agar stabil di segala jam)
+    await openPlannerOptions(page);
     await page.getByRole('radiogroup', { name: 'Waktu keberangkatan' }).getByRole('radio', { name: 'Pilih jam' }).click();
     await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
     await page
@@ -175,10 +178,11 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     // 1. Deep-link mendekati tutup MRT (23:30 WIB) -> tampil peringatan layanan terakhir
     await page.goto(`/?from=${mrtOrigin.id}&to=${mrtDest.id}&modes=mrt&at=23:30`);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
-    await expect(page.getByText(/Layanan terakhir sekitar 24:00 WIB/i)).toBeVisible();
-    await expect(page.getByText(/perkiraan, cek aplikasi operator/i)).toBeVisible();
+    await expect(page.getByText(/MRT Jakarta .*Layanan terakhir sekitar 24:00 WIB/i)).toBeVisible();
+    await expect(page.locator('p').filter({ hasText: /perkiraan, cek aplikasi operator/i })).toBeVisible();
 
     // 2. Ubah jam ke 02:00 WIB -> layanan tutup, tampil pesan ramah + tombol jam pertama 05:00 WIB
+    await openPlannerOptions(page);
     await page.getByLabel('Jam keberangkatan (WIB)').fill('02:00');
     await expect(page.getByText('Belum ada layanan beroperasi')).toBeVisible();
     const nextBtn = page.getByRole('button', { name: /Coba jam 05:00 WIB/i });
@@ -195,6 +199,8 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     request,
   }) => {
     const { stops } = await findStopsByHelper(request);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const planResponse = page.waitForResponse(r => r.url().includes('/api/routes/plan?'));
     const tjBalaiKota = stops.find(
       (s) => s.mode === 'transjakarta' && /balai kota/i.test(s.name)
     );
@@ -215,6 +221,30 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       page.locator('main').getByText(/aplikasi JakLingko atau KUE teraktivasi/i)
     ).toBeVisible();
     await expect(page.locator('main').getByText(/180 menit/i)).toBeVisible();
+    const { routes } = await (await planResponse).json();
+    const labels = page.locator('.tc-pin-label');
+    await expect(labels).toHaveCount(2);
+    if (page.viewportSize().width < 1024) {
+      const controls = await page.getByTitle('Perbesar peta').boundingBox();
+      await expect.poll(() => labels.evaluateAll(nodes =>
+        Math.max(...nodes.map(node => node.getBoundingClientRect().right))
+      )).toBeLessThan(controls.x);
+    }
+    const stopsById = new Map(routes[0].legs.flatMap(leg =>
+      [leg.from_stop, leg.to_stop].map(stop => [stop.id, stop])
+    ));
+    const actions = page.getByRole('button', { name: /^Lapor kondisi di / });
+    await expect(actions).toHaveCount(stopsById.size);
+    await page.route('**/api/reports', route => route.fulfill({ status: 503, json: { error: 'Test' } }));
+    for (const stop of stopsById.values()) {
+      await page.getByRole('button', { name: 'Lapor kondisi di ' + stop.name, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('heading')).toContainText(stop.name);
+      const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/api/reports'));
+      await dialog.getByRole('button', { name: 'Kirim Laporan' }).click();
+      expect((await sent).postDataJSON().stop_id).toBe(Number(stop.id));
+      await dialog.getByLabel('Tutup formulir laporan').click();
+    }
   });
 
   test('simulasi kegagalan API / jaringan 500 pada pencarian rute menampilkan pesan ramah dan tombol coba lagi', async ({
@@ -249,6 +279,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     await expect(page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' })).not.toHaveValue(
       ''
     );
+    await openPlannerOptions(page);
     const customTimeRadio = page
       .getByRole('radiogroup', { name: 'Waktu keberangkatan' })
       .getByRole('radio', { name: 'Pilih jam' });
@@ -270,4 +301,57 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     expect(failCount).toBeGreaterThanOrEqual(2);
     expect(planRequestUrls[1]).toMatch(/depart_at=08(%3A|:)00/);
   });
+});
+
+async function openPlannerOptions(page) {
+  if (page.viewportSize().width < 1024) {
+    await page.getByRole('button', { name: /Filter & Opsi/ }).click();
+  }
+}
+
+test('Compact planner keeps choices and navigates only on explicit search', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const submit = page.getByRole('button', { name: 'Cari Rute Gabungan' });
+  const options = page.getByRole('button', { name: /Filter & Opsi/ });
+  await expect(page.getByRole('combobox', { name: /halte asal/ })).not.toHaveValue('');
+  await expect(options).toHaveAttribute('aria-expanded', 'false');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await options.click();
+  await page.getByRole('radio', { name: 'Pilih jam' }).click();
+  await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+  await page.getByRole('radio', { name: 'Termurah' }).click();
+  await options.click();
+  await expect(options).toContainText('Termurah');
+  await expect(options).toContainText('08:00 WIB');
+  const planned = page.waitForRequest(r => r.url().includes('/api/routes/plan?'));
+  await submit.click();
+  const params = new URL((await planned).url()).searchParams;
+  expect(params.get('depart_at')).toBe('08:00');
+  expect(params.get('sort')).toBe('cheapest');
+  const heading = page.getByRole('heading', { name: /alternatif ditemukan/ });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  const details = page.getByRole('button', { name: /Detail perjalanan/ });
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await details.click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('Gubeng presets use the corresponding rail stops', async ({ page }) => {
+  for (const [destination, code, end] of [['Terminal Ubung', 'PW01', 'Terminal Ubung'], ['Malang', 'PN02', 'Malang']]) {
+    await page.goto('/');
+    const response = page.waitForResponse(r => r.url().includes('/api/routes/plan?'));
+    await page.getByRole('button', { name: new RegExp('Surabaya Gubeng .*' + destination) }).click();
+    const plan = await (await response).json();
+    expect(plan.origin.name).toBe('Surabaya Gubeng');
+    expect(plan.origin.code).toBe(code);
+    expect(plan.destination.name).toBe(end);
+  }
 });

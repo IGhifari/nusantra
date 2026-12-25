@@ -99,7 +99,7 @@ test('Next-service retry preserves suggested date/timezone and zero-fare/uncerta
 
   // Aceh TKR-2A single-leg Rp0 -> neutral "Rp0 (gratis)", not "Gratis (transit BRT)"
   await page.goto(`/?from=${btr}&to=${sim}&at=2026-12-21T09:00:00%2B07:00`);
-  await page.getByRole('button', { name: /Detail perjalanan/i }).click();
+  await expect(page.getByRole('button', { name: /Detail perjalanan/i })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Rp0 (gratis)')).toBeVisible();
   await expect(page.getByText('Gratis (transit BRT)')).toHaveCount(0);
 

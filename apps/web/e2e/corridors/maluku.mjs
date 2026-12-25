@@ -34,7 +34,7 @@ export function registerMalukuCorridorTests() {
     expect(data.routes[0].fare_estimated).toBe(true);
     expect(data.routes[0].arrival_zone_label).toBe('WIT');
     await expect(page.getByText('EC08-TTE-SOF').first()).toBeVisible();
-    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText(/WIT/).first()).toBeVisible();
     await expect(page.getByText(/65\.000/).first()).toBeVisible();
     await expect(page.getByText(/Februari 2026/).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'malut-cantika-08');
@@ -68,7 +68,7 @@ export function registerMalukuCorridorTests() {
     expect(data.routes[0].fare_estimated).toBe(true);
     expect(data.routes[0].arrival_zone_label).toBe('WIT');
     await expect(page.getByText('FERI-HW').first()).toBeVisible();
-    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText(/WIT/).first()).toBeVisible();
     await expect(page.getByText(/27\.500/).first()).toBeVisible();
     await expect(page.getByText(/Ferizy/).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'maluku-hunimua-waipirit');
@@ -113,7 +113,7 @@ export function registerMalukuCorridorTests() {
     expect(data.routes[0].est_arrival_local).toBe('08:55');
     expect(data.routes[0].arrival_zone_label).toBe('WIT');
     await expect(page.getByText('EC08-TTE-JLO').first()).toBeVisible();
-    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText(/WIT/).first()).toBeVisible();
     await expect(page.getByText(/100\.000/).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'malut-cantika-08-jailolo');
 

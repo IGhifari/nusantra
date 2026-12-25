@@ -33,7 +33,7 @@ export default function RouteTimeline({
   onSelect: () => void;
   onReportStop: (stop: LegStop) => void;
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const [expandedLegs, setExpandedLegs] = useState<Record<number, boolean>>({});
 
   const firstStop = origin || route.legs?.[0]?.from_stop;
@@ -153,7 +153,11 @@ export default function RouteTimeline({
                 />
 
                 {isWalk ? (
-                  <TransferLegRow leg={leg} onReportStop={onReportStop} />
+                  <TransferLegRow
+                    leg={leg}
+                    onReportStop={route.legs[legIdx + 1]?.type === 'ride' &&
+                      route.legs[legIdx + 1].from_stop.id === leg.to_stop.id ? undefined : onReportStop}
+                  />
                 ) : (
                   <RideLegRow
                     leg={leg}

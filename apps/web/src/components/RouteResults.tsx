@@ -182,9 +182,9 @@ export default function RouteResults({
       {planResult.routes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums text-label">
+            <h2 id="route-results-heading" tabIndex={-1} aria-live="polite" className="scroll-mt-3 font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums text-label">
               {planResult.routes.length} alternatif ditemukan
-            </span>
+            </h2>
             {planResult.depart_time_wib && (
               <span className="rounded-pill border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
                 {planResult.depart_time_wib} {planResult.depart_zone_label || 'WIB'}
@@ -302,7 +302,10 @@ export default function RouteResults({
       })() : (
         planResult.routes.map((route, idx) => (
           <RouteTimeline
-            key={idx}
+            key={JSON.stringify(route.legs.map(leg => [
+              leg.from_stop.id, leg.to_stop.id,
+              leg.type === 'ride' ? [leg.route_id, leg.direction_id, leg.trip_code] : 'walk',
+            ]))}
             route={route}
             index={idx}
             origin={planResult.origin}

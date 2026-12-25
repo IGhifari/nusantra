@@ -33,7 +33,7 @@ export function registerPapuaCorridorTests() {
     expect(dataOut.routes[0].fare_estimated).toBe(true);
     expect(dataOut.routes[0].arrival_zone_label).toBe('WIT');
     await expect(page.getByText('BELIBIS-WAI-SOQ').first()).toBeVisible();
-    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText(/WIT/).first()).toBeVisible();
     await expect(page.getByText(/175\.000/).first()).toBeVisible();
     await expect(page.getByText(/2–3 jam/).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'sorong-waisai-belibis');
@@ -85,7 +85,7 @@ export function registerPapuaCorridorTests() {
     expect(data.routes[0].est_arrival_local).toBe('06:00');
     expect(data.routes[0].arrival_zone_label).toBe('WIT');
     await expect(page.getByText('ASDP-MASIREI').first()).toBeVisible();
-    await expect(page.getByText(/WIT/).first()).toBeVisible();
+    await expect(page.getByRole('article', { name: /Rute aktif/ }).getByText(/WIT/).first()).toBeVisible();
     await expect(page.getByText(/Tarif belum tersedia/i).first()).toBeVisible();
     await expectNoPageHorizontalOverflow(page, 'cenderawasih-asdp-masirei');
 

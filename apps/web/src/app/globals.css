@@ -249,6 +249,17 @@ body {
   padding: 2.5px 8px;
 }
 
+@media (width < 64rem) {
+  .leaflet-tooltip.tc-pin-label {
+    /* Measure the final Leaflet position even under reduced motion. */
+    transition-property: none;
+    width: max-content;
+    max-width: min(14rem, calc(100vw - 76px));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .leaflet-tooltip.tc-pin-label::before {
   display: none;
 }
