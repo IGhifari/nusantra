@@ -161,5 +161,25 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
     if (routeBounds.length > 0) {
       map.fitBounds(routeBounds, { ...getDesktopPadding(), maxZoom: 14 });
     }
+
+    // Keep permanent labels inside the map and clear of the mobile control rail.
+    function positionLabels() {
+      if (!map) return;
+      const container = map.getContainer();
+      const bounds = container.getBoundingClientRect();
+      const mobile = window.matchMedia('(max-width: 1023px)').matches;
+      const right = bounds.right - 68;
+      for (const label of container.querySelectorAll<HTMLElement>('.tc-pin-label')) {
+        label.style.translate = '';
+        if (!mobile) continue;
+        const rect = label.getBoundingClientRect();
+        if (rect.left > bounds.right || rect.right < bounds.left) continue;
+        const shift = Math.max(bounds.left + 8 - rect.left, Math.min(0, right - rect.right));
+        label.style.translate = shift + 'px';
+      }
+    }
+    positionLabels();
+    map.on('moveend resize', positionLabels);
+    return () => { map.off('moveend resize', positionLabels); };
   }, [mapRef, routeLayerRef, activeRoute, isDark]);
 }

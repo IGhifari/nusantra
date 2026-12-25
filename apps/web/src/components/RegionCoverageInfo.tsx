@@ -17,16 +17,16 @@ export function RegionCoverageInfo({ regions, ready, origin }: {
   const region = regions.find(r => r.code === (selected ?? origin)) ?? regions[0];
   const coverage = region?.coverage;
   return (
-    <details className="my-2 text-sm text-foreground" data-testid="region-coverage">
-      <summary className="cursor-pointer py-1 font-medium">Cakupan wilayah</summary>
+    <details className="my-2 rounded-control border border-border bg-subtle px-3 text-xs leading-relaxed text-foreground" data-testid="region-coverage">
+      <summary className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline-brand">Cakupan wilayah</summary>
       {!ready ? <p>Memuat cakupan…</p> : !region ? <p>Data cakupan tidak dapat dimuat.</p> : (
         <>
           <select aria-label="Lihat cakupan wilayah" value={region.code}
             onChange={event => setSelected(event.target.value)}
-            className="my-2 w-full rounded-md border border-border bg-card p-2">
+            className="mb-2 min-h-11 w-full rounded-control border border-border bg-card px-2 text-sm focus-visible:outline-brand">
             {regions.map(r => <option key={r.code} value={r.code}>{r.name}</option>)}
           </select>
-          <div role="status">
+          <div role="status" className="space-y-1 pb-3">
             {coverage ? (
               <>
                 <strong>{labels[coverage.classification]}</strong>

@@ -182,6 +182,10 @@ export function useStops({
 
   const presets = useMemo(() => {
     const byCode = new Map(allStops.map((s) => [s.code, s]));
+    // PN02 also identifies Kiaracondong in Bandung.
+    const eastJavaRail = (code: string) => allStops.find(stop =>
+      stop.region_code === 'surabaya_raya' && stop.mode === 'ka_lokal' && stop.code === code
+    );
     const findByMode = (mode: string, keyword: string) =>
       allStops.find((s) => s.mode === mode && s.name.toLowerCase().includes(keyword));
 
@@ -236,8 +240,8 @@ export function useStops({
         sub: 'Commuter Line Penataran (Rp10.000–Rp30.000)',
         badge: 'JAWA TIMUR',
         tone: 'ka-lokal',
-        from: byCode.get('SGU'),
-        to: byCode.get('ML'),
+        from: eastJavaRail('PN02'),
+        to: eastJavaRail('PN10'),
       },
       {
         label: 'Purwokerto → Terminal Baturraden',
@@ -277,7 +281,7 @@ export function useStops({
       sub: 'Kereta ke Ketapang, feri ke Gilimanuk, lalu bus ke Ubung',
       badge: 'JAWA–BALI',
       tone: 'kapal-feri',
-      from: byCode.get('SGU'),
+      from: eastJavaRail('PW01'),
       to: findByMode('bus_antarkota', 'terminal ubung'),
     });
     return items.filter((p) => p.from && p.to);

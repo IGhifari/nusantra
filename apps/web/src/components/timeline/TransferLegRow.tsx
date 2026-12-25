@@ -33,9 +33,10 @@ export default function TransferLegRow({ leg, onReportStop }: TransferLegRowProp
           <button
             type="button"
             onClick={() => onReportStop(leg.to_stop)}
-            className="min-h-[32px] rounded-pill border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-brand"
+            aria-label={`Lapor kondisi di ${leg.to_stop.name}`}
+            className="min-h-11 min-w-11 text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground lg:min-h-8"
           >
-            Lapor kondisi
+            Lapor
           </button>
         )}
       </div>

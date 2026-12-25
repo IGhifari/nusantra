@@ -241,9 +241,28 @@ export default function HomePage() {
     setTimeout(() => searchInputRef.current?.focus(), 60);
   }, [setOnlyReported]);
 
+  const revealResults = useRef(false);
+  useEffect(() => {
+    if (!revealResults.current) return;
+    if (routePlan.planning) {
+      const controller = new AbortController();
+      const cancel = () => { revealResults.current = false; };
+      for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+        window.addEventListener(event, cancel, { signal: controller.signal, passive: true });
+      }
+      return () => controller.abort();
+    }
+    revealResults.current = false;
+    if (!planResult?.routes.length || window.matchMedia('(min-width: 1024px)').matches) return;
+    const heading = document.getElementById('route-results-heading');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [planResult, routePlan.planning, routePlan.planError]);
+
   const handlePlanSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      revealResults.current = window.matchMedia('(max-width: 1023px)').matches;
       routePlan.executePlan(routePlan.fromId, routePlan.toId);
     },
     [routePlan]
@@ -345,7 +364,7 @@ export default function HomePage() {
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
       {/* Full-bleed monochrome interactive map canvas */}
-      <div className="relative h-[46vh] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
+      <div className="relative h-[max(18rem,32vh)] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
         <TransitMap
           activeRegion={network}
           skipInitialFit={hasRouteDeepLink}
@@ -444,6 +463,7 @@ export default function HomePage() {
                   sortBy={routePlan.sortBy}
                   departMode={routePlan.departMode}
                   departTime={routePlan.departTime}
+                  departDate={routePlan.activeDepartAt?.split('T')[1] ? routePlan.activeDepartAt.slice(0, 10) : undefined}
                   avoidDisruptions={routePlan.avoidDisruptions}
                   onToggleMode={routePlan.handleToggleMode}
                   onChangeSort={routePlan.handleChangeSort}

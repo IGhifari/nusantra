@@ -90,6 +90,7 @@ export interface PlannerFiltersProps {
   sortBy: string;
   departMode?: string;
   departTime?: string;
+  departDate?: string;
   avoidDisruptions?: boolean;
   onToggleMode: (mode: string) => void;
   onChangeSort: (sort: string) => void;
