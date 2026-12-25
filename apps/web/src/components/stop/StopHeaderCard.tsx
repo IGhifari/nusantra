@@ -4,7 +4,7 @@ import type { StopHeaderProps } from '../../types/components';
 
 
 import { getStatusMeta } from '../../lib/statusStyles';
-import { formatTimeAgo, getStopColor, getStopLineLabel } from '../../lib/transitMeta';
+import { formatTimeAgo, getShortModeBadge, getStopColor, getStopLineLabel } from '../../lib/transitMeta';
 import StatusBadge from '../StatusBadge';
 
 export default function StopHeaderCard({
@@ -29,7 +29,7 @@ export default function StopHeaderCard({
               className="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: getStopColor(stop) }}
             >
-              {stop.mode === 'transjakarta' ? 'TRANSJAKARTA' : stop.mode.toUpperCase()}
+              {stop.mode === 'transjakarta' ? 'TRANSJAKARTA' : getShortModeBadge(stop.mode)}
             </span>
             {stop.code && (
               <span className="font-mono text-xs font-semibold tabular-nums text-label">{stop.code}</span>

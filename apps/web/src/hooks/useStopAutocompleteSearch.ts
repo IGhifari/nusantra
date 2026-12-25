@@ -121,6 +121,7 @@ export interface UseStopAutocompleteSearchResult {
   trimmedText: string;
   filtered: SearchStop[];
   isSearching: boolean;
+  searchFailed: boolean;
   setSelectedFallback: (stop: SearchStop | null) => void;
   cancelPendingSearch: () => void;
 }
@@ -149,7 +150,7 @@ export function useStopAutocompleteSearch({
 
   const selectedName = selected ? selected.name : '';
 
-  const [isSearching, setIsSearching] = useState(false);
+
   const [remoteState, setRemoteState] = useState<{
     query: string;
     regions: string;
@@ -208,32 +209,28 @@ export function useStopAutocompleteSearch({
   const query = trimmedText.toLowerCase();
   const isShowingSelectedText = Boolean(selected && text === selected.name && !isTyping);
 
+  const expectsRemote = open && isFocused && !isShowingSelectedText && trimmedText.length >= REMOTE_SEARCH_MIN_CHARS;
+
   useEffect(() => {
-    const canSearchRemote =
-      open &&
-      isFocused &&
-      !isShowingSelectedText &&
-      trimmedText.length >= REMOTE_SEARCH_MIN_CHARS;
-
-    if (!canSearchRemote) {
-      cancelPendingSearch();
-      setIsSearching(false);
-      return undefined;
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!expectsRemote) {
       cancelPendingSearch();
       setRemoteState({ query: '', regions: '', mode: '', stops: null });
-      setIsSearching(false);
       return undefined;
     }
 
+    const unavailable = { query: trimmedText, regions: regionsParam, mode: modeParam, stops: null };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      cancelPendingSearch();
+      setRemoteState(unavailable);
+      return undefined;
+    }
+
+    setRemoteState({ query: '', regions: '', mode: '', stops: null });
     const seq = ++requestSeqRef.current;
     const timerId = setTimeout(async () => {
       cancelPendingSearch();
       const controller = new AbortController();
       abortControllerRef.current = controller;
-      setIsSearching(true);
 
       const params = buildStopSearchParams(trimmedText, regionsParam, modeParam);
 
@@ -251,7 +248,7 @@ export function useStopAutocompleteSearch({
         const isStaleCache =
           Boolean(data?.cached) || res.headers.get('X-Transit-Cache') === 'stale';
         if (isStaleCache || !Array.isArray(data?.stops)) {
-          setRemoteState({ query: '', regions: '', mode: '', stops: null });
+          setRemoteState(unavailable);
           return;
         }
         setRemoteState({
@@ -262,11 +259,7 @@ export function useStopAutocompleteSearch({
         });
       } catch (err) {
         if (errorName(err) !== 'AbortError' && seq === requestSeqRef.current) {
-          setRemoteState({ query: '', regions: '', mode: '', stops: null });
-        }
-      } finally {
-        if (!controller.signal.aborted && seq === requestSeqRef.current) {
-          setIsSearching(false);
+          setRemoteState(unavailable);
         }
       }
     }, REMOTE_SEARCH_DEBOUNCE_MS);
@@ -275,17 +268,14 @@ export function useStopAutocompleteSearch({
       clearTimeout(timerId);
       cancelPendingSearch();
     };
-  }, [open, isFocused, isShowingSelectedText, trimmedText, regionsParam, modeParam, cancelPendingSearch]);
+  }, [expectsRemote, trimmedText, regionsParam, modeParam, cancelPendingSearch]);
 
   const localFiltered = useMemo(
     () => filterLocalStops(stops, query, isShowingSelectedText, orderedRegions),
     [stops, query, isShowingSelectedText, orderedRegions]
   );
 
-  const hasFreshRemote =
-    !isShowingSelectedText &&
-    trimmedText.length >= REMOTE_SEARCH_MIN_CHARS &&
-    remoteState.stops !== null &&
+  const hasFreshRemote = expectsRemote &&
     remoteState.query === trimmedText &&
     remoteState.regions === regionsParam &&
     remoteState.mode === modeParam;
@@ -302,7 +292,8 @@ export function useStopAutocompleteSearch({
     selectedName,
     trimmedText,
     filtered,
-    isSearching,
+    isSearching: expectsRemote && !hasFreshRemote,
+    searchFailed: hasFreshRemote && remoteState.stops === null,
     setSelectedFallback,
     cancelPendingSearch,
   };

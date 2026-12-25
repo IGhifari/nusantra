@@ -6,6 +6,7 @@ import StopAutocomplete from '../StopAutocomplete';
 export default function PlannerEndpoints({
   activeRegionCode = null,
   regionCodes = null,
+  regions,
   showRegionLabels = false,
   allStops,
   fromId,
@@ -22,7 +23,7 @@ export default function PlannerEndpoints({
 }: PlannerEndpointsProps) {
   return (
     <>
-      <div className="relative space-y-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <StopAutocomplete
           label="Stasiun atau halte asal"
           placeholder="Pilih stasiun/halte asal..."
@@ -31,6 +32,7 @@ export default function PlannerEndpoints({
           onSelect={onSelectFrom}
           activeRegionCode={activeRegionCode}
           regionCodes={regionCodes}
+          regions={regions}
           showRegionLabels={showRegionLabels}
           markerVariant="solid"
         />
@@ -42,6 +44,7 @@ export default function PlannerEndpoints({
           onSelect={onSelectTo}
           activeRegionCode={activeRegionCode}
           regionCodes={regionCodes}
+          regions={regions}
           showRegionLabels={showRegionLabels}
           markerVariant="ring"
         />
@@ -50,7 +53,7 @@ export default function PlannerEndpoints({
           onClick={onSwap}
           title="Tukar asal dan tujuan"
           aria-label="Tukar asal dan tujuan"
-          className="absolute right-12 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-pill border border-border bg-card text-foreground shadow-control transition-colors hover:border-primary lg:h-8 lg:w-8"
+          className="col-start-2 row-start-1 row-span-2 flex h-11 w-11 self-center items-center justify-center rounded-pill border border-border bg-card text-foreground shadow-control transition-colors hover:border-primary lg:h-8 lg:w-8"
         >
           <svg
             aria-hidden="true"

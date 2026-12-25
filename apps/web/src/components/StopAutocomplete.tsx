@@ -28,6 +28,7 @@ export default function StopAutocomplete({
   activeRegionCode = null,
   regionCodes = null,
   mode = null,
+  regions,
   showRegionLabels = false,
   markerVariant = 'solid', // 'solid' | 'ring'
 }: StopAutocompleteProps) {
@@ -37,7 +38,7 @@ export default function StopAutocomplete({
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const isTypingRef = useRef(false);
+  const [isTyping, setIsTyping] = useState(false);
   const pendingEnterQueryRef = useRef('');
   const listboxId = useId();
 
@@ -47,6 +48,7 @@ export default function StopAutocomplete({
     trimmedText,
     filtered,
     isSearching,
+    searchFailed,
     setSelectedFallback,
     cancelPendingSearch,
   } = useStopAutocompleteSearch({
@@ -58,29 +60,23 @@ export default function StopAutocomplete({
     open,
     isFocused,
     text,
-    isTyping: isTypingRef.current,
+    isTyping,
   });
 
   useEffect(() => {
-    if (!isTypingRef.current) {
+    if (!isTyping) {
       setText(selectedName);
     }
-  }, [selectedName]);
+  }, [selectedName, isTyping]);
 
-  useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target instanceof Node ? e.target : null)) {
-        isTypingRef.current = false;
-        pendingEnterQueryRef.current = '';
-        setIsFocused(false);
-        setOpen(false);
-        setActiveIndex(-1);
-        setText(selected ? selected.name : '');
-      }
-    }
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [selected]);
+  function abandonEdit() {
+    setIsTyping(false);
+    pendingEnterQueryRef.current = '';
+    cancelPendingSearch();
+    setOpen(false);
+    setActiveIndex(-1);
+    setText(selectedName);
+  }
 
   const safeActiveIndex =
     activeIndex >= 0 && activeIndex < filtered.length
@@ -89,8 +85,14 @@ export default function StopAutocomplete({
         ? 0
         : -1;
 
+  useEffect(() => {
+    if (open && safeActiveIndex >= 0) {
+      document.getElementById(`${listboxId}-opt-${filtered[safeActiveIndex].id}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open, safeActiveIndex, listboxId, filtered]);
+
   function selectStop(stop: SearchStop) {
-    isTypingRef.current = false;
+    setIsTyping(false);
     pendingEnterQueryRef.current = '';
     cancelPendingSearch();
     setSelectedFallback(stop);
@@ -101,6 +103,7 @@ export default function StopAutocomplete({
   }
 
   useEffect(() => {
+    if (!isSearching && filtered.length === 0) pendingEnterQueryRef.current = '';
     if (
       open &&
       pendingEnterQueryRef.current &&
@@ -111,7 +114,7 @@ export default function StopAutocomplete({
       selectStop(filtered[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, trimmedText, filtered]);
+  }, [open, trimmedText, filtered, isSearching]);
 
   function handleKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
     if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -148,24 +151,19 @@ export default function StopAutocomplete({
         selectStop(filtered[safeActiveIndex]);
       } else if (
         trimmedText.length >= REMOTE_SEARCH_MIN_CHARS &&
-        (isSearching || stops.length === 0)
+        isSearching
       ) {
         e.preventDefault();
         pendingEnterQueryRef.current = trimmedText;
       }
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      isTypingRef.current = false;
-      pendingEnterQueryRef.current = '';
-      cancelPendingSearch();
-      setOpen(false);
-      setActiveIndex(-1);
-      setText(selected ? selected.name : '');
+      abandonEdit();
     }
   }
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className="relative min-w-0">
       <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-transparent bg-muted px-3 transition-colors focus-within:border-brand focus-within:bg-card">
         <span
           aria-hidden="true"
@@ -181,7 +179,7 @@ export default function StopAutocomplete({
           aria-autocomplete="list"
           aria-expanded={open}
           aria-busy={isSearching || undefined}
-          aria-controls={listboxId}
+          aria-controls={open ? listboxId : undefined}
           aria-activedescendant={
             open && safeActiveIndex >= 0 && filtered[safeActiveIndex]
               ? `${listboxId}-opt-${filtered[safeActiveIndex].id}`
@@ -191,18 +189,19 @@ export default function StopAutocomplete({
           value={text}
           placeholder={placeholder}
           onFocus={() => {
-            isTypingRef.current = true;
+            setIsTyping(true);
             setIsFocused(true);
             setOpen(true);
             setActiveIndex(-1);
             if (selected && text === selected.name) setText('');
           }}
-          onBlur={() => {
-            isTypingRef.current = false;
+          onBlur={(event) => {
+            if (wrapperRef.current?.contains(event.relatedTarget)) return;
+            abandonEdit();
             setIsFocused(false);
           }}
           onChange={(e) => {
-            isTypingRef.current = true;
+            setIsTyping(true);
             pendingEnterQueryRef.current = '';
             setIsFocused(true);
             setText(e.target.value);
@@ -210,11 +209,11 @@ export default function StopAutocomplete({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-label focus-visible:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-label focus-visible:outline-none"
         />
-        {selected && (
+        {selected && !isTyping && (
           <span
-            className="shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide tabular-nums text-white"
+            className="max-w-[42%] break-words rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide tabular-nums text-white"
             style={{ backgroundColor: getStopColor(selected) }}
           >
             {getShortModeBadge(selected.mode)}
@@ -227,12 +226,18 @@ export default function StopAutocomplete({
         <ul
           id={listboxId}
           role="listbox"
+          tabIndex={-1}
           aria-label={`Pilihan ${label}`}
           className="tc-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-60 overflow-y-auto rounded-card border border-border bg-card p-1 shadow-float"
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-2.5 text-xs text-muted-foreground">
-              Tidak ada stasiun atau halte yang cocok.
+              <span role="status">
+                {isSearching ? 'Mencari halte...'
+                  : searchFailed ? 'Pencarian tidak tersedia. Periksa koneksi dan coba lagi.'
+                  : trimmedText.length < REMOTE_SEARCH_MIN_CHARS ? 'Ketik minimal 2 karakter.'
+                  : 'Tidak ada stasiun atau halte yang cocok.'}
+              </span>
             </li>
           ) : (
             filtered.map((stop, idx) => {
@@ -243,7 +248,7 @@ export default function StopAutocomplete({
                 stop.region_code &&
                 (showRegionLabels ||
                   (activeRegionCode && stop.region_code !== activeRegionCode))
-                  ? lookup(REGION_SHORT_LABELS, stop.region_code) || stop.region_code
+                  ? lookup(REGION_SHORT_LABELS, stop.region_code) || regions?.find(region => region.code === stop.region_code)?.name || 'Wilayah belum diketahui'
                   : null;
               return (
                 <li
@@ -254,8 +259,9 @@ export default function StopAutocomplete({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    selectStop(stop);
+                    if (e.button === 0) selectStop(stop);
                   }}
+                  onClick={(e) => { if (e.detail === 0) selectStop(stop); }}
                   className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors ${
                     isHighlighted ? 'bg-muted ring-1 ring-brand' : 'hover:bg-muted'
                   }`}
@@ -269,7 +275,7 @@ export default function StopAutocomplete({
                     )}
                   </span>
                   <span
-                    className="ml-2 shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-white"
+                    className="ml-2 max-w-[45%] break-words rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-white"
                     style={{ backgroundColor: badgeColor }}
                   >
                     {getShortModeBadge(stop.mode)} {stop.code || ''}

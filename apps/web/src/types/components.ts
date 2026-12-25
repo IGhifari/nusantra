@@ -1,6 +1,6 @@
 import type { FormEventHandler, ReactNode, RefObject } from 'react';
 import type { TransitMode } from '@transit/shared';
-import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, Stop, LegStop, LiveEvent, Toast, UnifiedNetwork } from './transit';
+import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, Stop, LegStop, LiveEvent, Toast, Region, UnifiedNetwork } from './transit';
 
 export type Action = () => void;
 export type ReportAction = (id: EntityId) => void;
@@ -30,6 +30,7 @@ export interface StopAutocompleteProps {
   activeRegionCode?: string | null;
   regionCodes?: readonly string[] | null;
   mode?: string | null;
+  regions?: readonly Region[];
   showRegionLabels?: boolean;
   markerVariant?: string;
 }
@@ -66,6 +67,7 @@ export interface RoutePlannerProps {
 export interface PlannerEndpointsProps {
   activeRegionCode?: string | null;
   regionCodes?: readonly string[] | null;
+  regions?: readonly Region[];
   showRegionLabels?: boolean;
   allStops: Stop[];
   fromId: string;
