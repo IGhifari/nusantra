@@ -34,4 +34,4 @@ Dokumen ini mendokumentasikan sumber untuk tabel `route_service_windows` (`db/mi
 2. **Aturan Asumsi Bertanda (`is_assumed = TRUE`):**
    - Baris dengan `is_assumed = TRUE` (**KRL Nambo**, **KRL Cikarang via Manggarai & Pasar Senen**, **KRL Rangkasbitung**) **tidak pernah memblokir routing**. Layanan tetap dapat disarankan dan respons menyertakan peringatan `"jam perkiraan"` agar pengguna mengecek jadwal pasti di aplikasi operator (C-Access / Access by KAI).
 3. **Hari Libur Nasional:**
-   - Skema menggunakan `all`, `weekday` (Senin–Jumat), dan `weekend` (Sabtu–Minggu) karena jadwal libur nasional berubah setiap tahun lewat SKB 3 Menteri. Disclaimer di API/UI menyatakan hari libur nasional mengikuti pola akhir pekan.
+   - Skema menggunakan `all`, `weekday` (Senin–Jumat), dan `weekend` (Sabtu–Minggu) karena jadwal libur nasional berubah setiap tahun lewat SKB 3 Menteri. Disclaimer di API/UI menyatakan jadwal mengikuti pola hari kerja dan akhir pekan, sedangkan jadwal khusus hari libur nasional belum dimodelkan dan dapat berbeda sesuai kebijakan operator.

@@ -61,9 +61,9 @@ jobs:
           INPUT_REFERENCE_DATE: ${{ inputs.reference_date }}
           INPUT_HORIZON_DAYS: ${{ inputs.horizon_days }}
         run: |
-          ARGS="--horizon=${INPUT_HORIZON_DAYS:-60}"
+          ARGS=("--horizon=${INPUT_HORIZON_DAYS:-60}")
           if [ -n "$INPUT_REFERENCE_DATE" ]; then
-            ARGS="$ARGS --date=$INPUT_REFERENCE_DATE"
+            ARGS+=("--date=$INPUT_REFERENCE_DATE")
           fi
-          npm run audit:fares -- $ARGS
-          npm run audit:fares -- $ARGS --markdown >> "$GITHUB_STEP_SUMMARY"
+          npm run audit:fares -- "${ARGS[@]}"
+          npm run audit:fares -- "${ARGS[@]}" --markdown >> "$GITHUB_STEP_SUMMARY"

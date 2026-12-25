@@ -33,8 +33,8 @@ const COMMERCIAL_2026_ROUTE_CODES = new Set([
   'ABA', 'ASM', 'AWL', 'ALW', 'TAK', 'GJY', 'PWJ', 'MLB', 'HRN', 'PHY', 'BEX',
 ]);
 
-const ROUTING_ASSUMPTIONS_TEXT =
-  'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Hari libur nasional mengikuti pola akhir pekan.';
+export const ROUTING_ASSUMPTIONS_TEXT =
+  'Waktu tempuh, jam operasional, dan tarif bersifat estimasi berdasarkan rata-rata waktu antar perhentian, headway per periode, dan aturan tarif statis. Jadwal mengikuti pola hari kerja dan akhir pekan. Jadwal khusus hari libur nasional belum dimodelkan dan dapat berbeda sesuai kebijakan operator.';
 
 function isDepartInfo(value: unknown): value is DepartInfo {
   if (!isRecord(value) || !(value.date instanceof Date)) return false;
