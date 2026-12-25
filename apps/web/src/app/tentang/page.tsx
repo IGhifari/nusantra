@@ -657,7 +657,7 @@ export default function TentangPage() {
               Seluruh tarif, jam operasional, dan durasi di aplikasi bersifat <strong>estimasi</strong> dan bukan jadwal ataupun penagihan resmi operator. Selalu cek aplikasi operator (C-Access, Access by KAI, Whoosh / ticket.kcic.co.id, DAMRI Apps, MRT-J, TJ: Transjakarta) untuk keberangkatan terakhir.
             </li>
             <li>
-              Jam operasional memakai pola hari kerja (Senin–Jumat) dan akhir pekan (Sabtu–Minggu) dalam waktu lokal <strong>WIB (UTC+7)</strong> di Jawa atau <strong>WITA (UTC+8)</strong> di Bali; hari libur nasional mengikuti pola akhir pekan. Lini dengan tanda <strong>jam perkiraan</strong> tetap ditampilkan agar tidak memblokir rute secara keliru.
+              Jam operasional memakai pola hari kerja (Senin–Jumat) dan akhir pekan (Sabtu–Minggu) dalam waktu lokal <strong>WIB (UTC+7)</strong>, <strong>WITA (UTC+8)</strong>, atau <strong>WIT (UTC+9)</strong>; jadwal khusus hari libur nasional belum dimodelkan dan dapat berbeda sesuai kebijakan operator. Lini dengan tanda <strong>jam perkiraan</strong> tetap ditampilkan agar tidak memblokir rute secara keliru.
             </li>
             <li>
               Estimasi waktu tempuh dihitung dari durasi antar perhentian statis, estimasi jalan kaki transit, dan waktu tunggu rata-rata berbasis headway periode (<code className="rounded bg-muted px-1 py-0.5 text-foreground">headway / 2</code>), sehingga tidak mencerminkan kemacetan jalan raya atau gangguan operasional mendadak.

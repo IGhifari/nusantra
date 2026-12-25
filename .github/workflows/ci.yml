@@ -53,6 +53,9 @@ jobs:
       - name: Validate frontend JSON contracts
         run: npm run test:unit --workspace=@transit/web
 
+      - name: Run database migration target safety tests
+        run: node --test db/scripts/migrate.test.mjs
+
       - name: Load database schema, seeds, and migrations
         run: sh db/scripts/load-all.sh
 

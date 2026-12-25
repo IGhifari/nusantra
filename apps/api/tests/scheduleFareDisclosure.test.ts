@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROUTING_ASSUMPTIONS_TEXT } from '../src/services/routing/index.js';
 import { findNextServiceInfo } from '../src/services/routing/serviceInfo.js';
 import { buildRouteLegs } from '../src/services/routing/summarize/buildLegs.js';
 import { collectRouteWarnings } from '../src/services/routing/summarize/warnings.js';
@@ -168,5 +169,19 @@ describe('C-04: Sulsel KA Perintis (LNT & ACL) verified vs unavailable station-p
 
     const aclMangilu = computeFare('ka_lokal', 45, sulselFares, { now, regionCode: 'sulsel', routeCode: 'ACL', fromCode: 'SS-MGL', toCode: 'SS-GRK' });
     expect(aclMangilu).toEqual({ fareIdr: null, estimated: true, unavailable: true, ruleCode: null });
+  });
+});
+
+describe('CAL-01: Holiday disclosure matches recurring weekday/weekend engine behavior', () => {
+  it('discloses that national holiday schedules are unmodeled instead of claiming automatic weekend overrides', () => {
+    expect(ROUTING_ASSUMPTIONS_TEXT).not.toMatch(/libur nasional mengikuti pola akhir pekan/i);
+    expect(ROUTING_ASSUMPTIONS_TEXT).toMatch(/pola hari kerja dan akhir pekan/i);
+    expect(ROUTING_ASSUMPTIONS_TEXT).toMatch(/hari libur nasional belum dimodelkan/i);
+
+    // Christmas Day 2026-12-25 (Friday) is evaluated as weekday under recurring Sat/Sun model
+    const christmasFri = new Date('2026-12-25T09:00:00+07:00');
+    expect(getZoneParts(christmasFri, 'Asia/Jakarta').dayType).toBe('weekday');
+    expect(getZoneParts(christmasFri, 'Asia/Makassar').dayType).toBe('weekday');
+    expect(getZoneParts(christmasFri, 'Asia/Jayapura').dayType).toBe('weekday');
   });
 });
