@@ -424,18 +424,21 @@ export default function HomePage() {
         />
 
         {/* Scrollable Drawer Body */}
-        <div
-          id={activeTab === 'route' ? HOME_TABPANEL_IDS.route : HOME_TABPANEL_IDS.explore}
-          role="tabpanel"
-          aria-labelledby={activeTab === 'route' ? HOME_TAB_IDS.route : HOME_TAB_IDS.explore}
-          className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-        >
-          {activeTab === 'route' && (
-            <RegionCoverageInfo regions={regions.filter(r => r.status === 'active' && regionCodes.includes(r.code))}
-              ready={networkReady} origin={originCode} />
-          )}
-          {activeTab === 'route' ? (
-            <RoutePlanner
+        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div
+            id={HOME_TABPANEL_IDS.route}
+            role="tabpanel"
+            aria-labelledby={HOME_TAB_IDS.route}
+            hidden={activeTab !== 'route'}
+          >
+            {activeTab === 'route' && (
+              <>
+                <RegionCoverageInfo
+                  regions={regions.filter(r => r.status === 'active' && regionCodes.includes(r.code))}
+                  ready={networkReady}
+                  origin={originCode}
+                />
+                <RoutePlanner
               planning={routePlan.planning}
               planError={routePlan.planError}
               onSubmit={handlePlanSubmit}
@@ -513,9 +516,18 @@ export default function HomePage() {
                 onShareRoute={routePlan.shareCurrentRoute}
                 onReportStop={handleOpenReportSheet}
               />
-            </RoutePlanner>
-          ) : (
-            <ExplorePanel
+                </RoutePlanner>
+              </>
+            )}
+          </div>
+          <div
+            id={HOME_TABPANEL_IDS.explore}
+            role="tabpanel"
+            aria-labelledby={HOME_TAB_IDS.explore}
+            hidden={activeTab !== 'explore'}
+          >
+            {activeTab === 'explore' && (
+              <ExplorePanel
               availableModes={availableModes}
               searchInputRef={searchInputRef}
               query={stopsState.query}
@@ -548,7 +560,8 @@ export default function HomePage() {
               }}
               onResetFilters={handleResetFilters}
             />
-          )}
+            )}
+          </div>
         </div>
       </main>
 

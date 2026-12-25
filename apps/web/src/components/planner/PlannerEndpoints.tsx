@@ -78,7 +78,6 @@ export default function PlannerEndpoints({
           type="button"
           disabled={locatingOrigin}
           onClick={onUseLocationAsOrigin}
-          aria-label="Gunakan lokasi saya saat ini sebagai titik asal"
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-muted px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary hover:bg-card disabled:opacity-60 lg:min-h-[34px]"
         >
           <svg

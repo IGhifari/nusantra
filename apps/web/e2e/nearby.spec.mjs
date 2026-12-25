@@ -16,9 +16,9 @@ test.describe('Phase 14.2: Multi-Region Nearby Lookup (Single Request)', () => {
     });
 
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Gunakan lokasi saya saat ini sebagai titik asal' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lokasi saya sebagai asal' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Gunakan lokasi saya saat ini sebagai titik asal' }).click();
+    await page.getByRole('button', { name: 'Lokasi saya sebagai asal' }).click();
 
     await expect(page.getByText(/Titik asal otomatis:/)).toBeVisible({ timeout: 10000 });
     expect(nearbyRequests).toHaveLength(1);
@@ -50,7 +50,7 @@ test.describe('Phase 14.2: Multi-Region Nearby Lookup (Single Request)', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Gunakan lokasi saya saat ini sebagai titik asal' }).click();
+    await page.getByRole('button', { name: 'Lokasi saya sebagai asal' }).click();
 
     await expect(
       page.getByText('Izin lokasi ditolak atau posisi tidak dapat dideteksi.')
