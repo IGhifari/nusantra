@@ -222,7 +222,7 @@ export default function RouteResults({
             <button
               type="button"
               onClick={onShareRoute}
-              aria-label="Salin tautan rute untuk dibagikan"
+              aria-label="Bagikan tautan rute"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-brand lg:min-h-[34px]"
             >
               <svg

@@ -140,7 +140,7 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     // Klik "Bagikan" dan verifikasi clipboard berisi tautan rute valid
     await page
       .locator('main')
-      .getByRole('button', { name: 'Salin tautan rute untuk dibagikan' })
+      .getByRole('button', { name: 'Bagikan tautan rute' })
       .click();
     await expect(page.locator('main').getByText(/Tautan rute disalin/i)).toBeVisible();
 

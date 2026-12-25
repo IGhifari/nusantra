@@ -47,7 +47,7 @@ function formatA11yViolations(violations) {
 
 async function expectNoSeriousA11yViolations(page, label) {
   const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     // Leaflet tile canvas / third-party attribution pane occasionally injects unlabelled tiles
     .exclude('.leaflet-tile-pane')
     .analyze();
@@ -288,7 +288,35 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
     await expect(exploreTab).toHaveAttribute('tabindex', '-1');
 
     const routePanel = page.locator('#home-tabpanel-route[role="tabpanel"]');
+    const explorePanel = page.locator('#home-tabpanel-explore[role="tabpanel"]');
     await expect(routePanel).toHaveAttribute('aria-labelledby', 'home-tab-route');
+    await expect(explorePanel).toHaveAttribute('aria-labelledby', 'home-tab-explore');
+
+    // Kedua target aria-controls selalu ada di DOM; panel tidak aktif tersembunyi tanpa elemen fokus
+    const checkPanelDom = async (expectedActiveId, expectedHiddenId) => {
+      const state = await page.evaluate(({ activeId, hiddenId }) => {
+        const tabs = Array.from(document.querySelectorAll('[role="tab"]')).map((t) => ({
+          id: t.id,
+          ctrl: t.getAttribute('aria-controls'),
+          exists: Boolean(document.getElementById(t.getAttribute('aria-controls') || '')),
+        }));
+        const activeEl = document.getElementById(activeId);
+        const hiddenEl = document.getElementById(hiddenId);
+        return {
+          allTargetsExist: tabs.every((t) => t.exists),
+          activeHidden: activeEl?.hidden ?? true,
+          hiddenPanelIsHidden: hiddenEl?.hidden ?? false,
+          hiddenFocusableCount: hiddenEl
+            ? hiddenEl.querySelectorAll('a,button,input,select,textarea,[tabindex]').length
+            : -1,
+        };
+      }, { activeId: expectedActiveId, hiddenId: expectedHiddenId });
+      expect(state.allTargetsExist).toBe(true);
+      expect(state.activeHidden).toBe(false);
+      expect(state.hiddenPanelIsHidden).toBe(true);
+      expect(state.hiddenFocusableCount).toBe(0);
+    };
+    await checkPanelDom('home-tabpanel-route', 'home-tabpanel-explore');
 
     // ArrowRight berpindah ke tab Halte + panel Jelajah
     await routeTab.focus();
@@ -297,8 +325,7 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
     await expect(exploreTab).toHaveAttribute('aria-selected', 'true');
     await expect(exploreTab).toHaveAttribute('tabindex', '0');
     await expect(routeTab).toHaveAttribute('tabindex', '-1');
-    const explorePanel = page.locator('#home-tabpanel-explore[role="tabpanel"]');
-    await expect(explorePanel).toHaveAttribute('aria-labelledby', 'home-tab-explore');
+    await checkPanelDom('home-tabpanel-explore', 'home-tabpanel-route');
 
     // Tab dari tab aktif memindahkan fokus ke dalam tabpanel aktif
     await page.keyboard.press('Tab');
@@ -322,8 +349,9 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
   }) => {
     const { bogor, bundaranHi } = await findStopsByHelper(request);
 
-    // 1. Beranda: CTA tetap penuh di viewport awal (390x844 mobile / 1280x800 desktop)
+    // 1. Beranda: CTA tetap penuh di viewport awal (390x844 mobile / 1280x800 desktop) & Label in Name
     await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Lokasi saya sebagai asal', exact: true })).toBeVisible();
     const cta = page.getByRole('button', { name: 'Cari Rute Gabungan' });
     await expect(cta).toBeVisible();
     const ctaBox = await cta.boundingBox();
@@ -351,9 +379,10 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       expect(box.height).toBeGreaterThanOrEqual(43.5);
     }
 
-    // 3. Simpan favorit + riwayat, lalu cek tombol hapus & bersihkan >= 44px
+    // 3. Simpan favorit + riwayat, cek nama aksesibel tombol Bagikan (WCAG 2.1 SC 2.5.3), lalu cek tombol hapus & bersihkan >= 44px
     await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bagikan tautan rute', exact: true })).toBeVisible();
     // Cek toggle perhentian antara di timeline
     const stopToggle = page.getByRole('button', { name: /Lewati \d+ perhentian/i }).first();
     if (await stopToggle.isVisible()) {
