@@ -64,7 +64,7 @@ export default function StopDetailPage() {
       : null;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 pb-20">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-6 pb-20 focus:outline-none">
       <div className="mb-3 overflow-hidden rounded-card">
         <OfflineBanner message="Mode offline — laporan komunitas langsung tidak tersedia saat offline." />
       </div>

@@ -8,11 +8,14 @@ import {
 } from './helpers/testEnv.mjs';
 
 async function setTheme(page, mode) {
-  await page.evaluate((nextMode) => {
+  await page.evaluate(async (nextMode) => {
     localStorage.setItem('tc_theme', nextMode);
     document.documentElement.classList.toggle('dark', nextMode === 'dark');
     document.documentElement.dataset.themeMode = nextMode;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   }, mode);
+  // Allow 150ms CSS color transitions to settle deterministically before Axe contrast scan
+  await page.waitForTimeout(200);
 }
 
 function extractContrastData(node) {
@@ -92,10 +95,31 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       await page.goto('/');
       await setTheme(page, theme);
       await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
-      await expect(
-        page.getByRole('combobox', { name: 'Stasiun atau halte asal' })
-      ).not.toHaveValue('');
+      const originCombo = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
+      await expect(originCombo).not.toHaveValue('');
       await expectNoSeriousA11yViolations(page, `/ (${theme})`);
+
+      // 1b. Filter mobile terbuka (bila pada viewport mobile)
+      const filterToggle = page.getByRole('button', { name: /Filter & Opsi/i });
+      if (await filterToggle.isVisible()) {
+        await filterToggle.click();
+        await expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
+        await expectNoSeriousA11yViolations(page, `/ filter terbuka (${theme})`);
+        await filterToggle.click();
+      }
+
+      // 1c. Dropdown autocomplete terbuka
+      await originCombo.click();
+      await originCombo.fill('Manggarai');
+      await expect(originCombo).toHaveAttribute('aria-expanded', 'true');
+      await expectNoSeriousA11yViolations(page, `/ autocomplete (${theme})`);
+      await page.keyboard.press('Escape');
+
+      // 1d. Panel Jelajah (Halte)
+      await page.getByRole('tab', { name: /Halte/i }).click();
+      await expect(page.getByRole('heading', { name: 'Stasiun & Halte' })).toBeVisible();
+      await expectNoSeriousA11yViolations(page, `/ explore (${theme})`);
+      await page.getByRole('tab', { name: 'Rute' }).click();
 
       // 2. Hasil rute aktif (eksplisit 08:00 WIB agar deterministik di segala jam)
       await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
@@ -120,12 +144,18 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
         await expectNoSeriousA11yViolations(page, `hasil rute JakLingko (${theme})`);
       }
 
-      // 3. Detail stasiun/halte (/stops/:id)
+      // 3. Detail stasiun/halte (/stops/:id) + dialog ReportSheet terbuka
       await page.goto(`/stops/${manggarai.id}`);
       await setTheme(page, theme);
       await expect(page.getByRole('heading', { name: manggarai.name })).toBeVisible();
       await expect(page.getByText('Audit aksesibilitas laporan aktif')).toBeVisible();
       await expectNoSeriousA11yViolations(page, `/stops/${manggarai.id} (${theme})`);
+
+      await page.getByRole('button', { name: 'Laporkan kondisi' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoSeriousA11yViolations(page, `/stops/${manggarai.id} ReportSheet (${theme})`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
 
       // 4. Tentang & Data (/tentang) — tunggu tabel sumber data dari /api/meta/sources selesai dimuat
       await page.goto('/tentang');
@@ -223,5 +253,130 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
 
     await page.keyboard.press('Escape');
     await expect(flagDialog).toBeHidden();
+  });
+
+  test('skip link memindahkan fokus ke konten utama di halaman publik', async ({
+    page,
+    request,
+  }) => {
+    const { manggarai } = await findStopsByHelper(request);
+    for (const url of ['/', '/tentang', `/stops/${manggarai.id}`]) {
+      await page.goto(url);
+      await expect(page.locator('#main-content')).toBeVisible();
+      await page.keyboard.press('Tab');
+      const skipLink = page.getByRole('link', { name: 'Lewati ke konten utama' });
+      await expect(skipLink).toBeFocused();
+      await page.keyboard.press('Enter');
+      const activeId = await page.evaluate(() => document.activeElement?.id || '');
+      expect(activeId).toBe('main-content');
+    }
+  });
+
+  test('tab Rute/Halte menerapkan WAI-ARIA tablist, roving tabindex, dan navigasi panah', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const routeTab = page.getByRole('tab', { name: 'Rute' });
+    const exploreTab = page.getByRole('tab', { name: /Halte/i });
+    await expect(routeTab).toBeVisible();
+
+    await expect(routeTab).toHaveAttribute('aria-selected', 'true');
+    await expect(routeTab).toHaveAttribute('aria-controls', 'home-tabpanel-route');
+    await expect(routeTab).toHaveAttribute('tabindex', '0');
+    await expect(exploreTab).toHaveAttribute('aria-selected', 'false');
+    await expect(exploreTab).toHaveAttribute('aria-controls', 'home-tabpanel-explore');
+    await expect(exploreTab).toHaveAttribute('tabindex', '-1');
+
+    const routePanel = page.locator('#home-tabpanel-route[role="tabpanel"]');
+    await expect(routePanel).toHaveAttribute('aria-labelledby', 'home-tab-route');
+
+    // ArrowRight berpindah ke tab Halte + panel Jelajah
+    await routeTab.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(exploreTab).toBeFocused();
+    await expect(exploreTab).toHaveAttribute('aria-selected', 'true');
+    await expect(exploreTab).toHaveAttribute('tabindex', '0');
+    await expect(routeTab).toHaveAttribute('tabindex', '-1');
+    const explorePanel = page.locator('#home-tabpanel-explore[role="tabpanel"]');
+    await expect(explorePanel).toHaveAttribute('aria-labelledby', 'home-tab-explore');
+
+    // Tab dari tab aktif memindahkan fokus ke dalam tabpanel aktif
+    await page.keyboard.press('Tab');
+    const focusInsideExplore = await explorePanel.evaluate((el) => el.contains(document.activeElement));
+    expect(focusInsideExplore).toBe(true);
+
+    // Home / End kembali ke tab Rute dan Halte
+    await exploreTab.focus();
+    await page.keyboard.press('Home');
+    await expect(routeTab).toBeFocused();
+    await expect(routeTab).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('End');
+    await expect(exploreTab).toBeFocused();
+    await expect(exploreTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('target sentuh mobile (>=44px), densitas desktop, dan visibilitas CTA tetap terjaga', async ({
+    page,
+    request,
+    isMobile,
+  }) => {
+    const { bogor, bundaranHi } = await findStopsByHelper(request);
+
+    // 1. Beranda: CTA tetap penuh di viewport awal (390x844 mobile / 1280x800 desktop)
+    await page.goto('/');
+    const cta = page.getByRole('button', { name: 'Cari Rute Gabungan' });
+    await expect(cta).toBeVisible();
+    const ctaBox = await cta.boundingBox();
+    expect(ctaBox).not.toBeNull();
+    const viewportHeight = page.viewportSize().height;
+    expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewportHeight);
+
+    if (!isMobile) {
+      // Desktop: kontrol filter langsung tampil tanpa perlu disclosure mobile
+      await expect(page.getByRole('group', { name: 'Filter moda transportasi rute' })).toBeVisible();
+      await page.goto('/tentang');
+      const box = await page.getByRole('group', { name: 'Pilih tema tampilan' }).getByRole('button', { name: 'Terang' }).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.height).toBeGreaterThanOrEqual(36);
+      return;
+    }
+
+    // 2. Filter moda saat dibuka: semua chip minimal 44x44px
+    const filterToggle = page.getByRole('button', { name: /Filter & Opsi/i });
+    await filterToggle.click();
+    for (const label of ['KRL', 'MRT', 'LRT', 'TJ']) {
+      const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.width).toBeGreaterThanOrEqual(43.5);
+      expect(box.height).toBeGreaterThanOrEqual(43.5);
+    }
+
+    // 3. Simpan favorit + riwayat, lalu cek tombol hapus & bersihkan >= 44px
+    await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    // Cek toggle perhentian antara di timeline
+    const stopToggle = page.getByRole('button', { name: /Lewati \d+ perhentian/i }).first();
+    if (await stopToggle.isVisible()) {
+      const box = await stopToggle.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(43.5);
+    }
+
+    await page.getByRole('button', { name: 'Simpan ke rute favorit' }).click();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    const removeFavBox = await page.getByRole('button', { name: /Hapus rute favorit/i }).first().boundingBox();
+    expect(removeFavBox.width).toBeGreaterThanOrEqual(43.5);
+    expect(removeFavBox.height).toBeGreaterThanOrEqual(43.5);
+    const clearHistBox = await page.getByRole('button', { name: 'Bersihkan' }).boundingBox();
+    expect(clearHistBox.height).toBeGreaterThanOrEqual(43.5);
+
+    // 4. /tentang: ThemeToggle segmented dan summary statistik >= 44px
+    await page.goto('/tentang');
+    for (const label of ['Terang', 'Gelap', 'Sistem']) {
+      const box = await page.getByRole('group', { name: 'Pilih tema tampilan' }).getByRole('button', { name: label }).boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(43.5);
+      expect(box.height).toBeGreaterThanOrEqual(43.5);
+    }
+    const summaryBox = await page.getByText('Statistik nasional per moda').boundingBox();
+    expect(summaryBox.height).toBeGreaterThanOrEqual(43.5);
   });
 });

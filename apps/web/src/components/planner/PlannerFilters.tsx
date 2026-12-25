@@ -74,7 +74,7 @@ export default function PlannerFilters({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleMode(opt.id)}
-                  className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-control border px-2.5 text-[11.5px] font-bold transition-colors lg:min-h-[34px] ${
+                  className={`min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap rounded-control border px-2.5 text-[11.5px] font-bold transition-colors lg:min-h-[34px] lg:min-w-0 ${
                     active
                       ? opt.activeClass
                       : 'border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground'

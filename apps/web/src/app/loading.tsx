@@ -1,9 +1,11 @@
 export default function Loading() {
   return (
     <main
+      id="main-content"
+      tabIndex={-1}
       aria-busy="true"
       aria-label="Sedang memuat Nusantra"
-      className="mx-auto max-w-3xl px-4 py-6"
+      className="mx-auto max-w-3xl px-4 py-6 focus:outline-none"
     >
       <div className="space-y-4">
         <div className="h-10 w-44 animate-pulse rounded-pill bg-card motion-reduce:animate-none" />

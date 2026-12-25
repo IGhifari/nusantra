@@ -209,7 +209,7 @@ export default function StopAutocomplete({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-label focus-visible:outline-none"
+          className="min-h-[44px] min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-label focus-visible:outline-none"
         />
         {selected && !isTyping && (
           <span

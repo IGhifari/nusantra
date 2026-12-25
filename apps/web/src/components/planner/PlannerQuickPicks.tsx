@@ -80,7 +80,7 @@ export default function PlannerQuickPicks({
                 onClick={() => onRemoveFavorite(fav.key)}
                 aria-label={`Hapus rute favorit ${fav.fromName} ke ${fav.toName}`}
                 title="Hapus favorit"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive lg:h-9 lg:w-9"
               >
                 <svg
                   aria-hidden="true"
@@ -110,7 +110,7 @@ export default function PlannerQuickPicks({
             <button
               type="button"
               onClick={onClearHistory}
-              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline"
+              className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline lg:min-h-[32px]"
             >
               Bersihkan
             </button>
@@ -141,7 +141,7 @@ export default function PlannerQuickPicks({
                 onClick={() => onRemoveHistoryItem(item.key)}
                 aria-label={`Hapus riwayat ${item.fromName} ke ${item.toName}`}
                 title="Hapus riwayat"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-card hover:text-destructive lg:h-9 lg:w-9"
               >
                 <svg
                   aria-hidden="true"

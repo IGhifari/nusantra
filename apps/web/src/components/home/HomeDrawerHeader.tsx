@@ -1,7 +1,19 @@
 'use client';
 
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import ThemeToggle from '../ThemeToggle';
+
+export const HOME_TAB_IDS = {
+  route: 'home-tab-route',
+  explore: 'home-tab-explore',
+} as const;
+
+export const HOME_TABPANEL_IDS = {
+  route: 'home-tabpanel-route',
+  explore: 'home-tabpanel-explore',
+} as const;
 
 interface HomeDrawerHeaderProps {
   activeTab: string;
@@ -20,6 +32,27 @@ export default function HomeDrawerHeader({
   onResetPlan,
   onSelectTab,
 }: HomeDrawerHeaderProps) {
+  const routeTabRef = useRef<HTMLButtonElement | null>(null);
+  const exploreTabRef = useRef<HTMLButtonElement | null>(null);
+
+  function activateTab(nextTab: 'route' | 'explore') {
+    onSelectTab(nextTab);
+    const target = nextTab === 'route' ? routeTabRef.current : exploreTabRef.current;
+    target?.focus();
+  }
+
+  function handleTabKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      activateTab(activeTab === 'route' ? 'explore' : 'route');
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      activateTab('route');
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      activateTab('explore');
+    }
+  }
   return (
     <>
       {/* Drawer Header */}
@@ -85,10 +118,15 @@ export default function HomeDrawerHeader({
       <div className="px-5 pb-3.5">
         <div role="tablist" aria-label="Mode tampilan" className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1">
           <button
+            ref={routeTabRef}
+            id={HOME_TAB_IDS.route}
             type="button"
             role="tab"
             aria-selected={activeTab === 'route'}
+            aria-controls={HOME_TABPANEL_IDS.route}
+            tabIndex={activeTab === 'route' ? 0 : -1}
             onClick={() => onSelectTab('route')}
+            onKeyDown={handleTabKeyDown}
             className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
               activeTab === 'route'
                 ? 'bg-brand text-brand-ink shadow-sm'
@@ -98,10 +136,15 @@ export default function HomeDrawerHeader({
             Rute
           </button>
           <button
+            ref={exploreTabRef}
+            id={HOME_TAB_IDS.explore}
             type="button"
             role="tab"
             aria-selected={activeTab === 'explore'}
+            aria-controls={HOME_TABPANEL_IDS.explore}
+            tabIndex={activeTab === 'explore' ? 0 : -1}
             onClick={() => onSelectTab('explore')}
+            onKeyDown={handleTabKeyDown}
             className={`min-h-[44px] rounded-pill text-[13px] font-semibold transition-colors lg:min-h-[38px] ${
               activeTab === 'explore'
                 ? 'bg-brand text-brand-ink shadow-sm'

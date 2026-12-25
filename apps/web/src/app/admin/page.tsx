@@ -164,7 +164,7 @@ export default function AdminModerationPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 focus:outline-none">
       <div className="mb-3 overflow-hidden rounded-card">
         <OfflineBanner message="Mode offline — panel moderasi membutuhkan koneksi ke server API." />
       </div>

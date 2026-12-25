@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4 py-10 focus:outline-none">
       <section className="w-full rounded-card border border-border bg-card p-6 text-center shadow-float">
         <span className="inline-flex rounded-pill border border-border bg-subtle px-3 py-1 font-mono text-xs font-bold tracking-wider text-foreground">
           404 · HALAMAN TIDAK DITEMUKAN

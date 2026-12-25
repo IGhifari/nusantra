@@ -11,7 +11,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4 py-10 focus:outline-none">
       <section
         role="alert"
         className="w-full rounded-card border border-border bg-card p-6 text-center shadow-float"
