@@ -2,6 +2,29 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { API_BASE_URL, resetTestCommunityData } from './helpers/testEnv.mjs';
 
+async function openPlannerOptions(page) {
+  if (page.viewportSize().width < 1024) {
+    const toggle = page.getByRole('button', { name: /Filter & Opsi/ });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+      await toggle.click();
+    }
+  }
+}
+
+async function selectDeterministicDepartureTime(page, timeHHMM = '08:00') {
+  const isMobileViewport = page.viewportSize().width < 1024;
+  await openPlannerOptions(page);
+  const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+  await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
+  await page.getByLabel('Jam keberangkatan (WIB)').fill(timeHHMM);
+  if (isMobileViewport) {
+    const toggle = page.getByRole('button', { name: /Filter & Opsi/ });
+    if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+      await toggle.click();
+    }
+  }
+}
+
 test.describe('UI-V2.3 App Shell, Floating Panel & Mobile Bottom Sheet', () => {
   test.beforeEach(async () => {
     await resetTestCommunityData();
@@ -52,7 +75,20 @@ test.describe('UI-V2.3 App Shell, Floating Panel & Mobile Bottom Sheet', () => {
     });
     expect(orderOk).toBe(true);
 
-    // Record baseline counts after initial load settles
+    if (!isMobile) {
+      // Desktop floating wordmark, vertical rail, floating panel width ~380-420px, default CTA in viewport
+      await expect(page.getByRole('button', { name: 'Nusantra', exact: true })).toBeVisible();
+      const panelBox = await page.locator('main#main-content').boundingBox();
+      expect(panelBox.width).toBeGreaterThanOrEqual(376);
+      expect(panelBox.width).toBeLessThanOrEqual(420);
+      const ctaBox = await cta.boundingBox();
+      expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(page.viewportSize().height);
+    }
+
+    // Select deterministic daytime departure (08:00 WIB) before recording baselines so CI stays clock-independent
+    await selectDeterministicDepartureTime(page, '08:00');
+
+    // Record baseline counts after initial load and time selection settle
     await page.waitForTimeout(300);
     const baselinePlanCount = routePlanCalls.length;
     const baselineNationalStopCount = nationalStopCalls.length;
@@ -98,26 +134,23 @@ test.describe('UI-V2.3 App Shell, Floating Panel & Mobile Bottom Sheet', () => {
 
       // No duplicate mobile location buttons with identical actions
       await expect(page.getByRole('button', { name: /Lokasi saya — cari/i })).toBeHidden();
-    } else {
-      // Desktop floating wordmark, vertical rail, floating panel width ~380-420px, CTA in viewport
-      await expect(page.getByRole('button', { name: 'Nusantra', exact: true })).toBeVisible();
-      const panelBox = await page.locator('main#main-content').boundingBox();
-      expect(panelBox.width).toBeGreaterThanOrEqual(376);
-      expect(panelBox.width).toBeLessThanOrEqual(420);
-      const ctaBox = await cta.boundingBox();
-      expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(page.viewportSize().height);
     }
 
     // Layout-only interactions triggered zero extra route API or national stop fetches
     expect(routePlanCalls.length).toBe(baselinePlanCount);
     expect(nationalStopCalls.length).toBe(baselineNationalStopCount);
 
-    // Submitting primary CTA fires exactly 1 route plan request
-    const planReqPromise = page.waitForResponse(
+    // Submitting primary CTA fires exactly 1 route plan request with deterministic 08:00 WIB departure
+    const planResPromise = page.waitForResponse(
       (res) => res.url().includes('/api/routes/plan') && res.status() === 200
     );
     await cta.click();
-    await planReqPromise;
+    const planRes = await planResPromise;
+    const submittedDepartAt = new URL(planRes.url()).searchParams.get('depart_at') ?? '';
+    expect(submittedDepartAt).toMatch(/(?:^|T)08:00(?::00[+-]\d{2}:\d{2})?$/);
+    const planBody = await planRes.json();
+    expect(Array.isArray(planBody.routes) && planBody.routes.length > 0).toBe(true);
+
     await expect(page.locator('#route-results-heading')).toBeVisible();
     await expect(page.getByRole('button', { name: /Detail perjalanan/i })).toBeVisible();
     expect(routePlanCalls.length).toBe(baselinePlanCount + 1);
@@ -138,9 +171,18 @@ test.describe('UI-V2.3 App Shell, Floating Panel & Mobile Bottom Sheet', () => {
 
     await expect(navRute).toHaveAttribute('aria-current', 'page');
 
-    // Plan and save a route so Tersimpan shows real stored favorite
+    // Plan and save a route at deterministic 08:00 WIB so Tersimpan shows real stored favorite regardless of CI clock
     await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).not.toHaveValue('');
+    await selectDeterministicDepartureTime(page, '08:00');
+    const navPlanResPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/routes/plan') && res.status() === 200
+    );
     await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
+    const navPlanRes = await navPlanResPromise;
+    const navDepartAt = new URL(navPlanRes.url()).searchParams.get('depart_at') ?? '';
+    expect(navDepartAt).toMatch(/(?:^|T)08:00(?::00[+-]\d{2}:\d{2})?$/);
+    const navPlanBody = await navPlanRes.json();
+    expect(Array.isArray(navPlanBody.routes) && navPlanBody.routes.length > 0).toBe(true);
     await expect(page.locator('#route-results-heading')).toBeVisible();
     await page.getByRole('button', { name: 'Simpan ke rute favorit' }).click();
 
