@@ -74,7 +74,8 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
 
     await openPlannerOptions(page);
     const routeModeGroup = page.getByRole('group', { name: 'Filter moda transportasi rute' });
-    await expect(routeModeGroup.getByRole('button')).toHaveCount(31);
+    await expect(routeModeGroup.locator('button[aria-pressed]')).toHaveCount(31);
+    await expect(routeModeGroup.getByRole('checkbox')).toHaveCount(6);
     for (const label of ['KRL', 'TJ', 'Whoosh', 'Trans Semarang', 'Trans Banyumas', 'Batik Solo', 'KA YIA', 'KA Lokal', 'Suroboyo Bus', 'Trans Jatim', 'TMD', 'Sarbagita', 'Bacitra', 'Banjarbakula', 'Trans Sulsel', 'Trans Manado', 'Trans Palu']) {
       await expect(routeModeGroup.getByRole('button', { name: label, exact: true })).toBeVisible();
     }

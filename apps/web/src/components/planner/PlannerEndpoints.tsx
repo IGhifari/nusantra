@@ -53,7 +53,7 @@ export default function PlannerEndpoints({
           onClick={onSwap}
           title="Tukar asal dan tujuan"
           aria-label="Tukar asal dan tujuan"
-          className="col-start-2 row-start-1 row-span-2 flex h-11 w-11 self-center items-center justify-center rounded-pill border border-border bg-card text-foreground shadow-control transition-colors hover:border-primary lg:h-8 lg:w-8"
+          className="col-start-2 row-start-1 row-span-2 flex h-11 w-11 self-center items-center justify-center rounded-pill border border-border-interactive bg-card text-foreground shadow-control transition-colors hover:border-brand lg:h-9 lg:w-9"
         >
           <svg
             aria-hidden="true"
@@ -78,7 +78,7 @@ export default function PlannerEndpoints({
           type="button"
           disabled={locatingOrigin}
           onClick={onUseLocationAsOrigin}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-muted px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary hover:bg-card disabled:opacity-60 lg:min-h-[34px]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border-interactive bg-muted px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-brand hover:bg-card disabled:opacity-60 lg:min-h-[34px]"
         >
           <svg
             aria-hidden="true"

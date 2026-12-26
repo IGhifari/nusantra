@@ -25,6 +25,13 @@ import {
   buildDisruptionReplanRequest,
   isRouteStillAffectedByStop,
 } from '../lib/disruptionReplan';
+import {
+  buildScheduledDepartAt,
+  extractDepartIsoOffset,
+  isValidDateYMD,
+} from '../lib/departureTime';
+import { toggleModeGroupSelection } from '../lib/modeGroups';
+import { extractDepartIsoDate } from '../lib/routePlanHelpers';
 import type { PlanOverrides, UrlState } from '../lib/routePlanHelpers';
 import type { EntityId, RoutePlan } from '../types/transit';
 
@@ -352,15 +359,49 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   );
 
   const handleChangeDepartTime = useCallback(
-    (nextTime: string) => {
+    (nextTime: string, originOffset = '+07:00') => {
       setDepartTime(nextTime);
-      setDepartAtIso(null);
       setDepartMode('custom');
-      if (isValidTimeHHMM(nextTime) && planResult && fromId && toId) {
-        executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: nextTime.trim() });
+      const existingDate = extractDepartIsoDate(departAtIso);
+      const existingOffset = extractDepartIsoOffset(departAtIso) ?? originOffset;
+      const nextAt = existingDate
+        ? buildScheduledDepartAt({ dateYmd: existingDate, timeHHMM: nextTime, offset: existingOffset })
+        : isValidTimeHHMM(nextTime)
+          ? nextTime.trim()
+          : null;
+      setDepartAtIso(existingDate && nextAt && isValidDepartIso(nextAt) ? nextAt : null);
+      if (nextAt && planResult && fromId && toId) {
+        executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: nextAt });
       }
     },
-    [planResult, fromId, toId, selectedModes, sortBy, executePlan]
+    [departAtIso, planResult, fromId, toId, selectedModes, sortBy, executePlan]
+  );
+
+  const handleChangeDepartDate = useCallback(
+    (nextDate: string, originOffset = '+07:00') => {
+      setDepartMode('custom');
+      const cleanDate = nextDate.trim();
+      const baseTime = isValidTimeHHMM(departTime) ? departTime.trim() : '08:00';
+      if (!cleanDate) {
+        setDepartAtIso(null);
+        if (planResult && fromId && toId) {
+          executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: baseTime });
+        }
+        return;
+      }
+      if (!isValidDateYMD(cleanDate)) return;
+      const nextIso = buildScheduledDepartAt({
+        dateYmd: cleanDate,
+        timeHHMM: baseTime,
+        offset: originOffset,
+      });
+      if (!nextIso || !isValidDepartIso(nextIso)) return;
+      setDepartAtIso(nextIso);
+      if (planResult && fromId && toId) {
+        executePlan(fromId, toId, { modes: selectedModes, sortBy, departAt: nextIso });
+      }
+    },
+    [departTime, planResult, fromId, toId, selectedModes, sortBy, executePlan]
   );
 
   const handleApplySuggestedTime = useCallback(
@@ -396,6 +437,22 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     [selectedModes, planResult, fromId, toId, sortBy, executePlan]
   );
 
+  const handleToggleModeGroup = useCallback(
+    (groupModes: readonly string[]) => {
+      setModeHint('');
+      const { nextModes, blocked } = toggleModeGroupSelection(groupModes, selectedModes);
+      if (blocked) {
+        setModeHint('Minimal satu moda harus tetap aktif.');
+        return;
+      }
+      setSelectedModes(nextModes);
+      if (planResult && fromId && toId) {
+        executePlan(fromId, toId, { modes: nextModes, sortBy });
+      }
+    },
+    [selectedModes, planResult, fromId, toId, sortBy, executePlan]
+  );
+
   const handleResetModes = useCallback(() => {
     const all = [...normalizedAvailableModes];
     setModeHint('');
@@ -404,6 +461,25 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       executePlan(fromId, toId, { modes: all, sortBy });
     }
   }, [normalizedAvailableModes, planResult, fromId, toId, sortBy, executePlan]);
+
+  const handleResetFilters = useCallback(() => {
+    const all = [...normalizedAvailableModes];
+    setModeHint('');
+    setSelectedModes(all);
+    setSortBy('fastest');
+    setAvoidDisruptions(false);
+    setDepartMode('now');
+    setDepartAtIso(null);
+    savePreference({ sortBy: 'fastest', avoidDisruptions: false });
+    if (planResult && fromId && toId) {
+      executePlan(fromId, toId, {
+        modes: all,
+        sortBy: 'fastest',
+        avoidDisruptions: false,
+        departAt: null,
+      });
+    }
+  }, [normalizedAvailableModes, savePreference, planResult, fromId, toId, executePlan]);
 
   const handleChangeSort = useCallback(
     (nextSort: string) => {
@@ -491,6 +567,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     setDepartMode,
     departTime,
     setDepartTime,
+    departAtIso,
     setDepartAtIso,
     activeDepartAt,
     avoidDisruptions,
@@ -509,11 +586,14 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     executePlan,
     replanAvoidingDisruptions,
     handleToggleMode,
+    handleToggleModeGroup,
     handleResetModes,
+    handleResetFilters,
     handleChangeSort,
     handleToggleAvoidDisruptions,
     handleChangeDepartMode,
     handleChangeDepartTime,
+    handleChangeDepartDate,
     handleApplySuggestedTime,
     handleSwap,
     resetPlan,

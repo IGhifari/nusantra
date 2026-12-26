@@ -81,12 +81,12 @@
 
 ## Carry-Forward Requirements (Original UI V2 Design Review Findings)
 
-- **UI-01:** Region discovery and coverage disclosure (preserving existing national discovery architecture).
-- **UI-02:** Group actual 31 transit mode IDs using existing API availability (`MODE_UI_META` and API-supplied available modes; never hardcode subsets).
+- **UI-01:** Region discovery and coverage disclosure (preserving existing national discovery architecture) — **addressed in UI-V2.4**.
+- **UI-02:** Group actual 31 transit mode IDs using existing API availability (`MODE_UI_META` and API-supplied available modes; never hardcode subsets) — **addressed in UI-V2.4**.
 - **UI-03:** Accessible interactive borders (`--border-interactive`, >= 3:1) — **addressed in UI-V2.2**.
-- **UI-04:** Planner field, filter, and primary CTA ordering at `320×568`.
-- **UI-05:** Explicit selected filter states, active filter count, and reset behavior.
-- **UI-06:** Departure date/time selection using actual origin-region timezone.
+- **UI-04:** Planner field, filter, and primary CTA ordering at `320×568` — **addressed in UI-V2.3 & closed in UI-V2.4**.
+- **UI-05:** Explicit selected filter states, active filter count, and reset behavior — **addressed in UI-V2.4**.
+- **UI-06:** Departure date/time selection using actual origin-region timezone — **addressed in UI-V2.4**.
 
 ### Tracked Separately (Later UI V2 Phases & Known Limitations)
 

@@ -37,7 +37,8 @@ import { useViewportStops } from '../hooks/useViewportStops';
 import type { MapViewport } from '../hooks/useViewportStops';
 import { extractDepartTimeHHMM, isValidDepartIso } from '../lib/routePlanHelpers';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
-import { getDefaultWibHHMM } from '../lib/routePlanHelpers';
+import { extractDepartIsoDate, getDefaultWibHHMM } from '../lib/routePlanHelpers';
+import { resolveOriginTimezone } from '../lib/departureTime';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
 import { useHomeLiveActions } from '../hooks/useHomeLiveActions';
 import { useOriginLocator } from '../hooks/useOriginLocator';
@@ -396,7 +397,10 @@ export default function HomePage() {
   const originStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId));
   const destStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.toId));
   const originCode = originStop?.region_code;
-  const originTimezone = regions.find((region) => region.code === originCode)?.timezone || 'Asia/Jakarta';
+  const originRegion = regions.find((region) => region.code === originCode);
+  const originTzInfo = resolveOriginTimezone(originRegion?.timezone);
+  const originTimezone = originTzInfo.timeZone;
+  const originTimezoneResolved = !originStop || originTzInfo.resolved;
   useEffect(() => {
     if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
   }, [originTimezone, routePlan.departMode, setDepartTime]);
@@ -548,11 +552,6 @@ export default function HomePage() {
           >
             {activeTab === 'route' && (
               <>
-                <RegionCoverageInfo
-                  regions={regions.filter(r => r.status === 'active' && regionCodes.includes(r.code))}
-                  ready={networkReady}
-                  origin={originCode}
-                />
                 {savedRoutes.temporary && <p role="status">Perubahan favorit atau riwayat hanya berlaku di halaman ini.</p>}
                 <RoutePlanner
                   planning={routePlan.planning}
@@ -585,19 +584,31 @@ export default function HomePage() {
                   filters={
                     <PlannerFilters
                       originTimezone={originTimezone}
+                      originTimezoneResolved={originTimezoneResolved}
                       availableModes={availableModes}
                       selectedModes={routePlan.selectedModes}
                       modeHint={routePlan.modeHint}
                       sortBy={routePlan.sortBy}
                       departMode={routePlan.departMode}
                       departTime={routePlan.departTime}
-                      departDate={routePlan.activeDepartAt?.split('T')[1] ? routePlan.activeDepartAt.slice(0, 10) : undefined}
+                      departDate={extractDepartIsoDate(routePlan.activeDepartAt) ?? undefined}
+                      departAtIso={routePlan.departAtIso}
                       avoidDisruptions={routePlan.avoidDisruptions}
                       onToggleMode={routePlan.handleToggleMode}
+                      onToggleModeGroup={routePlan.handleToggleModeGroup}
                       onChangeSort={routePlan.handleChangeSort}
                       onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
                       onChangeDepartMode={routePlan.handleChangeDepartMode}
                       onChangeDepartTime={routePlan.handleChangeDepartTime}
+                      onChangeDepartDate={routePlan.handleChangeDepartDate}
+                      onResetFilters={routePlan.handleResetFilters}
+                    />
+                  }
+                  coverage={
+                    <RegionCoverageInfo
+                      regions={regions.filter((r) => r.status === 'active' && regionCodes.includes(r.code))}
+                      ready={networkReady}
+                      origin={originCode}
                     />
                   }
                   quickPicks={

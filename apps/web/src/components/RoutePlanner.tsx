@@ -11,11 +11,12 @@ export default function RoutePlanner({
   onRetry,
   endpoints,
   filters,
+  coverage,
   quickPicks,
   children,
 }: RoutePlannerProps) {
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       <form onSubmit={onSubmit} className="space-y-2.5">
         {endpoints}
         {filters}
@@ -35,6 +36,8 @@ export default function RoutePlanner({
       )}
 
       {children}
+
+      {coverage}
 
       {quickPicks}
     </div>
