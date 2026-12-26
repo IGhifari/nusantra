@@ -8,7 +8,7 @@ import type { RideLeg, RouteLeg, LegStop } from '../../types/transit';
 import { useEffect } from 'react';
 import L from 'leaflet';
 import { getModeAccent, MODE_COLORS } from '../../lib/transitMeta';
-import { createHubIcon, createPinIcon, getDesktopPadding } from './mapIcons';
+import { createHubIcon, createPinIcon, createStartIcon, getDesktopPadding } from './mapIcons';
 import { formatSafeEndpointLabel } from './mapHtmlSafety';
 
 function getLegStrokeColor(leg: RideLeg) {
@@ -127,14 +127,14 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
         firstLeg.type === 'transfer' ? walkStrokeColor : getLegStrokeColor(firstLeg).color;
       const { latitude, longitude } = firstLeg.from_stop;
       L.marker<unknown>([latitude, longitude], {
-        icon: createHubIcon(firstColor),
+        icon: createStartIcon(firstColor),
         interactive: false,
         keyboard: false,
       })
         .bindTooltip(formatEndpointLabel(firstLeg.from_stop), {
           permanent: true,
           direction: 'right',
-          offset: [12, 0],
+          offset: [13, 0],
           className: 'tc-pin-label',
         })
         .addTo(layer);

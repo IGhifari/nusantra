@@ -17,13 +17,20 @@ import {
   createStopMarkerIcon,
   getDesktopPadding,
 } from './mapIcons';
+import { buildActiveRouteStopRoles, type RouteStopRole } from '../../lib/mapPresentation';
 import { buildBackgroundCorridors } from './backgroundCorridors';
 
-function getStopSignature(stop: Stop, statusMeta: ReturnType<typeof getStatusMeta>, isSelected: boolean, isOnRoute: boolean, dimmed: boolean) {
+function getStopSignature(
+  stop: Stop,
+  statusMeta: ReturnType<typeof getStatusMeta>,
+  isSelected: boolean,
+  routeRole: RouteStopRole,
+  dimmed: boolean,
+) {
   const statusPart = statusMeta
     ? `${stop.live_status?.severity || ''}:${stop.live_status?.report_count || 0}`
     : 'none';
-  return `${statusPart}|${isSelected ? 1 : 0}|${isOnRoute ? 1 : 0}|${dimmed ? 1 : 0}|${stop.distance_m ?? ''}`;
+  return `${statusPart}|${isSelected ? 1 : 0}|${routeRole ?? 'none'}|${dimmed ? 1 : 0}|${stop.distance_m ?? ''}`;
 }
 
 export function useStopMarkersLayer({
@@ -91,15 +98,8 @@ export function useStopMarkersLayer({
     const pulseLayer = pulseLayerRef.current;
     if (!map || !clusterLayer || !pulseLayer) return;
 
-    const routeStopIds = new Set();
-    if (activeRoute?.legs) {
-      for (const leg of activeRoute.legs) {
-        for (const st of leg.stops || []) {
-          routeStopIds.add(Number(st.id));
-        }
-      }
-    }
-    const hasActiveRoute = routeStopIds.size > 0;
+    const routeRoles = buildActiveRouteStopRoles(activeRoute);
+    const hasActiveRoute = routeRoles.size > 0;
     const incomingIds = new Set(stops.map((s) => Number(s.id)));
 
     // 1. Remove markers no longer present in filtered stops
@@ -129,9 +129,11 @@ export function useStopMarkersLayer({
       const id = Number(stop.id);
       const statusMeta = getStatusMeta(stop.live_status);
       const isSelected = Boolean(selectedStop && Number(selectedStop.id) === id);
-      const isOnRoute = routeStopIds.has(id);
+      const routeRole = routeRoles.get(id) ?? null;
+      const isOnRoute = routeRole !== null;
+      const isNearby = typeof stop.distance_m === 'number';
       const dimmed = hasActiveRoute && !isOnRoute && !isSelected && !statusMeta;
-      const signature = getStopSignature(stop, statusMeta, isSelected, isOnRoute, dimmed);
+      const signature = getStopSignature(stop, statusMeta, isSelected, routeRole, dimmed);
 
       const existing = markerMapRef.current.get(id);
 
@@ -141,7 +143,7 @@ export function useStopMarkersLayer({
           existing.signature = signature;
           existing.marker.options.tcHasReport = Boolean(statusMeta);
           existing.marker.setIcon(
-            createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, dimmed })
+            createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, routeRole, isNearby, dimmed })
           );
           existing.marker.setPopupContent(buildPopupHtml(stop, statusMeta));
           refreshedMarkers.push(existing.marker);
@@ -164,7 +166,7 @@ export function useStopMarkersLayer({
         }
       } else {
         const marker = L.marker<unknown>([stop.latitude, stop.longitude], {
-          icon: createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, dimmed }),
+          icon: createStopMarkerIcon(stop, statusMeta, { isSelected, isOnRoute, routeRole, isNearby, dimmed }),
           title: stop.name,
           alt: `${stop.name} (${stop.mode.toUpperCase()})`,
           tcHasReport: Boolean(statusMeta),

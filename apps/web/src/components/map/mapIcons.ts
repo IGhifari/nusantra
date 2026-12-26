@@ -5,7 +5,14 @@ import type { StopCluster } from '../../types/map';
 import type { getStatusMeta } from '../../lib/statusStyles';
 type StatusMeta = ReturnType<typeof getStatusMeta>;
 import L from 'leaflet';
-import { getStopColor, getStopPopupModeLabel } from '../../lib/transitMeta';
+import { getStopColor, getStopLineLabel, getStopPopupModeLabel } from '../../lib/transitMeta';
+import {
+  classifyStopMarkerState,
+  describeClusterAccessibility,
+  formatStopDistance,
+  hasStopInterchangeMetadata,
+  type RouteStopRole,
+} from '../../lib/mapPresentation';
 import { escapeHtml, safeCssColor, safeStopHref } from './mapHtmlSafety';
 import { computeMapPadding, type SheetSnap } from '../shell/sheetState';
 
@@ -151,56 +158,102 @@ function buildMarkerShapeSvg(visual: StopMarkerVisual, color: string): string {
   return `<circle cx="12" cy="12" r="9.5" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>${textEl}`;
 }
 
+export interface StopMarkerIconOptions {
+  isSelected?: boolean;
+  isOnRoute?: boolean;
+  routeRole?: RouteStopRole;
+  isNearby?: boolean;
+  dimmed?: boolean;
+}
+
 /**
  * Wayfinding Signage stop markers:
- * - Active / selected stops: high-contrast ringed dot + monospace short station code tag
- * - Idle stops: crisp mode-distinct ringed wayfinding marker
+ * - Selected / route stops: prominent high-contrast ringed dot + monospace station code tag (when selected)
+ * - Nearby stops: subtle teal accent outer halo so discovered nearby stops read cleanly
+ * - Interchange stops (verified metadata.bus_transit): crisp corner interchange dot (not color alone)
+ * - Reported stops: status badge icon (check/users/clock/alert) + pulse ring
+ * - Idle stops: crisp mode-distinct shaped wayfinding marker
  */
 export function createStopMarkerIcon(
   stop: Stop,
   statusMeta: StatusMeta,
-  { isSelected = false, isOnRoute = false, dimmed = false } = {}
+  {
+    isSelected = false,
+    isOnRoute = false,
+    routeRole = null,
+    isNearby = false,
+    dimmed = false,
+  }: StopMarkerIconOptions = {}
 ) {
   const color = safeCssColor(getStopColor(stop));
   const isBus = isBusMode(stop.mode);
-  const isActive = isSelected || isOnRoute;
-  const size = isSelected ? 28 : isOnRoute ? 24 : statusMeta ? 24 : isBus ? 18 : 22;
-  const opacity = dimmed ? 0.28 : 1;
+  const resolvedRole: RouteStopRole = routeRole ?? (isOnRoute ? 'on_route' : null);
+  const state = classifyStopMarkerState({
+    isSelected,
+    routeRole: resolvedRole,
+    hasActiveReport: Boolean(statusMeta),
+    isNearby: isNearby || typeof stop.distance_m === 'number',
+  });
+  const hasInterchange = hasStopInterchangeMetadata(stop);
+  const isActive = isSelected || resolvedRole !== null;
+  const size = isSelected
+    ? 30
+    : resolvedRole === 'origin' || resolvedRole === 'destination' || resolvedRole === 'transfer'
+      ? 26
+      : isActive || statusMeta || state === 'nearby'
+        ? 24
+        : isBus
+          ? 20
+          : 22;
+  const opacity = dimmed ? 0.26 : 1;
   const badgeHtml = getStatusBadgeSvg(statusMeta);
+  const interchangeHtml =
+    hasInterchange && !statusMeta && !dimmed
+      ? `<span aria-hidden="true" style="position:absolute;bottom:-3px;right:-3px;width:9px;height:9px;border-radius:9999px;background:var(--surface);border:2px solid var(--brand);box-shadow:0 1px 2px rgba(0,0,0,0.28);"></span>`
+      : '';
 
   if (isActive) {
     const shortCode = escapeHtml(getShortStopCode(stop));
     const codeTagHtml = isSelected
-      ? `<span aria-hidden="true" style="position:absolute;left:${size + 4}px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:6px;background:var(--surface);color:var(--ink);border:1.5px solid ${color};font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;letter-spacing:0.02em;box-shadow:var(--shadow-control);pointer-events:none;">${shortCode}</span>`
+      ? `<span aria-hidden="true" style="position:absolute;left:${size + 5}px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:2px 7px;border-radius:6px;background:var(--surface);color:var(--ink);border:1.5px solid ${color};font-family:var(--font-mono),monospace;font-size:10.5px;font-weight:700;letter-spacing:0.02em;box-shadow:var(--shadow-control);pointer-events:none;">${shortCode}</span>`
       : '';
 
-    const ringSvg = `<circle cx="12" cy="12" r="10.2" fill="var(--surface)" stroke="${isSelected ? 'var(--brand)' : color}" stroke-width="${isSelected ? '2.4' : '2'}"/>
-      <circle cx="12" cy="12" r="6.2" fill="${color}"/>
-      <circle cx="12" cy="12" r="2.5" fill="#ffffff"/>`;
+    const outerStroke = isSelected ? 'var(--brand)' : color;
+    const outerWidth = isSelected ? '2.6' : '2.1';
+    const ringSvg = `<circle cx="12" cy="12" r="10.2" fill="var(--surface)" stroke="${outerStroke}" stroke-width="${outerWidth}"/>
+      <circle cx="12" cy="12" r="6.3" fill="${color}"/>
+      <circle cx="12" cy="12" r="2.6" fill="#ffffff"/>`;
 
     return L.divIcon({
       className: 'tc-stop-marker',
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
       popupAnchor: [0, -size / 2],
-      html: `<div style="position:relative;width:${size}px;height:${size}px;opacity:${opacity};display:flex;align-items:center;justify-content:center;" class="tc-dot-shadow">
+      html: `<div data-marker-state="${state}" style="position:relative;width:${size}px;height:${size}px;opacity:${opacity};display:flex;align-items:center;justify-content:center;" class="tc-dot-shadow">
         <svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ringSvg}</svg>
         ${badgeHtml}
+        ${interchangeHtml}
         ${codeTagHtml}
       </div>`,
     });
   }
 
   const shapeSvg = buildMarkerShapeSvg(getStopMarkerVisual(stop.mode), color);
+  const nearbyRing =
+    state === 'nearby'
+      ? `<span aria-hidden="true" style="position:absolute;inset:-3px;border-radius:9999px;border:2px solid var(--accent-selected);pointer-events:none;"></span>`
+      : '';
 
   return L.divIcon({
     className: 'tc-stop-marker',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
-    html: `<div style="position:relative;width:${size}px;height:${size}px;opacity:${opacity};display:flex;align-items:center;justify-content:center;" class="${dimmed ? '' : 'tc-dot-shadow'}">
+    html: `<div data-marker-state="${state}" style="position:relative;width:${size}px;height:${size}px;opacity:${opacity};display:flex;align-items:center;justify-content:center;" class="${dimmed ? '' : 'tc-dot-shadow'}">
+      ${nearbyRing}
       <svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${shapeSvg}</svg>
       ${badgeHtml}
+      ${interchangeHtml}
     </div>`,
   });
 }
@@ -208,13 +261,29 @@ export function createStopMarkerIcon(
 export function createClusterIcon(cluster: StopCluster) {
   const count = cluster.getChildCount();
   const hasReport = cluster.getAllChildMarkers().some((m) => Boolean(m.options?.tcHasReport));
-  const size = count >= 100 ? 42 : count >= 20 ? 36 : 32;
+  const size = count >= 100 ? 44 : count >= 20 ? 38 : 32;
   const cls = hasReport ? 'tc-cluster-badge tc-cluster-badge--reported' : 'tc-cluster-badge';
+  const ariaLabel = escapeHtml(describeClusterAccessibility(count, hasReport));
+  const reportDot = hasReport
+    ? `<span aria-hidden="true" class="tc-cluster-report-dot">!</span>`
+    : '';
 
   return L.divIcon({
-    html: `<div class="${cls}" style="width:${size}px;height:${size}px;" aria-label="${count} stasiun dan halte">${count}</div>`,
+    html: `<div class="${cls}" style="width:${size}px;height:${size}px;" aria-label="${ariaLabel}">${count}${reportDot}</div>`,
     className: 'tc-cluster-icon',
     iconSize: [size, size],
+  });
+}
+
+export function createStartIcon(accentColor = '#0F2937') {
+  const safeAccent = safeCssColor(accentColor);
+  return L.divIcon({
+    className: '',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    html: `<div style="width:24px;height:24px;border-radius:9999px;background:${safeAccent};border:3px solid var(--surface);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-float);">
+      <div style="width:7px;height:7px;border-radius:9999px;background:#ffffff;"></div>
+    </div>`,
   });
 }
 
@@ -256,6 +325,7 @@ export function createHubIcon(accentColor = '#0F2937') {
 
 export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
   const modeLabel = escapeHtml(getStopPopupModeLabel(stop));
+  const lineLabel = escapeHtml(getStopLineLabel(stop));
   const badgeBg = safeCssColor(getStopColor(stop));
   const safeStopIdAttr = escapeHtml(stop.id);
   const safeHref = escapeHtml(safeStopHref(stop.id));
@@ -267,34 +337,35 @@ export function buildPopupHtml(stop: Stop, statusMeta: StatusMeta) {
     ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:${safeCssColor(statusMeta.hex, '#475569')};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.02em;">
          ${escapeHtml(statusMeta.label)} · <span style="font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;">${reportCount}</span> laporan
        </div>`
-    : '';
+    : `<div style="margin-top:7px;font-size:11px;color:var(--ink-muted);">Belum ada laporan aktif</div>`;
 
   const transitHtml = stop.metadata?.bus_transit
-    ? `<div style="margin-top:6px;font-size:11px;color:var(--ink-muted);">Transit: ${escapeHtml(stop.metadata.bus_transit)}</div>`
+    ? `<div style="margin-top:5px;font-size:11px;color:var(--ink-muted);">Transit: ${escapeHtml(stop.metadata.bus_transit)}</div>`
     : '';
 
-  const distHtml =
-    typeof stop.distance_m === 'number' && Number.isFinite(stop.distance_m)
-      ? `<div style="margin-top:4px;font-size:11px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;">Jarak <span style="font-family:var(--font-mono),monospace;">${stop.distance_m}</span> m dari Anda</div>`
-      : '';
+  const formattedDistance = formatStopDistance(stop.distance_m);
+  const distHtml = formattedDistance
+    ? `<div style="margin-top:4px;font-size:11px;font-weight:600;color:var(--accent-selected);font-variant-numeric:tabular-nums;">Jarak <span style="font-family:var(--font-mono),monospace;">${escapeHtml(formattedDistance)}</span> dari Anda</div>`
+    : '';
 
   return `
-    <div style="min-width:214px;max-width:260px;padding:14px 15px 13px;background:var(--surface);color:var(--ink);">
-      <div style="display:flex;align-items:center;gap:6px;padding-right:24px;">
+    <div style="min-width:224px;max-width:272px;padding:14px 15px 13px;background:var(--surface);color:var(--ink);">
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding-right:26px;">
         <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;background:${badgeBg};color:#ffffff;font-size:10.5px;font-weight:700;letter-spacing:0.04em;">
           ${modeLabel}
         </span>
         ${stop.code ? `<span style="font-family:var(--font-mono),monospace;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums;">${escapeHtml(stop.code)}</span>` : ''}
       </div>
-      <div style="margin-top:6px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink);">${escapeHtml(stop.name)}</div>
+      <div style="margin-top:6px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink);overflow-wrap:anywhere;">${escapeHtml(stop.name)}</div>
+      <div style="margin-top:2px;font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${lineLabel}</div>
       ${statusHtml}
       ${distHtml}
       ${transitHtml}
       <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <button type="button" data-report-stop-id="${safeStopIdAttr}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:9999px;border:none;background:var(--brand);color:var(--brand-ink);font-size:11.5px;font-weight:700;cursor:pointer;">
+        <button type="button" data-report-stop-id="${safeStopIdAttr}" style="display:inline-flex;align-items:center;min-height:34px;gap:4px;padding:6px 11px;border-radius:9999px;border:none;background:var(--brand);color:var(--brand-ink);font-size:11.5px;font-weight:700;cursor:pointer;">
           + Laporkan kondisi
         </button>
-        <a href="${safeHref}" style="display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-size:11.5px;font-weight:600;text-decoration:none;">
+        <a href="${safeHref}" style="display:inline-flex;align-items:center;min-height:34px;padding:4px 8px;border-radius:9999px;border:1px solid var(--border-interactive);color:var(--ink);font-size:11.5px;font-weight:600;text-decoration:none;">
           Detail &rarr;
         </a>
       </div>
