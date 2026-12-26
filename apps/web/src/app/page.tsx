@@ -49,10 +49,11 @@ export default function HomePage() {
   const hasRestoredUrlRef = useRef(false);
 
   const { network, availableModes, regionCodes, regions, ready: networkReady } = useUnifiedNetwork();
-  const hasRouteDeepLink = useMemo(
-    () => Boolean(parseRouteUrlParams(availableModes)),
-    [availableModes]
-  );
+  const hasRouteDeepLink = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('from') && params.get('to'));
+  }, []);
 
   const savedRoutes = useSavedRoutes();
   const { recordHistory, toggleFavorite } = savedRoutes;
@@ -73,9 +74,9 @@ export default function HomePage() {
   );
 
   const handlePlanSuccess = useCallback(
-    (data: RoutePlan, meta: { modes?: string[]; sortBy?: string }) => {
+    (data: RoutePlan, meta: { modes?: string[]; sortBy?: string; avoidDisruptions?: boolean }) => {
       setSelectedStop(null);
-      if (data?.origin && data?.destination) {
+      if (data?.origin && data?.destination && data.routes.length > 0) {
         const first = data.routes?.[0];
         recordHistory({
           regionCode: NETWORK_REGION_CODE,
@@ -86,7 +87,8 @@ export default function HomePage() {
           toName: data.destination.name,
           toMode: data.destination.mode,
           modes: meta?.modes,
-          sort: meta?.sortBy,
+          sort: meta.sortBy,
+          avoidDisruptions: meta.avoidDisruptions,
           estMinutes: first?.total_est_minutes ?? null,
           estFareIdr: first?.total_est_fare_idr ?? null,
         });
@@ -241,29 +243,11 @@ export default function HomePage() {
     setTimeout(() => searchInputRef.current?.focus(), 60);
   }, [setOnlyReported]);
 
-  const revealResults = useRef(false);
-  useEffect(() => {
-    if (!revealResults.current) return;
-    if (routePlan.planning) {
-      const controller = new AbortController();
-      const cancel = () => { revealResults.current = false; };
-      for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-        window.addEventListener(event, cancel, { signal: controller.signal, passive: true });
-      }
-      return () => controller.abort();
-    }
-    revealResults.current = false;
-    if (!planResult?.routes.length || window.matchMedia('(min-width: 1024px)').matches) return;
-    const heading = document.getElementById('route-results-heading');
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }, [planResult, routePlan.planning, routePlan.planError]);
 
   const handlePlanSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      revealResults.current = window.matchMedia('(max-width: 1023px)').matches;
-      routePlan.executePlan(routePlan.fromId, routePlan.toId);
+      routePlan.executePlan(routePlan.fromId, routePlan.toId, { reveal: true });
     },
     [routePlan]
   );
@@ -275,7 +259,7 @@ export default function HomePage() {
       setActiveTab('route');
       routePlan.setFromId(src);
       routePlan.setToId(dst);
-      routePlan.executePlan(src, dst);
+      routePlan.executePlan(src, dst, { reveal: true });
     },
     [routePlan]
   );
@@ -290,13 +274,15 @@ export default function HomePage() {
         : [];
       const nextModes =
         filteredSavedModes.length > 0 ? filteredSavedModes : [...availableModes];
-      const nextSort = saved.sort || 'fastest';
+      const nextSort = saved.sort ?? routePlan.defaults.current.sortBy;
+      const avoidDisruptions = saved.avoidDisruptions ?? routePlan.defaults.current.avoidDisruptions;
+      routePlan.setAvoidDisruptions(avoidDisruptions);
       setActiveTab('route');
       routePlan.setFromId(src);
       routePlan.setToId(dst);
       routePlan.setSelectedModes(nextModes);
       routePlan.setSortBy(nextSort);
-      routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort });
+      routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort, avoidDisruptions, reveal: true });
     },
     [routePlan, availableModes]
   );
@@ -318,8 +304,9 @@ export default function HomePage() {
       toMode: planResult.destination.mode,
       modes: selectedModes,
       sort: sortBy,
+      avoidDisruptions: routePlan.avoidDisruptions,
     });
-  }, [planResult, selectedModes, sortBy, toggleFavorite]);
+  }, [planResult, selectedModes, sortBy, toggleFavorite, routePlan.avoidDisruptions]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
@@ -438,6 +425,7 @@ export default function HomePage() {
                   ready={networkReady}
                   origin={originCode}
                 />
+                {savedRoutes.temporary && <p role="status">Perubahan favorit atau riwayat hanya berlaku di halaman ini.</p>}
                 <RoutePlanner
               planning={routePlan.planning}
               planError={routePlan.planError}

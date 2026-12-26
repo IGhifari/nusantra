@@ -41,6 +41,7 @@ export default function PlannerQuickPicks({
   onRemoveHistoryItem,
   onClearHistory,
 }: PlannerQuickPicksProps) {
+  const recent = history.filter(item => !favorites.some(fav => fav.key === item.key));
   const modeCount = getRouteModeOptions(availableModes).length;
 
   return (
@@ -101,7 +102,7 @@ export default function PlannerQuickPicks({
         </div>
       )}
 
-      {history.length > 0 && (
+      {recent.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-label">
@@ -115,7 +116,7 @@ export default function PlannerQuickPicks({
               Bersihkan
             </button>
           </div>
-          {history.map((item) => (
+          {recent.map((item) => (
             <div
               key={item.key}
               className="flex items-center gap-1.5 rounded-control bg-muted pr-1.5 transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"

@@ -152,7 +152,8 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     // Muat ulang ke halaman awal (tanpa query) -> favorit & riwayat tetap ada
     await page.goto('/');
     await expect(page.getByText(/Rute favorit \(1\)/i)).toBeVisible();
-    await expect(page.getByText(/Riwayat pencarian/i)).toBeVisible();
+    await expect(page.getByText(/Riwayat pencarian/i)).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc_route_history_v1')))).toHaveLength(1);
 
     // Klik rute favorit untuk memutar ulang pencarian (pakai jam 08:00 agar stabil di segala jam)
     await openPlannerOptions(page);

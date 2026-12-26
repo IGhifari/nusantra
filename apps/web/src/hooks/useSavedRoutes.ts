@@ -1,149 +1,85 @@
 'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSavedRoute } from '../lib/contracts';
-
-
+import { readJson, writeLocal } from '../lib/storage';
 import type { EntityId, SavedRoute, SavedRouteInput } from '../types/transit';
 
-import { useCallback, useEffect, useState } from 'react';
-
-const FAVORITES_KEY = 'tc_route_favorites_v1';
-const HISTORY_KEY = 'tc_route_history_v1';
-const MAX_FAVORITES = 10;
-const MAX_HISTORY = 6;
-
-function safeReadArray(key: string): SavedRoute[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isSavedRoute) : [];
-  } catch {
-    return [];
-  }
-}
-
-function safeWriteArray(key: string, list: SavedRoute[]) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(list));
-  } catch {
-    // Ignore quota/privacy storage errors
-  }
-}
-
 export function buildRoutePairKey(fromId: EntityId, toId: EntityId) {
-  return `${String(fromId)}->${String(toId)}`;
+  return String(fromId) + '->' + String(toId);
+}
+
+function readJourneys(key: string, limit: number) {
+  const raw = readJson(key, 65536);
+  const entries: SavedRoute[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (isSavedRoute(item) && !entries.some(entry => entry.key === item.key)) entries.push(item);
+      if (entries.length === limit) break;
+    }
+  }
+  return entries;
+}
+
+function useJourneys(key: string, limit: number) {
+  const [items, setItems] = useState<SavedRoute[]>([]);
+  const [temporary, setTemporary] = useState(false);
+  const current = useRef<SavedRoute[]>([]);
+
+  useEffect(() => {
+    const sync = (event?: StorageEvent) => {
+      if (event && event.key !== null && event.key !== key) return;
+      current.current = readJourneys(key, limit);
+      setItems(current.current);
+      setTemporary(false);
+    };
+    sync();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [key, limit]);
+
+  const update = useCallback((next: SavedRoute[]) => {
+    current.current = next;
+    setItems(next);
+    setTemporary(!writeLocal(key, next.length ? JSON.stringify(next) : null));
+  }, [key]);
+
+  const remove = useCallback((id: string) => {
+    update(current.current.filter(item => item.key !== id));
+  }, [update]);
+
+  const save = useCallback((entry: SavedRouteInput, toggle: boolean) => {
+    const fromId = String(entry.fromId);
+    const toId = String(entry.toId);
+    const id = buildRoutePairKey(fromId, toId);
+    const rest = current.current.filter(item => item.key !== id);
+    if (toggle && rest.length !== current.current.length) {
+      update(rest);
+      return;
+    }
+    const now = new Date().toISOString();
+    const item = { ...entry, fromId, toId, key: id, ...(toggle ? { savedAt: now } : { searchedAt: now }) };
+    if (isSavedRoute(item)) update([item, ...rest].slice(0, limit));
+  }, [limit, update]);
+
+  return { items, save, remove, update, temporary };
 }
 
 export function useSavedRoutes() {
-  const [favorites, setFavorites] = useState<SavedRoute[]>([]);
-  const [history, setHistory] = useState<SavedRoute[]>([]);
-
-  useEffect(() => {
-    setFavorites(safeReadArray(FAVORITES_KEY));
-    setHistory(safeReadArray(HISTORY_KEY));
-  }, []);
-
-  const isFavorite = useCallback(
-    (fromId: EntityId, toId: EntityId) => {
-      if (!fromId || !toId) return false;
-      const key = buildRoutePairKey(fromId, toId);
-      return favorites.some((f) => f.key === key);
-    },
-    [favorites]
-  );
-
-  const toggleFavorite = useCallback((entry: SavedRouteInput) => {
-    if (!entry?.fromId || !entry?.toId) return false;
-    const key = buildRoutePairKey(entry.fromId, entry.toId);
-    let added = false;
-
-    setFavorites((prev) => {
-      const exists = prev.some((f) => f.key === key);
-      const next = exists
-        ? prev.filter((f) => f.key !== key)
-        : [
-            {
-              key,
-              regionCode: entry.regionCode || 'jabodetabek',
-              fromId: String(entry.fromId),
-              fromName: entry.fromName || '',
-              fromMode: entry.fromMode || '',
-              toId: String(entry.toId),
-              toName: entry.toName || '',
-              toMode: entry.toMode || '',
-              modes: Array.isArray(entry.modes) ? entry.modes : null,
-              sort: entry.sort || 'fastest',
-              savedAt: new Date().toISOString(),
-            },
-            ...prev,
-          ].slice(0, MAX_FAVORITES);
-      added = !exists;
-      safeWriteArray(FAVORITES_KEY, next);
-      return next;
-    });
-
-    return added;
-  }, []);
-
-  const removeFavorite = useCallback((key: string) => {
-    setFavorites((prev) => {
-      const next = prev.filter((f) => f.key !== key);
-      safeWriteArray(FAVORITES_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const recordHistory = useCallback((entry: SavedRouteInput) => {
-    if (!entry?.fromId || !entry?.toId) return;
-    const key = buildRoutePairKey(entry.fromId, entry.toId);
-    setHistory((prev) => {
-      const filtered = prev.filter((h) => h.key !== key);
-      const next = [
-        {
-          key,
-          regionCode: entry.regionCode || 'jabodetabek',
-          fromId: String(entry.fromId),
-          fromName: entry.fromName || '',
-          fromMode: entry.fromMode || '',
-          toId: String(entry.toId),
-          toName: entry.toName || '',
-          toMode: entry.toMode || '',
-          modes: Array.isArray(entry.modes) ? entry.modes : null,
-          sort: entry.sort || 'fastest',
-          estMinutes: entry.estMinutes ?? null,
-          estFareIdr: entry.estFareIdr ?? null,
-          searchedAt: new Date().toISOString(),
-        },
-        ...filtered,
-      ].slice(0, MAX_HISTORY);
-      safeWriteArray(HISTORY_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const removeHistoryItem = useCallback((key: string) => {
-    setHistory((prev) => {
-      const next = prev.filter((h) => h.key !== key);
-      safeWriteArray(HISTORY_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const clearHistory = useCallback(() => {
-    setHistory([]);
-    safeWriteArray(HISTORY_KEY, []);
-  }, []);
-
+  const favorites = useJourneys('tc_route_favorites_v1', 10);
+  const history = useJourneys('tc_route_history_v1', 6);
+  const { save: saveFavorite } = favorites;
+  const { save: saveHistory } = history;
   return {
-    favorites,
-    history,
-    isFavorite,
-    toggleFavorite,
-    removeFavorite,
-    recordHistory,
-    removeHistoryItem,
-    clearHistory,
+    favorites: favorites.items,
+    history: history.items,
+    temporary: favorites.temporary || history.temporary,
+    isFavorite: (from: EntityId, to: EntityId) =>
+      favorites.items.some(item => item.key === buildRoutePairKey(from, to)),
+    toggleFavorite: useCallback((entry: SavedRouteInput) => saveFavorite(entry, true), [saveFavorite]),
+    recordHistory: useCallback((entry: SavedRouteInput) => saveHistory(entry, false), [saveHistory]),
+    removeFavorite: favorites.remove,
+    removeHistoryItem: history.remove,
+    clearHistory: () => history.update([]),
   };
 }
