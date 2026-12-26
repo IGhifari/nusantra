@@ -210,4 +210,108 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
     });
     await expect(page.getByRole('button', { name: 'Cari alternatif' })).toHaveCount(0, { timeout: 5000 });
   });
+
+  test('AUD-194-01: clears expired disruption while lengang/ramai remains, retains valid second urgent report, and ignores unrelated removal without auto-replan', async ({ page }) => {
+    await installMockWs(page);
+
+    let planRequests = 0;
+    await page.route((url) => url.pathname === '/api/routes/plan', async (route) => {
+      planRequests += 1;
+      await route.continue();
+    });
+
+    await page.route((url) => url.pathname === '/api/stops', async (route) => {
+      const reqUrl = new URL(route.request().url());
+      if (reqUrl.searchParams.get('has_reports') === 'true') {
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'application/json',
+          body: JSON.stringify({
+            count: 1,
+            total_count: 1,
+            truncated: false,
+            stops: [
+              {
+                id: 1,
+                code: 'B26',
+                name: 'Bogor',
+                mode: 'krl',
+                region_code: 'jabodetabek',
+                latitude: -6.5956,
+                longitude: 106.7905,
+                live_status: {
+                  category: 'crowding',
+                  severity: 'lengang',
+                  report_count: 1,
+                  latest_at: new Date().toISOString(),
+                },
+              },
+            ],
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/?from=1&to=2');
+    await expect(page.locator('#route-results-heading')).toBeVisible({ timeout: 15000 });
+    const planCountAfterInitial = planRequests;
+
+    // 1. Short-lived disruption (expires in 700ms) while lengang remains active -> alert & Cari alternatif must clear
+    await page.evaluate(() => {
+      const ws = window.__mockWsSockets[window.__mockWsSockets.length - 1];
+      ws.onmessage({
+        data: JSON.stringify({
+          type: 'new_report',
+          stopId: '1',
+          data: {
+            id: 9921,
+            stop_id: 1,
+            category: 'disruption',
+            severity: 'gangguan',
+            note: 'Gangguan singkat',
+            upvote_count: 0,
+            resolve_count: 0,
+            created_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + 700).toISOString(),
+          },
+        }),
+      });
+    });
+
+    const replanBtn = page.getByRole('button', { name: 'Cari alternatif' });
+    await expect(replanBtn).toBeVisible({ timeout: 5000 });
+    await expect(replanBtn).toHaveCount(0, { timeout: 5000 });
+
+    // 2. Two urgent reports (disruption 9923 + penuh_sesak 9924); unrelated removal 9999 must NOT clear alert
+    await pushWsDisruption(page, { id: 9923, stopId: 1, category: 'disruption', severity: 'gangguan' });
+    await pushWsDisruption(page, { id: 9924, stopId: 1, category: 'crowding', severity: 'penuh_sesak' });
+    await expect(replanBtn).toBeVisible({ timeout: 5000 });
+
+    // Unrelated report removal at same stop must preserve valid disruption alert
+    await page.evaluate(() => {
+      const ws = window.__mockWsSockets[window.__mockWsSockets.length - 1];
+      ws.onmessage({ data: JSON.stringify({ type: 'report_removed', stop_id: 1, report_id: 9999 }) });
+    });
+    await expect(replanBtn).toBeVisible();
+
+    // Removing 9923 retains alert because penuh_sesak 9924 is still active
+    await page.evaluate(() => {
+      const ws = window.__mockWsSockets[window.__mockWsSockets.length - 1];
+      ws.onmessage({ data: JSON.stringify({ type: 'report_removed', stop_id: 1, report_id: 9923 }) });
+    });
+    await expect(replanBtn).toBeVisible();
+
+    // Removing final urgent report 9924 clears alert & Cari alternatif
+    await page.evaluate(() => {
+      const ws = window.__mockWsSockets[window.__mockWsSockets.length - 1];
+      ws.onmessage({ data: JSON.stringify({ type: 'report_removed', stop_id: 1, report_id: 9924 }) });
+    });
+    await expect(replanBtn).toHaveCount(0, { timeout: 5000 });
+
+    // Zero automatic route requests from expiration or removal
+    expect(planRequests).toBe(planCountAfterInitial);
+  });
 });
