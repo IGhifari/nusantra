@@ -1,12 +1,23 @@
 'use client';
 import type { RouteAlert } from '../types/components';
 
-
 import Link from 'next/link';
 import { getStatusMeta } from '../lib/statusStyles';
 import { StatusIcon } from './StatusBadge';
 
-export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAlert | null; onDismiss: () => void }) {
+export default function RouteAlertStrip({
+  alert,
+  canReplan = false,
+  replanning = false,
+  onReplan,
+  onDismiss,
+}: {
+  alert: RouteAlert | null;
+  canReplan?: boolean;
+  replanning?: boolean;
+  onReplan?: () => void;
+  onDismiss: () => void;
+}) {
   if (!alert) return null;
   const meta = getStatusMeta({ severity: alert.severity });
 
@@ -14,9 +25,9 @@ export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAler
     <div
       role="status"
       aria-live="polite"
-      className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-status-danger-bg px-4 py-2 text-xs text-status-danger-fg"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-status-danger-bg px-4 py-2 text-xs text-status-danger-fg"
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <StatusIcon icon={meta?.icon || 'alert'} size={14} />
         <p className="truncate font-semibold">
           {alert.count > 1
@@ -24,7 +35,18 @@ export default function RouteAlertStrip({ alert, onDismiss }: { alert: RouteAler
             : `${meta?.label || 'GANGGUAN'} di ${alert.stopName}`}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        {canReplan && onReplan && (
+          <button
+            type="button"
+            onClick={onReplan}
+            disabled={replanning}
+            aria-busy={replanning}
+            className="inline-flex min-h-[44px] items-center rounded-pill bg-status-danger-fg px-3 py-0.5 text-[11px] font-bold text-status-danger-bg transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70 lg:min-h-[30px]"
+          >
+            {replanning ? 'Mencari alternatif...' : 'Cari alternatif'}
+          </button>
+        )}
         {alert.stopId && (
           <Link
             href={`/stops/${alert.stopId}`}

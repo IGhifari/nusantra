@@ -18,6 +18,11 @@ import {
   HOME_LIVE_SYNC_MIN_DELAY_MS,
   mergeAuthoritativeLiveStatuses,
 } from '../src/lib/homeLiveSync.ts';
+import {
+  buildDisruptionReplanRequest,
+  isRouteStillAffectedByStop,
+  routeContainsStop,
+} from '../src/lib/disruptionReplan.ts';
 
 function makeReport(overrides = {}) {
   return {
@@ -184,4 +189,96 @@ test('mergeAuthoritativeLiveStatuses clears expired stops and reconciles in-flig
 
   const onlyRep = mergeAuthoritativeLiveStatuses([stop1, stop2], authoritative, [], { onlyReported: true });
   assert.deepEqual(onlyRep.map((s) => s.id), [2]);
+});
+
+test('buildDisruptionReplanRequest preserves completed snapshot intent and overrides only avoidDisruptions (RT-05)', () => {
+  assert.equal(buildDisruptionReplanRequest(null), null);
+  assert.equal(buildDisruptionReplanRequest({ fromId: '1', toId: '1' }), null);
+
+  const scheduled = buildDisruptionReplanRequest({
+    fromId: '10',
+    toId: '20',
+    modes: ['krl', 'mrt'],
+    availableModes: ['krl', 'mrt', 'transjakarta'],
+    sortBy: 'cheapest',
+    departAt: '2026-12-27T08:00+07:00',
+    avoidDisruptions: false,
+  });
+  assert.deepEqual(scheduled, {
+    fromId: '10',
+    toId: '20',
+    modes: ['krl', 'mrt'],
+    availableModes: ['krl', 'mrt', 'transjakarta'],
+    sortBy: 'cheapest',
+    departAt: '2026-12-27T08:00+07:00',
+    avoidDisruptions: true,
+  });
+
+  const dynamicNow = buildDisruptionReplanRequest({
+    fromId: '10',
+    toId: '20',
+    sortBy: 'fastest',
+    departAt: null,
+    avoidDisruptions: false,
+  });
+  assert.equal(dynamicNow?.departAt, null);
+  assert.equal(dynamicNow?.avoidDisruptions, true);
+});
+
+test('routeContainsStop and isRouteStillAffectedByStop match numeric stop IDs and disruption metadata (RT-05)', () => {
+  const stopA = { id: 10, code: 'A', name: 'Stop A', latitude: -6.2, longitude: 106.8 };
+  const stopB = { id: 20, code: 'B', name: 'Stop B', latitude: -6.21, longitude: 106.81 };
+  const stopC = { id: 30, code: 'C', name: 'Stop C', latitude: -6.22, longitude: 106.82 };
+  const route = {
+    legs: [
+      {
+        type: 'ride',
+        mode: 'krl',
+        route_id: 1,
+        direction_id: 0,
+        route_code: 'B',
+        route_name: 'Bogor Line',
+        color_hex: '#e11d48',
+        from_stop: stopA,
+        to_stop: stopB,
+        stops: [stopA, stopB],
+        distance_km: 5,
+        est_wait_minutes: 5,
+        est_ride_minutes: 10,
+        stop_count: 2,
+      },
+    ],
+    total_est_minutes: 15,
+    total_est_fare_idr: 3000,
+    transfer_count: 0,
+    total_distance_km: 5,
+    normal_est_fare_idr: 3000,
+    fare_estimated: false,
+    warnings: [],
+    jaklingko: { applied: false, savings_idr: 0 },
+  };
+  const plan = { origin: stopA, destination: stopB, routes: [route] };
+
+  assert.equal(routeContainsStop(route, 20), true);
+  assert.equal(routeContainsStop(route, '20'), true);
+  assert.equal(routeContainsStop(route, 30), false);
+  assert.equal(isRouteStillAffectedByStop(plan, 0, 20), true);
+  assert.equal(isRouteStillAffectedByStop(plan, 0, 30), false);
+  assert.equal(
+    isRouteStillAffectedByStop(
+      {
+        ...plan,
+        disruption_avoidance: {
+          enabled: true,
+          avoided_stops: [],
+          affected_stops_on_route: [
+            { stop_id: 30, stop_name: stopC.name, category: 'disruption', severity: 'gangguan', report_count: 1, penalty_minutes: 10 },
+          ],
+        },
+      },
+      0,
+      30
+    ),
+    true
+  );
 });

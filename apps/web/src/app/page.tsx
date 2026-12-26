@@ -202,6 +202,7 @@ export default function HomePage() {
     reportSheetStop,
     setReportSheetStop,
     homeToast,
+    showToast,
     dismissToast,
     routeAlert,
     setRouteAlert,
@@ -310,7 +311,24 @@ export default function HomePage() {
     [routePlan, availableModes]
   );
 
-  const { completed } = routePlan;
+  const { completed, replanAvoidingDisruptions } = routePlan;
+  const canReplanAlert = Boolean(routeAlert?.affectsActiveRoute && completed);
+
+  const handleReplanFromAlert = useCallback(async () => {
+    if (!routeAlert?.affectsActiveRoute || !completed) return;
+    const affectedStopId = routeAlert.stopId;
+    setActiveTab('route');
+    const outcome = await replanAvoidingDisruptions(affectedStopId);
+    if (outcome.status === 'replaced') {
+      setRouteAlert(null);
+      showToast({ tone: 'success', message: 'Rute alternatif ditampilkan.' }, 4000);
+    } else if (outcome.status === 'still_affected') {
+      setRouteAlert(null);
+      showToast({ tone: 'neutral', message: 'Rute ini masih dapat terdampak laporan gangguan.' }, 5000);
+    } else if (outcome.status === 'empty' || outcome.status === 'failed' || outcome.status === 'offline') {
+      showToast({ tone: 'error', message: outcome.message }, 5000);
+    }
+  }, [routeAlert, completed, replanAvoidingDisruptions, setRouteAlert, showToast]);
   const isCurrentFavorite = Boolean(completed && planResult &&
     savedRoutes.isFavorite(planResult.origin.id, planResult.destination.id));
 
@@ -429,7 +447,13 @@ export default function HomePage() {
           className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-pill bg-border lg:hidden"
         />
         <OfflineBanner isStaleData={stopsState.isStaleCache} />
-        <RouteAlertStrip alert={routeAlert} onDismiss={() => setRouteAlert(null)} />
+        <RouteAlertStrip
+          alert={routeAlert}
+          canReplan={canReplanAlert}
+          replanning={routePlan.replanning}
+          onReplan={handleReplanFromAlert}
+          onDismiss={() => setRouteAlert(null)}
+        />
 
         <HomeDrawerHeader
           activeTab={activeTab}

@@ -50,34 +50,59 @@ export function useHomeLiveActions({
     }
   }, []);
 
-  // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
-  const watchedStopIds = useMemo(() => {
+  const activeRouteStopIds = useMemo(() => {
     const ids = new Set<number>();
     if (activeRoute?.legs) {
       for (const leg of activeRoute.legs) {
+        if (leg.from_stop?.id != null) ids.add(Number(leg.from_stop.id));
+        if (leg.to_stop?.id != null) ids.add(Number(leg.to_stop.id));
         for (const st of leg.stops || []) {
           ids.add(Number(st.id));
         }
       }
     }
+    return ids;
+  }, [activeRoute]);
+
+  // Watched stop IDs for thin non-intrusive disruption strip (active route + saved favorites)
+  const watchedStopIds = useMemo(() => {
+    const ids = new Set<number>(activeRouteStopIds);
     for (const fav of favorites) {
       if (fav.fromId) ids.add(Number(fav.fromId));
       if (fav.toId) ids.add(Number(fav.toId));
     }
     return ids;
-  }, [activeRoute, favorites]);
+  }, [activeRouteStopIds, favorites]);
 
   const stopNameById = useMemo(
     () => new Map(plannerStops.map((s) => [Number(s.id), s.name])),
     [plannerStops]
   );
 
+  const activeRouteStopIdsRef = useRef(activeRouteStopIds);
   const watchedStopIdsRef = useRef(watchedStopIds);
   const stopNameByIdRef = useRef(stopNameById);
   useEffect(() => {
+    activeRouteStopIdsRef.current = activeRouteStopIds;
     watchedStopIdsRef.current = watchedStopIds;
     stopNameByIdRef.current = stopNameById;
-  }, [watchedStopIds, stopNameById]);
+  }, [activeRouteStopIds, watchedStopIds, stopNameById]);
+
+  // Clear stale route alert when the underlying report expires on authoritative allStops
+  // or when an active-route alert no longer applies to the displayed itinerary.
+  useEffect(() => {
+    setRouteAlert((prev) => {
+      if (!prev) return prev;
+      const matchingStop = allStops.find((s) => Number(s.id) === Number(prev.stopId));
+      if (matchingStop && !matchingStop.live_status) {
+        return null;
+      }
+      if (prev.affectsActiveRoute && !activeRouteStopIds.has(Number(prev.stopId))) {
+        return null;
+      }
+      return prev;
+    });
+  }, [allStops, activeRouteStopIds]);
 
   // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
   const handleIncomingWsReport = useCallback(
@@ -90,12 +115,14 @@ export function useHomeLiveActions({
 
       const now = Date.now();
       const stopName = stopNameByIdRef.current.get(stopId) || `Perhentian #${stopId}`;
+      const affectsActiveRoute = activeRouteStopIdsRef.current.has(stopId);
       if (now - lastAlertAtRef.current < ALERT_THROTTLE_MS) {
         setRouteAlert((prev) => ({
           stopId,
           stopName,
           severity: rep.severity,
           count: (prev?.count || 1) + 1,
+          affectsActiveRoute: affectsActiveRoute || Boolean(prev?.affectsActiveRoute),
         }));
       } else {
         lastAlertAtRef.current = now;
@@ -104,6 +131,7 @@ export function useHomeLiveActions({
           stopName,
           severity: rep.severity,
           count: 1,
+          affectsActiveRoute,
         });
       }
     },
@@ -183,6 +211,7 @@ export function useHomeLiveActions({
     reportSheetStop,
     setReportSheetStop,
     homeToast,
+    showToast,
     dismissToast,
     routeAlert,
     setRouteAlert,
