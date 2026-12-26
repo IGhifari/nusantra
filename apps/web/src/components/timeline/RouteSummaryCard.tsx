@@ -10,6 +10,12 @@ import {
   getShortModeBadge,
   MODE_COLORS,
 } from '../../lib/transitMeta';
+import {
+  classifyRouteFare,
+  formatDurationCompact,
+  summarizeWalking,
+  type JourneyTimeWindow,
+} from '../../lib/routePresentation';
 
 const DIRECT_LOOKUP_MODES = new Set([
   'suroboyo_bus',
@@ -77,7 +83,7 @@ function getLegWeightMinutes(leg: RouteLeg | null | undefined): number {
 export function VisualJourneyBar({ legs }: { legs: RouteLeg[] }) {
   if (!Array.isArray(legs) || legs.length === 0) return null;
   return (
-    <div aria-hidden="true" className="flex h-2 w-full items-center gap-1 overflow-hidden">
+    <div aria-hidden="true" className="flex h-1.5 w-full items-center gap-1 overflow-hidden">
       {legs.map((leg, i) => {
         const weight = getLegWeightMinutes(leg);
         if (leg.type === 'transfer') {
@@ -123,14 +129,14 @@ export function LineShieldStrip({ legs }: { legs: RouteLeg[] }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {rides.map((leg, idx) => (
-        <span key={idx} className="inline-flex items-center gap-1">
+        <span key={idx} className="inline-flex max-w-full items-center gap-1">
           {idx > 0 && (
             <span aria-hidden="true" className="text-[11px] font-bold text-muted-foreground">
               &rsaquo;
             </span>
           )}
           <span
-            className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-tight text-white"
+            className="inline-flex max-w-full items-center truncate rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-tight text-white"
             style={{ backgroundColor: resolveLegColor(leg) }}
           >
             {formatLegModeName(leg)}
@@ -141,71 +147,124 @@ export function LineShieldStrip({ legs }: { legs: RouteLeg[] }) {
   );
 }
 
+function TimeWindowRow({ timeWindow }: { timeWindow: JourneyTimeWindow }) {
+  if (!timeWindow.departText && !timeWindow.arrivalText) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11.5px] tabular-nums text-muted-foreground">
+      {timeWindow.departText && timeWindow.arrivalText ? (
+        <span>
+          {timeWindow.departText} &rarr; Tiba ~{timeWindow.arrivalText}
+        </span>
+      ) : timeWindow.arrivalText ? (
+        <span>Tiba ~{timeWindow.arrivalText}</span>
+      ) : (
+        <span>{timeWindow.departText}</span>
+      )}
+      {timeWindow.isOvernight && (
+        <span className="rounded-pill bg-info-bg px-1.5 py-0.5 font-sans text-[10px] font-bold text-info">
+          +{timeWindow.dayOffset} hari
+          {timeWindow.arrivalDateLabel ? ` · ${timeWindow.arrivalDateLabel}` : ''}
+        </span>
+      )}
+      {timeWindow.isCrossTimezone && (
+        <span className="rounded-pill bg-violet-bg px-1.5 py-0.5 font-sans text-[10px] font-bold text-violet">
+          Lintas zona ({timeWindow.departZone}&rarr;{timeWindow.arrivalZone})
+        </span>
+      )}
+    </div>
+  );
+}
+
 export interface UnselectedRouteCardProps {
   route: PlannedRoute;
   routeTitle: string;
   modeChain: string;
   badgeLabel: string;
   badgeClass: string;
+  timeWindow: JourneyTimeWindow;
   onSelect: () => void;
 }
 
 export function UnselectedRouteCard({
   route,
   routeTitle,
-  modeChain,
   badgeLabel,
   badgeClass,
+  timeWindow,
   onSelect,
 }: UnselectedRouteCardProps) {
   const jkApplied = Boolean(route.jaklingko?.applied);
   const routeDa = route.disruption_avoidance;
   const daAffected = routeDa?.affected_stops || [];
   const daAvoided = routeDa?.avoided_stops || [];
+  const fare = classifyRouteFare(route);
+  const walk = summarizeWalking(route.legs);
 
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={false}
-      className="min-h-[44px] w-full rounded-control border border-border bg-card px-3.5 py-3 text-left transition-colors hover:border-brand/50 hover:bg-subtle"
+      className="min-h-[44px] w-full rounded-card border border-border-interactive bg-card px-3.5 py-3 text-left transition-colors duration-fast ease-transit hover:border-brand hover:bg-subtle/60"
     >
+      {/* Primary tier: Duration + Time window + Fare */}
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-mono text-[13.5px] font-bold tabular-nums text-foreground">
-              ~{route.total_est_minutes} mnt
+            <span className="font-mono text-[16px] font-bold tracking-tight tabular-nums text-foreground">
+              ~{formatDurationCompact(route.total_est_minutes)}
             </span>
-            {route.est_arrival_local && (
-              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                Tiba ~{route.est_arrival_local} {route.arrival_zone_label || 'WIB'}
-              </span>
-            )}
-            <span className="font-mono text-[12px] font-semibold tabular-nums text-muted-foreground">
-              · {formatRupiah(route.total_est_fare_idr)}
+            <span
+              className={`shrink-0 whitespace-nowrap rounded-pill px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider tabular-nums ${badgeClass}`}
+            >
+              {badgeLabel}
             </span>
           </div>
-          <div className="mt-1.5">
-            <LineShieldStrip legs={route.legs} />
-          </div>
+          <TimeWindowRow timeWindow={timeWindow} />
         </div>
-        <span
-          className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wider tabular-nums ${badgeClass}`}
-        >
-          {badgeLabel}
-        </span>
+
+        <div className="shrink-0 text-right">
+          <div
+            className={`font-mono text-[13px] font-bold tabular-nums ${
+              fare.isUnavailable ? 'text-status-warning-fg' : 'text-foreground'
+            }`}
+          >
+            {fare.displayText}
+          </div>
+          {fare.badgeLabel && (
+            <div className="mt-0.5 text-[10px] font-semibold text-muted-foreground">
+              {fare.badgeLabel}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="mt-2.5">
+      {/* Mode sequence + proportional journey bar */}
+      <div className="mt-2.5 space-y-1.5">
+        <LineShieldStrip legs={route.legs} />
         <VisualJourneyBar legs={route.legs} />
       </div>
 
-      <div className="mt-1.5 truncate text-[11px] text-muted-foreground">
-        {routeTitle} · {modeChain}
+      {/* Secondary metrics */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+        <span className="font-mono tabular-nums">{route.total_distance_km} km</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>{route.transfer_count === 0 ? 'Langsung' : `${route.transfer_count} transit`}</span>
+        {walk.walkLegs > 0 && (
+          <>
+            <span aria-hidden="true">&middot;</span>
+            <span className="font-mono tabular-nums">
+              Jalan kaki ~{walk.totalWalkMinutes} mnt
+              {walk.totalWalkMeters > 0 ? ` (${walk.totalWalkMeters} m)` : ''}
+            </span>
+          </>
+        )}
       </div>
 
+      <span className="sr-only">{routeTitle}</span>
+
       {(jkApplied || daAffected.length > 0 || daAvoided.length > 0) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {jkApplied && (
             <span className="inline-flex items-center gap-1 rounded-pill bg-status-success-bg px-2 py-0.5 text-[10.5px] font-bold text-status-success-fg">
               <svg
@@ -247,45 +306,120 @@ export function UnselectedRouteCard({
 
 export interface RouteHeaderSummaryProps {
   index: number;
+  route: PlannedRoute;
   routeTitle: string;
   modeChain: string;
   badgeLabel: string;
   badgeClass: string;
-  legs: RouteLeg[];
+  timeWindow: JourneyTimeWindow;
 }
 
 export function RouteHeaderSummary({
   index,
+  route,
   routeTitle,
   modeChain,
   badgeLabel,
   badgeClass,
-  legs,
+  timeWindow,
 }: RouteHeaderSummaryProps) {
+  const fare = classifyRouteFare(route);
+  const walk = summarizeWalking(route.legs);
+  const jkApplied = Boolean(route.jaklingko?.applied);
+
   return (
-    <>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-[14px] font-bold tracking-tight text-foreground">
-            {routeTitle}
-          </div>
-          <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-            <span className="font-mono tabular-nums">#{index + 1}</span> · {modeChain}
-          </div>
+    <div className="space-y-2.5">
+      {/* Top bar: Route rank + service chain, comparison badge & active indicator */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="min-w-0 truncate text-[11px] text-muted-foreground">
+          <span className="font-mono font-bold tabular-nums text-label">#{index + 1}</span> · {modeChain}
         </div>
-        <span
-          className={`shrink-0 whitespace-nowrap rounded-pill px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wider tabular-nums ${badgeClass}`}
-        >
-          {badgeLabel}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span
+            className={`whitespace-nowrap rounded-pill px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wider tabular-nums ${badgeClass}`}
+          >
+            {badgeLabel}
+          </span>
+          <span className="rounded-pill bg-accent-selected-bg px-2 py-0.5 text-[10.5px] font-bold text-accent-selected">
+            Dipilih
+          </span>
+        </div>
+        <span className="sr-only">{routeTitle}</span>
       </div>
 
-      {/* Line Shields + Proportional Visual Journey Bar */}
-      <div className="mt-3 space-y-2 rounded-control bg-subtle p-2.5">
-        <LineShieldStrip legs={legs} />
-        <VisualJourneyBar legs={legs} />
+      {/* Primary Decision Hero: Duration, Departure -> Arrival, Fare */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="font-mono text-[22px] font-bold leading-none tracking-tight tabular-nums text-foreground">
+            ~{formatDurationCompact(route.total_est_minutes)}
+          </div>
+          <TimeWindowRow timeWindow={timeWindow} />
+        </div>
+
+        <div className="shrink-0 text-right">
+          <div
+            className={`font-mono text-[15px] font-bold leading-tight tabular-nums ${
+              fare.isUnavailable ? 'text-status-warning-fg' : 'text-foreground'
+            }`}
+          >
+            {fare.displayText}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center justify-end gap-1">
+            {jkApplied &&
+              route.normal_est_fare_idr != null &&
+              route.total_est_fare_idr != null &&
+              route.normal_est_fare_idr > route.total_est_fare_idr && (
+                <span
+                  className="font-mono text-[11px] font-normal tabular-nums text-label line-through"
+                  aria-label={`Tarif normal ${formatRupiah(route.normal_est_fare_idr)}`}
+                >
+                  {formatRupiah(route.normal_est_fare_idr)}
+                </span>
+              )}
+            {fare.badgeLabel && (
+              <span className="whitespace-nowrap rounded border border-border bg-subtle px-1.5 py-0.5 text-[10px] font-bold text-foreground">
+                {fare.badgeLabel}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
-    </>
+
+      {/* Mode sequence + proportional journey bar */}
+      <div className="space-y-2 rounded-control bg-subtle p-2.5">
+        <LineShieldStrip legs={route.legs} />
+        <VisualJourneyBar legs={route.legs} />
+      </div>
+
+      {/* Secondary decision metadata strip */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted-foreground">
+        <span>
+          <strong className="font-mono font-semibold tabular-nums text-foreground">
+            {route.transfer_count === 0 ? 'Langsung' : `${route.transfer_count} transit`}
+          </strong>
+        </span>
+        <span aria-hidden="true">&middot;</span>
+        <span>
+          <strong className="font-mono font-semibold tabular-nums text-foreground">
+            {route.total_distance_km} km
+          </strong>
+        </span>
+        {walk.walkLegs > 0 && (
+          <>
+            <span aria-hidden="true">&middot;</span>
+            <span>
+              Jalan kaki{' '}
+              <strong className="font-mono font-semibold tabular-nums text-foreground">
+                ~{walk.totalWalkMinutes} mnt
+              </strong>
+              {walk.totalWalkMeters > 0 ? (
+                <span className="font-mono tabular-nums"> ({walk.totalWalkMeters} m)</span>
+              ) : null}
+            </span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -298,14 +432,14 @@ export function DepartureStationSignage({
 }) {
   if (!firstStop) return null;
   return (
-    <div className="mt-3 flex items-center justify-between gap-2">
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex h-9 min-w-[36px] shrink-0 items-center justify-center rounded-control bg-brand px-1.5 font-mono text-[11px] font-bold tabular-nums text-brand-ink">
           {firstStop.code || getShortModeBadge(firstStop.mode)}
         </div>
         <div className="min-w-0">
           <div className="text-[11px] font-medium text-label">Keberangkatan</div>
-          <div className="truncate text-[12.5px] font-semibold text-foreground">
+          <div className="break-words text-[12.5px] font-semibold text-foreground">
             {firstStop.name}
           </div>
         </div>
@@ -315,7 +449,7 @@ export function DepartureStationSignage({
           href={`/stops/${firstStop.id}`}
           title={`Detail & Lapor di ${firstStop.name}`}
           aria-label={`Detail & Lapor di ${firstStop.name}`}
-          className="flex h-11 w-11 items-center justify-center rounded-pill border border-border bg-card text-muted-foreground transition-colors hover:border-brand hover:text-foreground lg:h-9 lg:w-9"
+          className="flex h-11 w-11 items-center justify-center rounded-pill border border-border-interactive bg-card text-muted-foreground transition-colors hover:border-brand hover:text-foreground lg:h-9 lg:w-9"
         >
           <svg
             aria-hidden="true"
@@ -336,7 +470,7 @@ export function DepartureStationSignage({
             href={`/stops/${lastStop.id}`}
             title={`Detail & Lapor di ${lastStop.name}`}
             aria-label={`Detail & Lapor di ${lastStop.name}`}
-            className="flex h-11 w-11 items-center justify-center rounded-pill border border-border bg-card text-muted-foreground transition-colors hover:border-brand hover:text-foreground lg:h-9 lg:w-9"
+            className="flex h-11 w-11 items-center justify-center rounded-pill border border-border-interactive bg-card text-muted-foreground transition-colors hover:border-brand hover:text-foreground lg:h-9 lg:w-9"
           >
             <svg
               aria-hidden="true"

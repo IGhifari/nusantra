@@ -1,9 +1,13 @@
 'use client';
 
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Stop, LegStop, PlannedRoute } from '../types/transit';
 import { buildModeChain, getModeAccent } from '../lib/transitMeta';
+import {
+  formatJourneyTimeWindow,
+  resolveAlternativeBadge,
+} from '../lib/routePresentation';
 import {
   DepartureStationSignage,
   resolveLegColor,
@@ -16,18 +20,26 @@ import RideLegRow from './timeline/RideLegRow';
 
 export default function RouteTimeline({
   route,
+  routes,
   index,
   origin,
   destination,
+  departAt,
+  departTimeLocal,
+  departZoneLabel,
   sortBy = 'fastest',
   isSelected,
   onSelect,
   onReportStop,
 }: {
   route: PlannedRoute;
+  routes?: readonly PlannedRoute[];
   index: number;
   origin: Stop;
   destination: Stop;
+  departAt?: string;
+  departTimeLocal?: string;
+  departZoneLabel?: string;
   sortBy?: string;
   isSelected: boolean;
   onSelect: () => void;
@@ -35,6 +47,7 @@ export default function RouteTimeline({
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [expandedLegs, setExpandedLegs] = useState<Record<number, boolean>>({});
+  const timelineRegionId = useId();
 
   const firstStop = origin || route.legs?.[0]?.from_stop;
   const lastStop = destination || route.legs?.[route.legs.length - 1]?.to_stop;
@@ -42,25 +55,21 @@ export default function RouteTimeline({
     firstStop && lastStop ? `${firstStop.name} → ${lastStop.name}` : `Alternatif ${index + 1}`;
   const modeChain = buildModeChain(route.legs);
 
-  const topLabel =
-    sortBy === 'cheapest'
-      ? 'TERMURAH'
-      : sortBy === 'fewest_transfers'
-        ? route.transfer_count === 0
-          ? 'LANGSUNG'
-          : 'MINIM TRANSIT'
-        : 'TERCEPAT';
+  const allRoutes = routes && routes.length > 0 ? routes : [route];
+  const badge = resolveAlternativeBadge(allRoutes, index, sortBy);
+  const badgeLabel = badge.label;
+  const badgeClass = badge.emphasized
+    ? 'bg-brand text-brand-ink'
+    : 'border border-border bg-subtle text-foreground';
 
-  const badgeLabel =
-    index === 0
-      ? topLabel
-      : route.transfer_count === 0
-        ? 'LANGSUNG'
-        : `${route.transfer_count} TRANSIT`;
-  const badgeClass =
-    index === 0
-      ? 'bg-brand text-brand-ink'
-      : 'border border-border bg-card text-foreground';
+  const timeWindow = formatJourneyTimeWindow({
+    departAt,
+    departTimeLocal,
+    departZoneLabel,
+    arrivalLocal: route.est_arrival_local,
+    arrivalZoneLabel: route.arrival_zone_label,
+    totalEstMinutes: route.total_est_minutes,
+  });
 
   function toggleLeg(legIdx: number, e: ReactMouseEvent) {
     e.stopPropagation();
@@ -75,6 +84,7 @@ export default function RouteTimeline({
         modeChain={modeChain}
         badgeLabel={badgeLabel}
         badgeClass={badgeClass}
+        timeWindow={timeWindow}
         onSelect={onSelect}
       />
     );
@@ -83,15 +93,16 @@ export default function RouteTimeline({
   return (
     <article
       aria-label={`Rute aktif: ${routeTitle}`}
-      className="rounded-card border-[1.5px] border-brand bg-card p-4 shadow-control"
+      className="rounded-card border-[1.5px] border-brand bg-card p-3.5 shadow-control sm:p-4"
     >
       <RouteHeaderSummary
         index={index}
+        route={route}
         routeTitle={routeTitle}
         modeChain={modeChain}
         badgeLabel={badgeLabel}
         badgeClass={badgeClass}
-        legs={route.legs}
+        timeWindow={timeWindow}
       />
 
       <RouteFarePanel route={route} />
@@ -102,6 +113,7 @@ export default function RouteTimeline({
       <button
         type="button"
         aria-expanded={detailsOpen}
+        aria-controls={timelineRegionId}
         onClick={() => setDetailsOpen((v) => !v)}
         className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-border pt-2.5 text-left text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground lg:min-h-[36px]"
       >
@@ -116,7 +128,7 @@ export default function RouteTimeline({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`transition-transform duration-200 motion-reduce:transition-none ${
+          className={`transition-transform duration-base ease-transit motion-reduce:transition-none ${
             detailsOpen ? 'rotate-180' : ''
           }`}
         >
@@ -126,14 +138,20 @@ export default function RouteTimeline({
 
       {/* Vertical Wayfinding Timeline */}
       {detailsOpen && (
-        <div className="mt-2.5 space-y-3.5 border-t border-border pt-3.5">
+        <ol
+          id={timelineRegionId}
+          aria-label="Tahapan perjalanan"
+          className="mt-2.5 space-y-3.5 border-t border-border pt-3.5"
+        >
           {route.legs.map((leg, legIdx) => {
             const isWalk = leg.type === 'transfer';
+            const isFirst = legIdx === 0;
+            const isLast = legIdx === route.legs.length - 1;
             const legColor = isWalk ? undefined : resolveLegColor(leg);
             const legAccent = getModeAccent(leg.mode) || legColor;
 
             return (
-              <div key={legIdx} className="relative pl-6">
+              <li key={legIdx} className="relative pl-6">
                 {/* Vertical wayfinding spine */}
                 <span
                   aria-hidden="true"
@@ -143,35 +161,50 @@ export default function RouteTimeline({
                     borderLeft: isWalk ? '2px dashed var(--ink-muted)' : undefined,
                   }}
                 />
-                {/* Boarding / walk node ring */}
+                {/* Start / transfer / walk node */}
                 <span
                   aria-hidden="true"
-                  className={`absolute left-[1px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] bg-card ${
-                    isWalk ? 'border-muted-foreground' : ''
+                  className={`absolute left-[1px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] ${
+                    isWalk
+                      ? 'border-muted-foreground bg-card'
+                      : isFirst
+                        ? 'border-card shadow-sm'
+                        : 'bg-card'
                   }`}
-                  style={!isWalk ? { borderColor: legAccent } : undefined}
+                  style={
+                    !isWalk
+                      ? isFirst
+                        ? { backgroundColor: legAccent }
+                        : { borderColor: legAccent }
+                      : undefined
+                  }
                 />
 
                 {isWalk ? (
                   <TransferLegRow
                     leg={leg}
-                    onReportStop={route.legs[legIdx + 1]?.type === 'ride' &&
-                      route.legs[legIdx + 1].from_stop.id === leg.to_stop.id ? undefined : onReportStop}
+                    onReportStop={
+                      route.legs[legIdx + 1]?.type === 'ride' &&
+                      route.legs[legIdx + 1].from_stop.id === leg.to_stop.id
+                        ? undefined
+                        : onReportStop
+                    }
                   />
                 ) : (
                   <RideLegRow
                     leg={leg}
                     legColor={legColor}
                     legAccent={legAccent}
+                    isFinalLeg={isLast}
                     isExpanded={Boolean(expandedLegs[legIdx])}
                     onToggleExpanded={(e) => toggleLeg(legIdx, e)}
                     onReportStop={onReportStop}
                   />
                 )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       )}
     </article>
   );

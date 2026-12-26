@@ -26,7 +26,7 @@ export default function TransferLegRow({ leg, onReportStop }: TransferLegRowProp
         )}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
-        <span>
+        <span className="min-w-0 break-words">
           {leg.from_stop.name} &rarr; {leg.to_stop.name}
         </span>
         {onReportStop && (

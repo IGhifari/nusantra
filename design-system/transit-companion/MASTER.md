@@ -90,7 +90,7 @@
 
 ### Tracked Separately (Later UI V2 Phases & Known Limitations)
 
-- **Bottom-sheet ergonomics:** Deferred to App Shell / Mobile Drawer phase.
-- **Route timeline hierarchy:** Deferred to Route Results & Timeline phase.
-- **Stop-detail polish:** Deferred to Explore & Stop Detail phase.
+- **Bottom-sheet ergonomics:** Addressed in UI-V2.3 (3-state `peek`/`half`/`full` bottom sheet).
+- **Route timeline hierarchy:** Addressed in UI-V2.5 (hero metrics, justified comparison badges, cohesive vertical multimodal timeline, overnight/cross-timezone disclosures).
+- **Stop-detail polish:** Deferred to UI-V2.6 (Explore & Stop Detail phase).
 - **Leaflet target-size limitations:** Dense Leaflet marker clusters retain known WCAG 2.2 target-size findings (tracked separately from UI-01–UI-06).
