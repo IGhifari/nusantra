@@ -9,6 +9,13 @@ import { API_URL, WS_URL } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { createBoundedReportIdTracker } from '../lib/liveReportTracker';
 import {
+  buildSummaryFromReports,
+  filterActiveReports,
+  getNextReportTransitionMs,
+  reconcileStopReports,
+} from '../lib/stopReportState';
+import { computeReconnectDelayMs, WS_HEALTHY_CONNECTION_MS } from '../lib/wsReconnect';
+import {
   getOwnReports,
   getStoredFlaggedIds,
   getStoredResolvedIds,
@@ -25,6 +32,8 @@ import {
 
 const CANCEL_WINDOW_MS = 30_000;
 const WS_TOAST_THROTTLE_MS = 5_000;
+const MAX_IN_FLIGHT_WS_EVENTS = 100;
+const MAX_SAFE_TIMEOUT_MS = 2_147_483_647;
 
 function friendlyActionError(status: number, rawError: string | undefined, fallback: string) {
   if (status === 403) return 'Perangkat ini diblokir sementara dari aksi komunitas.';
@@ -32,33 +41,6 @@ function friendlyActionError(status: number, rawError: string | undefined, fallb
   if (status === 410) return 'Laporan ini sudah tidak aktif atau telah ditandai normal.';
   if (status === 429) return rawError || 'Terlalu banyak aksi dalam waktu singkat. Coba sebentar lagi.';
   return rawError || fallback;
-}
-
-function buildSummaryFromReports(reports: Report[]) {
-  const recent30 = reports.filter(
-    (r) => Date.now() - new Date(r.created_at).getTime() <= 30 * 60 * 1000
-  );
-  const latestAt =
-    reports.length > 0
-      ? reports.reduce(
-          (max, r) => (new Date(r.created_at).getTime() > new Date(max).getTime() ? r.created_at : max),
-          reports[0].created_at
-        )
-      : null;
-
-  if (recent30.length === 0) return null;
-  const freq = new Map<string, number>();
-  for (const r of recent30) {
-    freq.set(r.severity, (freq.get(r.severity) || 0) + 1 + (r.upvote_count || 0));
-  }
-  const [topSeverity] = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
-  return {
-    dominant_severity: topSeverity,
-    recent_count: recent30.length,
-    total_active_count: reports.length,
-    latest_at: latestAt,
-    window_minutes: 30,
-  };
 }
 
 export function useStopDetail(id: EntityId | null | undefined) {
@@ -79,6 +61,9 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const wsLastToastAtRef = useRef(0);
   const wsBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenReportIdsRef = useRef(createBoundedReportIdTracker());
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+  const inFlightWsRef = useRef<{ added: Report[]; removed: Set<number> } | null>(null);
 
   useEffect(() => {
     setVotedIds(getStoredUpvotedIds());
@@ -115,17 +100,47 @@ export function useStopDetail(id: EntityId | null | undefined) {
 
   const loadStop = useCallback(async () => {
     if (!id) return;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const seq = ++requestSeqRef.current;
+    const inFlightEvents: { added: Report[]; removed: Set<number> } = {
+      added: [],
+      removed: new Set<number>(),
+    };
+    inFlightWsRef.current = inFlightEvents;
+
     try {
-      const r = await fetch(`${API_URL}/api/stops/${id}`);
+      const r = await fetch(`${API_URL}/api/stops/${id}`, { signal: controller.signal });
       const { ok, data: json } = await readApiJson(r, isStopDetail);
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       if (!ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
-      seenReportIdsRef.current.recordMany(json.reports.map((rep) => rep.id));
-      setData(json);
+      const nowMs = Date.now();
+      const mergedReports = reconcileStopReports(
+        json.reports,
+        inFlightEvents.added,
+        inFlightEvents.removed,
+        nowMs
+      );
+      seenReportIdsRef.current.recordMany(mergedReports.map((rep) => rep.id));
+      setData({
+        ...json,
+        reports: mergedReports,
+        summary: buildSummaryFromReports(mergedReports, nowMs),
+      });
       setError('');
     } catch (err) {
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setError(errorMessage(err) || 'Tidak dapat memuat detail stasiun/halte.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        if (inFlightWsRef.current === inFlightEvents) {
+          inFlightWsRef.current = null;
+        }
+        setLoading(false);
+      }
     }
   }, [id]);
 
@@ -144,7 +159,56 @@ export function useStopDetail(id: EntityId | null | undefined) {
     setToast(null);
     setLoading(true);
     loadStop();
+
+    return () => {
+      requestSeqRef.current += 1;
+      inFlightWsRef.current = null;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
   }, [loadStop]);
+
+  // Live client-side report expiration and 30-minute crowding summary rollover
+  const pruneExpiredReports = useCallback(() => {
+    const nowMs = Date.now();
+    setData((prev) => {
+      if (!prev) return prev;
+      const nextReports = filterActiveReports(prev.reports, nowMs);
+      const nextSummary = buildSummaryFromReports(nextReports, nowMs);
+      const reportsChanged = nextReports.length !== prev.reports.length;
+      const summaryChanged =
+        (prev.summary?.dominant_severity ?? null) !== (nextSummary?.dominant_severity ?? null) ||
+        (prev.summary?.recent_count ?? 0) !== (nextSummary?.recent_count ?? 0) ||
+        (prev.summary?.total_active_count ?? 0) !== (nextSummary?.total_active_count ?? 0);
+      if (!reportsChanged && !summaryChanged) return prev;
+      return {
+        ...prev,
+        reports: nextReports,
+        summary: nextSummary,
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!data || data.reports.length === 0) return;
+    const delayMs = getNextReportTransitionMs(data.reports, Date.now());
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (delayMs !== null) {
+      timer = setTimeout(pruneExpiredReports, Math.min(delayMs, MAX_SAFE_TIMEOUT_MS));
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pruneExpiredReports();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [data, pruneExpiredReports]);
 
   // Throttled non-intrusive toast for incoming reports from other commuters
   const queueIncomingReportToast = useCallback(() => {
@@ -183,68 +247,220 @@ export function useStopDetail(id: EntityId | null | undefined) {
     }
   }, [showToast]);
 
-  // FR-15: WebSocket live updates with 15s polling fallback
+  // FR-15: WebSocket live updates with bounded exponential reconnect & 15s polling fallback
   useEffect(() => {
     if (!id) return;
-    let ws: WebSocket;
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
-    let closedByCleanup = false;
+    let ws: WebSocket | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let healthyTimer: ReturnType<typeof setTimeout> | null = null;
+    let connectionGen = 0;
+    let attempt = 0;
+    let hasConnectedOnce = false;
+    let needsResyncOnOpen = false;
+    let disposed = false;
+
+    const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+    const isTabVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
 
     const startPolling = () => {
-      if (!pollTimer) {
+      if (disposed || !isOnline() || !isTabVisible()) return;
+      if (pollTimer === null) {
         pollTimer = setInterval(loadStop, 15000);
       }
     };
 
-    try {
-      ws = new WebSocket(WS_URL);
-      ws.onopen = () => {
-        setWsConnected(true);
-        ws.send(JSON.stringify({ type: 'subscribe', stopId: String(id) }));
-      };
-      ws.onmessage = (event) => {
+    const clearReconnectTimers = () => {
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (healthyTimer !== null) {
+        clearTimeout(healthyTimer);
+        healthyTimer = null;
+      }
+    };
+
+    const closeActiveSocket = () => {
+      connectionGen += 1;
+      const prev = ws;
+      ws = null;
+      if (prev && prev.readyState <= 1) {
         try {
-          const msg: unknown = JSON.parse(event.data);
-          if (!isReportMessage(msg)) return;
-          if (msg.type === 'new_report' && msg.data) {
-            const incomingReport = msg.data;
-            const isNew = seenReportIdsRef.current.record(incomingReport.id);
-            setData((prev) => {
-              if (!prev) return prev;
-              const exists = prev.reports.some((r) => Number(r.id) === Number(incomingReport.id));
-              if (exists) return prev;
-              const nextReports = [incomingReport, ...prev.reports];
-              return {
-                ...prev,
-                reports: nextReports,
-                summary: buildSummaryFromReports(nextReports),
-              };
-            });
-            if (isNew && !isOwnReportId(incomingReport.id)) {
-              queueIncomingReportToast();
-            }
-          } else if (msg.type === 'report_removed' && msg.report_id != null) {
-            removeReportFromState(msg.report_id);
-          }
+          prev.close();
         } catch {
-          // Ignore malformed WS message
+          // Ignore close error on already dropped socket
         }
-      };
-      ws.onerror = () => {
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer !== null || !isOnline() || !isTabVisible()) return;
+      const delay = computeReconnectDelayMs(attempt);
+      attempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, delay);
+    };
+
+    const connect = () => {
+      if (disposed || !isOnline()) {
         setWsConnected(false);
-        if (!closedByCleanup) startPolling();
-      };
-      ws.onclose = () => {
+        return;
+      }
+      if (ws && ws.readyState <= 1) return;
+      clearReconnectTimers();
+      const gen = ++connectionGen;
+      try {
+        const socket = new WebSocket(WS_URL);
+        ws = socket;
+        socket.onopen = () => {
+          if (disposed || gen !== connectionGen || ws !== socket) return;
+          setWsConnected(true);
+          stopPolling();
+          try {
+            socket.send(JSON.stringify({ type: 'subscribe', stopId: String(id) }));
+          } catch {
+            // Socket closed immediately after open; onclose handles reconnect
+          }
+          healthyTimer = setTimeout(() => {
+            healthyTimer = null;
+            if (!disposed && gen === connectionGen && ws === socket && socket.readyState === 1) {
+              attempt = 0;
+            }
+          }, WS_HEALTHY_CONNECTION_MS);
+          if (needsResyncOnOpen) {
+            needsResyncOnOpen = false;
+            loadStop();
+          }
+          hasConnectedOnce = true;
+        };
+        socket.onmessage = (event) => {
+          if (disposed || gen !== connectionGen || ws !== socket) return;
+          try {
+            const msg: unknown = JSON.parse(event.data);
+            if (!isReportMessage(msg)) return;
+            if (msg.type === 'new_report' && msg.data) {
+              const incomingReport = msg.data;
+              const isNew = seenReportIdsRef.current.record(incomingReport.id);
+              if (inFlightWsRef.current && inFlightWsRef.current.added.length < MAX_IN_FLIGHT_WS_EVENTS) {
+                inFlightWsRef.current.added.unshift(incomingReport);
+              }
+              setData((prev) => {
+                if (!prev) return prev;
+                const exists = prev.reports.some((r) => Number(r.id) === Number(incomingReport.id));
+                if (exists) return prev;
+                const nowMs = Date.now();
+                const nextReports = filterActiveReports([incomingReport, ...prev.reports], nowMs);
+                return {
+                  ...prev,
+                  reports: nextReports,
+                  summary: buildSummaryFromReports(nextReports, nowMs),
+                };
+              });
+              if (isNew && !isOwnReportId(incomingReport.id)) {
+                queueIncomingReportToast();
+              }
+            } else if (msg.type === 'report_removed' && msg.report_id != null) {
+              if (inFlightWsRef.current) {
+                inFlightWsRef.current.removed.add(Number(msg.report_id));
+              }
+              removeReportFromState(msg.report_id);
+            }
+          } catch {
+            // Ignore malformed WS message
+          }
+        };
+        socket.onclose = () => {
+          if (disposed || gen !== connectionGen || ws !== socket) return;
+          if (healthyTimer !== null) {
+            clearTimeout(healthyTimer);
+            healthyTimer = null;
+          }
+          ws = null;
+          setWsConnected(false);
+          if (hasConnectedOnce) {
+            needsResyncOnOpen = true;
+          }
+          startPolling();
+          scheduleReconnect();
+        };
+        socket.onerror = () => {
+          if (disposed || gen !== connectionGen || ws !== socket) return;
+          setWsConnected(false);
+          startPolling();
+          if (socket.readyState >= 2) {
+            ws = null;
+            if (hasConnectedOnce) {
+              needsResyncOnOpen = true;
+            }
+            scheduleReconnect();
+          }
+        };
+      } catch {
+        ws = null;
         setWsConnected(false);
-        if (!closedByCleanup) startPolling();
-      };
-    } catch {
-      startPolling();
-    }
+        if (hasConnectedOnce) {
+          needsResyncOnOpen = true;
+        }
+        startPolling();
+        scheduleReconnect();
+      }
+    };
+
+    const handleOffline = () => {
+      clearReconnectTimers();
+      stopPolling();
+      closeActiveSocket();
+      setWsConnected(false);
+      if (hasConnectedOnce) {
+        needsResyncOnOpen = true;
+      }
+    };
+
+    const handleOnline = () => {
+      if (disposed) return;
+      attempt = 0;
+      if (!ws || ws.readyState >= 2) {
+        clearReconnectTimers();
+        connect();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (disposed) return;
+      if (!isTabVisible()) {
+        stopPolling();
+        return;
+      }
+      if (!isOnline()) return;
+      if (!ws || ws.readyState >= 2) {
+        clearReconnectTimers();
+        startPolling();
+        connect();
+      }
+    };
+
+    connect();
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      closedByCleanup = true;
-      if (pollTimer) clearInterval(pollTimer);
+      disposed = true;
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearReconnectTimers();
+      stopPolling();
       if (wsBatchTimerRef.current) {
         clearTimeout(wsBatchTimerRef.current);
         wsBatchTimerRef.current = null;
@@ -254,7 +470,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
         clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
       }
-      if (ws && ws.readyState <= 1) ws.close();
+      closeActiveSocket();
     };
   }, [id, loadStop, queueIncomingReportToast, removeReportFromState]);
 

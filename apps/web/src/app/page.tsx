@@ -184,10 +184,17 @@ export default function HomePage() {
   const {
     applyLiveReport,
     removeLiveReport,
+    retryFetchStops,
     setOnlyReported,
     setStops,
     setStatus,
   } = stopsState;
+  const { refreshViewport } = viewportStopsState;
+
+  const handleWsReconnect = useCallback(() => {
+    retryFetchStops();
+    refreshViewport();
+  }, [retryFetchStops, refreshViewport]);
 
   const {
     wsLive,
@@ -207,6 +214,7 @@ export default function HomePage() {
     allStops: stopsState.allStops,
     applyLiveReport,
     removeLiveReport,
+    onReconnect: handleWsReconnect,
   });
 
   const geo = useGeolocation();
@@ -242,6 +250,15 @@ export default function HomePage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedStop, reportSheetStop]);
+
+  const liveSelectedStop = useMemo(() => {
+    if (!selectedStop) return null;
+    return (
+      stopsState.stops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
+      stopsState.allStops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
+      selectedStop
+    );
+  }, [selectedStop, stopsState.stops, stopsState.allStops]);
 
   const handleOpenSearch = useCallback(() => {
     setActiveTab('explore');
@@ -331,15 +348,35 @@ export default function HomePage() {
     if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
   }, [originTimezone, routePlan.departMode, setDepartTime]);
 
+  const liveStatusByStopId = useMemo(() => {
+    const map = new Map<number, Stop['live_status']>();
+    for (const s of stopsState.allStops) {
+      map.set(Number(s.id), s.live_status ?? null);
+    }
+    return map;
+  }, [stopsState.allStops]);
+
   const mapStops = useMemo(() => {
     const base =
       stopsState.query.trim().length > 0 || !viewportStopsState.hasLoaded
         ? stopsState.stops
-        : viewportStopsState.stops;
-    if (!selectedStop) return base;
-    if (base.some((s) => Number(s.id) === Number(selectedStop.id))) return base;
-    return [...base, selectedStop];
-  }, [stopsState.query, stopsState.stops, viewportStopsState.hasLoaded, viewportStopsState.stops, selectedStop]);
+        : viewportStopsState.stops.map((s) => {
+            const id = Number(s.id);
+            if (!liveStatusByStopId.has(id)) return s;
+            const liveStatus = liveStatusByStopId.get(id) ?? null;
+            return s.live_status === liveStatus ? s : { ...s, live_status: liveStatus };
+          });
+    if (!liveSelectedStop) return base;
+    if (base.some((s) => Number(s.id) === Number(liveSelectedStop.id))) return base;
+    return [...base, liveSelectedStop];
+  }, [
+    stopsState.query,
+    stopsState.stops,
+    viewportStopsState.hasLoaded,
+    viewportStopsState.stops,
+    liveStatusByStopId,
+    liveSelectedStop,
+  ]);
 
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
@@ -552,9 +589,9 @@ export default function HomePage() {
         activeRoute={routePlan.activeRoute}
         planResult={routePlan.planResult}
         activeRouteModes={routePlan.activeRouteModes}
-        selectedStop={selectedStop}
+        selectedStop={liveSelectedStop}
         defaultReportStop={
-          selectedStop ||
+          liveSelectedStop ||
           routePlan.planResult?.origin ||
           stopsState.presets[0]?.from ||
           stopsState.allStops[0] ||
