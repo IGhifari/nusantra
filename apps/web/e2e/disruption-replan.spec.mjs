@@ -75,7 +75,9 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
     await expect(page.getByRole('button', { name: 'Cari Rute' })).toBeVisible({ timeout: 10000 });
     // Wait for initial deep-linked plan to complete
     await expect.poll(() => planRequests.length, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
-    await expect(page.getByRole('button', { name: /Favorit|Tersimpan/ }).first()).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.locator('section[aria-label="Ringkasan rute aktif"]').getByRole('button', { name: /Favorit|Tersimpan/ })
+    ).toBeVisible({ timeout: 10000 });
 
     const initialReq = planRequests[planRequests.length - 1];
     expect(initialReq.sort).toBe('cheapest');
@@ -160,7 +162,9 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
     });
 
     await page.goto('/?from=1&to=2');
-    await expect(page.getByRole('button', { name: /Favorit|Tersimpan/ }).first()).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.locator('section[aria-label="Ringkasan rute aktif"]').getByRole('button', { name: /Favorit|Tersimpan/ })
+    ).toBeVisible({ timeout: 15000 });
 
     const historyBefore = await page.evaluate(() => localStorage.getItem('tc_route_history_v1'));
 
@@ -175,7 +179,9 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
     await replanBtn.click({ force: true }).catch(() => {});
     await expect(page.getByText('Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.')).toBeVisible({ timeout: 5000 });
     expect(replanCalls).toBe(1);
-    await expect(page.getByRole('button', { name: /Favorit|Tersimpan/ }).first()).toBeVisible();
+    await expect(
+      page.locator('section[aria-label="Ringkasan rute aktif"]').getByRole('button', { name: /Favorit|Tersimpan/ })
+    ).toBeVisible();
 
     // E: Zero routes -> previous route preserved, history unchanged
     mode = 'empty';

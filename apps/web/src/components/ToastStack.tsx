@@ -35,7 +35,7 @@ export default function ToastStack({ toast, onDismiss }: ToastStackProps) {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-[600] flex justify-center lg:left-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] z-[600] flex justify-center lg:bottom-4 lg:left-auto lg:right-4 lg:max-w-sm"
     >
       <div
         role={toast.tone === 'error' ? 'alert' : 'status'}

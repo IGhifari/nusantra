@@ -11,8 +11,8 @@ export default function MapControls({
 }: { onOpenSearch?: () => void; onNearby?: () => void; onZoomIn: () => void; onZoomOut: () => void; onRecenter: () => void }) {
   return (
     <>
-      {/* Top-right compact search, zoom, and recenter stack */}
-      <div className="absolute right-4 top-4 z-[400] flex flex-col items-end gap-2">
+      {/* Top-right compact search, zoom, and recenter stack (clears mobile floating header) */}
+      <div className="absolute right-3 top-[64px] z-[400] flex flex-col items-end gap-1.5 lg:right-4 lg:top-4 lg:gap-2">
         {onOpenSearch && (
           <IconButton
             variant="secondary"
@@ -67,8 +67,8 @@ export default function MapControls({
         </IconButton>
       </div>
 
-      {/* Thumb-friendly "Lokasi saya" button: bottom-right on mobile map canvas, safely above SummaryCard on desktop */}
-      <div className="absolute bottom-4 right-4 z-[400] lg:bottom-[156px]">
+      {/* Desktop-only "Lokasi saya" control (mobile uses PlannerEndpoints / ExplorePanel Terdekat to avoid duplicate buttons) */}
+      <div className="hidden lg:block lg:absolute lg:bottom-[168px] lg:right-4 lg:z-[400]">
         <button
           type="button"
           onClick={onNearby || onRecenter}

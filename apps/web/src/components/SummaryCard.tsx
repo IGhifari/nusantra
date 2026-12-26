@@ -132,7 +132,7 @@ export default function SummaryCard({
       {activeRoute && planResult ? (
         <section
           aria-label="Ringkasan rute aktif"
-          className="pointer-events-auto fixed bottom-4 left-[468px] right-4 z-[450] hidden rounded-card border border-border bg-card px-5 py-3.5 shadow-float lg:block"
+          className="pointer-events-auto fixed bottom-4 left-[492px] right-4 z-[450] hidden rounded-card border border-border bg-card px-5 py-3.5 shadow-float lg:block xl:left-[512px]"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -228,7 +228,7 @@ export default function SummaryCard({
       ) : selectedStop ? (
         <section
           aria-label="Ringkasan perhentian aktif"
-          className="pointer-events-auto fixed bottom-4 left-[468px] right-4 z-[450] hidden rounded-card border border-border bg-card px-5 py-3.5 shadow-float lg:block"
+          className="pointer-events-auto fixed bottom-4 left-[492px] right-4 z-[450] hidden rounded-card border border-border bg-card px-5 py-3.5 shadow-float lg:block xl:left-[512px]"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
