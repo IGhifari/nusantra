@@ -200,7 +200,7 @@ export default function RouteResults({
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border px-3 text-[11.5px] font-semibold transition-colors lg:min-h-[34px] ${
                 isCurrentFavorite
                   ? 'border-brand bg-brand text-brand-ink'
-                  : 'border-border bg-card text-foreground hover:border-brand'
+                  : 'border-border-interactive bg-card text-foreground hover:border-brand'
               }`}
             >
               <svg
@@ -223,7 +223,7 @@ export default function RouteResults({
               type="button"
               onClick={onShareRoute}
               aria-label="Bagikan tautan rute"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-brand lg:min-h-[34px]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border-interactive bg-card px-3 text-[11.5px] font-semibold text-foreground transition-colors hover:border-brand lg:min-h-[34px]"
             >
               <svg
                 aria-hidden="true"
@@ -307,9 +307,13 @@ export default function RouteResults({
               leg.type === 'ride' ? [leg.route_id, leg.direction_id, leg.trip_code] : 'walk',
             ]))}
             route={route}
+            routes={planResult.routes}
             index={idx}
             origin={planResult.origin}
             destination={planResult.destination}
+            departAt={planResult.depart_at}
+            departTimeLocal={planResult.depart_time_wib}
+            departZoneLabel={planResult.depart_zone_label}
             sortBy={sortBy}
             isSelected={idx === selectedRouteIdx}
             onSelect={() => onSelectRoute(idx)}

@@ -1,6 +1,7 @@
 'use client';
 
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { useId } from 'react';
 import type { LegStop, RideLeg } from '../../types/transit';
 import { formatLegModeName, formatRupiah } from '../../lib/transitMeta';
 
@@ -26,6 +27,7 @@ export interface RideLegRowProps {
   leg: RideLeg;
   legColor?: string;
   legAccent?: string;
+  isFinalLeg?: boolean;
   isExpanded: boolean;
   onToggleExpanded: (e: ReactMouseEvent) => void;
   onReportStop?: (stop: LegStop) => void;
@@ -35,22 +37,24 @@ export default function RideLegRow({
   leg,
   legColor,
   legAccent,
+  isFinalLeg = false,
   isExpanded,
   onToggleExpanded,
   onReportStop,
 }: RideLegRowProps) {
   const intermediate = (leg.stops || []).slice(1, -1);
+  const stopsListId = useId();
 
   return (
-    <div className="text-[12px]">
+    <div className="min-w-0 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {leg.from_stop.code && (
-            <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
+            <span className="shrink-0 rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
               {leg.from_stop.code}
             </span>
           )}
-          <span className="font-semibold text-foreground">{leg.from_stop.name}</span>
+          <span className="min-w-0 break-words font-semibold text-foreground">{leg.from_stop.name}</span>
         </div>
         {onReportStop && (
           <button
@@ -76,10 +80,15 @@ export default function RideLegRow({
         >
           {formatLegModeName(leg)}
         </span>
+        {leg.trip_code && (
+          <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-foreground">
+            {leg.trip_code}
+          </span>
+        )}
         <span className="font-mono tabular-nums">tunggu ~{leg.est_wait_minutes} mnt</span>
-        <span className="font-mono tabular-nums">· jalan ~{leg.est_ride_minutes} mnt</span>
+        <span className="font-mono tabular-nums">&middot; jalan ~{leg.est_ride_minutes} mnt</span>
         <span className="font-mono font-semibold tabular-nums text-foreground">
-          · {formatRideLegFareLabel(leg)}
+          &middot; {formatRideLegFareLabel(leg)}
         </span>
         {leg.hours_assumed && (
           <span className="rounded-pill bg-status-warning-bg px-1.5 py-0.5 text-[10.5px] font-bold text-status-warning-fg">
@@ -89,7 +98,11 @@ export default function RideLegRow({
       </div>
 
       {leg.service_warning && (
-        <p className="mt-1 text-[11px] font-medium text-status-warning-fg">{leg.service_warning}</p>
+        <p className="mt-1 break-words text-[11px] font-medium text-status-warning-fg">{leg.service_warning}</p>
+      )}
+
+      {leg.route_name && (
+        <p className="mt-0.5 break-words text-[11px] text-muted-foreground">{leg.route_name}</p>
       )}
 
       {intermediate.length > 0 && (
@@ -97,8 +110,9 @@ export default function RideLegRow({
           <button
             type="button"
             aria-expanded={isExpanded}
+            aria-controls={stopsListId}
             onClick={onToggleExpanded}
-            className="inline-flex min-h-[44px] items-center text-[11px] font-medium text-muted-foreground underline decoration-label underline-offset-2 hover:text-foreground lg:min-h-[36px]"
+            className="inline-flex min-h-[44px] items-center text-[11px] font-medium text-muted-foreground underline decoration-label underline-offset-2 hover:text-foreground lg:min-h-[34px]"
           >
             {isExpanded ? (
               'Sembunyikan perhentian'
@@ -110,15 +124,15 @@ export default function RideLegRow({
             )}
           </button>
           {isExpanded && (
-            <ul className="mt-1 space-y-0.5 border-l border-border pl-2.5 text-[11px] text-muted-foreground">
+            <ul id={stopsListId} className="mt-1 space-y-0.5 border-l border-border pl-2.5 text-[11px] text-muted-foreground">
               {intermediate.map((st) => (
-                <li key={st.id} className="flex items-center gap-1.5">
+                <li key={st.id} className="flex min-w-0 items-center gap-1.5">
                   {st.code && (
-                    <span className="font-mono text-[10px] font-semibold tabular-nums text-label">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-label">
                       {st.code}
                     </span>
                   )}
-                  <span>{st.name}</span>
+                  <span className="min-w-0 break-words">{st.name}</span>
                 </li>
               ))}
             </ul>
@@ -129,16 +143,18 @@ export default function RideLegRow({
       <div className="relative mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
         <span
           aria-hidden="true"
-          className="absolute -left-[23px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] bg-card"
-          style={{ borderColor: legAccent }}
+          className={`absolute -left-[23px] top-1.5 h-3.5 w-3.5 rounded-pill border-[2.5px] ${
+            isFinalLeg ? 'border-card ring-2 ring-brand/40' : 'bg-card'
+          }`}
+          style={isFinalLeg ? { backgroundColor: legAccent } : { borderColor: legAccent }}
         />
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {leg.to_stop.code && (
-            <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
+            <span className="shrink-0 rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-foreground">
               {leg.to_stop.code}
             </span>
           )}
-          <span className="font-semibold text-foreground">Turun di {leg.to_stop.name}</span>
+          <span className="min-w-0 break-words font-semibold text-foreground">Turun di {leg.to_stop.name}</span>
         </div>
         {onReportStop && (
           <button

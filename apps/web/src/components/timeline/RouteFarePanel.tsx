@@ -6,12 +6,15 @@ import { formatRupiah } from '../../lib/transitMeta';
 export default function RouteFarePanel({ route }: { route: PlannedRoute }) {
   const jk = route.jaklingko;
   const jkApplied = Boolean(jk?.applied);
+  const hasWarnings = Array.isArray(route.warnings) && route.warnings.length > 0;
+
+  if (!jkApplied && !hasWarnings) return null;
 
   return (
-    <>
+    <div className="mt-3 space-y-2">
       {/* Tarif Integrasi JakLingko */}
       {jkApplied && (
-        <div className="mt-3 rounded-control border border-border bg-status-success-bg px-3 py-2 text-[11.5px] text-status-success-fg">
+        <div className="rounded-control border border-status-success-fg/20 bg-status-success-bg px-3 py-2 text-[11.5px] text-status-success-fg">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="inline-flex items-center gap-1.5 font-bold">
               <svg
@@ -42,11 +45,11 @@ export default function RouteFarePanel({ route }: { route: PlannedRoute }) {
         </div>
       )}
 
-      {/* Peringatan jam operasional / layanan terakhir / jam perkiraan */}
-      {Array.isArray(route.warnings) && route.warnings.length > 0 && (
+      {/* Critical Journey Warnings & Disclosures (always visible, never collapsed) */}
+      {hasWarnings && (
         <div
           role="status"
-          className="mt-3 space-y-1.5 rounded-control border border-border bg-status-warning-bg px-3 py-2 text-[11.5px] font-medium text-status-warning-fg"
+          className="space-y-1.5 rounded-control border border-status-warning-fg/20 bg-status-warning-bg px-3 py-2 text-[11.5px] font-medium text-status-warning-fg"
         >
           {route.warnings.map((warnMsg, wIdx) => (
             <div key={wIdx} className="flex items-start gap-1.5">
@@ -66,60 +69,11 @@ export default function RouteFarePanel({ route }: { route: PlannedRoute }) {
                 <line x1="12" y1="9" x2="12" y2="13" />
                 <line x1="12" y1="17" x2="12.01" y2="17" />
               </svg>
-              <span>{warnMsg}</span>
+              <span className="min-w-0 break-words leading-snug">{warnMsg}</span>
             </div>
           ))}
         </div>
       )}
-
-      {/* 4-column wayfinding metrics grid with tabular numerals */}
-      <div className="mt-3.5 grid grid-cols-4 gap-2 border-b border-border pb-3.5">
-        <div>
-          <div className="text-[11px] font-medium text-label">Durasi</div>
-          <div className="mt-0.5 font-mono text-[12px] font-bold tabular-nums text-foreground">
-            ~{route.total_est_minutes} mnt
-          </div>
-          {route.est_arrival_local && (
-            <div className="text-[10px] text-label">
-              Tiba ~{route.est_arrival_local} {route.arrival_zone_label || 'WIB'}
-            </div>
-          )}
-        </div>
-        <div>
-          <div className="text-[11px] font-medium text-label">Tarif</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[12px] font-bold tabular-nums text-foreground">
-            <span>{formatRupiah(route.total_est_fare_idr)}</span>
-            {jkApplied &&
-              route.normal_est_fare_idr != null &&
-              route.total_est_fare_idr != null &&
-              route.normal_est_fare_idr > route.total_est_fare_idr && (
-                <span
-                  className="text-[11px] font-normal text-label line-through"
-                  aria-label={`Tarif normal ${formatRupiah(route.normal_est_fare_idr)}`}
-                >
-                  {formatRupiah(route.normal_est_fare_idr)}
-                </span>
-              )}
-            {route.fare_estimated && !route.fare_unavailable && route.total_est_fare_idr != null && (
-              <span className="whitespace-nowrap rounded border border-border bg-subtle px-1.5 py-0.5 font-sans text-[10.5px] font-bold text-foreground">
-                perkiraan
-              </span>
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium text-label">Jarak</div>
-          <div className="mt-0.5 font-mono text-[12px] font-bold tabular-nums text-foreground">
-            {route.total_distance_km} km
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium text-label">Transit</div>
-          <div className="mt-0.5 font-mono text-[12px] font-bold tabular-nums text-foreground">
-            {route.transfer_count === 0 ? 'Langsung' : `${route.transfer_count} kali`}
-          </div>
-        </div>
-      </div>
-    </>
+    </div>
   );
 }
