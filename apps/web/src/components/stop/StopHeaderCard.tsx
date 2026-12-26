@@ -6,6 +6,7 @@ import type { StopHeaderProps } from '../../types/components';
 import { getStatusMeta } from '../../lib/statusStyles';
 import { formatTimeAgo, getShortModeBadge, getStopColor, getStopLineLabel } from '../../lib/transitMeta';
 import StatusBadge from '../StatusBadge';
+import { Badge, Surface } from '../ui';
 
 export default function StopHeaderCard({
   stop,
@@ -21,7 +22,7 @@ export default function StopHeaderCard({
   const lastAt = summary?.latest_at || latestReportAt;
 
   return (
-    <section className="rounded-card border border-border bg-card p-5 shadow-float">
+    <Surface as="section" variant="floating" padding="md">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="inline-flex flex-wrap items-center gap-1.5">
@@ -62,9 +63,7 @@ export default function StopHeaderCard({
           {summary && summaryMeta ? (
             <StatusBadge meta={summaryMeta} />
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-pill bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-              BELUM ADA LAPORAN
-            </span>
+            <Badge variant="neutral">BELUM ADA LAPORAN</Badge>
           )}
           <span className="text-xs font-semibold text-foreground">
             {activeCount > 0 ? `${activeCount} laporan aktif` : 'Belum ada laporan aktif'}
@@ -83,6 +82,6 @@ export default function StopHeaderCard({
       {stop.metadata?.notes && (
         <p className="mt-1 text-xs text-label">{stop.metadata.notes}</p>
       )}
-    </section>
+    </Surface>
   );
 }

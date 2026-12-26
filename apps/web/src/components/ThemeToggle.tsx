@@ -2,6 +2,7 @@
 
 
 import { useTheme } from '../hooks/useTheme';
+import { IconButton } from './ui';
 
 const MODE_LABELS = {
   system: 'Ikuti sistem',
@@ -47,7 +48,7 @@ export default function ThemeToggle({ variant = 'icon' }: { variant?: string }) 
       <div
         role="group"
         aria-label="Pilih tema tampilan"
-        className="inline-flex items-center rounded-pill border border-border bg-subtle p-1"
+        className="inline-flex items-center rounded-pill border border-border-interactive bg-subtle p-1"
       >
         {[
           { id: 'light', label: 'Terang' },
@@ -73,14 +74,14 @@ export default function ThemeToggle({ variant = 'icon' }: { variant?: string }) 
   }
 
   return (
-    <button
-      type="button"
+    <IconButton
+      variant="secondary"
       onClick={cycleTheme}
       title={`Tema: ${MODE_LABELS[mode]} (${NEXT_LABELS[mode]})`}
       aria-label={`Tema saat ini: ${MODE_LABELS[mode]}. ${NEXT_LABELS[mode]}`}
-      className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:border-primary hover:text-foreground lg:h-10 lg:w-10"
+      className="text-muted-foreground shadow-none hover:text-foreground"
     >
       <ThemeIcon mode={mode} />
-    </button>
+    </IconButton>
   );
 }

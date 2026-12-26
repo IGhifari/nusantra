@@ -14,6 +14,7 @@ import {
 } from '../lib/transitMeta';
 import StatusBadge from './StatusBadge';
 import { EmptyState, ErrorState, SkeletonCardList } from './StateFeedback';
+import { Button, Chip, TextField } from './ui';
 
 const PAGE_SIZE = 40;
 
@@ -54,53 +55,38 @@ export default function ExplorePanel({
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <input
+        <TextField
           ref={searchInputRef}
           type="search"
           aria-label="Cari stasiun atau halte"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Cari stasiun atau halte..."
-          className="min-h-[44px] flex-1 rounded-control border border-transparent bg-muted px-3.5 text-[13.5px] text-foreground outline-none placeholder:text-label focus:border-brand focus:bg-card"
+          className="flex-1"
         />
-        <button
-          type="button"
+        <Button
+          variant="primary"
           onClick={onNearby}
-          className="min-h-[44px] rounded-control bg-brand px-3.5 text-[12.5px] font-semibold text-brand-ink transition-colors hover:bg-brand-hover"
+          className="shrink-0 px-3.5 text-[12.5px]"
         >
           Terdekat
-        </button>
+        </Button>
       </div>
 
       {/* Filter pills */}
       <div role="group" aria-label="Filter moda dan laporan" className="tc-scroll flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1">
         {modeFilters.map((m) => (
-          <button
+          <Chip
             key={m.id}
-            type="button"
-            aria-pressed={modeFilter === m.id}
+            selected={modeFilter === m.id}
             onClick={() => onModeFilterChange(m.id)}
-            className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
-              modeFilter === m.id
-                ? 'bg-brand text-brand-ink'
-                : 'bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
           >
             {m.label}
-          </button>
+          </Chip>
         ))}
-        <button
-          type="button"
-          aria-pressed={onlyReported}
-          onClick={onToggleOnlyReported}
-          className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-pill px-3 py-1 text-[11.5px] font-semibold transition-colors lg:min-h-[36px] ${
-            onlyReported
-              ? 'bg-brand text-brand-ink'
-              : 'bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground'
-          }`}
-        >
+        <Chip selected={onlyReported} onClick={onToggleOnlyReported}>
           Laporan (<span className="font-mono tabular-nums">{reportedCount}</span>)
-        </button>
+        </Chip>
       </div>
 
       <p role="status" aria-live="polite" className="text-[11.5px] text-label">

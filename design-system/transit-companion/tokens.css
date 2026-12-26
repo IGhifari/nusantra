@@ -1,20 +1,39 @@
-/* Nusantra — Wayfinding Signage Design Tokens (Nusantara Sea Blue #0F2937) */
+/* Nusantra UI V2 — Modern Transit + Floating Map Design Tokens (Synchronized with tokens.json & apps/web/src/app/globals.css) */
 
 :root {
   color-scheme: light;
 
-  /* Canonical Wayfinding Signage tokens (WCAG AA/AAA verified) */
+  /* Deterministic local stack: Plus Jakarta Sans deferred until approved local .woff2 assets exist */
+  --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+  /* Type hierarchy */
+  --text-page-title: 1.625rem;
+  --text-section: 1.1875rem;
+  --text-card: 1rem;
+  --text-body: 0.9375rem;
+  --text-meta: 0.75rem;
+  --text-metric: 1.875rem;
+
+  /* Canonical UI V2 semantic palette (WCAG AA verified) */
   --bg: #F7F7F5;
   --surface: #FFFFFF;
   --surface-subtle: #F0F2F0;
   --ink: #0F172A;
   --ink-muted: #52606D;
   --border: #DFE3E0;
+  --border-interactive: #7F8B86;
   --brand: #0F2937;
   --brand-hover: #163A4D;
   --brand-ink: #FFFFFF;
+  --accent-selected: #205B47;
+  --accent-selected-bg: #DEF1E7;
+  --info: #1268C4;
+  --info-bg: #E0F2FE;
+  --violet: #6443B6;
+  --violet-bg: #F3E8FF;
 
-  /* Semantic aliases */
+  /* Backward-compatible semantic aliases */
   --color-primary: var(--brand);
   --color-primary-hover: var(--brand-hover);
   --color-on-primary: var(--brand-ink);
@@ -27,15 +46,22 @@
   --color-muted-foreground: var(--ink-muted);
   --color-label: var(--ink-muted);
   --color-border: var(--border);
+  --color-border-interactive: var(--border-interactive);
   --color-ring: var(--brand);
+  --color-accent-selected: var(--accent-selected);
+  --color-accent-selected-bg: var(--accent-selected-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-violet: var(--violet);
+  --color-violet-bg: var(--violet-bg);
 
-  /* Status & community indicators (neutral/semantic without neon lime or lavender) */
+  /* Status & community indicators */
   --color-status-success-bg: #DCFCE7;
   --color-status-success-fg: #14532D;
   --color-status-warning-bg: #FEF3C7;
-  --color-status-warning-fg: #78350F;
+  --color-status-warning-fg: #7A410D;
   --color-status-danger-bg: #FEE2E2;
-  --color-status-danger-fg: #991B1B;
+  --color-status-danger-fg: #992F39;
   --color-destructive: #DC2626;
   --color-on-destructive: #FFFFFF;
 
@@ -87,23 +113,38 @@
   --color-transit-bus-antarkota-accent: var(--color-transit-bus-antarkota);
   --color-transit-ka-bandara-accent: #0e7490;
 
-  /* Wayfinding Typography */
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Spacing rhythm (4px/8px grid) */
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 32px;
+  /* Spacing scale (4, 8, 12, 16, 20, 24, 32, 40px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-xs: var(--space-1);
+  --space-sm: var(--space-2);
+  --space-md: var(--space-4);
+  --space-lg: var(--space-6);
+  --space-xl: var(--space-8);
 
   /* Radii */
+  --radius-control: 12px;
   --radius-card: 16px;
-  --radius-control: 11px;
+  --radius-sheet: 24px;
   --radius-pill: 9999px;
 
-  /* Subtle floating wayfinding shadows */
+  /* Interaction, focus, motion & safe area */
+  --touch-target-min: 44px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Floating panel & control shadows */
   --shadow-float: 0 10px 30px -10px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
   --shadow-control: 0 4px 14px -4px rgba(15, 23, 42, 0.10), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
 }
@@ -112,26 +153,21 @@
   color-scheme: dark;
 
   --bg: #0B1116;
-  --color-transit-tmp-accent: #84C9AD;
   --surface: #121B22;
-  --color-transit-suroboyo-bus-accent: #fb8790;
-  --color-transit-trans-jatim-accent: #a7cf66;
-  --color-transit-tmd-accent: #db9ce3;
-  --color-transit-sarbagita-accent: #f2ac70;
-  --color-transit-kapal-feri-accent: #8bd3e5;
-  --color-transit-bus-antarkota-accent: #e9b774;
-  --color-transit-bacitra-accent: #f0b27a;
-  --color-transit-trans-banjarbakula-accent: #c4b5fd;
-  --color-transit-trans-sulsel-accent: #fcd34d;
-  --color-transit-trans-manado-accent: #7dd3fc;
-  --color-transit-trans-palu-accent: #86efac;
   --surface-subtle: #19252F;
   --ink: #F1F5F9;
-  --ink-muted: #94A3B8;
-  --border: #253442;
+  --ink-muted: #A3B3C4;
+  --border: #344553;
+  --border-interactive: #718496;
   --brand: #E6F0F5;
   --brand-hover: #FFFFFF;
   --brand-ink: #0B1922;
+  --accent-selected: #A5E0C7;
+  --accent-selected-bg: #223D36;
+  --info: #83B5FF;
+  --info-bg: #112A45;
+  --violet: #C0AAFF;
+  --violet-bg: #2B1D4A;
 
   --color-primary: var(--brand);
   --color-primary-hover: var(--brand-hover);
@@ -145,16 +181,37 @@
   --color-muted-foreground: var(--ink-muted);
   --color-label: var(--ink-muted);
   --color-border: var(--border);
+  --color-border-interactive: var(--border-interactive);
   --color-ring: var(--brand);
+  --color-accent-selected: var(--accent-selected);
+  --color-accent-selected-bg: var(--accent-selected-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-violet: var(--violet);
+  --color-violet-bg: var(--violet-bg);
 
   --color-status-success-bg: #132A1C;
   --color-status-success-fg: #BBF7D0;
   --color-status-warning-bg: #3B2308;
-  --color-status-warning-fg: #FDE68A;
+  --color-status-warning-fg: #FFD191;
   --color-status-danger-bg: #3F1519;
-  --color-status-danger-fg: #FECACA;
+  --color-status-danger-fg: #FFADB1;
   --color-destructive: #F87171;
-  --color-on-destructive: #FFFFFF;
+  --color-on-destructive: #0B1116;
+
+  --color-transit-tmp-accent: #84C9AD;
+  --color-transit-suroboyo-bus-accent: #fb8790;
+  --color-transit-trans-jatim-accent: #a7cf66;
+  --color-transit-tmd-accent: #db9ce3;
+  --color-transit-sarbagita-accent: #f2ac70;
+  --color-transit-kapal-feri-accent: #8bd3e5;
+  --color-transit-bus-antarkota-accent: #e9b774;
+  --color-transit-bacitra-accent: #f0b27a;
+  --color-transit-trans-banjarbakula-accent: #c4b5fd;
+  --color-transit-trans-sulsel-accent: #fcd34d;
+  --color-transit-trans-manado-accent: #7dd3fc;
+  --color-transit-trans-palu-accent: #86efac;
+  --color-transit-ka-bandara-accent: #67c9de;
 
   --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
   --shadow-control: 0 6px 18px -6px rgba(0, 0, 0, 0.48);
