@@ -1,3 +1,4 @@
+import { VALID_SORTS_SET } from './routePlanHelpers';
 import { COVERAGE_CLASSES, isOneOf, isRecord, TRANSIT_MODES } from '@transit/shared';
 import type {
   DisruptedStop, EntityId, LegStop, LineGeometry, LiveStatus, PlannedRoute,
@@ -114,12 +115,32 @@ export const isRoutePlan = objectOf<RoutePlan>({
   next_service_at: optional(textOrNull), next_service_depart_at: optional(textOrNull), service_notice: optional(textOrNull),
   disruption_avoidance: optional(objectOf<NonNullable<RoutePlan['disruption_avoidance']>>({ enabled: isBoolean, avoided_stops: arrayOf(isDisruptedStop), affected_stops_on_route: arrayOf(isDisruptedStop) })),
 });
-export const isSavedRoute = objectOf<SavedRoute>({
+const savedFields = objectOf<SavedRoute>({
+  avoidDisruptions: optional(isBoolean),
   key: isString, fromId: isString, toId: isString, regionCode: optionalText,
   fromName: optionalText, fromMode: optionalText, toName: optionalText, toMode: optionalText,
   modes: optional(nullable(arrayOf(isString))), sort: optionalText, estMinutes: optional(numberOrNull),
   estFareIdr: optional(numberOrNull), savedAt: optionalText, searchedAt: optionalText,
 });
+function validStopId(id: string) {
+  return /^[1-9][0-9]{0,15}$/.test(id) && Number.isSafeInteger(Number(id));
+}
+
+export function isSavedRoute(value: unknown): value is SavedRoute {
+  if (!savedFields(value)) return false;
+  const { fromId, toId, key, sort, modes } = value;
+  return validStopId(fromId) && validStopId(toId) && fromId !== toId &&
+    key === fromId + '->' + toId &&
+    (sort === undefined || VALID_SORTS_SET.has(sort)) &&
+    (!modes || (modes.length <= Object.keys(TRANSIT_MODES).length && modes.every(isMode))) &&
+    [value.fromMode, value.toMode].every(mode => !mode || isMode(mode)) &&
+    [value.fromName, value.toName, value.regionCode].every(text => !text || text.length <= 256) &&
+    [value.estMinutes, value.estFareIdr].every(n => n == null || n >= 0) &&
+    [value.savedAt, value.searchedAt].every(date => date === undefined ||
+      (date.length <= 24 && Number.isFinite(Date.parse(date)) &&
+        new Date(date).toISOString() === (date.length === 20 ? date.replace(/Z$/, '.000Z') : date)));
+}
+
 export const isOwnReport = objectOf<OwnReport>({ id: isId, stopId: isId, category: isString, createdAt: isString });
 export function isReportMessage(v: unknown): v is ReportMessage {
   return isRecord(v) && (v.type === 'new_report' ? (v.data === undefined || (isReport(v.data) && isId(v.data.stop_id))) :

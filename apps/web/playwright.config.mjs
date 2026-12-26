@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      testMatch: /(a11y|routes|community|theme-offline-about|sw-update|unified-java|stop-search|regional-coverage|regional-correctness|jakarta-tariff-transition|operating-hours-headway)\.spec\.mjs/,
+      testMatch: /(a11y|persistence|routes|community|theme-offline-about|sw-update|unified-java|stop-search|regional-coverage|regional-correctness|jakarta-tariff-transition|operating-hours-headway)\.spec\.mjs/,
       use: {
         browserName: 'chromium',
         viewport: { width: 390, height: 844 },

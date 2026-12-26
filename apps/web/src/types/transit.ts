@@ -46,6 +46,7 @@ export interface Toast {
 }
 
 export interface SavedRouteInput {
+  avoidDisruptions?: boolean;
   fromId: EntityId;
   toId: EntityId;
   regionCode?: string;

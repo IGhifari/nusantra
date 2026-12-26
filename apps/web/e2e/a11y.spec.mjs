@@ -395,6 +395,7 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
     const removeFavBox = await page.getByRole('button', { name: /Hapus rute favorit/i }).first().boundingBox();
     expect(removeFavBox.width).toBeGreaterThanOrEqual(43.5);
     expect(removeFavBox.height).toBeGreaterThanOrEqual(43.5);
+    await page.getByRole('button', { name: /Hapus rute favorit/i }).first().click();
     const clearHistBox = await page.getByRole('button', { name: 'Bersihkan' }).boundingBox();
     expect(clearHistBox.height).toBeGreaterThanOrEqual(43.5);
 

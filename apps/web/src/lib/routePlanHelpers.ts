@@ -1,7 +1,9 @@
-import { TRANSIT_MODES } from '@transit/shared';
+import { isRecord, TRANSIT_MODES } from '@transit/shared';
+import { readJson } from './storage';
 import type { EntityId } from '../types/transit';
 
 export interface PlanOverrides {
+  reveal?: boolean;
   modes?: string[];
   sortBy?: string;
   routeIdx?: number;
@@ -42,6 +44,17 @@ export const ROUTE_SORT_OPTIONS = Object.freeze([
 
 const VALID_MODES_SET = new Set(KNOWN_TRANSIT_MODES);
 export const VALID_SORTS_SET = new Set(ROUTE_SORT_OPTIONS.map((o) => o.id));
+export const PREFS_KEY = 'tc_planner_prefs_v1';
+
+export function readPreferences() {
+  const value = readJson(PREFS_KEY, 512);
+  if (isRecord(value) && typeof value.sortBy === 'string' && VALID_SORTS_SET.has(value.sortBy)
+      && typeof value.avoidDisruptions === 'boolean') {
+    return { sortBy: value.sortBy, avoidDisruptions: value.avoidDisruptions };
+  }
+  return { sortBy: 'fastest', avoidDisruptions: false };
+}
+
 const VALID_AT_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const VALID_ISO_DEPART_RE = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
@@ -184,9 +197,29 @@ export function applyRouteUrlParams(
   return url;
 }
 
+// Explicit defaults keep a shared journey independent of the recipient's preferences.
+function journeyUrl(state: UrlState) {
+  const url = applyRouteUrlParams(new URL(window.location.href), state);
+  if (!state.clear && state.fromId && state.toId) {
+    url.searchParams.set('sort', state.sortBy || 'fastest');
+    url.searchParams.set('avoid_disruptions', state.avoidDisruptions ? '1' : '0');
+  }
+  return url;
+}
+
 export function buildShareUrl(state: UrlState): string {
   if (typeof window === 'undefined' || !state.fromId || !state.toId) return '';
-  return applyRouteUrlParams(new URL(window.location.href), { ...state, clear: false }).toString();
+  return journeyUrl(state).toString();
+}
+
+export function initialPreferences(sp: URLSearchParams, defaults: ReturnType<typeof readPreferences>) {
+  const sort = (sp.get('sort') || '').toLowerCase();
+  const avoid = sp.get('avoid_disruptions')?.trim().toLowerCase();
+  return {
+    sortBy: VALID_SORTS_SET.has(sort) ? sort : defaults.sortBy,
+    avoidDisruptions: avoid === '1' || avoid === 'true' ? true
+      : avoid === '0' || avoid === 'false' ? false : defaults.avoidDisruptions,
+  };
 }
 
 export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUTE_MODES) {
@@ -211,25 +244,19 @@ export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUT
     }
   }
 
-  const rawSort = (sp.get('sort') || 'fastest').toLowerCase();
-  const sortBy = VALID_SORTS_SET.has(rawSort) ? rawSort : 'fastest';
-
   const rawRoute = Number.parseInt(sp.get('route') || '0', 10);
   const routeIdx = Number.isInteger(rawRoute) && rawRoute >= 0 ? rawRoute : 0;
 
   const rawAt = (sp.get('at') || '').trim();
   const departAt = isValidDepartAt(rawAt) ? rawAt : null;
 
-  const rawAvoid = (sp.get('avoid_disruptions') || '').trim().toLowerCase();
-  const avoidDisruptions = rawAvoid === '1' || rawAvoid === 'true';
-
-  return { from, to, modes, sortBy, routeIdx, departAt, avoidDisruptions };
+  return { from, to, modes, routeIdx, departAt, ...initialPreferences(sp, readPreferences()) };
 }
 
 export function syncBrowserUrl(state: UrlState): void {
   if (typeof window === 'undefined') return;
   try {
-    const url = applyRouteUrlParams(new URL(window.location.href), state);
+    const url = journeyUrl(state);
     window.history.replaceState({}, '', url.pathname + url.search);
   } catch {
     // Ignore history API restrictions

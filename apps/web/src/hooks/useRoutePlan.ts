@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { writeLocal } from '../lib/storage';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { readApiJson, isRoutePlan } from '../lib/contracts';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 import {
+  PREFS_KEY, initialPreferences, readPreferences,
   ALL_ROUTE_MODES,
   ROUTE_SORT_OPTIONS,
   VALID_SORTS_SET,
@@ -58,6 +60,43 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const planSeqRef = useRef(0);
 
+  const revealResults = useRef(false);
+  useEffect(() => {
+    if (!revealResults.current) return;
+    if (planning) {
+      const controller = new AbortController();
+      const cancel = () => { revealResults.current = false; };
+      for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+        window.addEventListener(event, cancel, { signal: controller.signal, passive: true });
+      }
+      return () => controller.abort();
+    }
+    revealResults.current = false;
+    if (!planResult?.routes.length || window.matchMedia('(min-width: 1024px)').matches) return;
+    const heading = document.getElementById('route-results-heading');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [planResult, planning, planError]);
+
+  const defaults = useRef({ sortBy: 'fastest', avoidDisruptions: false });
+  useEffect(() => {
+    defaults.current = readPreferences();
+    const initial = initialPreferences(new URLSearchParams(window.location.search), defaults.current);
+    setSortBy(initial.sortBy);
+    setAvoidDisruptions(initial.avoidDisruptions);
+    // Other tabs update future defaults only, never the current journey.
+    const sync = (event: StorageEvent) => {
+      if (event.key === PREFS_KEY || event.key === null) defaults.current = readPreferences();
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
+  const savePreference = useCallback((patch: Partial<typeof defaults.current>) => {
+    defaults.current = { ...defaults.current, ...patch };
+    writeLocal(PREFS_KEY, JSON.stringify(defaults.current));
+  }, []);
+
   const activeDepartAt =
     departMode === 'custom'
       ? departAtIso ?? (isValidTimeHHMM(departTime) ? departTime.trim() : null)
@@ -77,6 +116,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       const effectiveAvoidDisruptions =
         opts.avoidDisruptions !== undefined ? Boolean(opts.avoidDisruptions) : avoidDisruptions;
 
+      const seq = ++planSeqRef.current;
+      revealResults.current = Boolean(opts.reveal) && window.matchMedia('(max-width: 1023px)').matches;
+      setPlanning(false);
       setPlanError('');
       setModeHint('');
       setPlanResult(null);
@@ -89,7 +131,6 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         return;
       }
 
-      const seq = ++planSeqRef.current;
       setPlanning(true);
       try {
         const params = buildPlanQueryParams({
@@ -227,20 +268,18 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const handleToggleMode = useCallback(
     (modeId: string) => {
       setModeHint('');
-      setSelectedModes((prev) => {
-        const exists = prev.includes(modeId);
-        if (exists && prev.length === 1) {
-          setModeHint('Minimal satu moda harus tetap aktif.');
-          return prev;
-        }
-        const next = exists ? prev.filter((m) => m !== modeId) : [...prev, modeId];
-        if (planResult && fromId && toId) {
-          executePlan(fromId, toId, { modes: next, sortBy });
-        }
-        return next;
-      });
+      const exists = selectedModes.includes(modeId);
+      if (exists && selectedModes.length === 1) {
+        setModeHint('Minimal satu moda harus tetap aktif.');
+        return;
+      }
+      const next = exists ? selectedModes.filter(m => m !== modeId) : [...selectedModes, modeId];
+      setSelectedModes(next);
+      if (planResult && fromId && toId) {
+        executePlan(fromId, toId, { modes: next, sortBy });
+      }
     },
-    [planResult, fromId, toId, sortBy, executePlan]
+    [selectedModes, planResult, fromId, toId, sortBy, executePlan]
   );
 
   const handleResetModes = useCallback(() => {
@@ -255,16 +294,18 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const handleChangeSort = useCallback(
     (nextSort: string) => {
       if (!VALID_SORTS_SET.has(nextSort)) return;
+      savePreference({ sortBy: nextSort });
       setSortBy(nextSort);
       if (planResult && fromId && toId) {
         executePlan(fromId, toId, { modes: selectedModes, sortBy: nextSort });
       }
     },
-    [planResult, fromId, toId, selectedModes, executePlan]
+    [planResult, fromId, toId, selectedModes, executePlan, savePreference]
   );
 
   const handleToggleAvoidDisruptions = useCallback(() => {
     const next = !avoidDisruptions;
+    savePreference({ avoidDisruptions: next });
     setAvoidDisruptions(next);
     if (planResult && fromId && toId) {
       executePlan(fromId, toId, {
@@ -273,7 +314,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         avoidDisruptions: next,
       });
     }
-  }, [avoidDisruptions, planResult, fromId, toId, selectedModes, sortBy, executePlan]);
+  }, [savePreference, avoidDisruptions, planResult, fromId, toId, selectedModes, sortBy, executePlan]);
 
   const handleSwap = useCallback(() => {
     const nextFrom = toId;
@@ -286,6 +327,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   }, [fromId, toId, planResult, selectedModes, sortBy, executePlan]);
 
   const resetPlan = useCallback(() => {
+    revealResults.current = false;
     planSeqRef.current += 1;
     setPlanning(false);
     setPlanResult(null);
@@ -332,6 +374,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const isFilteredByMode = selectedModes.length < normalizedAvailableModes.length;
 
   return {
+    defaults,
     fromId,
     setFromId,
     toId,

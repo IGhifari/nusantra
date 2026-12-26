@@ -1,5 +1,6 @@
 'use client';
 
+import { readLocal, writeLocal } from '../lib/storage';
 import { isOneOf } from '@transit/shared';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -28,19 +29,17 @@ export function useTheme() {
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
-    let initial: ThemeMode = 'system';
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark' || saved === 'system') {
-        initial = saved;
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-    setMode(initial);
-    const isDark = resolveDark(initial);
-    setResolvedTheme(isDark ? 'dark' : 'light');
-    applyThemeToDom(initial);
+    const sync = (event?: StorageEvent) => {
+      if (event && event.key !== null && event.key !== STORAGE_KEY) return;
+      const saved = readLocal(STORAGE_KEY);
+      const initial = isOneOf(saved, MODES) ? saved : 'system';
+      setMode(initial);
+      setResolvedTheme(resolveDark(initial) ? 'dark' : 'light');
+      applyThemeToDom(initial);
+    };
+    sync();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, []);
 
   useEffect(() => {
@@ -59,11 +58,7 @@ export function useTheme() {
   const setThemeMode = useCallback((nextMode: string) => {
     const safeMode = isOneOf(nextMode, MODES) ? nextMode : 'system';
     setMode(safeMode);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, safeMode);
-    } catch {
-      // Ignore storage errors
-    }
+    writeLocal(STORAGE_KEY, safeMode);
     applyThemeToDom(safeMode);
     setResolvedTheme(resolveDark(safeMode) ? 'dark' : 'light');
   }, []);
