@@ -18,7 +18,8 @@ interface HomeLiveActionsOptions {
   plannerStops: readonly Stop[];
   allStops: readonly Stop[];
   applyLiveReport: (report: Report) => void;
-  removeLiveReport: (stopId: EntityId) => void;
+  removeLiveReport: (stopId: EntityId, reportId?: EntityId) => void;
+  onReconnect?: () => void;
 }
 
 export function useHomeLiveActions({
@@ -28,6 +29,7 @@ export function useHomeLiveActions({
   allStops,
   applyLiveReport,
   removeLiveReport,
+  onReconnect,
 }: HomeLiveActionsOptions) {
   const [reportSheetStop, setReportSheetStop] = useState<(LegStop & Partial<Stop>) | null>(null);
   const [homeToast, setHomeToast] = useState<Toast | null>(null);
@@ -109,8 +111,8 @@ export function useHomeLiveActions({
   );
 
   const handleIncomingWsRemoved = useCallback(
-    (stopId: EntityId) => {
-      removeLiveReport(stopId);
+    (stopId: EntityId, reportId?: EntityId) => {
+      removeLiveReport(stopId, reportId);
       setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
     },
     [removeLiveReport]
@@ -119,6 +121,7 @@ export function useHomeLiveActions({
   const { wsLive, lastLiveEvent } = useLiveReports({
     onNewReport: handleIncomingWsReport,
     onReportRemoved: handleIncomingWsRemoved,
+    onReconnect,
   });
 
   const handleOpenReportSheet = useCallback(
@@ -147,7 +150,7 @@ export function useHomeLiveActions({
           return;
         }
         removeOwnReport(reportId);
-        removeLiveReport(Number(stopId));
+        removeLiveReport(Number(stopId), reportId);
         showToast({ tone: 'neutral', message: 'Laporan kamu dibatalkan.' }, 4000);
       } catch {
         showToast({ tone: 'error', message: 'Gagal menghubungi server.' }, 5000);

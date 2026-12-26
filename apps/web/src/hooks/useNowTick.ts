@@ -9,7 +9,18 @@ export function useNowTick(intervalMs = 60_000) {
     const timer = setInterval(() => {
       setNowMs(Date.now());
     }, intervalMs);
-    return () => clearInterval(timer);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [intervalMs]);
 
   return nowMs;

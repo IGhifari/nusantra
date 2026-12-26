@@ -103,7 +103,7 @@ export default function SummaryCard({
                     laporan aktif
                   </>
                 ) : (
-                  'Kondisi normal · 0 laporan'
+                  'Belum ada laporan aktif'
                 )}
               </span>
               <div className="flex items-center gap-2">
@@ -285,7 +285,7 @@ export default function SummaryCard({
             <div>
               <div className="text-[11px] font-medium text-label">Status Live</div>
               <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                {selectedStopMeta ? selectedStopMeta.label : 'Normal'}
+                {selectedStopMeta ? selectedStopMeta.label : 'Belum ada laporan'}
               </div>
             </div>
             <div>

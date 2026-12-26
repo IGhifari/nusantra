@@ -5,7 +5,17 @@ import { WebSocket } from 'ws';
 export type BroadcastStopReport = (stopId: EntityId, payload: unknown) => void;
 export type BroadcastReportRemoved = (stopId: EntityId, reportId: EntityId, reason?: string) => void;
 export interface Broadcasters { broadcastStopReport?: BroadcastStopReport; broadcastReportRemoved?: BroadcastReportRemoved }
-export interface WebSocketOptions { maxPayload?: number; heartbeatIntervalMs?: number; maxConnectionsPerIp?: number; maxSubscriptionChanges?: number; corsOrigin?: string; nodeEnv?: string; trustProxy?: typeof env.trustProxy }
+export interface WebSocketOptions {
+  maxPayload?: number;
+  heartbeatIntervalMs?: number;
+  maxConnectionsPerIp?: number;
+  maxTotalConnections?: number;
+  maxBufferedAmount?: number;
+  maxSubscriptionChanges?: number;
+  corsOrigin?: string;
+  nodeEnv?: string;
+  trustProxy?: typeof env.trustProxy;
+}
 class HubSocket extends WebSocket {
   declare clientIp: string | null;
   declare subscribedStopId: string | null;
@@ -21,8 +31,17 @@ import { parsePositiveIntId } from '../utils/validators.js';
 const DEFAULT_MAX_PAYLOAD = 4 * 1024; // 4 KB
 const DEFAULT_HEARTBEAT_MS = 30_000; // 30s
 const DEFAULT_MAX_CONNECTIONS_PER_IP = 10;
+const DEFAULT_MAX_TOTAL_CONNECTIONS = 500;
+const DEFAULT_MAX_BUFFERED_AMOUNT = 64 * 1024; // 64 KB
 const DEFAULT_MAX_SUBSCRIPTION_CHANGES = 20;
 const MAX_INVALID_MESSAGES = 5;
+
+function parsePositiveIntOption(value: number | undefined, fallback: number): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    return value;
+  }
+  return fallback;
+}
 
 type TrustMatcher = (addr: string, hopIndex: number) => boolean;
 
@@ -152,10 +171,12 @@ export function resolveClientIp(
  *   - { "type": "subscribe_all" }              (main map live status updates)
  */
 export function createWebSocketHub(options: WebSocketOptions = {}) {
-  const maxPayload = options.maxPayload ?? DEFAULT_MAX_PAYLOAD;
+  const maxPayload = parsePositiveIntOption(options.maxPayload, DEFAULT_MAX_PAYLOAD);
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS;
-  const maxConnectionsPerIp = options.maxConnectionsPerIp ?? DEFAULT_MAX_CONNECTIONS_PER_IP;
-  const maxSubscriptionChanges = options.maxSubscriptionChanges ?? DEFAULT_MAX_SUBSCRIPTION_CHANGES;
+  const maxConnectionsPerIp = parsePositiveIntOption(options.maxConnectionsPerIp, DEFAULT_MAX_CONNECTIONS_PER_IP);
+  const maxTotalConnections = parsePositiveIntOption(options.maxTotalConnections, DEFAULT_MAX_TOTAL_CONNECTIONS);
+  const maxBufferedAmount = parsePositiveIntOption(options.maxBufferedAmount, DEFAULT_MAX_BUFFERED_AMOUNT);
+  const maxSubscriptionChanges = parsePositiveIntOption(options.maxSubscriptionChanges, DEFAULT_MAX_SUBSCRIPTION_CHANGES);
   const corsOrigin = options.corsOrigin ?? env.corsOrigin;
   const nodeEnv = options.nodeEnv ?? env.nodeEnv;
   const trustProxy = options.trustProxy ?? env.trustProxy;
@@ -165,6 +186,8 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
   const subscriptions = new Map<string, Set<HubSocket>>(); // stopId -> Set<WebSocket>
   const globalSubscribers = new Set<HubSocket>();
   const connectionsByIp = new Map<string, number>(); // ip -> number
+  let activeConnections = 0;
+  let pendingUpgrades = 0;
   let wss: InstanceType<typeof WebSocketServer<typeof HubSocket>> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -188,17 +211,44 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
     }
   }
 
+  function dropSlowOrBrokenClient(client: HubSocket) {
+    unsubscribe(client);
+    try {
+      client.terminate();
+    } catch {
+      // Ignore terminate error on already closing socket
+    }
+  }
+
+  function safeSend(client: HubSocket, message: string, messageBytes: number) {
+    if (client.readyState !== WebSocket.OPEN) return;
+    if (client.bufferedAmount + messageBytes > maxBufferedAmount) {
+      dropSlowOrBrokenClient(client);
+      return;
+    }
+    try {
+      client.send(message, (err) => {
+        if (err) {
+          dropSlowOrBrokenClient(client);
+        }
+      });
+    } catch {
+      dropSlowOrBrokenClient(client);
+    }
+  }
+
   function sendToStopAndGlobal(stopId: string | number, payloadObj: unknown) {
     const message = JSON.stringify(payloadObj);
+    const messageBytes = Buffer.byteLength(message, 'utf8');
 
     const clients = subscriptions.get(String(stopId));
     if (clients) {
-      for (const client of clients) {
-        if (client.readyState === 1) client.send(message);
+      for (const client of [...clients]) {
+        safeSend(client, message, messageBytes);
       }
     }
-    for (const client of globalSubscribers) {
-      if (client.readyState === 1) client.send(message);
+    for (const client of [...globalSubscribers]) {
+      safeSend(client, message, messageBytes);
     }
   }
 
@@ -254,22 +304,59 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
         return;
       }
 
-      wss!.handleUpgrade(req, socket, head, (ws) => {
-        const latestCount = connectionsByIp.get(clientIp) || 0;
-        if (latestCount >= maxConnectionsPerIp) {
-          ws.close(1013, 'Too many connections');
-          return;
+      if (activeConnections + pendingUpgrades >= maxTotalConnections) {
+        socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
+      pendingUpgrades += 1;
+      let upgradeSettled = false;
+      const releasePending = () => {
+        if (!upgradeSettled) {
+          upgradeSettled = true;
+          pendingUpgrades = Math.max(0, pendingUpgrades - 1);
         }
-        connectionsByIp.set(clientIp, latestCount + 1);
-        ws.clientIp = clientIp;
-        ws.once('close', () => {
-          if (ws.clientIp) {
-            decrementIpCount(ws.clientIp);
-            ws.clientIp = null;
+      };
+      socket.once('close', releasePending);
+      socket.once('error', releasePending);
+
+      try {
+        wss!.handleUpgrade(req, socket, head, (ws) => {
+          socket.off('close', releasePending);
+          socket.off('error', releasePending);
+          releasePending();
+
+          const latestCount = connectionsByIp.get(clientIp) || 0;
+          if (latestCount >= maxConnectionsPerIp) {
+            ws.close(1013, 'Too many connections');
+            return;
           }
+          if (activeConnections >= maxTotalConnections) {
+            ws.close(1013, 'Server capacity reached');
+            return;
+          }
+          connectionsByIp.set(clientIp, latestCount + 1);
+          activeConnections += 1;
+          ws.clientIp = clientIp;
+          let released = false;
+          ws.once('close', () => {
+            if (released) return;
+            released = true;
+            activeConnections = Math.max(0, activeConnections - 1);
+            if (ws.clientIp) {
+              decrementIpCount(ws.clientIp);
+              ws.clientIp = null;
+            }
+          });
+          wss!.emit('connection', ws, req);
         });
-        wss!.emit('connection', ws, req);
-      });
+      } catch {
+        socket.off('close', releasePending);
+        socket.off('error', releasePending);
+        releasePending();
+        socket.destroy();
+      }
     });
 
     wss.on('connection', (socket) => {
@@ -324,7 +411,8 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
           if (!subscriptions.has(key)) subscriptions.set(key, new Set());
           subscriptions.get(key)!.add(ws);
           ws.subscribedStopId = key;
-          ws.send(JSON.stringify({ type: 'subscribed', stopId: key }));
+          const ack = JSON.stringify({ type: 'subscribed', stopId: key });
+          safeSend(ws, ack, Buffer.byteLength(ack, 'utf8'));
         } else if (('type' in msg ? msg.type : undefined) === 'subscribe_all') {
           if (ws.subscriptionChanges >= maxSubscriptionChanges) {
             ws.close(1008, 'Subscription limit exceeded');
@@ -333,7 +421,8 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
           ws.subscriptionChanges += 1;
           unsubscribe(ws);
           globalSubscribers.add(ws);
-          ws.send(JSON.stringify({ type: 'subscribed_all' }));
+          const ack = JSON.stringify({ type: 'subscribed_all' });
+          safeSend(ws, ack, Buffer.byteLength(ack, 'utf8'));
         } else {
           // Unknown message type: safely ignore, count toward abuse threshold
           recordInvalid();
@@ -377,7 +466,16 @@ export function createWebSocketHub(options: WebSocketOptions = {}) {
     return wss;
   }
 
-  return { attach, broadcastStopReport, broadcastReportRemoved };
+  function getStats() {
+    return {
+      activeConnections,
+      pendingUpgrades,
+      subscriptionsCount: subscriptions.size,
+      globalSubscribersCount: globalSubscribers.size,
+    };
+  }
+
+  return { attach, broadcastStopReport, broadcastReportRemoved, getStats };
 }
 
 export function attachWebSocket(server: Server, options: WebSocketOptions = {}) {

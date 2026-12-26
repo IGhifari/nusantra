@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isStopsResponse, readApiJson } from '../lib/contracts';
 import { API_URL } from '../lib/transitMeta';
 import type { Stop } from '../types/transit';
@@ -55,6 +55,7 @@ export function useViewportStops({
   const [truncated, setTruncated] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const cacheRef = useRef<Map<string, ViewportCacheEntry>>(new Map());
   const fallbackRef = useRef<Stop[]>(fallbackStops);
   fallbackRef.current = fallbackStops;
@@ -106,15 +107,18 @@ export function useViewportStops({
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        const list = data.stops || [];
+        const fromCache = Boolean(data?.cached);
+        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
         const resolvedTotal = typeof data.total_count === 'number' ? data.total_count : (data.count ?? list.length);
         const isTrunc = Boolean(data.truncated || data.has_more);
-        const entry: ViewportCacheEntry = { stops: list, totalCount: resolvedTotal, truncated: isTrunc };
-        const cache = cacheRef.current;
-        cache.set(cacheKey, entry);
-        if (cache.size > MAX_VIEWPORT_CACHE_ENTRIES) {
-          const oldestKey = cache.keys().next().value;
-          if (oldestKey !== undefined) cache.delete(oldestKey);
+        if (!fromCache) {
+          const entry: ViewportCacheEntry = { stops: list, totalCount: resolvedTotal, truncated: isTrunc };
+          const cache = cacheRef.current;
+          cache.set(cacheKey, entry);
+          if (cache.size > MAX_VIEWPORT_CACHE_ENTRIES) {
+            const oldestKey = cache.keys().next().value;
+            if (oldestKey !== undefined) cache.delete(oldestKey);
+          }
         }
         setStops(list);
         setTotalCount(resolvedTotal);
@@ -133,7 +137,12 @@ export function useViewportStops({
       });
 
     return () => controller.abort();
-  }, [enabled, regionsKey, modeFilter, onlyReported, bbox]);
+  }, [enabled, regionsKey, modeFilter, onlyReported, bbox, refreshNonce]);
+
+  const refreshViewport = useCallback(() => {
+    cacheRef.current.clear();
+    setRefreshNonce((n) => n + 1);
+  }, []);
 
   return {
     stops,
@@ -141,5 +150,6 @@ export function useViewportStops({
     truncated,
     hasLoaded,
     loading,
+    refreshViewport,
   };
 }

@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  computeReconnectDelayMs,
+  WS_RECONNECT_INITIAL_MS,
+  WS_RECONNECT_MAX_MS,
+} from '../src/lib/wsReconnect.ts';
+import {
+  buildSummaryFromReports,
+  filterActiveReports,
+  getNextReportTransitionMs,
+  reconcileStopReports,
+  SUMMARY_WINDOW_MS,
+} from '../src/lib/stopReportState.ts';
+import {
+  getNextHomeLiveSyncDelayMs,
+  HOME_LIVE_SYNC_INTERVAL_MS,
+  HOME_LIVE_SYNC_MIN_DELAY_MS,
+  mergeAuthoritativeLiveStatuses,
+} from '../src/lib/homeLiveSync.ts';
+
+function makeReport(overrides = {}) {
+  return {
+    id: 1,
+    stop_id: 10,
+    category: 'crowding',
+    severity: 'ramai',
+    note: null,
+    upvote_count: 0,
+    resolve_count: 0,
+    created_at: '2026-12-26T05:00:00.000Z',
+    expires_at: '2026-12-26T06:00:00.000Z',
+    ...overrides,
+  };
+}
+
+test('computeReconnectDelayMs applies exponential backoff with bounded jitter and 30s cap (RT-01)', () => {
+  const min0 = computeReconnectDelayMs(0, { random: () => 0 });
+  const max0 = computeReconnectDelayMs(0, { random: () => 1 });
+  assert.equal(min0, WS_RECONNECT_INITIAL_MS);
+  assert.equal(max0, 1200);
+
+  const mid1 = computeReconnectDelayMs(1, { random: () => 0.5 });
+  const mid2 = computeReconnectDelayMs(2, { random: () => 0.5 });
+  const mid3 = computeReconnectDelayMs(3, { random: () => 0.5 });
+  assert.equal(mid1, 2000);
+  assert.equal(mid2, 4000);
+  assert.equal(mid3, 8000);
+
+  const capped = computeReconnectDelayMs(10, { random: () => 1 });
+  assert.equal(capped, WS_RECONNECT_MAX_MS);
+
+  const negativeAttempt = computeReconnectDelayMs(-5, { random: () => 0.5 });
+  assert.equal(negativeAttempt, 1000);
+});
+
+test('filterActiveReports removes expired reports and preserves active or unparseable expiry (RT-04)', () => {
+  const nowMs = Date.parse('2026-12-26T05:30:00.000Z');
+  const reports = [
+    makeReport({ id: 1, expires_at: '2026-12-26T05:29:59.000Z' }),
+    makeReport({ id: 2, expires_at: '2026-12-26T05:30:00.000Z' }),
+    makeReport({ id: 3, expires_at: '2026-12-26T05:30:01.000Z' }),
+    makeReport({ id: 4, expires_at: 'invalid-date' }),
+  ];
+
+  const active = filterActiveReports(reports, nowMs);
+  assert.deepEqual(
+    active.map((r) => r.id),
+    [3, 4]
+  );
+});
+
+test('buildSummaryFromReports respects 30-minute crowding window and expiration (RT-04)', () => {
+  const nowMs = Date.parse('2026-12-26T05:35:00.000Z');
+  const oldReport = makeReport({
+    id: 1,
+    severity: 'penuh_sesak',
+    created_at: '2026-12-26T05:00:00.000Z', // 35m ago -> outside 30m window
+    expires_at: '2026-12-26T06:00:00.000Z',
+  });
+  const recentReport = makeReport({
+    id: 2,
+    severity: 'lengang',
+    created_at: '2026-12-26T05:20:00.000Z', // 15m ago -> inside 30m window
+    expires_at: '2026-12-26T06:20:00.000Z',
+  });
+
+  // Only old report -> null summary
+  assert.equal(buildSummaryFromReports([oldReport], nowMs), null);
+
+  // Old + recent -> dominant is recent lengang, recent_count = 1, total_active_count = 2
+  const summary = buildSummaryFromReports([oldReport, recentReport], nowMs);
+  assert.ok(summary);
+  assert.equal(summary.dominant_severity, 'lengang');
+  assert.equal(summary.recent_count, 1);
+  assert.equal(summary.total_active_count, 2);
+});
+
+test('getNextReportTransitionMs picks soonest of report expiry or 30-minute window rollover (RT-04)', () => {
+  const nowMs = Date.parse('2026-12-26T05:00:00.000Z');
+  const r1 = makeReport({
+    id: 1,
+    created_at: new Date(nowMs - SUMMARY_WINDOW_MS + 10_000).toISOString(), // window rolls over in 10s
+    expires_at: new Date(nowMs + 600_000).toISOString(),
+  });
+  const r2 = makeReport({
+    id: 2,
+    created_at: new Date(nowMs).toISOString(),
+    expires_at: new Date(nowMs + 4_000).toISOString(), // expires in 4s
+  });
+
+  const delta = getNextReportTransitionMs([r1, r2], nowMs);
+  assert.equal(delta, 4025);
+  assert.equal(getNextReportTransitionMs([], nowMs), null);
+});
+
+test('reconcileStopReports merges in-flight WS additions and removals without duplication (RT-04)', () => {
+  const nowMs = Date.parse('2026-12-26T05:10:00.000Z');
+  const snapshot = [
+    makeReport({ id: 10, note: 'dari snapshot' }),
+    makeReport({ id: 11, note: 'akan dihapus' }),
+    makeReport({ id: 12, expires_at: '2026-12-26T05:05:00.000Z' }), // expired
+  ];
+  const pendingAdded = [
+    makeReport({ id: 13, note: 'baru dari ws' }),
+    makeReport({ id: 10, note: 'duplikat snapshot' }),
+  ];
+  const pendingRemoved = new Set([11]);
+
+  const merged = reconcileStopReports(snapshot, pendingAdded, pendingRemoved, nowMs);
+  assert.deepEqual(
+    merged.map((r) => r.id),
+    [13, 10]
+  );
+});
+
+test('getNextHomeLiveSyncDelayMs returns null when idle and bounds expiry refresh delay (RT-04)', () => {
+  const nowMs = Date.parse('2026-12-26T05:00:00.000Z');
+  assert.equal(getNextHomeLiveSyncDelayMs(false, [nowMs + 1000], nowMs), null);
+  assert.equal(getNextHomeLiveSyncDelayMs(true, [], nowMs), HOME_LIVE_SYNC_INTERVAL_MS);
+  assert.equal(getNextHomeLiveSyncDelayMs(true, [nowMs + 4000, nowMs + 90_000], nowMs), 4050);
+  assert.equal(getNextHomeLiveSyncDelayMs(true, [nowMs - 500], nowMs), HOME_LIVE_SYNC_MIN_DELAY_MS);
+});
+
+test('mergeAuthoritativeLiveStatuses clears expired stops and reconciles in-flight WS without double-counting (RT-04)', () => {
+  const stop1 = {
+    id: 1,
+    code: 'S1',
+    name: 'Stop 1',
+    mode: 'krl',
+    region_code: 'jabodetabek',
+    latitude: -6.2,
+    longitude: 106.8,
+    live_status: { category: 'crowding', severity: 'ramai', report_count: 1, latest_at: '2026-12-26T05:00:00.000Z' },
+  };
+  const stop2 = {
+    id: 2,
+    code: 'S2',
+    name: 'Stop 2',
+    mode: 'krl',
+    region_code: 'jabodetabek',
+    latitude: -6.21,
+    longitude: 106.81,
+    live_status: { category: 'crowding', severity: 'lengang', report_count: 1, latest_at: '2026-12-26T05:05:00.000Z' },
+  };
+
+  // Snapshot shows stop1 expired (omitted from has_reports=true), stop2 updated with report at 05:10
+  const authoritative = [
+    {
+      ...stop2,
+      live_status: { category: 'crowding', severity: 'ramai', report_count: 2, latest_at: '2026-12-26T05:10:00.000Z' },
+    },
+  ];
+  const pending = [
+    // Already reflected in stop2 snapshot (05:10 >= 05:09) -> must NOT double-count
+    { type: 'add', report: makeReport({ id: 50, stop_id: 2, created_at: '2026-12-26T05:09:00.000Z' }) },
+    // Newer than stop2 snapshot (05:11 > 05:10) -> must increment
+    { type: 'add', report: makeReport({ id: 51, stop_id: 2, created_at: '2026-12-26T05:11:00.000Z' }) },
+  ];
+
+  const merged = mergeAuthoritativeLiveStatuses([stop1, stop2], authoritative, pending);
+  assert.equal(merged[0].live_status, null);
+  assert.equal(merged[1].live_status?.report_count, 3);
+
+  const onlyRep = mergeAuthoritativeLiveStatuses([stop1, stop2], authoritative, [], { onlyReported: true });
+  assert.deepEqual(onlyRep.map((s) => s.id), [2]);
+});

@@ -63,7 +63,7 @@ export default function StopHeaderCard({
             <StatusBadge meta={summaryMeta} />
           ) : (
             <span className="inline-flex items-center gap-1 rounded-pill bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-              NORMAL
+              BELUM ADA LAPORAN
             </span>
           )}
           <span className="text-xs font-semibold text-foreground">

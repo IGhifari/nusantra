@@ -6,8 +6,17 @@ import type { Stop, Report, EntityId } from '../types/transit';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countStopsByMode } from '../lib/stopCounts';
+import { createBoundedReportIdTracker } from '../lib/liveReportTracker';
+import {
+  getNextHomeLiveSyncDelayMs,
+  MAX_TRACKED_HOME_EXPIRIES,
+  mergeAuthoritativeLiveStatuses,
+  type PendingHomeLiveEvent,
+} from '../lib/homeLiveSync';
 import { API_URL } from '../lib/transitMeta';
 import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
+
+const MAX_PENDING_LIVE_EVENTS = 100;
 
 const STOPS_LIMIT = '5000';
 const SEARCH_DEBOUNCE_MS = 200;
@@ -36,6 +45,14 @@ export function useStops({
   const [truncated, setTruncated] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const defaultsAppliedRef = useRef(false);
+  const appliedReportIdsRef = useRef(createBoundedReportIdTracker());
+  const removedReportIdsRef = useRef(createBoundedReportIdTracker());
+  const fetchInFlightRef = useRef(false);
+  const pendingDuringFetchRef = useRef<PendingHomeLiveEvent[]>([]);
+  const liveSyncInFlightRef = useRef(false);
+  const pendingDuringLiveSyncRef = useRef<PendingHomeLiveEvent[]>([]);
+  const knownExpiriesRef = useRef<Map<number, number>>(new Map());
+  const [expiryVersion, setExpiryVersion] = useState(0);
 
   const regionsKey = useMemo(() => {
     if (Array.isArray(regionCodes) && regionCodes.length > 0) {
@@ -58,6 +75,8 @@ export function useStops({
     const runFetch = () => {
       setStopsLoading(true);
       setStopsError('');
+      fetchInFlightRef.current = true;
+      pendingDuringFetchRef.current = [];
 
       fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
         .then(async (res) => {
@@ -69,8 +88,57 @@ export function useStops({
         })
         .then((data) => {
           if (controller.signal.aborted) return;
+          fetchInFlightRef.current = false;
           const fromCache = Boolean(data?.cached);
-          const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+          let list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
+          if (!fromCache) {
+            const pending = pendingDuringFetchRef.current;
+            pendingDuringFetchRef.current = [];
+            const replayedAdds = new Set<number>();
+            const replayedRemoves = new Set<number>();
+            for (const ev of pending) {
+              if (ev.type === 'add') {
+                const rep = ev.report;
+                const repNumId = Number(rep.id);
+                if (!Number.isFinite(repNumId) || replayedAdds.has(repNumId)) continue;
+                replayedAdds.add(repNumId);
+                appliedReportIdsRef.current.record(rep.id);
+                const repCreatedMs = Date.parse(rep.created_at);
+                list = list.map((s) => {
+                  if (Number(s.id) !== Number(rep.stop_id)) return s;
+                  const existingLatestMs = s.live_status?.latest_at ? Date.parse(s.live_status.latest_at) : Number.NaN;
+                  if (Number.isFinite(existingLatestMs) && Number.isFinite(repCreatedMs) && existingLatestMs >= repCreatedMs) {
+                    return s;
+                  }
+                  return {
+                    ...s,
+                    live_status: {
+                      category: rep.category,
+                      severity: rep.severity,
+                      report_count: (s.live_status?.report_count || 0) + 1,
+                      latest_at: rep.created_at,
+                    },
+                  };
+                });
+              } else if (ev.type === 'remove') {
+                if (ev.reportId != null) {
+                  if (replayedRemoves.has(ev.reportId)) continue;
+                  replayedRemoves.add(ev.reportId);
+                  removedReportIdsRef.current.record(ev.reportId);
+                }
+                list = list.map((s) => {
+                  if (Number(s.id) !== ev.stopId || !s.live_status) return s;
+                  const nextCount = Math.max(0, (s.live_status.report_count || 1) - 1);
+                  return {
+                    ...s,
+                    live_status: nextCount <= 0 ? null : { ...s.live_status, report_count: nextCount },
+                  };
+                });
+              }
+            }
+          } else {
+            pendingDuringFetchRef.current = [];
+          }
           const resolvedTotal = typeof data.total_count === 'number' ? data.total_count : (data.count ?? list.length);
           const isTruncated = Boolean(data.truncated || data.has_more);
           setIsStaleCache(fromCache);
@@ -100,6 +168,8 @@ export function useStops({
         })
         .catch((err) => {
           if (err.name === 'AbortError' || controller.signal.aborted) return;
+          fetchInFlightRef.current = false;
+          pendingDuringFetchRef.current = [];
           const msg = 'Backend belum berjalan atau tidak dapat dijangkau.';
           setStopsError(msg);
           setStatus(msg);
@@ -142,7 +212,137 @@ export function useStops({
     setReloadNonce((n) => n + 1);
   }, []);
 
+  const hasActiveLiveStatus = useMemo(
+    () => allStops.some((s) => Boolean(s.live_status)) || stops.some((s) => Boolean(s.live_status)),
+    [allStops, stops]
+  );
+
+  // Bounded, coalesced authoritative refresh for home aggregate live_status expiration
+  // and 30-minute crowding window rollover using lightweight has_reports=true queries.
+  useEffect(() => {
+    if (!enabled || !hasActiveLiveStatus || isStaleCache) return;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
+
+    const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+    const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const prunePastExpiries = (nowMs: number) => {
+      for (const [repId, expMs] of knownExpiriesRef.current.entries()) {
+        if (expMs <= nowMs) knownExpiriesRef.current.delete(repId);
+      }
+    };
+
+    const scheduleNext = () => {
+      clearTimer();
+      if (disposed || !isOnline() || !isVisible()) return;
+      const delayMs = getNextHomeLiveSyncDelayMs(true, knownExpiriesRef.current.values(), Date.now());
+      if (delayMs === null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void runLiveSync();
+      }, delayMs);
+    };
+
+    const runLiveSync = async () => {
+      if (disposed || !isOnline() || !isVisible()) return;
+      if (fetchInFlightRef.current || liveSyncInFlightRef.current) {
+        scheduleNext();
+        return;
+      }
+      liveSyncInFlightRef.current = true;
+      pendingDuringLiveSyncRef.current = [];
+      controller = new AbortController();
+      const params = new URLSearchParams({
+        regions: regionsKey,
+        has_reports: 'true',
+        limit: STOPS_LIMIT,
+      });
+
+      try {
+        const res = await fetch(`${API_URL}/api/stops?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const { ok, data } = await readApiJson(res, isStopsResponse);
+        if (disposed || controller.signal.aborted || !ok) return;
+        if (data.cached) return; // Never treat stale offline cache as fresh confirmation
+
+        const authoritativeReported = data.stops || [];
+        const pending = pendingDuringLiveSyncRef.current;
+        pendingDuringLiveSyncRef.current = [];
+        prunePastExpiries(Date.now());
+
+        setAllStops((prev) => mergeAuthoritativeLiveStatuses(prev, authoritativeReported, pending));
+        setStops((prev) =>
+          mergeAuthoritativeLiveStatuses(prev, authoritativeReported, pending, { onlyReported })
+        );
+      } catch {
+        // Transient network error: keep current state and retry on next bounded cycle
+      } finally {
+        liveSyncInFlightRef.current = false;
+        pendingDuringLiveSyncRef.current = [];
+        controller = null;
+        if (!disposed) {
+          scheduleNext();
+        }
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (disposed) return;
+      if (!isVisible()) {
+        clearTimer();
+        return;
+      }
+      if (isOnline()) {
+        clearTimer();
+        void runLiveSync();
+      }
+    };
+
+    scheduleNext();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      disposed = true;
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (controller) {
+        controller.abort();
+        controller = null;
+      }
+      liveSyncInFlightRef.current = false;
+      pendingDuringLiveSyncRef.current = [];
+    };
+  }, [enabled, hasActiveLiveStatus, isStaleCache, regionsKey, onlyReported, expiryVersion]);
+
   const applyLiveReport = useCallback((rep: Report) => {
+    if (!appliedReportIdsRef.current.record(rep.id)) return;
+    const repNumId = Number(rep.id);
+    const expMs = rep.expires_at ? Date.parse(rep.expires_at) : Number.NaN;
+    if (Number.isFinite(repNumId) && Number.isFinite(expMs)) {
+      const map = knownExpiriesRef.current;
+      map.set(repNumId, expMs);
+      if (map.size > MAX_TRACKED_HOME_EXPIRIES) {
+        const oldestKey = map.keys().next().value;
+        if (oldestKey !== undefined) map.delete(oldestKey);
+      }
+      setExpiryVersion((v) => v + 1);
+    }
+    if (fetchInFlightRef.current && pendingDuringFetchRef.current.length < MAX_PENDING_LIVE_EVENTS) {
+      pendingDuringFetchRef.current.push({ type: 'add', report: rep });
+    }
+    if (liveSyncInFlightRef.current && pendingDuringLiveSyncRef.current.length < MAX_PENDING_LIVE_EVENTS) {
+      pendingDuringLiveSyncRef.current.push({ type: 'add', report: rep });
+    }
     const updateList = (prev: Stop[]) =>
       prev.map((s) =>
         Number(s.id) === Number(rep.stop_id)
@@ -161,11 +361,29 @@ export function useStops({
     setAllStops(updateList);
   }, []);
 
-  const removeLiveReport = useCallback((stopId: EntityId) => {
+  const removeLiveReport = useCallback((stopId: EntityId, reportId?: EntityId) => {
+    if (reportId != null && !removedReportIdsRef.current.record(reportId)) return;
+    if (reportId != null) {
+      knownExpiriesRef.current.delete(Number(reportId));
+    }
+    if (fetchInFlightRef.current && pendingDuringFetchRef.current.length < MAX_PENDING_LIVE_EVENTS) {
+      pendingDuringFetchRef.current.push({
+        type: 'remove',
+        stopId: Number(stopId),
+        reportId: reportId != null ? Number(reportId) : undefined,
+      });
+    }
+    if (liveSyncInFlightRef.current && pendingDuringLiveSyncRef.current.length < MAX_PENDING_LIVE_EVENTS) {
+      pendingDuringLiveSyncRef.current.push({
+        type: 'remove',
+        stopId: Number(stopId),
+        reportId: reportId != null ? Number(reportId) : undefined,
+      });
+    }
     const removeFromList = (prev: Stop[]) =>
       prev.map((s) => {
         if (Number(s.id) !== Number(stopId) || !s.live_status) return s;
-        const nextCount = (s.live_status.report_count || 1) - 1;
+        const nextCount = Math.max(0, (s.live_status.report_count || 1) - 1);
         return {
           ...s,
           live_status:

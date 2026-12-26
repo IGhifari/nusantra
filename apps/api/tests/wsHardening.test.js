@@ -9,15 +9,30 @@ import { createWebSocketHub, resolveClientIp } from '../src/ws/index.js';
 async function startWsServer(options = {}) {
   const hub = createWebSocketHub(options);
   const server = http.createServer();
-  hub.attach(server);
+  const wss = hub.attach(server);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   return {
     hub,
+    wss,
     server,
     url: `ws://127.0.0.1:${port}/ws`,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () =>
+      new Promise((resolve) => {
+        for (const client of wss.clients) {
+          client.terminate();
+        }
+        server.close(resolve);
+      }),
   };
+}
+
+async function waitFor(predicate, timeoutMs = 500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
 }
 
 function connectExpectFailure(url, wsOptions = {}) {
@@ -328,6 +343,208 @@ describe('Group E: WebSocket hardening', () => {
       const res = await request(app).get('/ip').set('X-Forwarded-For', xff);
       expect(res.status).toBe(200);
       expect(wsResolvedIp).toBe(expressIp);
+    }
+  });
+
+  it('enforces global maxTotalConnections across distinct trusted IPs and recovers on close (RT-03)', async () => {
+    const srv = await startWsServer({
+      nodeEnv: 'development',
+      trustProxy: 'loopback',
+      maxConnectionsPerIp: 2,
+      maxTotalConnections: 3,
+      heartbeatIntervalMs: 0,
+    });
+    try {
+      const openClient = (ip) =>
+        new Promise((resolve, reject) => {
+          const ws = new WebSocket(srv.url, { headers: { 'X-Forwarded-For': ip } });
+          ws.once('open', () => resolve(ws));
+          ws.once('error', reject);
+        });
+
+      const ws1 = await openClient('198.51.100.1');
+      const ws2 = await openClient('198.51.100.2');
+      const ws3 = await openClient('198.51.100.3');
+      expect(srv.hub.getStats().activeConnections).toBe(3);
+
+      // 4th distinct IP must be rejected with 503 Service Unavailable (global cap)
+      const statusGlobal = await connectExpectFailure(srv.url, {
+        headers: { 'X-Forwarded-For': '198.51.100.4' },
+      });
+      expect(statusGlobal).toBe(503);
+
+      // Per-IP cap still enforced independently when under global cap
+      await new Promise((r) => {
+        ws3.once('close', r);
+        ws3.close();
+      });
+      await waitFor(() => srv.hub.getStats().activeConnections === 2);
+      expect(srv.hub.getStats().activeConnections).toBe(2);
+
+      // Same IP as ws1 can open 2nd connection (reaches global cap 3)
+      const ws1b = await openClient('198.51.100.1');
+      expect(srv.hub.getStats().activeConnections).toBe(3);
+
+      // Same IP 3rd attempt hits per-IP 429 before global 503
+      const statusPerIp = await connectExpectFailure(srv.url, {
+        headers: { 'X-Forwarded-For': '198.51.100.1' },
+      });
+      expect(statusPerIp).toBe(429);
+
+      // Close all and verify stats recover cleanly
+      await Promise.all(
+        [ws1, ws1b, ws2].map(
+          (ws) =>
+            new Promise((r) => {
+              ws.once('close', r);
+              ws.close();
+            })
+        )
+      );
+      await waitFor(() => srv.hub.getStats().activeConnections === 0);
+      expect(srv.hub.getStats()).toEqual({
+        activeConnections: 0,
+        pendingUpgrades: 0,
+        subscriptionsCount: 0,
+        globalSubscribersCount: 0,
+      });
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('bounds concurrent connection bursts to maxTotalConnections without leaking pending slots (RT-03)', async () => {
+    const srv = await startWsServer({
+      nodeEnv: 'development',
+      trustProxy: 'loopback',
+      maxConnectionsPerIp: 10,
+      maxTotalConnections: 3,
+      heartbeatIntervalMs: 0,
+    });
+    try {
+      const attempt = (idx) =>
+        new Promise((resolve) => {
+          const ws = new WebSocket(srv.url, {
+            headers: { 'X-Forwarded-For': `198.51.100.${idx + 10}` },
+          });
+          ws.once('open', () => resolve({ ok: true, ws }));
+          ws.once('unexpected-response', (_req, res) => {
+            ws.terminate();
+            resolve({ ok: false, status: res.statusCode });
+          });
+          ws.once('close', (code) => {
+            if (code === 1013) resolve({ ok: false, code });
+          });
+          ws.once('error', () => {});
+        });
+
+      const results = await Promise.all(Array.from({ length: 8 }, (_, i) => attempt(i)));
+      const opened = results.filter((r) => r.ok);
+      const rejected = results.filter((r) => !r.ok);
+
+      expect(opened.length).toBe(3);
+      expect(rejected.length).toBe(5);
+      expect(rejected.every((r) => r.status === 503 || r.code === 1013)).toBe(true);
+      expect(srv.hub.getStats().activeConnections).toBe(3);
+      expect(srv.hub.getStats().pendingUpgrades).toBe(0);
+
+      await Promise.all(
+        opened.map(
+          ({ ws }) =>
+            new Promise((r) => {
+              ws.once('close', r);
+              ws.close();
+            })
+        )
+      );
+      await waitFor(() => srv.hub.getStats().activeConnections === 0);
+      expect(srv.hub.getStats().activeConnections).toBe(0);
+      expect(srv.hub.getStats().pendingUpgrades).toBe(0);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('disconnects slow consumers exceeding maxBufferedAmount while healthy subscribers keep receiving (RT-03)', async () => {
+    const srv = await startWsServer({
+      nodeEnv: 'development',
+      maxBufferedAmount: 256,
+      heartbeatIntervalMs: 0,
+    });
+    try {
+      const connectAndSubscribe = async (stopId) => {
+        const ws = new WebSocket(srv.url);
+        await new Promise((r) => ws.once('open', r));
+        const ack = new Promise((r) => ws.once('message', (d) => r(JSON.parse(d.toString()))));
+        ws.send(JSON.stringify({ type: 'subscribe', stopId }));
+        await ack;
+        return ws;
+      };
+
+      const slowClient = await connectAndSubscribe(42);
+      const healthyClient = await connectAndSubscribe(42);
+      expect(srv.hub.getStats().subscriptionsCount).toBe(1);
+      expect(srv.hub.getStats().activeConnections).toBe(2);
+
+      // Simulate backpressure on the first server-side socket
+      const [slowServerWs] = [...srv.wss.clients];
+      Object.defineProperty(slowServerWs, 'bufferedAmount', {
+        get: () => 220,
+        configurable: true,
+      });
+
+      const slowClosed = new Promise((resolve) => slowClient.once('close', () => resolve(true)));
+      const healthyReceived = new Promise((resolve) =>
+        healthyClient.once('message', (data) => resolve(JSON.parse(data.toString())))
+      );
+
+      srv.hub.broadcastStopReport(42, { id: 99, stop_id: 42, note: 'Padat di peron 1' });
+
+      const [closed, msg] = await Promise.all([slowClosed, healthyReceived]);
+      expect(closed).toBe(true);
+      expect(msg.type).toBe('new_report');
+      expect(msg.data.id).toBe(99);
+      await waitFor(() => srv.hub.getStats().activeConnections === 1);
+      expect(srv.hub.getStats().activeConnections).toBe(1);
+
+      await new Promise((r) => {
+        healthyClient.once('close', r);
+        healthyClient.close();
+      });
+      await waitFor(() => srv.hub.getStats().activeConnections === 0);
+      expect(srv.hub.getStats().subscriptionsCount).toBe(0);
+      expect(srv.hub.getStats().activeConnections).toBe(0);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('cleans up subscriber safely when client.send throws or fails asynchronously (RT-03)', async () => {
+    const srv = await startWsServer({
+      nodeEnv: 'development',
+      heartbeatIntervalMs: 0,
+    });
+    try {
+      const ws = new WebSocket(srv.url);
+      await new Promise((r) => ws.once('open', r));
+      const ack = new Promise((r) => ws.once('message', (d) => r(JSON.parse(d.toString()))));
+      ws.send(JSON.stringify({ type: 'subscribe_all' }));
+      await ack;
+      expect(srv.hub.getStats().globalSubscribersCount).toBe(1);
+
+      const [serverWs] = [...srv.wss.clients];
+      serverWs.send = () => {
+        throw new Error('simulated send failure');
+      };
+
+      const closed = new Promise((resolve) => ws.once('close', () => resolve(true)));
+      expect(() => srv.hub.broadcastStopReport(10, { id: 1, stop_id: 10 })).not.toThrow();
+      expect(await closed).toBe(true);
+      await waitFor(() => srv.hub.getStats().activeConnections === 0);
+      expect(srv.hub.getStats().globalSubscribersCount).toBe(0);
+      expect(srv.hub.getStats().activeConnections).toBe(0);
+    } finally {
+      await srv.close();
     }
   });
 });
