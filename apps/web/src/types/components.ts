@@ -6,7 +6,13 @@ export type Action = () => void;
 export type ReportAction = (id: EntityId) => void;
 export type StopAction = (stop: Stop) => void;
 export interface Preset { label: string; sub: string; badge: string; tone: string; from?: Stop; to?: Stop }
-export interface RouteAlert { stopId: number; stopName: string; severity: string; count: number }
+export interface RouteAlert {
+  stopId: number;
+  stopName: string;
+  severity: string;
+  count: number;
+  affectsActiveRoute?: boolean;
+}
 export interface TransitMapProps {
   lastLiveEvent?: LiveEvent | null;
   activeRegion?: UnifiedNetwork;
