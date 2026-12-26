@@ -2,6 +2,7 @@
 
 import type { RoutePlannerProps } from '../types/components';
 import { ErrorState } from './StateFeedback';
+import { Button } from './ui';
 
 export default function RoutePlanner({
   planning,
@@ -19,13 +20,9 @@ export default function RoutePlanner({
         {endpoints}
         {filters}
 
-        <button
-          type="submit"
-          disabled={planning}
-          className="min-h-[44px] w-full rounded-control bg-brand px-4 text-[13.5px] font-semibold text-brand-ink transition-colors hover:bg-brand-hover disabled:opacity-60"
-        >
+        <Button type="submit" variant="primary" fullWidth loading={planning}>
           {planning ? 'Menghitung rute...' : 'Cari Rute Gabungan'}
-        </button>
+        </Button>
       </form>
 
       {planError && (
