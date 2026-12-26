@@ -6,6 +6,7 @@ import type { SummaryCardProps } from '../types/components';
 import Link from 'next/link';
 import { useRef } from 'react';
 import { getStatusMeta } from '../lib/statusStyles';
+import { formatStopDistance, resolveStopRegionLabel } from '../lib/mapPresentation';
 import {
   formatRupiah,
   getStopColor,
@@ -17,6 +18,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export default function SummaryCard({
   activeRegion,
+  regions,
   activeRoute,
   planResult,
   activeRouteModes,
@@ -29,9 +31,15 @@ export default function SummaryCard({
   onToggleFavorite,
   onShareRoute,
   onReportStop,
+  onSetAsOrigin,
+  onSetAsDestination,
   onClearSelectedStop,
 }: SummaryCardProps) {
   const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
+  const selectedRegionLabel = selectedStop
+    ? resolveStopRegionLabel(selectedStop.region_code, regions)
+    : null;
+  const selectedDistance = selectedStop ? formatStopDistance(selectedStop.distance_m) : null;
   const mobileSheetRef = useRef<HTMLDivElement | null>(null);
 
   const corridorCount = Number(activeRegion?.active_routes_count) || 0;
@@ -58,10 +66,10 @@ export default function SummaryCard({
           <div
             ref={mobileSheetRef}
             tabIndex={-1}
-            className="rounded-card border border-border bg-card p-4 shadow-float outline-none"
+            className="rounded-card border border-border-interactive bg-card p-4 shadow-float outline-none"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className="rounded-[5px] px-2 py-0.5 text-[11px] font-bold tracking-wide text-white"
@@ -74,18 +82,31 @@ export default function SummaryCard({
                       {selectedStop.code}
                     </span>
                   )}
+                  {selectedDistance && (
+                    <span className="rounded-pill bg-accent-selected-bg px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-accent-selected">
+                      {selectedDistance}
+                    </span>
+                  )}
                   {selectedStopMeta && <StatusBadge meta={selectedStopMeta} />}
                 </div>
-                <h2 className="mt-1.5 truncate text-[15px] font-bold tracking-tight text-foreground">
+                <h2 className="mt-1.5 break-words text-[16px] font-bold leading-snug tracking-tight text-foreground">
                   {selectedStop.name}
                 </h2>
-                <p className="text-xs text-muted-foreground">{getStopLineLabel(selectedStop)}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {getStopLineLabel(selectedStop)}
+                  {selectedRegionLabel ? ` · ${selectedRegionLabel}` : ''}
+                </p>
+                {selectedStop.metadata?.bus_transit && (
+                  <p className="mt-1 text-[11.5px] text-muted-foreground">
+                    Transit: {selectedStop.metadata.bus_transit}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={onClearSelectedStop}
                 aria-label="Tutup ringkasan stasiun"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-border bg-muted text-foreground"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-border-interactive bg-muted text-foreground"
               >
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -93,8 +114,9 @@ export default function SummaryCard({
                 </svg>
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-              <span className="text-xs text-muted-foreground">
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-subtle px-3 py-2 text-xs">
+              <span className="font-medium text-muted-foreground">
                 {selectedStop.live_status?.report_count ? (
                   <>
                     <span className="font-mono font-bold tabular-nums text-foreground">
@@ -106,23 +128,48 @@ export default function SummaryCard({
                   'Belum ada laporan aktif'
                 )}
               </span>
-              <div className="flex items-center gap-2">
-                {onReportStop && (
-                  <button
-                    type="button"
-                    onClick={() => onReportStop(selectedStop)}
-                    className="inline-flex min-h-[44px] items-center rounded-pill bg-brand px-4 text-xs font-semibold text-brand-ink hover:bg-brand-hover"
-                  >
-                    Laporkan kondisi
-                  </button>
-                )}
-                <Link
-                  href={`/stops/${selectedStop.id}`}
-                  className="inline-flex min-h-[44px] items-center rounded-pill border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:border-brand"
+              <span className="font-mono text-[11px] tabular-nums text-label">
+                {Number(selectedStop.latitude).toFixed(4)}, {Number(selectedStop.longitude).toFixed(4)}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {onSetAsOrigin && (
+                <button
+                  type="button"
+                  onClick={() => onSetAsOrigin(selectedStop)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-border-interactive bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-brand"
                 >
-                  Detail
-                </Link>
-              </div>
+                  Jadikan asal
+                </button>
+              )}
+              {onSetAsDestination && (
+                <button
+                  type="button"
+                  onClick={() => onSetAsDestination(selectedStop)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-border-interactive bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-brand"
+                >
+                  Jadikan tujuan
+                </button>
+              )}
+            </div>
+
+            <div className="mt-2 flex items-center gap-2">
+              {onReportStop && (
+                <button
+                  type="button"
+                  onClick={() => onReportStop(selectedStop)}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-pill bg-brand px-4 text-xs font-semibold text-brand-ink hover:bg-brand-hover"
+                >
+                  Laporkan kondisi
+                </button>
+              )}
+              <Link
+                href={`/stops/${selectedStop.id}`}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-pill border border-border-interactive bg-card px-4 text-xs font-semibold text-foreground hover:border-brand"
+              >
+                Detail
+              </Link>
             </div>
           </div>
         </div>
@@ -228,16 +275,16 @@ export default function SummaryCard({
       ) : selectedStop ? (
         <section
           aria-label="Ringkasan perhentian aktif"
-          className="pointer-events-auto fixed bottom-4 left-[492px] right-4 z-[450] hidden rounded-card border border-border bg-card px-5 py-3.5 shadow-float lg:block xl:left-[512px]"
+          className="pointer-events-auto fixed bottom-4 left-[492px] right-4 z-[450] hidden rounded-card border border-border-interactive bg-card px-5 py-3.5 shadow-float lg:block xl:left-[512px]"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               {selectedStop.code && (
                 <span className="shrink-0 rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-foreground">
                   {selectedStop.code}
                 </span>
               )}
-              <h2 className="truncate text-[14.5px] font-bold tracking-tight text-foreground">
+              <h2 className="truncate text-[15px] font-bold tracking-tight text-foreground">
                 {selectedStop.name}
               </h2>
               <span
@@ -246,17 +293,32 @@ export default function SummaryCard({
               >
                 {getStopPopupModeLabel(selectedStop)}
               </span>
+              {selectedDistance && (
+                <span className="shrink-0 rounded-pill bg-accent-selected-bg px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-accent-selected">
+                  {selectedDistance}
+                </span>
+              )}
               {selectedStopMeta && <StatusBadge meta={selectedStopMeta} />}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={onClearSelectedStop}
-                aria-label="Tutup ringkasan stasiun"
-                className="rounded-pill border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition hover:border-brand hover:text-foreground"
-              >
-                Tutup
-              </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {onSetAsOrigin && (
+                <button
+                  type="button"
+                  onClick={() => onSetAsOrigin(selectedStop)}
+                  className="rounded-pill border border-border-interactive bg-card px-3 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-brand"
+                >
+                  Jadikan asal
+                </button>
+              )}
+              {onSetAsDestination && (
+                <button
+                  type="button"
+                  onClick={() => onSetAsDestination(selectedStop)}
+                  className="rounded-pill border border-border-interactive bg-card px-3 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-brand"
+                >
+                  Jadikan tujuan
+                </button>
+              )}
               {onReportStop && (
                 <button
                   type="button"
@@ -268,24 +330,33 @@ export default function SummaryCard({
               )}
               <Link
                 href={`/stops/${selectedStop.id}`}
-                className="rounded-pill border border-border bg-card px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-brand"
+                className="rounded-pill border border-border-interactive bg-card px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-brand"
               >
                 Detail
               </Link>
+              <button
+                type="button"
+                onClick={onClearSelectedStop}
+                aria-label="Tutup ringkasan stasiun"
+                className="rounded-pill border border-border-interactive bg-subtle px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition hover:border-brand hover:text-foreground"
+              >
+                Tutup
+              </button>
             </div>
           </div>
 
           <div className="mt-2.5 grid grid-cols-4 gap-4 border-t border-border pt-2.5">
-            <div>
-              <div className="text-[11px] font-medium text-label">Layanan</div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-label">Layanan &amp; Wilayah</div>
               <div className="mt-0.5 truncate text-[12.5px] font-semibold text-foreground">
                 {getStopLineLabel(selectedStop)}
+                {selectedRegionLabel ? ` · ${selectedRegionLabel}` : ''}
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-label">Status Live</div>
               <div className="mt-0.5 text-[12.5px] font-semibold text-foreground">
-                {selectedStopMeta ? selectedStopMeta.label : 'Belum ada laporan'}
+                {selectedStopMeta ? selectedStopMeta.label : 'Belum ada laporan aktif'}
               </div>
             </div>
             <div>
@@ -294,10 +365,14 @@ export default function SummaryCard({
                 {selectedStop.live_status?.report_count || 0} laporan
               </div>
             </div>
-            <div>
-              <div className="text-[11px] font-medium text-label">Koordinat</div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-label">
+                {selectedStop.metadata?.bus_transit ? 'Integrasi' : 'Koordinat'}
+              </div>
               <div className="mt-0.5 truncate font-mono text-[12px] font-semibold tabular-nums text-foreground">
-                {Number(selectedStop.latitude).toFixed(4)}, {Number(selectedStop.longitude).toFixed(4)}
+                {selectedStop.metadata?.bus_transit
+                  ? selectedStop.metadata.bus_transit
+                  : `${Number(selectedStop.latitude).toFixed(4)}, ${Number(selectedStop.longitude).toFixed(4)}`}
               </div>
             </div>
           </div>
