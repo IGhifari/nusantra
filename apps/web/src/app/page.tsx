@@ -8,7 +8,6 @@ import type { Preset } from '../types/components';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OfflineBanner from '../components/OfflineBanner';
-import NavRail from '../components/NavRail';
 import RoutePlanner from '../components/RoutePlanner';
 import PlannerEndpoints from '../components/planner/PlannerEndpoints';
 import PlannerFilters from '../components/planner/PlannerFilters';
@@ -21,6 +20,15 @@ import ReportSheet from '../components/ReportSheet';
 import ToastStack from '../components/ToastStack';
 import RouteAlertStrip from '../components/RouteAlertStrip';
 import HomeDrawerHeader, { HOME_TAB_IDS, HOME_TABPANEL_IDS } from '../components/home/HomeDrawerHeader';
+import {
+  AppShell,
+  SavedPanel,
+  SettingsPanel,
+  SheetResizeControls,
+  getSheetSnapForSectionChange,
+  type HomeSection,
+  type SheetSnap,
+} from '../components/shell';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useNearbyStops } from '../hooks/useNearbyStops';
 import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '../hooks/useUnifiedNetwork';
@@ -59,7 +67,8 @@ function journeyIntent(data: RoutePlan, request: UrlState) {
 }
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState('route');
+  const [activeTab, setActiveTab] = useState<HomeSection>('route');
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredUrlRef = useRef(false);
@@ -261,16 +270,38 @@ export default function HomePage() {
     );
   }, [selectedStop, stopsState.stops, stopsState.allStops]);
 
+  const handleSelectSection = useCallback(
+    (nextSection: HomeSection) => {
+      setActiveTab((prevSection) => {
+        setSheetSnap((prevSnap) =>
+          getSheetSnapForSectionChange(prevSnap, nextSection, prevSection)
+        );
+        return nextSection;
+      });
+      if (nextSection !== 'explore') {
+        setOnlyReported(false);
+      }
+    },
+    [setOnlyReported]
+  );
+
   const handleOpenSearch = useCallback(() => {
     setActiveTab('explore');
     setOnlyReported(false);
+    setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
     setTimeout(() => searchInputRef.current?.focus(), 60);
   }, [setOnlyReported]);
 
+  const handleOpenReportedStops = useCallback(() => {
+    setActiveTab('explore');
+    setOnlyReported(true);
+    setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
+  }, [setOnlyReported]);
 
   const handlePlanSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
       routePlan.executePlan(routePlan.fromId, routePlan.toId, { reveal: true });
     },
     [routePlan]
@@ -281,6 +312,7 @@ export default function HomePage() {
       const src = String(preset.from!.id);
       const dst = String(preset.to!.id);
       setActiveTab('route');
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
       routePlan.setFromId(src);
       routePlan.setToId(dst);
       routePlan.executePlan(src, dst, { reveal: true });
@@ -302,6 +334,7 @@ export default function HomePage() {
       const avoidDisruptions = saved.avoidDisruptions ?? routePlan.defaults.current.avoidDisruptions;
       routePlan.setAvoidDisruptions(avoidDisruptions);
       setActiveTab('route');
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
       routePlan.setFromId(src);
       routePlan.setToId(dst);
       routePlan.setSelectedModes(nextModes);
@@ -360,11 +393,61 @@ export default function HomePage() {
     return merged;
   }, [stopsState.allStops, planResult]);
 
-  const originCode = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId))?.region_code;
+  const originStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId));
+  const destStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.toId));
+  const originCode = originStop?.region_code;
   const originTimezone = regions.find((region) => region.code === originCode)?.timezone || 'Asia/Jakarta';
   useEffect(() => {
     if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
   }, [originTimezone, routePlan.departMode, setDepartTime]);
+
+  const peekSummary = useMemo(() => {
+    if (activeTab === 'explore') {
+      return {
+        title: 'Stasiun & Halte',
+        subtitle: `${stopsState.allStops.length} titik transit`,
+      };
+    }
+    if (activeTab === 'saved') {
+      return {
+        title: 'Tersimpan',
+        subtitle: `${regionFavorites.length} favorit · ${regionHistory.length} riwayat`,
+      };
+    }
+    if (activeTab === 'settings') {
+      return {
+        title: 'Setelan',
+        subtitle: 'Tema, data & moderasi',
+      };
+    }
+    if (routePlan.planResult) {
+      return {
+        title: `${routePlan.planResult.origin.name} → ${routePlan.planResult.destination.name}`,
+        subtitle: routePlan.activeRoute
+          ? `~${routePlan.activeRoute.total_est_minutes} mnt · Ketuk Buka panel`
+          : 'Ketuk Buka panel untuk melihat hasil',
+      };
+    }
+    if (originStop && destStop) {
+      return {
+        title: `${originStop.name} → ${destStop.name}`,
+        subtitle: 'Ketuk Buka panel untuk cari rute',
+      };
+    }
+    return {
+      title: 'Perjalanan',
+      subtitle: 'Rencanakan rute antarmoda',
+    };
+  }, [
+    activeTab,
+    stopsState.allStops.length,
+    regionFavorites.length,
+    regionHistory.length,
+    routePlan.planResult,
+    routePlan.activeRoute,
+    originStop,
+    destStop,
+  ]);
 
   const liveStatusByStopId = useMemo(() => {
     const map = new Map<number, Stop['live_status']>();
@@ -396,16 +479,29 @@ export default function HomePage() {
     liveSelectedStop,
   ]);
 
+  const hasDesktopSummaryCard = Boolean((routePlan.activeRoute && routePlan.planResult) || liveSelectedStop);
+
   return (
-    <div className="relative flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
-      {/* Full-bleed monochrome interactive map canvas */}
-      <div className="relative h-[max(18rem,32vh)] w-full shrink-0 lg:fixed lg:inset-0 lg:h-full">
+    <AppShell
+      activeSection={activeTab}
+      sheetSnap={sheetSnap}
+      wsLive={wsLive}
+      reportedCount={stopsState.counts.reported}
+      favoritesCount={regionFavorites.length}
+      peekTitle={peekSummary.title}
+      peekSubtitle={peekSummary.subtitle}
+      disableEscapeCollapse={Boolean(reportSheetStop || selectedStop)}
+      onSelectSection={handleSelectSection}
+      onChangeSheetSnap={setSheetSnap}
+      map={
         <TransitMap
           activeRegion={network}
           skipInitialFit={hasRouteDeepLink}
           stops={mapStops}
           selectedStop={selectedStop}
           activeRoute={routePlan.activeRoute}
+          sheetSnap={sheetSnap}
+          hasSummaryCard={hasDesktopSummaryCard}
           userLocation={geo.userLocation}
           lastLiveEvent={lastLiveEvent}
           onSelectStop={setSelectedStop}
@@ -414,58 +510,36 @@ export default function HomePage() {
           onOpenSearch={handleOpenSearch}
           onViewportChange={setMapViewport}
         />
-      </div>
-
-      {/* Floating slim left icon rail (desktop) */}
-      <NavRail
-        activeTab={activeTab}
-        onlyReported={stopsState.onlyReported}
-        reportedCount={stopsState.counts.reported}
-        onSelectRouteTab={() => {
-          setActiveTab('route');
-          stopsState.setOnlyReported(false);
-        }}
-        onSelectExploreTab={() => {
-          setActiveTab('explore');
-          stopsState.setOnlyReported(false);
-        }}
-        onSelectReportedTab={() => {
-          setActiveTab('explore');
-          stopsState.setOnlyReported(true);
-        }}
-        onNearby={nearby.findNearby}
-      />
-
-      {/* Floating main drawer card (left on desktop, bottom sheet on mobile) */}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="pointer-events-auto relative z-[450] flex w-full flex-1 flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-card shadow-float focus:outline-none lg:fixed lg:bottom-4 lg:left-[88px] lg:top-4 lg:w-[364px] lg:rounded-card lg:border"
-      >
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-pill bg-border lg:hidden"
-        />
-        <OfflineBanner isStaleData={stopsState.isStaleCache} />
-        <RouteAlertStrip
-          alert={routeAlert}
-          canReplan={canReplanAlert}
-          replanning={routePlan.replanning}
-          onReplan={handleReplanFromAlert}
-          onDismiss={() => setRouteAlert(null)}
-        />
-
+      }
+      banners={
+        <>
+          <OfflineBanner isStaleData={stopsState.isStaleCache} />
+          <RouteAlertStrip
+            alert={routeAlert}
+            canReplan={canReplanAlert}
+            replanning={routePlan.replanning}
+            onReplan={handleReplanFromAlert}
+            onDismiss={() => setRouteAlert(null)}
+          />
+        </>
+      }
+      panelHeader={
         <HomeDrawerHeader
           activeTab={activeTab}
-          wsLive={wsLive}
           hasPlanResult={Boolean(routePlan.planResult)}
           stopsCount={stopsState.allStops.length}
+          sheetControls={
+            <SheetResizeControls
+              sheetSnap={sheetSnap}
+              onChangeSheetSnap={setSheetSnap}
+            />
+          }
           onResetPlan={routePlan.resetPlan}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectSection}
         />
-
-        {/* Scrollable Drawer Body */}
-        <div className="tc-scroll flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      }
+      panelBody={
+        <>
           <div
             id={HOME_TABPANEL_IDS.route}
             role="tabpanel"
@@ -481,83 +555,83 @@ export default function HomePage() {
                 />
                 {savedRoutes.temporary && <p role="status">Perubahan favorit atau riwayat hanya berlaku di halaman ini.</p>}
                 <RoutePlanner
-              planning={routePlan.planning}
-              planError={routePlan.planError}
-              onSubmit={handlePlanSubmit}
-              onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
-              endpoints={
-                <PlannerEndpoints
-                  regions={regions}
-                  activeRegionCode={NETWORK_REGION_CODE}
-                  regionCodes={regionCodes}
-                  showRegionLabels
-                  allStops={plannerAllStops}
-                  fromId={routePlan.fromId}
-                  toId={routePlan.toId}
-                  isFilteredByMode={routePlan.isFilteredByMode}
-                  locatingOrigin={locatingOrigin}
-                  originLocationHint={originLocationHint}
-                  originLocationError={originLocationError}
-                  onSelectFrom={(id) => {
-                    clearOriginLocationFeedback();
-                    routePlan.setFromId(id);
-                  }}
-                  onSelectTo={routePlan.setToId}
-                  onUseLocationAsOrigin={handleUseLocationAsOrigin}
-                  onSwap={routePlan.handleSwap}
-                  onResetModes={routePlan.handleResetModes}
-                />
-              }
-              filters={
-                <PlannerFilters
-                  originTimezone={originTimezone}
-                  availableModes={availableModes}
-                  selectedModes={routePlan.selectedModes}
-                  modeHint={routePlan.modeHint}
-                  sortBy={routePlan.sortBy}
-                  departMode={routePlan.departMode}
-                  departTime={routePlan.departTime}
-                  departDate={routePlan.activeDepartAt?.split('T')[1] ? routePlan.activeDepartAt.slice(0, 10) : undefined}
-                  avoidDisruptions={routePlan.avoidDisruptions}
-                  onToggleMode={routePlan.handleToggleMode}
-                  onChangeSort={routePlan.handleChangeSort}
-                  onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
-                  onChangeDepartMode={routePlan.handleChangeDepartMode}
-                  onChangeDepartTime={routePlan.handleChangeDepartTime}
-                />
-              }
-              quickPicks={
-                !routePlan.planResult && !routePlan.planning ? (
-                  <PlannerQuickPicks
-                    availableModes={availableModes}
-                    presets={stopsState.presets}
-                    favorites={regionFavorites}
-                    history={regionHistory}
-                    onSelectPreset={handleSelectPreset}
-                    onSelectSavedRoute={handleSelectSavedRoute}
-                    onRemoveFavorite={savedRoutes.removeFavorite}
-                    onRemoveHistoryItem={savedRoutes.removeHistoryItem}
-                    onClearHistory={savedRoutes.clearHistory}
+                  planning={routePlan.planning}
+                  planError={routePlan.planError}
+                  onSubmit={handlePlanSubmit}
+                  onRetry={() => routePlan.executePlan(routePlan.fromId, routePlan.toId)}
+                  endpoints={
+                    <PlannerEndpoints
+                      regions={regions}
+                      activeRegionCode={NETWORK_REGION_CODE}
+                      regionCodes={regionCodes}
+                      showRegionLabels
+                      allStops={plannerAllStops}
+                      fromId={routePlan.fromId}
+                      toId={routePlan.toId}
+                      isFilteredByMode={routePlan.isFilteredByMode}
+                      locatingOrigin={locatingOrigin}
+                      originLocationHint={originLocationHint}
+                      originLocationError={originLocationError}
+                      onSelectFrom={(id) => {
+                        clearOriginLocationFeedback();
+                        routePlan.setFromId(id);
+                      }}
+                      onSelectTo={routePlan.setToId}
+                      onUseLocationAsOrigin={handleUseLocationAsOrigin}
+                      onSwap={routePlan.handleSwap}
+                      onResetModes={routePlan.handleResetModes}
+                    />
+                  }
+                  filters={
+                    <PlannerFilters
+                      originTimezone={originTimezone}
+                      availableModes={availableModes}
+                      selectedModes={routePlan.selectedModes}
+                      modeHint={routePlan.modeHint}
+                      sortBy={routePlan.sortBy}
+                      departMode={routePlan.departMode}
+                      departTime={routePlan.departTime}
+                      departDate={routePlan.activeDepartAt?.split('T')[1] ? routePlan.activeDepartAt.slice(0, 10) : undefined}
+                      avoidDisruptions={routePlan.avoidDisruptions}
+                      onToggleMode={routePlan.handleToggleMode}
+                      onChangeSort={routePlan.handleChangeSort}
+                      onToggleAvoidDisruptions={routePlan.handleToggleAvoidDisruptions}
+                      onChangeDepartMode={routePlan.handleChangeDepartMode}
+                      onChangeDepartTime={routePlan.handleChangeDepartTime}
+                    />
+                  }
+                  quickPicks={
+                    !routePlan.planResult && !routePlan.planning ? (
+                      <PlannerQuickPicks
+                        availableModes={availableModes}
+                        presets={stopsState.presets}
+                        favorites={regionFavorites}
+                        history={regionHistory}
+                        onSelectPreset={handleSelectPreset}
+                        onSelectSavedRoute={handleSelectSavedRoute}
+                        onRemoveFavorite={savedRoutes.removeFavorite}
+                        onRemoveHistoryItem={savedRoutes.removeHistoryItem}
+                        onClearHistory={savedRoutes.clearHistory}
+                      />
+                    ) : null
+                  }
+                >
+                  <RouteResults
+                    planning={routePlan.planning}
+                    planResult={routePlan.planResult}
+                    selectedRouteIdx={routePlan.selectedRouteIdx}
+                    sortBy={completed?.sortBy ?? routePlan.sortBy}
+                    isFilteredByMode={routePlan.isFilteredByMode}
+                    isCurrentFavorite={isCurrentFavorite}
+                    shareFeedback={routePlan.shareFeedback}
+                    onSelectRoute={routePlan.setSelectedRouteIdx}
+                    onResetPlan={routePlan.resetPlan}
+                    onResetModes={routePlan.handleResetModes}
+                    onApplySuggestedTime={routePlan.handleApplySuggestedTime}
+                    onToggleFavorite={handleToggleCurrentFavorite}
+                    onShareRoute={routePlan.shareCurrentRoute}
+                    onReportStop={handleOpenReportSheet}
                   />
-                ) : null
-              }
-            >
-              <RouteResults
-                planning={routePlan.planning}
-                planResult={routePlan.planResult}
-                selectedRouteIdx={routePlan.selectedRouteIdx}
-                sortBy={completed?.sortBy ?? routePlan.sortBy}
-                isFilteredByMode={routePlan.isFilteredByMode}
-                isCurrentFavorite={isCurrentFavorite}
-                shareFeedback={routePlan.shareFeedback}
-                onSelectRoute={routePlan.setSelectedRouteIdx}
-                onResetPlan={routePlan.resetPlan}
-                onResetModes={routePlan.handleResetModes}
-                onApplySuggestedTime={routePlan.handleApplySuggestedTime}
-                onToggleFavorite={handleToggleCurrentFavorite}
-                onShareRoute={routePlan.shareCurrentRoute}
-                onReportStop={handleOpenReportSheet}
-              />
                 </RoutePlanner>
               </>
             )}
@@ -570,76 +644,96 @@ export default function HomePage() {
           >
             {activeTab === 'explore' && (
               <ExplorePanel
-              availableModes={availableModes}
-              searchInputRef={searchInputRef}
-              query={stopsState.query}
-              modeFilter={stopsState.modeFilter}
-              onlyReported={stopsState.onlyReported}
-              reportedCount={stopsState.counts.reported}
-              status={stopsState.status}
-              stops={stopsState.stops}
-              loading={stopsState.stopsLoading || nearby.nearbyLoading}
-              error={nearby.nearbyError || stopsState.stopsError}
-              selectedStop={selectedStop}
-              onQueryChange={(val) => {
-                setSelectedStop(null);
-                nearby.clearNearbyError();
-                stopsState.setQuery(val);
-              }}
-              onModeFilterChange={(val) => {
-                nearby.clearNearbyError();
-                stopsState.setModeFilter(val);
-              }}
-              onToggleOnlyReported={() => {
-                nearby.clearNearbyError();
-                stopsState.setOnlyReported((v) => !v);
-              }}
-              onNearby={nearby.findNearby}
-              onSelectStop={setSelectedStop}
-              onRetry={() => {
-                nearby.clearNearbyError();
-                stopsState.retryFetchStops();
-              }}
-              onResetFilters={handleResetFilters}
-            />
+                availableModes={availableModes}
+                searchInputRef={searchInputRef}
+                query={stopsState.query}
+                modeFilter={stopsState.modeFilter}
+                onlyReported={stopsState.onlyReported}
+                reportedCount={stopsState.counts.reported}
+                status={stopsState.status}
+                stops={stopsState.stops}
+                loading={stopsState.stopsLoading || nearby.nearbyLoading}
+                error={nearby.nearbyError || stopsState.stopsError}
+                selectedStop={selectedStop}
+                onQueryChange={(val) => {
+                  setSelectedStop(null);
+                  nearby.clearNearbyError();
+                  stopsState.setQuery(val);
+                }}
+                onModeFilterChange={(val) => {
+                  nearby.clearNearbyError();
+                  stopsState.setModeFilter(val);
+                }}
+                onToggleOnlyReported={() => {
+                  nearby.clearNearbyError();
+                  stopsState.setOnlyReported((v) => !v);
+                }}
+                onNearby={nearby.findNearby}
+                onSelectStop={setSelectedStop}
+                onRetry={() => {
+                  nearby.clearNearbyError();
+                  stopsState.retryFetchStops();
+                }}
+                onResetFilters={handleResetFilters}
+              />
             )}
           </div>
-        </div>
-      </main>
+          {activeTab === 'saved' && (
+            <SavedPanel
+              availableModes={availableModes}
+              favorites={regionFavorites}
+              history={regionHistory}
+              temporary={savedRoutes.temporary}
+              onSelectSavedRoute={handleSelectSavedRoute}
+              onRemoveFavorite={savedRoutes.removeFavorite}
+              onRemoveHistoryItem={savedRoutes.removeHistoryItem}
+              onClearHistory={savedRoutes.clearHistory}
+              onGoToRoute={() => handleSelectSection('route')}
+            />
+          )}
+          {activeTab === 'settings' && (
+            <SettingsPanel
+              reportedCount={stopsState.counts.reported}
+              onOpenReportedStops={handleOpenReportedStops}
+            />
+          )}
+        </>
+      }
+      overlays={
+        <>
+          <SummaryCard
+            activeRegion={network}
+            activeRoute={routePlan.activeRoute}
+            planResult={routePlan.planResult}
+            activeRouteModes={routePlan.activeRouteModes}
+            selectedStop={liveSelectedStop}
+            defaultReportStop={
+              liveSelectedStop ||
+              routePlan.planResult?.origin ||
+              stopsState.presets[0]?.from ||
+              stopsState.allStops[0] ||
+              null
+            }
+            counts={stopsState.counts}
+            wsLive={wsLive}
+            isCurrentFavorite={isCurrentFavorite}
+            shareFeedback={routePlan.shareFeedback}
+            onToggleFavorite={handleToggleCurrentFavorite}
+            onShareRoute={routePlan.shareCurrentRoute}
+            onReportStop={handleOpenReportSheet}
+            onClearSelectedStop={() => setSelectedStop(null)}
+          />
 
-      {/* Floating bottom-right status pill / active summary card (desktop) + selected-stop sheet (mobile) */}
-      <SummaryCard
-        activeRegion={network}
-        activeRoute={routePlan.activeRoute}
-        planResult={routePlan.planResult}
-        activeRouteModes={routePlan.activeRouteModes}
-        selectedStop={liveSelectedStop}
-        defaultReportStop={
-          liveSelectedStop ||
-          routePlan.planResult?.origin ||
-          stopsState.presets[0]?.from ||
-          stopsState.allStops[0] ||
-          null
-        }
-        counts={stopsState.counts}
-        wsLive={wsLive}
-        isCurrentFavorite={isCurrentFavorite}
-        shareFeedback={routePlan.shareFeedback}
-        onToggleFavorite={handleToggleCurrentFavorite}
-        onShareRoute={routePlan.shareCurrentRoute}
-        onReportStop={handleOpenReportSheet}
-        onClearSelectedStop={() => setSelectedStop(null)}
-      />
+          <ReportSheet
+            isOpen={Boolean(reportSheetStop)}
+            stop={reportSheetStop}
+            onClose={() => setReportSheetStop(null)}
+            onSubmitted={handleSheetReportSubmitted}
+          />
 
-      {/* Quick 3-tap Report Bottom Sheet opened from map popups, route legs, or summary card */}
-      <ReportSheet
-        isOpen={Boolean(reportSheetStop)}
-        stop={reportSheetStop}
-        onClose={() => setReportSheetStop(null)}
-        onSubmitted={handleSheetReportSubmitted}
-      />
-
-      <ToastStack toast={homeToast} onDismiss={dismissToast} />
-    </div>
+          <ToastStack toast={homeToast} onDismiss={dismissToast} />
+        </>
+      }
+    />
   );
 }

@@ -33,6 +33,8 @@ export default function TransitMap({
   stops,
   selectedStop,
   activeRoute,
+  sheetSnap = 'half',
+  hasSummaryCard = false,
   skipInitialFit = false,
   userLocation,
   onSelectStop,
@@ -54,6 +56,10 @@ export default function TransitMap({
   const hasFitInitialRef = useRef(false);
   const onViewportChangeRef = useRef(onViewportChange);
   onViewportChangeRef.current = onViewportChange;
+  const sheetSnapRef = useRef(sheetSnap);
+  sheetSnapRef.current = sheetSnap;
+  const hasSummaryCardRef = useRef(hasSummaryCard);
+  hasSummaryCardRef.current = hasSummaryCard;
   const lastBboxRef = useRef('');
   const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
 
@@ -166,7 +172,10 @@ export default function TransitMap({
     const coords = legs.flatMap(getLegMapCoordinates);
     if (coords.length === 0) return;
     hasFitInitialRef.current = true;
-    map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
+    map.fitBounds(coords, {
+      ...getDesktopPadding(sheetSnapRef.current, hasSummaryCardRef.current),
+      maxZoom: 14,
+    });
   }, [activeRoute]);
 
   useStopMarkersLayer({
@@ -261,7 +270,10 @@ export default function TransitMap({
     if (activeRoute?.legs?.length) {
       const coords = activeRoute.legs.flatMap(getLegMapCoordinates);
       if (coords.length > 0) {
-        map.fitBounds(coords, { ...getDesktopPadding(), maxZoom: 14 });
+        map.fitBounds(coords, {
+          ...getDesktopPadding(sheetSnapRef.current, hasSummaryCardRef.current),
+          maxZoom: 14,
+        });
         return;
       }
     }

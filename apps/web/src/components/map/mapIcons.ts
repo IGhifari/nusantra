@@ -7,6 +7,7 @@ type StatusMeta = ReturnType<typeof getStatusMeta>;
 import L from 'leaflet';
 import { getStopColor, getStopPopupModeLabel } from '../../lib/transitMeta';
 import { escapeHtml, safeCssColor, safeStopHref } from './mapHtmlSafety';
+import { computeMapPadding, type SheetSnap } from '../shell/sheetState';
 
 export const JABODETABEK_CENTER: L.LatLngTuple = [-6.26, 106.82];
 export const JABODETABEK_ZOOM = 11;
@@ -29,17 +30,24 @@ export function prefersReducedMotion() {
   );
 }
 
-export function getDesktopPadding(): L.FitBoundsOptions {
-  if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-    return {
-      paddingTopLeft: [470, 56],
-      paddingBottomRight: [56, 168],
-    };
+export function getDesktopPadding(
+  sheetSnap: SheetSnap = 'half',
+  hasSummaryCard = true,
+): L.FitBoundsOptions {
+  if (typeof window === 'undefined') {
+    return computeMapPadding({
+      viewportWidth: 390,
+      viewportHeight: 844,
+      sheetSnap,
+      hasSummaryCard,
+    });
   }
-  return {
-    paddingTopLeft: [28, 28],
-    paddingBottomRight: [28, 56],
-  };
+  return computeMapPadding({
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    sheetSnap,
+    hasSummaryCard,
+  });
 }
 
 function getStatusBadgeSvg(statusMeta: StatusMeta) {
