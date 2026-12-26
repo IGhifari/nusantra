@@ -70,6 +70,7 @@ export interface RoutePlannerProps {
   onRetry: Action;
   endpoints: ReactNode;
   filters: ReactNode;
+  coverage?: ReactNode;
   quickPicks?: ReactNode;
   children?: ReactNode;
 }
@@ -93,6 +94,7 @@ export interface PlannerEndpointsProps {
 }
 export interface PlannerFiltersProps {
   originTimezone?: string;
+  originTimezoneResolved?: boolean;
   availableModes: readonly TransitMode[];
   selectedModes: string[];
   modeHint: string;
@@ -100,12 +102,16 @@ export interface PlannerFiltersProps {
   departMode?: string;
   departTime?: string;
   departDate?: string;
+  departAtIso?: string | null;
   avoidDisruptions?: boolean;
   onToggleMode: (mode: string) => void;
+  onToggleModeGroup?: (groupModes: readonly string[]) => void;
   onChangeSort: (sort: string) => void;
   onToggleAvoidDisruptions: Action;
   onChangeDepartMode: (mode: string) => void;
-  onChangeDepartTime: (time: string) => void;
+  onChangeDepartTime: (time: string, originOffset?: string) => void;
+  onChangeDepartDate?: (dateYmd: string, originOffset?: string) => void;
+  onResetFilters?: Action;
 }
 export interface PlannerQuickPicksProps {
   availableModes: readonly TransitMode[];
