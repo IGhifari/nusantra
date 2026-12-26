@@ -1,6 +1,7 @@
 'use client';
 
 import type { FormEvent } from 'react';
+import type { UrlState } from '../lib/routePlanHelpers';
 import type { Stop, RoutePlan, SavedRoute } from '../types/transit';
 import type { Preset } from '../types/components';
 
@@ -42,6 +43,21 @@ const TransitMap = dynamic(() => import('../components/TransitMap'), {
   ),
 });
 
+function journeyIntent(data: RoutePlan, request: UrlState) {
+  return {
+    regionCode: NETWORK_REGION_CODE,
+    fromId: data.origin.id,
+    fromName: data.origin.name,
+    fromMode: data.origin.mode,
+    toId: data.destination.id,
+    toName: data.destination.name,
+    toMode: data.destination.mode,
+    modes: request.modes ? [...request.modes] : null,
+    sort: request.sortBy,
+    avoidDisruptions: request.avoidDisruptions,
+  };
+}
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('route');
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
@@ -74,21 +90,12 @@ export default function HomePage() {
   );
 
   const handlePlanSuccess = useCallback(
-    (data: RoutePlan, meta: { modes?: string[]; sortBy?: string; avoidDisruptions?: boolean }) => {
+    (data: RoutePlan, meta: UrlState) => {
       setSelectedStop(null);
       if (data?.origin && data?.destination && data.routes.length > 0) {
         const first = data.routes?.[0];
         recordHistory({
-          regionCode: NETWORK_REGION_CODE,
-          fromId: data.origin.id,
-          fromName: data.origin.name,
-          fromMode: data.origin.mode,
-          toId: data.destination.id,
-          toName: data.destination.name,
-          toMode: data.destination.mode,
-          modes: meta?.modes,
-          sort: meta.sortBy,
-          avoidDisruptions: meta.avoidDisruptions,
+          ...journeyIntent(data, meta),
           estMinutes: first?.total_est_minutes ?? null,
           estFareIdr: first?.total_est_fare_idr ?? null,
         });
@@ -109,7 +116,6 @@ export default function HomePage() {
     setAvoidDisruptions,
     executePlan,
     selectedModes,
-    sortBy,
     planResult,
   } = routePlan;
 
@@ -287,26 +293,13 @@ export default function HomePage() {
     [routePlan, availableModes]
   );
 
-  const isCurrentFavorite = savedRoutes.isFavorite(
-    routePlan.planResult?.origin?.id || routePlan.fromId,
-    routePlan.planResult?.destination?.id || routePlan.toId
-  );
+  const { completed } = routePlan;
+  const isCurrentFavorite = Boolean(completed && planResult &&
+    savedRoutes.isFavorite(planResult.origin.id, planResult.destination.id));
 
   const handleToggleCurrentFavorite = useCallback(() => {
-    if (!planResult?.origin || !planResult?.destination) return;
-    toggleFavorite({
-      regionCode: NETWORK_REGION_CODE,
-      fromId: planResult.origin.id,
-      fromName: planResult.origin.name,
-      fromMode: planResult.origin.mode,
-      toId: planResult.destination.id,
-      toName: planResult.destination.name,
-      toMode: planResult.destination.mode,
-      modes: selectedModes,
-      sort: sortBy,
-      avoidDisruptions: routePlan.avoidDisruptions,
-    });
-  }, [planResult, selectedModes, sortBy, toggleFavorite, routePlan.avoidDisruptions]);
+    if (completed && planResult) toggleFavorite(journeyIntent(planResult, completed));
+  }, [completed, planResult, toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
     stopsState.setQuery('');
@@ -492,7 +485,7 @@ export default function HomePage() {
                 planning={routePlan.planning}
                 planResult={routePlan.planResult}
                 selectedRouteIdx={routePlan.selectedRouteIdx}
-                sortBy={routePlan.sortBy}
+                sortBy={completed?.sortBy ?? routePlan.sortBy}
                 isFilteredByMode={routePlan.isFilteredByMode}
                 isCurrentFavorite={isCurrentFavorite}
                 shareFeedback={routePlan.shareFeedback}

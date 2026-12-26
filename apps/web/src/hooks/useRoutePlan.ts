@@ -21,7 +21,7 @@ import {
   syncBrowserUrl,
   toFriendlyRouteError,
 } from '../lib/routePlanHelpers';
-import type { PlanOverrides } from '../lib/routePlanHelpers';
+import type { PlanOverrides, UrlState } from '../lib/routePlanHelpers';
 import type { EntityId, RoutePlan } from '../types/transit';
 
 export {
@@ -34,7 +34,7 @@ export {
 
 interface RoutePlanOptions {
   availableModes?: readonly string[];
-  onPlanSuccess?: (plan: RoutePlan, options: PlanOverrides) => void;
+  onPlanSuccess?: (plan: RoutePlan, options: UrlState) => void;
 }
 
 export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }: RoutePlanOptions = {}) {
@@ -50,7 +50,12 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
   const [departAtIso, setDepartAtIso] = useState<string | null>(null);
   const [avoidDisruptions, setAvoidDisruptions] = useState(false);
-  const [planResult, setPlanResult] = useState<RoutePlan | null>(null);
+  const [result, setResult] = useState<{
+    plan: RoutePlan;
+    request: Readonly<UrlState> | null;
+  } | null>(null);
+  const planResult = result?.plan ?? null;
+  const completed = result?.request;
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
   const [planError, setPlanError] = useState('');
   const [modeHint, setModeHint] = useState('');
@@ -121,7 +126,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       setPlanning(false);
       setPlanError('');
       setModeHint('');
-      setPlanResult(null);
+      setResult(null);
       if (!srcId || !dstId) {
         setPlanError('Pilih stasiun atau halte asal dan tujuan terlebih dahulu.');
         return;
@@ -153,24 +158,19 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
             data.routes?.length > 0
               ? Math.min(preferredRouteIdx, data.routes.length - 1)
               : 0;
-          setPlanResult(data);
-          setSelectedRouteIdx(safeIdx);
-          syncBrowserUrl({
+          const request = Object.freeze({
             fromId: srcId,
             toId: dstId,
-            modes: activeModes,
+            modes: Object.freeze([...activeModes]),
             availableModes: normalizedAvailableModes,
             sortBy: activeSort,
-            routeIdx: safeIdx,
             departAt: effectiveDepartAt,
             avoidDisruptions: effectiveAvoidDisruptions,
           });
-          onPlanSuccess?.(data, {
-            modes: activeModes,
-            sortBy: activeSort,
-            departAt: effectiveDepartAt,
-            avoidDisruptions: effectiveAvoidDisruptions,
-          });
+          setResult({ plan: data, request: data.routes.length ? request : null });
+          setSelectedRouteIdx(safeIdx);
+          syncBrowserUrl({ ...request, routeIdx: safeIdx });
+          onPlanSuccess?.(data, request);
         }
       } catch {
         if (seq !== planSeqRef.current) return;
@@ -196,29 +196,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const handleSelectRouteIdx = useCallback(
     (idx: number) => {
       setSelectedRouteIdx(idx);
-      if (planResult) {
-        syncBrowserUrl({
-          fromId,
-          toId,
-          modes: selectedModes,
-          availableModes: normalizedAvailableModes,
-          sortBy,
-          routeIdx: idx,
-          departAt: activeDepartAt,
-          avoidDisruptions,
-        });
-      }
+      if (completed) syncBrowserUrl({ ...completed, routeIdx: idx });
     },
-    [
-      planResult,
-      fromId,
-      toId,
-      selectedModes,
-      normalizedAvailableModes,
-      sortBy,
-      activeDepartAt,
-      avoidDisruptions,
-    ]
+    [completed]
   );
 
   const handleChangeDepartMode = useCallback(
@@ -330,39 +310,22 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     revealResults.current = false;
     planSeqRef.current += 1;
     setPlanning(false);
-    setPlanResult(null);
+    setResult(null);
     setPlanError('');
     setSelectedRouteIdx(0);
     syncBrowserUrl({ clear: true });
   }, []);
 
   const shareCurrentRoute = useCallback(async () => {
-    const url = buildShareUrl({
-      fromId,
-      toId,
-      modes: selectedModes,
-      availableModes: normalizedAvailableModes,
-      sortBy,
-      routeIdx: selectedRouteIdx,
-      departAt: activeDepartAt,
-      avoidDisruptions,
-    });
+    if (!completed) return;
+    const url = buildShareUrl({ ...completed, routeIdx: selectedRouteIdx });
     if (!url) return;
 
     const copied = await copyTextToClipboard(url);
     setShareFeedback(copied ? 'Tautan rute disalin!' : 'Salin tautan dari bilah alamat browser.');
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     shareTimerRef.current = setTimeout(() => setShareFeedback(''), 2600);
-  }, [
-    fromId,
-    toId,
-    selectedModes,
-    normalizedAvailableModes,
-    sortBy,
-    selectedRouteIdx,
-    activeDepartAt,
-    avoidDisruptions,
-  ]);
+  }, [completed, selectedRouteIdx]);
 
   const activeRoute = planResult?.routes?.[selectedRouteIdx] || null;
   const activeRouteModes = useMemo(() => {
@@ -393,6 +356,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
     avoidDisruptions,
     setAvoidDisruptions,
     planResult,
+    completed,
     selectedRouteIdx,
     setSelectedRouteIdx: handleSelectRouteIdx,
     planError,
