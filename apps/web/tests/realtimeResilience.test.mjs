@@ -23,6 +23,14 @@ import {
   isRouteStillAffectedByStop,
   routeContainsStop,
 } from '../src/lib/disruptionReplan.ts';
+import {
+  deriveRouteAlert,
+  getNextUrgentExpiryDelayMs,
+  isUrgentReportStatus,
+  pruneTrackedUrgentReports,
+  removeTrackedUrgentReport,
+  upsertTrackedUrgentReport,
+} from '../src/lib/routeAlertLifecycle.ts';
 
 function makeReport(overrides = {}) {
   return {
@@ -281,4 +289,108 @@ test('routeContainsStop and isRouteStillAffectedByStop match numeric stop IDs an
     ),
     true
   );
+});
+
+test('routeAlertLifecycle clears expired disruption even while lengang or ramai remains active (AUD-194-01)', () => {
+  const nowMs = Date.parse('2026-12-26T05:10:00.000Z');
+  const stopWithLengang = {
+    id: 1,
+    code: 'B26',
+    name: 'Bogor',
+    mode: 'krl',
+    region_code: 'jabodetabek',
+    latitude: -6.59,
+    longitude: 106.79,
+    live_status: { category: 'crowding', severity: 'lengang', report_count: 1, latest_at: '2026-12-26T05:09:00.000Z' },
+  };
+  const stopWithRamai = {
+    ...stopWithLengang,
+    live_status: { category: 'crowding', severity: 'ramai', report_count: 2, latest_at: '2026-12-26T05:09:00.000Z' },
+  };
+
+  let tracked = upsertTrackedUrgentReport([], {
+    id: 101,
+    stopId: 1,
+    stopName: 'Bogor',
+    category: 'disruption',
+    severity: 'gangguan',
+    expiresAtMs: nowMs - 1000, // expired
+  });
+
+  const prunedLengang = pruneTrackedUrgentReports(tracked, [stopWithLengang], nowMs);
+  assert.equal(prunedLengang.length, 0);
+  assert.equal(deriveRouteAlert(prunedLengang, new Set([1, 2]), new Set([1, 2])), null);
+
+  const prunedRamai = pruneTrackedUrgentReports(tracked, [stopWithRamai], nowMs);
+  assert.equal(prunedRamai.length, 0);
+  assert.equal(deriveRouteAlert(prunedRamai, new Set([1, 2]), new Set([1, 2])), null);
+
+  // Offline strip (live_status: null) also clears even if expiresAtMs is in the future
+  tracked = upsertTrackedUrgentReport([], {
+    id: 102,
+    stopId: 1,
+    stopName: 'Bogor',
+    category: 'disruption',
+    severity: 'gangguan',
+    expiresAtMs: nowMs + 60_000,
+  });
+  const prunedOffline = pruneTrackedUrgentReports(tracked, [{ ...stopWithLengang, live_status: null }], nowMs);
+  assert.equal(prunedOffline.length, 0);
+});
+
+test('routeAlertLifecycle retains valid alert when another disruption/penuh_sesak remains or unrelated report is removed (AUD-194-01)', () => {
+  const nowMs = Date.parse('2026-12-26T05:10:00.000Z');
+  const stop = {
+    id: 1,
+    code: 'B26',
+    name: 'Bogor',
+    mode: 'krl',
+    region_code: 'jabodetabek',
+    latitude: -6.59,
+    longitude: 106.79,
+    live_status: { category: 'crowding', severity: 'penuh_sesak', report_count: 2, latest_at: '2026-12-26T05:09:00.000Z' },
+  };
+
+  let tracked = upsertTrackedUrgentReport([], {
+    id: 201,
+    stopId: 1,
+    stopName: 'Bogor',
+    category: 'disruption',
+    severity: 'gangguan',
+    expiresAtMs: nowMs - 500, // expired
+  });
+  tracked = upsertTrackedUrgentReport(tracked, {
+    id: 202,
+    stopId: 1,
+    stopName: 'Bogor',
+    category: 'crowding',
+    severity: 'penuh_sesak',
+    expiresAtMs: nowMs + 30_000, // still active
+  });
+
+  assert.equal(isUrgentReportStatus({ category: 'crowding', severity: 'penuh_sesak' }), true);
+  assert.equal(isUrgentReportStatus({ category: 'crowding', severity: 'ramai' }), false);
+
+  const afterExpiry = pruneTrackedUrgentReports(tracked, [stop], nowMs);
+  assert.deepEqual(afterExpiry.map((r) => r.id), [202]);
+  assert.equal(getNextUrgentExpiryDelayMs(afterExpiry, nowMs), 30025);
+
+  const alert = deriveRouteAlert(afterExpiry, new Set([1, 2]), new Set([1, 2]));
+  assert.ok(alert);
+  assert.equal(alert.severity, 'penuh_sesak');
+  assert.equal(alert.count, 1);
+  assert.equal(alert.affectsActiveRoute, true);
+
+  // Removing unrelated report ID 999 does NOT clear active urgent alert 202
+  const afterUnrelatedRemove = removeTrackedUrgentReport(afterExpiry, 1, 999);
+  assert.deepEqual(afterUnrelatedRemove.map((r) => r.id), [202]);
+
+  // Switching to alternative itinerary that avoids stop 1 removes activeRoute relevance
+  const alertOnAlternative = deriveRouteAlert(afterUnrelatedRemove, new Set([3, 4]), new Set([3, 4]));
+  assert.equal(alertOnAlternative, null);
+
+  // If stop 1 is still in favorites (watched) but not on active alternative, affectsActiveRoute flips to false
+  const alertFavoriteOnly = deriveRouteAlert(afterUnrelatedRemove, new Set([3, 4]), new Set([1, 3, 4]));
+  assert.ok(alertFavoriteOnly);
+  assert.equal(alertFavoriteOnly.affectsActiveRoute, false);
 });

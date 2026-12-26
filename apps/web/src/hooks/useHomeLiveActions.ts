@@ -4,13 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readJson, isErrorEnvelope } from '../lib/contracts';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { isOwnReportId, removeOwnReport } from '../lib/communityStorage';
+import {
+  deriveRouteAlert,
+  getNextUrgentExpiryDelayMs,
+  isUrgentReportStatus,
+  pruneTrackedUrgentReports,
+  removeTrackedUrgentReport,
+  upsertTrackedUrgentReport,
+  type TrackedUrgentReport,
+} from '../lib/routeAlertLifecycle';
 import { API_URL } from '../lib/transitMeta';
 import { useLiveReports } from './useLiveReports';
 import type { EntityId, LegStop, PlannedRoute, Report, SavedRoute, Stop, Toast } from '../types/transit';
 import type { RouteAlert } from '../types/components';
 
 const CANCEL_WINDOW_MS = 30_000;
-const ALERT_THROTTLE_MS = 5_000;
+const MAX_SAFE_TIMEOUT_MS = 2_147_483_647;
 
 interface HomeLiveActionsOptions {
   activeRoute: PlannedRoute | null;
@@ -33,9 +42,8 @@ export function useHomeLiveActions({
 }: HomeLiveActionsOptions) {
   const [reportSheetStop, setReportSheetStop] = useState<(LegStop & Partial<Stop>) | null>(null);
   const [homeToast, setHomeToast] = useState<Toast | null>(null);
-  const [routeAlert, setRouteAlert] = useState<RouteAlert | null>(null);
+  const [trackedUrgentReports, setTrackedUrgentReports] = useState<TrackedUrgentReport[]>([]);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastAlertAtRef = useRef(0);
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -88,52 +96,74 @@ export function useHomeLiveActions({
     stopNameByIdRef.current = stopNameById;
   }, [activeRouteStopIds, watchedStopIds, stopNameById]);
 
-  // Clear stale route alert when the underlying report expires on authoritative allStops
-  // or when an active-route alert no longer applies to the displayed itinerary.
+  // Prune tracked urgent reports when authoritative allStops clears a stop (e.g. offline/resync/expiry).
   useEffect(() => {
-    setRouteAlert((prev) => {
-      if (!prev) return prev;
-      const matchingStop = allStops.find((s) => Number(s.id) === Number(prev.stopId));
-      if (matchingStop && !matchingStop.live_status) {
-        return null;
-      }
-      if (prev.affectsActiveRoute && !activeRouteStopIds.has(Number(prev.stopId))) {
-        return null;
-      }
-      return prev;
+    setTrackedUrgentReports((prev) => {
+      if (prev.length === 0) return prev;
+      const next = pruneTrackedUrgentReports(prev, allStops, Date.now());
+      return next.length === prev.length ? prev : next;
     });
-  }, [allStops, activeRouteStopIds]);
+  }, [allStops]);
+
+  // Schedule exact bounded expiration timer for tracked urgent reports & refresh on tab visibility recovery.
+  useEffect(() => {
+    if (trackedUrgentReports.length === 0) return;
+    const pruneNow = () => {
+      setTrackedUrgentReports((prev) => {
+        if (prev.length === 0) return prev;
+        const next = pruneTrackedUrgentReports(prev, allStops, Date.now());
+        return next.length === prev.length ? prev : next;
+      });
+    };
+    const delayMs = getNextUrgentExpiryDelayMs(trackedUrgentReports, Date.now());
+    const timer =
+      delayMs !== null ? setTimeout(pruneNow, Math.min(delayMs, MAX_SAFE_TIMEOUT_MS)) : null;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') pruneNow();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [trackedUrgentReports, allStops]);
+
+  const routeAlert = useMemo(
+    () => deriveRouteAlert(trackedUrgentReports, activeRouteStopIds, watchedStopIds),
+    [trackedUrgentReports, activeRouteStopIds, watchedStopIds]
+  );
+
+  const setRouteAlert = useCallback((next: RouteAlert | null) => {
+    if (next === null) {
+      setTrackedUrgentReports([]);
+    }
+  }, []);
 
   // Client-side filtering on existing subscribe_all stream (no extra WS subscriptions)
   const handleIncomingWsReport = useCallback(
     (rep: Report) => {
       applyLiveReport(rep);
       const stopId = Number(rep.stop_id);
-      const isUrgent = rep.category === 'disruption' || rep.severity === 'penuh_sesak';
-      if (!isUrgent || isOwnReportId(rep.id)) return;
+      if (!isUrgentReportStatus(rep) || isOwnReportId(rep.id)) return;
       if (!watchedStopIdsRef.current.has(stopId)) return;
 
-      const now = Date.now();
+      const repId = Number(rep.id);
+      if (!Number.isFinite(repId)) return;
+      const rawExp = rep.expires_at ? Date.parse(rep.expires_at) : Number.NaN;
+      const expiresAtMs = Number.isFinite(rawExp) ? rawExp : null;
+      if (expiresAtMs !== null && expiresAtMs <= Date.now()) return;
+
       const stopName = stopNameByIdRef.current.get(stopId) || `Perhentian #${stopId}`;
-      const affectsActiveRoute = activeRouteStopIdsRef.current.has(stopId);
-      if (now - lastAlertAtRef.current < ALERT_THROTTLE_MS) {
-        setRouteAlert((prev) => ({
+      setTrackedUrgentReports((prev) =>
+        upsertTrackedUrgentReport(prev, {
+          id: repId,
           stopId,
           stopName,
+          category: rep.category,
           severity: rep.severity,
-          count: (prev?.count || 1) + 1,
-          affectsActiveRoute: affectsActiveRoute || Boolean(prev?.affectsActiveRoute),
-        }));
-      } else {
-        lastAlertAtRef.current = now;
-        setRouteAlert({
-          stopId,
-          stopName,
-          severity: rep.severity,
-          count: 1,
-          affectsActiveRoute,
-        });
-      }
+          expiresAtMs,
+        })
+      );
     },
     [applyLiveReport]
   );
@@ -141,7 +171,11 @@ export function useHomeLiveActions({
   const handleIncomingWsRemoved = useCallback(
     (stopId: EntityId, reportId?: EntityId) => {
       removeLiveReport(stopId, reportId);
-      setRouteAlert((prev) => (prev && Number(prev.stopId) === Number(stopId) ? null : prev));
+      setTrackedUrgentReports((prev) => {
+        if (prev.length === 0) return prev;
+        const next = removeTrackedUrgentReport(prev, stopId, reportId);
+        return next.length === prev.length ? prev : next;
+      });
     },
     [removeLiveReport]
   );
