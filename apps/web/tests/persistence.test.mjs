@@ -47,3 +47,19 @@ test('explicit false and fastest override defaults, absent or invalid fields inh
     assert.deepEqual(initialPreferences(new URLSearchParams(query), defaults), defaults);
   }
 });
+
+test('journey storage measures serialized UTF-16 length and preserves legacy fields', async () => {
+  const { decodeJourneys, encodeJourneys } = await import('../src/hooks/useSavedRoutes.ts');
+  const item = { key:'1->2', fromId:'1', toId:'2', legacyExtension:'"\n🚉' };
+  item.legacyExtension += 'x'.repeat(65536 - JSON.stringify([item]).length);
+  const raw = JSON.stringify([item]);
+  assert.equal(raw.length,65536);
+  for (const cap of [6,10]) {
+    assert.equal(encodeJourneys([item]), raw);
+    assert.deepEqual(decodeJourneys(raw,cap), [item]);
+    assert.equal(decodeJourneys(raw+' ',cap), undefined);
+    assert.equal(encodeJourneys([{...item,legacyExtension:item.legacyExtension+'!'}]), undefined);
+    for (const bad of ['{','null','{}','',undefined]) assert.equal(decodeJourneys(bad,cap),undefined);
+    for (const empty of [null,'[]']) assert.deepEqual(decodeJourneys(empty,cap),[]);
+  }
+});

@@ -2,46 +2,73 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSavedRoute } from '../lib/contracts';
-import { readJson, writeLocal } from '../lib/storage';
+import { readLocal, writeLocal } from '../lib/storage';
 import type { EntityId, SavedRoute, SavedRouteInput } from '../types/transit';
 
 export function buildRoutePairKey(fromId: EntityId, toId: EntityId) {
   return String(fromId) + '->' + String(toId);
 }
 
-function readJourneys(key: string, limit: number) {
-  const raw = readJson(key, 65536);
+const MAX_COLLECTION_LENGTH = 65_536;
+
+// null is a missing key. undefined means the collection is unsafe to replace.
+export function decodeJourneys(raw: string | null | undefined, limit: number) {
+  if (raw === null) return [];
+  if (!raw || raw.length > MAX_COLLECTION_LENGTH) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed)) return undefined;
   const entries: SavedRoute[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (isSavedRoute(item) && !entries.some(entry => entry.key === item.key)) entries.push(item);
-      if (entries.length === limit) break;
-    }
+  for (const item of parsed) {
+    if (isSavedRoute(item) && !entries.some(entry => entry.key === item.key)) entries.push(item);
+    if (entries.length === limit) break;
   }
   return entries;
+}
+
+export function encodeJourneys(items: SavedRoute[]) {
+  if (!items.length) return null;
+  const raw = JSON.stringify(items);
+  return raw.length <= MAX_COLLECTION_LENGTH ? raw : undefined;
 }
 
 function useJourneys(key: string, limit: number) {
   const [items, setItems] = useState<SavedRoute[]>([]);
   const [temporary, setTemporary] = useState(false);
+  const persisted = useRef<string | null | undefined>(undefined);
   const current = useRef<SavedRoute[]>([]);
 
   useEffect(() => {
     const sync = (event?: StorageEvent) => {
       if (event && event.key !== null && event.key !== key) return;
-      current.current = readJourneys(key, limit);
+      const raw = readLocal(key);
+      const decoded = decodeJourneys(raw, limit);
+      persisted.current = decoded ? raw : undefined;
+      current.current = decoded ?? [];
       setItems(current.current);
-      setTemporary(false);
+      setTemporary(!decoded);
     };
     sync();
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, [key, limit]);
 
-  const update = useCallback((next: SavedRoute[]) => {
+  const update = useCallback((next: SavedRoute[], clear = false) => {
     current.current = next;
     setItems(next);
-    setTemporary(!writeLocal(key, next.length ? JSON.stringify(next) : null));
+    // Never replace an unreadable or newer collection with a partial runtime view.
+    const raw = encodeJourneys(next);
+    const unchanged = persisted.current !== undefined && readLocal(key) === persisted.current;
+    if (raw === undefined || (!clear && !unchanged) || !writeLocal(key, raw)) {
+      setTemporary(true);
+      return;
+    }
+    persisted.current = raw;
+    setTemporary(false);
   }, [key]);
 
   const remove = useCallback((id: string) => {
@@ -80,6 +107,6 @@ export function useSavedRoutes() {
     recordHistory: useCallback((entry: SavedRouteInput) => saveHistory(entry, false), [saveHistory]),
     removeFavorite: favorites.remove,
     removeHistoryItem: history.remove,
-    clearHistory: () => history.update([]),
+    clearHistory: () => history.update([], true),
   };
 }

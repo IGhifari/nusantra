@@ -185,3 +185,105 @@ test('closed, failed and superseded plans do not create history', async ({ page,
   await expect(button(page,'Coba cari lagi')).toBeVisible();
   expect(await read(page,hist)).toBeNull();
 });
+
+test('near-limit v1 favorites and history survive rejected writes, reload and recovery', async ({ page, context, request }) => {
+  const { bogor, stops } = await findStopsByHelper(request);
+  const end = stops.find(s => s.mode === 'krl' && /sudirman/i.test(s.name));
+  const path = '/?from='+bogor.id+'&to='+end.id+'&at=08:00';
+  const seed = [{ key:'1->2', fromId:'1', toId:'2', fromName:'Legacy', toName:'Example', legacyExtension:'x'.repeat(65350) }];
+  const raw = JSON.stringify(seed);
+  const peer = await context.newPage();
+  await peer.goto('/');
+  await peer.evaluate(([fav,hist,raw]) => {
+    localStorage.setItem(fav, raw);
+    localStorage.setItem(hist, raw);
+  }, [fav,hist,raw]);
+  await peer.reload();
+  const warning = page.getByText(/hanya berlaku di halaman ini/);
+  for (let attempt=0; attempt<2; attempt++) {
+    await page.goto(path);
+    await button(page,'Simpan ke rute favorit').click();
+    await expect(warning).toBeVisible();
+    await expect(button(page,'Hapus dari rute favorit')).toBeVisible();
+    for (const key of [fav,hist]) expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(raw);
+    await expect(peer.getByRole('button',{name:/Hapus rute favorit/})).toHaveCount(1);
+    await page.goto('/');
+    await expect(page.getByRole('button',{name:/Hapus rute favorit/})).toHaveCount(1);
+  }
+  await button(page,/Hapus rute favorit Legacy/).click();
+  await button(page,/Hapus riwayat Legacy/).click();
+  await expect(button(peer,/Hapus rute favorit/)).toHaveCount(0);
+  await page.goto(path);
+  await button(page,'Simpan ke rute favorit').click();
+  await expect(warning).toHaveCount(0);
+  for (const key of [fav,hist]) expect((await read(page,key))[0].fromId).toBe(String(bogor.id));
+  await expect(button(peer,/Hapus rute favorit/)).toBeVisible();
+});
+
+test('unreadable storage is protected even after runtime deletion, except explicit clear', async ({page,request})=>{
+  const {bogor,bundaranHi} = await findStopsByHelper(request);
+  await page.goto('/');
+  const oversized = '[]'.padEnd(65537);
+  for (const raw of [oversized,'{','{}']) {
+    await page.evaluate(([fav,hist,raw])=>{
+      localStorage.setItem(fav,raw);
+      localStorage.setItem(hist,raw);
+    },[fav,hist,raw]);
+    await page.goto('/?from='+bogor.id+'&to='+bundaranHi.id+'&at=08:00');
+    await button(page,'Simpan ke rute favorit').click();
+    await button(page,'Hapus dari rute favorit').click();
+    await button(page,'Reset').click();
+    for(const key of [fav,hist]) expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(raw);
+    await button(page,'Bersihkan').click();
+    expect(await read(page,hist)).toBeNull();
+    expect(await page.evaluate(k=>localStorage.getItem(k),fav)).toBe(raw);
+  }
+});
+
+test('completed request owns favorite, history, URL and sharing across pending edits', async ({page,context,request})=>{
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  const { bogor,stops } = await findStopsByHelper(request);
+  const end = stops.find(s=>s.mode==='krl' && /sudirman/i.test(s.name));
+  let release;
+  const pending = new Promise(resolve=>{release=resolve});
+  await page.route('**/api/routes/plan**',async route=>{
+    const response=await route.fetch();
+    await pending;
+    await route.fulfill({response});
+  },{times:1});
+  const sent=plan(page);
+  await page.goto('/?from='+bogor.id+'&to='+end.id+'&sort=cheapest&modes=krl&at=08:00&avoid_disruptions=1',{waitUntil:'domcontentloaded'});
+  const original = new URL((await sent).url()).searchParams;
+  await options(page);
+  await page.getByRole('radio',{name:'Minim transit'}).click();
+  await page.getByRole('switch',{name:/Hindari/}).click();
+  await page.getByRole('group',{name:'Filter moda transportasi rute'}).getByRole('button',{name:'Suroboyo Bus',exact:true}).click();
+  await button(page,/Tukar asal dan tujuan/).click();
+  release();
+  await expect(heading(page)).toBeVisible();
+  await button(page,'Simpan ke rute favorit').click();
+  const expected={fromId:String(bogor.id),toId:String(end.id),fromName:bogor.name,toName:end.name,
+    modes:['krl'],sort:'cheapest',avoidDisruptions:true};
+  for(const key of [hist,fav]) expect((await read(page,key))[0]).toMatchObject(expected);
+  await button(page,'Bagikan tautan rute').click();
+  await expect(page.locator('main').getByText(/Tautan rute disalin/i)).toBeVisible();
+  const shared=await page.evaluate(()=>navigator.clipboard.readText());
+  for(const url of [shared,page.url()]) expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
+    from:expected.fromId,to:expected.toId,modes:'krl',sort:'cheapest',avoid_disruptions:'1',at:'08:00',
+  });
+  await page.goto('/');
+  await morning(page);
+  const restored=plan(page);
+  await button(page,/Rute tersimpan/).click();
+  expect(Object.fromEntries(new URL((await restored).url()).searchParams)).toEqual(Object.fromEntries(original));
+  expect(await read(page,prefs)).toEqual({sortBy:'fewest_transfers',avoidDisruptions:false});
+});
+
+test('aborted requests do not expose a saveable result',async({page,request})=>{
+  const {bogor,bundaranHi}=await findStopsByHelper(request);
+  await page.route('**/api/routes/plan**',route=>route.abort());
+  await page.goto('/?from='+bogor.id+'&to='+bundaranHi.id+'&at=08:00');
+  await expect(button(page,'Coba cari lagi')).toBeVisible();
+  await expect(button(page,'Simpan ke rute favorit')).toHaveCount(0);
+  expect(await read(page,hist)).toBeNull();
+});

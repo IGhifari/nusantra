@@ -1,8 +1,8 @@
 export function readLocal(key: string) {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
+    return typeof window === 'undefined' ? undefined : window.localStorage.getItem(key);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
