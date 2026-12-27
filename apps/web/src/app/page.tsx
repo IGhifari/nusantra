@@ -157,9 +157,13 @@ export default function HomePage() {
         });
         return;
       }
+      const singleParams =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const singleFrom = singleParams?.get('from')?.trim();
+      const singleTo = singleParams?.get('to')?.trim();
       setSelectedModes([...availableModes]);
-      setFromId(srcId);
-      setToId(dstId);
+      setFromId(singleFrom || srcId);
+      setToId(singleTo || dstId);
     },
     [
       availableModes,
@@ -378,9 +382,32 @@ export default function HomePage() {
     stopsState.retryFetchStops();
   }, [stopsState, nearby]);
 
+  const handleSetStopAsOrigin = useCallback(
+    (stop: Stop) => {
+      clearOriginLocationFeedback();
+      routePlan.setFromId(String(stop.id));
+      setActiveTab('route');
+      setSelectedStop(null);
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
+    },
+    [clearOriginLocationFeedback, routePlan]
+  );
+
+  const handleSetStopAsDestination = useCallback(
+    (stop: Stop) => {
+      routePlan.setToId(String(stop.id));
+      setActiveTab('route');
+      setSelectedStop(null);
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
+    },
+    [routePlan]
+  );
+
   const plannerAllStops = useMemo(() => {
     const base = stopsState.allStops || [];
-    const extras = [planResult?.origin, planResult?.destination].filter((stop): stop is Stop => Boolean(stop));
+    const extras = [planResult?.origin, planResult?.destination, liveSelectedStop].filter(
+      (stop): stop is Stop => Boolean(stop)
+    );
     if (extras.length === 0) return base;
     const seen = new Set(base.map((s) => Number(s.id)));
     const merged = [...base];
@@ -392,7 +419,7 @@ export default function HomePage() {
       }
     }
     return merged;
-  }, [stopsState.allStops, planResult]);
+  }, [stopsState.allStops, planResult, liveSelectedStop]);
 
   const originStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId));
   const destStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.toId));
@@ -506,6 +533,7 @@ export default function HomePage() {
           activeRoute={routePlan.activeRoute}
           sheetSnap={sheetSnap}
           hasSummaryCard={hasDesktopSummaryCard}
+          locatingNearby={nearby.nearbyLoading}
           userLocation={geo.userLocation}
           lastLiveEvent={lastLiveEvent}
           onSelectStop={setSelectedStop}
@@ -656,6 +684,7 @@ export default function HomePage() {
             {activeTab === 'explore' && (
               <ExplorePanel
                 availableModes={availableModes}
+                regions={regions}
                 searchInputRef={searchInputRef}
                 query={stopsState.query}
                 modeFilter={stopsState.modeFilter}
@@ -664,6 +693,7 @@ export default function HomePage() {
                 status={stopsState.status}
                 stops={stopsState.stops}
                 loading={stopsState.stopsLoading || nearby.nearbyLoading}
+                nearbyLoading={nearby.nearbyLoading}
                 error={nearby.nearbyError || stopsState.stopsError}
                 selectedStop={selectedStop}
                 onQueryChange={(val) => {
@@ -681,6 +711,8 @@ export default function HomePage() {
                 }}
                 onNearby={nearby.findNearby}
                 onSelectStop={setSelectedStop}
+                onSetAsOrigin={handleSetStopAsOrigin}
+                onSetAsDestination={handleSetStopAsDestination}
                 onRetry={() => {
                   nearby.clearNearbyError();
                   stopsState.retryFetchStops();
@@ -714,6 +746,7 @@ export default function HomePage() {
         <>
           <SummaryCard
             activeRegion={network}
+            regions={regions}
             activeRoute={routePlan.activeRoute}
             planResult={routePlan.planResult}
             activeRouteModes={routePlan.activeRouteModes}
@@ -732,6 +765,8 @@ export default function HomePage() {
             onToggleFavorite={handleToggleCurrentFavorite}
             onShareRoute={routePlan.shareCurrentRoute}
             onReportStop={handleOpenReportSheet}
+            onSetAsOrigin={handleSetStopAsOrigin}
+            onSetAsDestination={handleSetStopAsDestination}
             onClearSelectedStop={() => setSelectedStop(null)}
           />
 

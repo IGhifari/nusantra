@@ -22,6 +22,7 @@ export interface TransitMapProps {
   activeRoute?: PlannedRoute | null;
   sheetSnap?: SheetSnap;
   hasSummaryCard?: boolean;
+  locatingNearby?: boolean;
   skipInitialFit?: boolean;
   userLocation?: Coordinates | null;
   onSelectStop?: StopAction;
@@ -45,6 +46,7 @@ export interface StopAutocompleteProps {
 }
 export interface ExplorePanelProps {
   availableModes: readonly TransitMode[];
+  regions?: readonly Region[];
   searchInputRef: RefObject<HTMLInputElement | null>;
   query: string;
   modeFilter: string;
@@ -53,6 +55,7 @@ export interface ExplorePanelProps {
   status: string;
   stops: Stop[];
   loading: boolean;
+  nearbyLoading?: boolean;
   error: string;
   selectedStop?: Stop | null;
   onQueryChange: (value: string) => void;
@@ -60,6 +63,8 @@ export interface ExplorePanelProps {
   onToggleOnlyReported: Action;
   onNearby: Action;
   onSelectStop: StopAction;
+  onSetAsOrigin?: StopAction;
+  onSetAsDestination?: StopAction;
   onRetry: Action;
   onResetFilters: Action;
 }
@@ -142,6 +147,7 @@ export interface RouteResultsProps {
 }
 export interface SummaryCardProps {
   activeRegion?: UnifiedNetwork;
+  regions?: readonly Region[];
   activeRoute?: PlannedRoute | null;
   planResult: RoutePlan | null;
   activeRouteModes: string;
@@ -154,6 +160,8 @@ export interface SummaryCardProps {
   onToggleFavorite: Action;
   onShareRoute: Action;
   onReportStop: StopAction;
+  onSetAsOrigin?: StopAction;
+  onSetAsDestination?: StopAction;
   onClearSelectedStop: Action;
 }
 export interface ReportCardProps {

@@ -1,0 +1,296 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { API_BASE_URL, findStopsByHelper, resetTestCommunityData } from './helpers/testEnv.mjs';
+
+test.describe('UI-V2.6 Map, Stop Discovery, SummaryCard & Dedicated Stop Detail', () => {
+  test.beforeEach(async () => {
+    await resetTestCommunityData();
+  });
+
+  test.afterEach(async () => {
+    await resetTestCommunityData();
+  });
+
+  test('single Leaflet instance, accessible map controls, cluster zoom, Explore sync, SummaryCard origin/dest & network parity', async ({
+    page,
+    request,
+    isMobile,
+  }) => {
+    const { manggarai } = await findStopsByHelper(request);
+    const planRequests = [];
+    const fullStopRequests = [];
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.pathname === '/api/routes/plan') planRequests.push(req.url());
+      if (
+        url.pathname === '/api/stops' &&
+        !url.searchParams.has('bbox') &&
+        !url.searchParams.has('q') &&
+        !url.searchParams.has('mode') &&
+        !url.searchParams.has('has_reports')
+      ) {
+        fullStopRequests.push(req.url());
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.locator('.leaflet-container')).toHaveCount(1);
+    await expect(page.locator('.leaflet-control-attribution')).toBeVisible();
+
+    // Accessible map controls work without creating extra Leaflet instances or full national downloads
+    const initialFullCount = fullStopRequests.length;
+    await page.getByRole('button', { name: 'Perbesar peta' }).click();
+    await page.getByRole('button', { name: 'Perkecil peta' }).click();
+    await page.getByRole('button', { name: 'Pusatkan peta' }).click();
+    await expect(page.locator('.leaflet-container')).toHaveCount(1);
+    expect(fullStopRequests.length).toBe(initialFullCount);
+
+    // Click a visible cluster badge (collapse sheet to peek on mobile first so map clusters are unobstructed)
+    if (isMobile) {
+      const toPeek = page.getByRole('button', { name: 'Perkecil panel ke tampilan peta' });
+      if (await toPeek.isVisible()) await toPeek.click();
+    }
+    const visibleCluster = await page.evaluate(() => {
+      const sheet = document.querySelector('main#main-content');
+      const sheetTop = sheet ? sheet.getBoundingClientRect().top : window.innerHeight;
+      const nodes = Array.from(document.querySelectorAll('.tc-cluster-icon'));
+      for (let i = 0; i < nodes.length; i++) {
+        const r = nodes[i].getBoundingClientRect();
+        if (r.width > 0 && r.top > 70 && r.bottom < sheetTop - 8 && r.left > 8 && r.right < window.innerWidth - 70) {
+          return i;
+        }
+      }
+      return -1;
+    });
+    if (visibleCluster >= 0) {
+      await page.locator('.tc-cluster-icon').nth(visibleCluster).click();
+      await expect(page.locator('.leaflet-container')).toHaveCount(1);
+    }
+
+    // ExplorePanel search -> select Manggarai -> SummaryCard renders (desktop section / mobile dialog)
+    await page.getByRole('button', { name: 'Cari stasiun atau halte', exact: true }).click();
+    const searchInput = page.getByPlaceholder(/Cari stasiun atau halte/i);
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill('Manggarai');
+    const manggaraiBtn = page
+      .locator('main ul[aria-label="Daftar stasiun dan halte"] li button')
+      .filter({ hasText: manggarai.name })
+      .first();
+    await expect(manggaraiBtn).toBeVisible({ timeout: 10000 });
+    await manggaraiBtn.click();
+
+    if (isMobile) {
+      const dialog = page.getByRole('dialog', { name: new RegExp(`Ringkasan ${manggarai.name}`) });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('Belum ada laporan aktif')).toBeVisible();
+      // Escape dismisses mobile SummaryCard dialog cleanly
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      // Re-select and set as origin from mobile dialog
+      await manggaraiBtn.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Jadikan asal' }).click();
+      await expect(dialog).toBeHidden();
+    } else {
+      const summary = page.getByRole('region', { name: 'Ringkasan perhentian aktif' });
+      await expect(summary).toBeVisible();
+      await expect(summary.getByText('Belum ada laporan aktif')).toBeVisible();
+      await summary.getByRole('button', { name: 'Jadikan asal' }).click();
+      await expect(summary).toBeHidden();
+    }
+
+    // Planner now switched back to Route tab with Manggarai set as origin and 0 premature route plan calls
+    await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).toHaveValue(
+      new RegExp(manggarai.name),
+    );
+    expect(planRequests.length).toBe(0);
+
+    // Mobile full-sheet state cleanly hides map controls behind sheet (fixes 390px target-size overlap)
+    if (isMobile) {
+      const expandFull = page.getByRole('button', { name: 'Perluas panel ke layar penuh' });
+      if (await expandFull.isVisible()) {
+        await expandFull.click();
+        await expect(page.locator('main#main-content')).toHaveAttribute('data-sheet-state', 'full');
+        await expect(page.getByRole('button', { name: 'Cari stasiun atau halte', exact: true })).toBeHidden();
+        await page.getByRole('button', { name: 'Perkecil panel ke setengah layar' }).click();
+        await expect(page.getByRole('button', { name: 'Cari stasiun atau halte', exact: true })).toBeVisible();
+      }
+    }
+  });
+
+  test('geolocation success nearby discovery with distance vs permission-denied handling, plus route geometry & alternative selection parity', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const { bogor, bundaranHi } = await findStopsByHelper(request);
+
+    // 1. Geolocation permission granted -> Explore "Terdekat" renders real distance without fabricated data
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: -6.2099, longitude: 106.8502 });
+    await page.goto('/');
+    await page.getByRole('tab', { name: /Halte/i }).click();
+    await page.getByRole('button', { name: 'Terdekat', exact: true }).click();
+    await expect(page.getByText(/\d+ perhentian dalam radius 3 km/)).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.locator('main ul[aria-label="Daftar stasiun dan halte"]').getByText(/\d+\s*m|\d+,\d\s*km/).first(),
+    ).toBeVisible();
+
+    // 2. Active route geometry & alternative selection triggers 0 extra /api/routes/plan calls
+    const planRequests = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/routes/plan')) planRequests.push(req.url());
+    });
+    await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
+    await expect(page.locator('#route-results-heading')).toBeVisible();
+    await expect(page.locator('.tc-pin-label')).toHaveCount(2);
+    expect(planRequests.length).toBe(1);
+
+    const altBtn = page.locator('main button[aria-pressed="false"]').filter({ hasText: /mnt|jam/i }).first();
+    if ((await altBtn.count()) > 0) {
+      await altBtn.click();
+      await expect(page).toHaveURL(/[?&]route=1/);
+      expect(planRequests.length).toBe(1);
+    }
+
+    // Route-fit control updates label when route is active
+    const fitBtn = page.getByRole('button', { name: 'Sesuaikan peta ke rute aktif' });
+    if (await fitBtn.isVisible()) {
+      await fitBtn.click();
+      await expect(page.locator('.leaflet-container')).toHaveCount(1);
+    }
+  });
+
+  test('geolocation permission denied in Explore Terdekat shows friendly error without calling /api/stops/nearby', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (_ok, err) => err({ code: 1, message: 'User denied Geolocation' }),
+        },
+      });
+    });
+    const nearbyCalls = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/stops/nearby')) nearbyCalls.push(req.url());
+    });
+
+    await page.goto('/');
+    await page.getByRole('tab', { name: /Halte/i }).click();
+    await page.getByRole('button', { name: 'Terdekat', exact: true }).click();
+    await expect(page.getByText(/Izin lokasi ditolak|tidak dapat dideteksi/i).first()).toBeVisible({
+      timeout: 5000,
+    });
+    expect(nearbyCalls).toHaveLength(0);
+  });
+
+  test('dedicated /stops/[id] hierarchy, planner deep-link, 404/error states, live report expiration & offline recovery', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const { manggarai } = await findStopsByHelper(request);
+
+    // 1. Valid stop detail: zero-report neutral disclosure + metadata + planner link + back link
+    await page.goto(`/stops/${manggarai.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: manggarai.name })).toBeVisible();
+    await expect(page.getByText('BELUM ADA LAPORAN', { exact: true })).toBeVisible();
+    await expect(page.getByText(/bukan jaminan kondisi lengang/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Layanan & Koneksi' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Rencanakan dari sini' })).toHaveAttribute(
+      'href',
+      `/?from=${manggarai.id}`,
+    );
+    await expect(page.getByRole('link', { name: 'Rencanakan ke sini' })).toHaveAttribute(
+      'href',
+      `/?to=${manggarai.id}`,
+    );
+
+    // Clicking "Rencanakan dari sini" navigates to home and pre-fills origin
+    await page.getByRole('link', { name: 'Rencanakan dari sini' }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?from=${manggarai.id}`));
+    await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).toHaveValue(
+      new RegExp(manggarai.name),
+    );
+
+    // 2. Deterministic report expiration on /stops/[id] removes expired report and returns neutral zero-report copy
+    const expIso = new Date(Date.now() + 900).toISOString();
+    await page.route(`**/api/stops/${manggarai.id}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({
+          stop: manggarai,
+          summary: {
+            dominant_severity: 'ramai',
+            recent_count: 1,
+            total_active_count: 1,
+            latest_at: new Date().toISOString(),
+            window_minutes: 30,
+          },
+          reports: [
+            {
+              id: 987654,
+              stop_id: manggarai.id,
+              category: 'crowding',
+              severity: 'ramai',
+              note: 'Laporan uji kedaluwarsa otomatis',
+              upvote_count: 0,
+              resolve_count: 0,
+              created_at: new Date().toISOString(),
+              expires_at: expIso,
+            },
+          ],
+          resolve_threshold: 2,
+        }),
+      });
+    }, { times: 1 });
+
+    await page.goto(`/stops/${manggarai.id}`);
+    await expect(page.getByText('Laporan uji kedaluwarsa otomatis')).toBeVisible();
+    await expect(page.getByText('Laporan uji kedaluwarsa otomatis')).toBeHidden({ timeout: 4000 });
+    await expect(page.getByText('BELUM ADA LAPORAN', { exact: true })).toBeVisible();
+
+    // 3. Offline banner & recovery
+    await context.setOffline(true);
+    await expect(page.getByText(/Mode offline/i)).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByText(/Mode offline/i)).toBeHidden({ timeout: 5000 });
+
+    // 4. Not-found stop shows honest Indonesian unavailable state + back-to-map action
+    await page.goto('/stops/99999999');
+    await expect(page.getByText('Stasiun atau halte tidak ditemukan')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Buka peta/i })).toBeVisible();
+
+    // 5. Server 500 shows error state with retry
+    await page.route(`**/api/stops/${manggarai.id}`, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ error: 'Simulasi gangguan server' }),
+      });
+    }, { times: 1 });
+    await page.goto(`/stops/${manggarai.id}`);
+    await expect(page.getByText('Gagal memuat detail stasiun/halte')).toBeVisible();
+    await page.getByRole('button', { name: 'Coba lagi' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: manggarai.name })).toBeVisible();
+
+    // 6. Real active report posted -> visible on /stops/[id]
+    const post = await request.post(`${API_BASE_URL}/api/reports`, {
+      headers: { 'X-Device-Id': randomUUID() },
+      data: {
+        stop_id: manggarai.id,
+        category: 'crowding',
+        severity: 'ramai',
+        note: 'Uji laporan aktif UI-V2.6',
+      },
+    });
+    expect(post.status()).toBe(201);
+    await page.reload();
+    await expect(page.getByText('Uji laporan aktif UI-V2.6')).toBeVisible();
+  });
+});

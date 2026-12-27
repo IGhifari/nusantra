@@ -107,13 +107,25 @@ test.describe('UI-V2.4 Planner, Grouped Mode Filters & Regional Departure', () =
     await expect(rapidCheck).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('filter-status-label')).toHaveText('Pengaturan default');
 
-    // Submit once -> fires exactly 1 route request
+    // Select deterministic daytime departure (08:00 WIB) after verifying default reset so CI is clock-independent
+    const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+    await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
+    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+    expect(planRequests).toHaveLength(0);
+
+    // Submit once -> fires exactly 1 route request with deterministic 08:00 WIB departure
     if (isMobile) {
       await page.getByRole('button', { name: 'Selesai' }).click();
     }
-    const planRes = page.waitForResponse((r) => r.url().includes('/api/routes/plan') && r.status() === 200);
+    const planResPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/routes/plan') && r.status() === 200,
+    );
     await cta.click();
-    await planRes;
+    const planRes = await planResPromise;
+    const submittedDepartAt = new URL(planRes.url()).searchParams.get('depart_at') ?? '';
+    expect(submittedDepartAt).toMatch(/(?:^|T)08:00(?::00[+-]\d{2}:\d{2})?$/);
+    const planBody = await planRes.json();
+    expect(Array.isArray(planBody.routes) && planBody.routes.length > 0).toBe(true);
     await expect(page.locator('#route-results-heading')).toBeVisible();
     expect(planRequests).toHaveLength(1);
   });

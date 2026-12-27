@@ -35,6 +35,7 @@ export default function TransitMap({
   activeRoute,
   sheetSnap = 'half',
   hasSummaryCard = false,
+  locatingNearby = false,
   skipInitialFit = false,
   userLocation,
   onSelectStop,
@@ -292,6 +293,9 @@ export default function TransitMap({
         aria-label={`Peta jaringan transportasi umum ${regionName}`}
       />
       <MapControls
+        sheetSnap={sheetSnap}
+        hasActiveRoute={Boolean(activeRoute?.legs?.length)}
+        locatingNearby={locatingNearby}
         onOpenSearch={onOpenSearch}
         onNearby={onNearby}
         onZoomIn={handleZoomIn}
