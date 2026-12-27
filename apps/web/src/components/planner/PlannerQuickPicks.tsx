@@ -54,7 +54,7 @@ export default function PlannerQuickPicks({
           {favorites.map((fav) => (
             <div
               key={fav.key}
-              className="flex items-center gap-1.5 rounded-control bg-muted pr-1.5 transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
+              className="flex items-center gap-1.5 rounded-control border border-border bg-muted pr-1.5 transition-colors hover:border-border-interactive hover:bg-subtle"
             >
               <button
                 type="button"
@@ -62,7 +62,7 @@ export default function PlannerQuickPicks({
                 className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 px-3.5 py-2.5 text-left"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                  <div className="break-words text-[13px] font-semibold leading-snug tracking-tight text-foreground">
                     {fav.fromName} &rarr; {fav.toName}
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
@@ -72,7 +72,7 @@ export default function PlannerQuickPicks({
                       : ''}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-pill bg-brand px-2 py-0.5 font-mono text-[10.5px] font-bold tracking-wider text-brand-ink">
+                <span className="shrink-0 rounded-pill bg-accent-selected-bg px-2 py-0.5 font-mono text-[10.5px] font-bold tracking-wider text-accent-selected">
                   FAVORIT
                 </span>
               </button>
@@ -119,7 +119,7 @@ export default function PlannerQuickPicks({
           {recent.map((item) => (
             <div
               key={item.key}
-              className="flex items-center gap-1.5 rounded-control bg-muted pr-1.5 transition-colors hover:bg-subtle hover:ring-1 hover:ring-border"
+              className="flex items-center gap-1.5 rounded-control border border-border bg-muted pr-1.5 transition-colors hover:border-border-interactive hover:bg-subtle"
             >
               <button
                 type="button"
@@ -127,7 +127,7 @@ export default function PlannerQuickPicks({
                 className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 px-3.5 py-2.5 text-left"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                  <div className="break-words text-[13px] font-semibold leading-snug tracking-tight text-foreground">
                     {item.fromName} &rarr; {item.toName}
                   </div>
                   <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted-foreground">

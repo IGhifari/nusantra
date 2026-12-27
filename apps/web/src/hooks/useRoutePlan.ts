@@ -119,23 +119,65 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   }, [planResult, planning, planError]);
 
   const defaults = useRef({ sortBy: 'fastest', avoidDisruptions: false });
+  const [savedDefaults, setSavedDefaults] = useState({ sortBy: 'fastest', avoidDisruptions: false });
   useEffect(() => {
-    defaults.current = readPreferences();
-    const initial = initialPreferences(new URLSearchParams(window.location.search), defaults.current);
+    const loaded = readPreferences();
+    defaults.current = loaded;
+    setSavedDefaults(loaded);
+    const initial = initialPreferences(new URLSearchParams(window.location.search), loaded);
     setSortBy(initial.sortBy);
     setAvoidDisruptions(initial.avoidDisruptions);
     // Other tabs update future defaults only, never the current journey.
     const sync = (event: StorageEvent) => {
-      if (event.key === PREFS_KEY || event.key === null) defaults.current = readPreferences();
+      if (event.key === PREFS_KEY || event.key === null) {
+        const synced = readPreferences();
+        defaults.current = synced;
+        setSavedDefaults(synced);
+      }
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);
 
   const savePreference = useCallback((patch: Partial<typeof defaults.current>) => {
-    defaults.current = { ...defaults.current, ...patch };
-    writeLocal(PREFS_KEY, JSON.stringify(defaults.current));
+    const next = { ...defaults.current, ...patch };
+    defaults.current = next;
+    setSavedDefaults(next);
+    return writeLocal(PREFS_KEY, JSON.stringify(next));
   }, []);
+
+  // SettingsPanel updates future defaults (tc_planner_prefs_v1) without auto-replanning an active journey.
+  const updateDefaultPreference = useCallback(
+    (patch: Partial<typeof defaults.current>) => {
+      const safePatch: Partial<typeof defaults.current> = {};
+      if (patch.sortBy !== undefined && VALID_SORTS_SET.has(patch.sortBy)) {
+        safePatch.sortBy = patch.sortBy;
+      }
+      if (patch.avoidDisruptions !== undefined) {
+        safePatch.avoidDisruptions = Boolean(patch.avoidDisruptions);
+      }
+      if (safePatch.sortBy === undefined && safePatch.avoidDisruptions === undefined) return true;
+      const persisted = savePreference(safePatch);
+      if (!planResult) {
+        if (safePatch.sortBy !== undefined) setSortBy(safePatch.sortBy);
+        if (safePatch.avoidDisruptions !== undefined) setAvoidDisruptions(safePatch.avoidDisruptions);
+      }
+      return persisted;
+    },
+    [planResult, savePreference]
+  );
+
+  const resetDefaultPreferences = useCallback(() => {
+    const reset = { sortBy: 'fastest', avoidDisruptions: false };
+    defaults.current = reset;
+    setSavedDefaults(reset);
+    const cleared = writeLocal(PREFS_KEY, null);
+    if (!planResult) {
+      setSortBy('fastest');
+      setAvoidDisruptions(false);
+    }
+    return cleared;
+  }, [planResult]);
 
   const activeDepartAt =
     departMode === 'custom'
@@ -554,6 +596,9 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
 
   return {
     defaults,
+    savedDefaults,
+    updateDefaultPreference,
+    resetDefaultPreferences,
     fromId,
     setFromId,
     toId,

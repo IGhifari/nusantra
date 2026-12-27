@@ -737,6 +737,13 @@ export default function HomePage() {
           {activeTab === 'settings' && (
             <SettingsPanel
               reportedCount={stopsState.counts.reported}
+              favoritesCount={regionFavorites.length}
+              historyCount={regionHistory.length}
+              storageTemporary={savedRoutes.temporary}
+              savedDefaults={routePlan.savedDefaults}
+              onUpdateDefaultPreference={routePlan.updateDefaultPreference}
+              onResetDefaultPreferences={routePlan.resetDefaultPreferences}
+              onClearHistory={savedRoutes.clearHistory}
               onOpenReportedStops={handleOpenReportedStops}
             />
           )}

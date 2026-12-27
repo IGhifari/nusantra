@@ -48,7 +48,7 @@ export default function ThemeToggle({ variant = 'icon' }: { variant?: string }) 
       <div
         role="group"
         aria-label="Pilih tema tampilan"
-        className="inline-flex items-center rounded-pill border border-border-interactive bg-subtle p-1"
+        className="inline-flex items-center gap-0.5 rounded-pill border border-border-interactive bg-subtle p-1"
       >
         {[
           { id: 'light', label: 'Terang' },
@@ -60,7 +60,7 @@ export default function ThemeToggle({ variant = 'icon' }: { variant?: string }) 
             type="button"
             aria-pressed={mode === item.id}
             onClick={() => setThemeMode(item.id)}
-            className={`min-h-[44px] min-w-[44px] rounded-pill px-2.5 text-[11px] font-semibold lg:min-h-[36px] ${
+            className={`min-h-[44px] min-w-[44px] rounded-pill px-3 text-xs font-semibold transition-colors lg:min-h-[36px] ${
               mode === item.id
                 ? 'bg-primary text-on-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
