@@ -5,6 +5,7 @@ import {
   filterAdminReports,
   formatReportClock,
   getReportCategoryAccentClass,
+  mapAdminApiError,
   mapReportSubmitError,
   summarizeAdminModerationQueue,
   validateReportNote,
@@ -38,6 +39,22 @@ test('mapReportSubmitError distinguishes supported API statuses honestly', () =>
   assert.match(mapReportSubmitError(400), /belum valid/i);
   assert.match(mapReportSubmitError(500), /gangguan sementara/i);
   assert.match(mapReportSubmitError(0), /Gagal mengirim laporan/i);
+});
+
+test('mapAdminApiError localizes confirmed HTTP 401 without altering other status messages', () => {
+  const unauth = mapAdminApiError(401, 'Gagal memuat laporan.', 'Unauthorized');
+  assert.match(unauth, /Kunci admin tidak valid/i);
+  assert.doesNotMatch(unauth, /\bUnauthorized\b/);
+
+  assert.equal(
+    mapAdminApiError(429, 'Gagal memuat laporan.', 'Terlalu banyak percobaan login admin.'),
+    'Terlalu banyak percobaan login admin.',
+  );
+  assert.equal(mapAdminApiError(500, 'Gagal menghapus laporan.'), 'Gagal menghapus laporan.');
+  assert.equal(
+    mapAdminApiError(404, 'Gagal menghapus laporan.', 'Laporan tidak ditemukan.'),
+    'Laporan tidak ditemukan.',
+  );
 });
 
 test('formatReportClock and getReportCategoryAccentClass handle valid and invalid inputs', () => {

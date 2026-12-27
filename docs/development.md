@@ -13,17 +13,17 @@ nusantra/
 │   ├── api/                                  # @transit/api — Express 4 REST API + WebSocket + mesin routing/tarif
 │   └── web/                                  # @transit/web — Next.js 16 App Router + React 19 + Tailwind + Leaflet (PWA)
 ├── packages/
-│   └── shared/                               # @transit/shared — Konstanta bersama (28 moda, urutan & kategori moda, kontrak)
+│   └── shared/                               # @transit/shared — Konstanta bersama (31 moda, urutan & kategori moda, kontrak)
 ├── db/
 │   ├── schema.sql                            # Skema PostgreSQL + PostGIS (11 tabel + view active_reports)
-│   ├── migrations/                           # 78 migrasi SQL idempoten (001–078, ~2,89 MiB total SQL)
+│   ├── migrations/                           # 93 migrasi SQL idempoten (001–093, ~2,97 MiB total SQL)
 │   ├── scripts/                              # load-all.sh, migrate.mjs, setup-test-db.mjs, seed-demo-reports.mjs, importer
 │   └── seeds/                                # Seed KRL Bogor, GTFS TransJakarta (parsial), & transfer awal
-├── data/                                     # 29 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
+├── data/                                     # 66 dokumen verifikasi sumber (*_sources.md) + Excel KRL Bogor
 ├── docs/
 │   ├── architecture.md                       # Arsitektur teknis backend, routing, congestion-aware, tarif, multi-wilayah, WS, & PWA
 │   ├── prd.md                                # Spesifikasi produk (v0.4)
-│   ├── screenshots/                          # 11 tangkapan layar aplikasi otomatis (WebP teroptimasi)
+│   ├── screenshots/                          # 9 tangkapan layar aplikasi UI V2 (WebP teroptimasi)
 │   └── social-preview.png                    # Gambar social preview GitHub (1280x640)
 ├── scripts/
 │   ├── capture-screenshots.mjs               # Skrip Playwright untuk mengambil ulang screenshot & social preview
@@ -119,7 +119,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Pengujian
 
-Suite otomatis mencakup **29 tes unit frontend**, **369 tes API** (56 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS), dan **94 tes E2E Playwright + Axe WCAG 2A/2AA** (desktop dan mobile `390px`), plus pemeriksaan kerentanan dependensi via `npm audit --omit=dev`. Tes E2E yang mem-mock respons API memakai `test.use({ serviceWorkers: 'block' })` secara terisolasi per file agar tidak berbenturan dengan Service Worker, sementara cakupan Service Worker nyata tetap diuji penuh pada `sw-update.spec.mjs` dan `theme-offline-about.spec.mjs`.
+Snapshot suite otomatis (Desember 2026 / UI-V2.9A) mencakup **93 tes unit frontend**, **5 tes keamanan migrasi DB**, **707 tes API** (111 file Vitest + Supertest, termasuk integrasi PostgreSQL/PostGIS), dan **261 tes E2E Playwright + Axe WCAG 2.0/2.1 A/AA** (**1.066 tes regresi utama**, desktop dan mobile `390px`), ditambah **243 kasus golden routing** dan pemeriksaan kerentanan dependensi via `npm audit --omit=dev`. Tes E2E yang mem-mock respons API memakai `test.use({ serviceWorkers: 'block' })` secara terisolasi per file agar tidak berbenturan dengan Service Worker, sementara cakupan Service Worker nyata tetap diuji penuh pada `sw-update.spec.mjs` dan `theme-offline-about.spec.mjs`.
 
 ```powershell
 powershell.exe -NoProfile -Command {

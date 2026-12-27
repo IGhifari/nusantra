@@ -214,10 +214,10 @@ export default function PlannerFilters({
           {departMode === 'custom' && (
             <div className="space-y-1.5">
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                <div className="flex items-center gap-2 rounded-control border border-border-interactive bg-muted px-2.5 py-1">
+                <div className="flex flex-col gap-0.5 rounded-control border border-border-interactive bg-muted px-2.5 py-1.5">
                   <label
                     htmlFor="route-depart-date"
-                    className="shrink-0 text-[11px] font-semibold text-muted-foreground"
+                    className="text-[10.5px] font-semibold leading-none text-muted-foreground"
                   >
                     Tanggal
                   </label>
@@ -228,14 +228,14 @@ export default function PlannerFilters({
                     aria-label={`Tanggal keberangkatan (${clockLabel})`}
                     value={departDate || ''}
                     onChange={(e) => onChangeDepartDate?.(e.target.value, tzInfo.offset)}
-                    className="min-h-[44px] min-w-0 flex-1 bg-transparent font-mono text-xs font-semibold tabular-nums text-foreground outline-none lg:min-h-[34px]"
+                    className="min-h-[44px] w-full min-w-0 bg-transparent font-mono text-xs font-semibold tabular-nums text-foreground outline-none lg:min-h-[30px]"
                   />
                 </div>
 
-                <div className="flex items-center gap-2 rounded-control border border-border-interactive bg-muted px-2.5 py-1">
+                <div className="flex flex-col gap-0.5 rounded-control border border-border-interactive bg-muted px-2.5 py-1.5">
                   <label
                     htmlFor="route-depart-time"
-                    className="shrink-0 text-[11px] font-semibold text-muted-foreground"
+                    className="text-[10.5px] font-semibold leading-none text-muted-foreground"
                   >
                     Jam ({clockLabel})
                   </label>
@@ -245,7 +245,7 @@ export default function PlannerFilters({
                     aria-label={`Jam keberangkatan (${clockLabel})`}
                     value={departTime}
                     onChange={(e) => onChangeDepartTime?.(e.target.value, tzInfo.offset)}
-                    className="min-h-[44px] min-w-0 flex-1 bg-transparent font-mono text-sm font-semibold tabular-nums text-foreground outline-none lg:min-h-[34px]"
+                    className="min-h-[44px] w-full min-w-0 bg-transparent font-mono text-xs font-semibold tabular-nums text-foreground outline-none lg:min-h-[30px]"
                   />
                 </div>
               </div>

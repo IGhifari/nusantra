@@ -334,10 +334,12 @@ test.describe('UI-V2.7 Community Reporting, Live Status & Moderation', () => {
 
     await page.goto('/admin');
 
-    // Wrong key rejected without loading reports or storing key
+    // Wrong key rejected without loading reports or storing key; HTTP 401 renders Indonesian error copy
     await page.getByLabel('Admin Key').fill('wrong-key-invalid');
     await page.getByRole('button', { name: 'Muat Laporan' }).click();
     await expect(page.getByText('Gagal memuat panel moderasi')).toBeVisible();
+    await expect(page.getByText(/Kunci admin tidak valid/i)).toBeVisible();
+    await expect(page.getByText('Unauthorized', { exact: true })).toHaveCount(0);
 
     // Valid key loads report, summary counts, and filter chips without persisting key in browser storage
     await page.getByLabel('Admin Key').fill(E2E_ADMIN_KEY);

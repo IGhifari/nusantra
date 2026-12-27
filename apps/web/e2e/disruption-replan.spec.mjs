@@ -126,10 +126,12 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
 
     let mode = 'normal';
     let replanCalls = 0;
+    const initialPlanDepartAts = [];
 
     await page.route((url) => url.pathname === '/api/routes/plan', async (route) => {
       const parsed = new URL(route.request().url());
       if (parsed.searchParams.get('avoid_disruptions') !== 'true') {
+        initialPlanDepartAts.push(parsed.searchParams.get('depart_at'));
         await route.continue();
         return;
       }
@@ -161,7 +163,14 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
       await route.continue();
     });
 
-    await page.goto('/?from=1&to=2');
+    const initialPlanResPromise = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/api/routes/plan' && res.status() === 200,
+    );
+    await page.goto('/?from=1&to=2&at=08:00');
+    const initialPlanRes = await initialPlanResPromise;
+    const initialPlanBody = await initialPlanRes.json();
+    expect(Array.isArray(initialPlanBody.routes) && initialPlanBody.routes.length > 0).toBe(true);
+    expect(initialPlanDepartAts[initialPlanDepartAts.length - 1]).toBe('08:00');
     await expect(
       page.locator('section[aria-label="Ringkasan rute aktif"]').getByRole('button', { name: /Favorit|Tersimpan/ })
     ).toBeVisible({ timeout: 15000 });
@@ -221,8 +230,10 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
     await installMockWs(page);
 
     let planRequests = 0;
+    const planDepartAts = [];
     await page.route((url) => url.pathname === '/api/routes/plan', async (route) => {
       planRequests += 1;
+      planDepartAts.push(new URL(route.request().url()).searchParams.get('depart_at'));
       await route.continue();
     });
 
@@ -261,7 +272,14 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
       await route.continue();
     });
 
-    await page.goto('/?from=1&to=2');
+    const initialPlanResPromise = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/api/routes/plan' && res.status() === 200,
+    );
+    await page.goto('/?from=1&to=2&at=08:00');
+    const initialPlanRes = await initialPlanResPromise;
+    const initialPlanBody = await initialPlanRes.json();
+    expect(Array.isArray(initialPlanBody.routes) && initialPlanBody.routes.length > 0).toBe(true);
+    expect(planDepartAts[planDepartAts.length - 1]).toBe('08:00');
     await expect(page.locator('#route-results-heading')).toBeVisible({ timeout: 15000 });
     const planCountAfterInitial = planRequests;
 

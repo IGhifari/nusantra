@@ -110,7 +110,14 @@ test.describe('UI-V2.4 Planner, Grouped Mode Filters & Regional Departure', () =
     // Select deterministic daytime departure (08:00 WIB) after verifying default reset so CI is clock-independent
     const timeGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
     await timeGroup.getByRole('radio', { name: 'Pilih jam' }).click();
-    await page.getByLabel('Jam keberangkatan (WIB)').fill('08:00');
+    const timeInput = page.getByLabel('Jam keberangkatan (WIB)');
+    await timeInput.fill('08:00');
+    const timeMetrics = await timeInput.evaluate((el) => ({
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+    }));
+    expect(timeMetrics.clientWidth).toBeGreaterThanOrEqual(120);
+    expect(timeMetrics.scrollWidth).toBeLessThanOrEqual(timeMetrics.clientWidth + 1);
     expect(planRequests).toHaveLength(0);
 
     // Submit once -> fires exactly 1 route request with deterministic 08:00 WIB departure
