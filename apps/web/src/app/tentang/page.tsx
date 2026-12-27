@@ -444,7 +444,7 @@ export default function TentangPage() {
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground shadow-control transition-[border-color] hover:border-primary lg:min-h-[38px]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-border-interactive bg-card px-4 py-1.5 text-xs font-semibold text-foreground shadow-control transition-colors hover:border-brand hover:bg-subtle lg:min-h-[38px]"
         >
           &larr; Kembali ke Peta &amp; Rute
         </Link>
@@ -453,18 +453,18 @@ export default function TentangPage() {
 
       <div className="space-y-5">
         {/* Ringkasan Aplikasi */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-pill bg-brand px-3 py-0.5 text-[11px] font-bold tracking-wide text-brand-ink">
+            <span className="rounded-pill bg-primary px-3 py-0.5 text-[11px] font-bold tracking-wide text-on-primary">
               TENTANG APLIKASI
             </span>
             {meta?.last_verified_at && (
-              <span className="text-[11px] font-medium text-label">
+              <span className="font-mono text-[11px] font-medium tabular-nums text-label">
                 Verifikasi data terakhir: {formatDateId(meta.last_verified_at)}
               </span>
             )}
           </div>
-          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
             Nusantra
           </h1>
           <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
@@ -473,10 +473,10 @@ export default function TentangPage() {
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Nusantra adalah web app ringan (PWA) yang berjalan di atas data jaringan statis lokal dan laporan kondisi dari sesama penumpang, tanpa bergantung pada API posisi kendaraan real-time resmi operator.
           </p>
-          <div className="mt-3 rounded-control border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-3.5 rounded-control border border-border bg-subtle px-3.5 py-3 text-xs leading-relaxed text-foreground">
             <RegionDisclosure key={reloadNonce} />
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             Jadwal GAPEKA 2026 mencakup KA Ekonomi PSO Airlangga, Sri Tanjung, Kahuripan, Bengawan, Serayu, Kutojaya Selatan, dan Tawang Alun. Perencana memakai pemberhentian per nomor KA dan tarif PSO sesuai jarak lintas.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -491,33 +491,37 @@ export default function TentangPage() {
               {meta && (meta.cached || error || loading) && ' Data tersimpan, mungkin sudah berubah.'}
             </span>
           </div>
-          <dl className="mt-3 grid grid-cols-3 gap-3">
-            <div className="rounded-control bg-muted p-3">
+          <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="rounded-control border border-border bg-subtle p-3">
               <dt className="text-[11px] font-medium text-label">Total Rute</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">
+              <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">
                 {coverage ? `${coverage.total_routes} rute` : '—'}
               </dd>
             </div>
-            <div className="rounded-control bg-muted p-3">
+            <div className="rounded-control border border-border bg-subtle p-3">
               <dt className="text-[11px] font-medium text-label">Stasiun &amp; Halte</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">
+              <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">
                 {coverage ? `${coverage.total_stops} titik` : '—'}
               </dd>
             </div>
-            <div className="rounded-control bg-muted p-3">
+            <div className="rounded-control border border-border bg-subtle p-3">
               <dt className="text-[11px] font-medium text-label">Tautan Transit</dt>
-              <dd className="mt-0.5 text-lg font-bold text-foreground">
+              <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">
                 {coverage ? `${coverage.total_transfers} tautan` : '—'}
               </dd>
             </div>
           </dl>
           {coverage && (
-            <details className="mt-3 text-sm text-foreground">
-              <summary className="min-h-[44px] cursor-pointer py-2.5 font-semibold lg:min-h-0 lg:py-1">Statistik nasional per moda</summary>
-              <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+            <details className="mt-3.5 rounded-control border border-border bg-subtle/60 px-3.5 py-2 text-sm text-foreground">
+              <summary className="min-h-[44px] cursor-pointer py-2.5 text-xs font-semibold text-foreground lg:min-h-0 lg:py-1">
+                Statistik nasional per moda
+              </summary>
+              <ul className="mt-2 grid gap-2 border-t border-border pt-2.5 text-xs sm:grid-cols-2">
                 {Object.entries(coverage.by_mode).map(([mode, stats]) => (
-                  <li key={mode}>
-                    <strong>{lookup(MODE_UI_META, mode)?.label ?? mode}</strong>{' '}
+                  <li key={mode} className="font-mono tabular-nums text-muted-foreground">
+                    <strong className="font-sans font-semibold text-foreground">
+                      {lookup(MODE_UI_META, mode)?.label ?? mode}
+                    </strong>{' '}
                     {stats.routes} rute · {stats.stops} titik
                   </li>
                 ))}
@@ -526,26 +530,32 @@ export default function TentangPage() {
           )}
         </section>
 
-        <p className="text-sm leading-relaxed text-foreground">
-          Cakupan wilayah menghitung rute aktif yang melayani perhentian setempat, termasuk rute dari wilayah lain.
-          Tanpa rute berarti Belum tersedia. Satu rute berarti Koridor terbatas.
-          Mulai dua rute berarti Cakupan parsial, atau Jaringan luas jika sedikitnya 8 rute melayani
-          sedikitnya 100 perhentian berbeda. Label ini tidak menjamin cakupan lengkap, perjalanan dua arah,
-          sambungan antarrute, atau kepastian jadwal dan tarif.
-        </p>
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section
+          aria-label="Klasifikasi cakupan wilayah"
+          className="rounded-card border border-border bg-subtle px-4 py-3.5 sm:px-5"
+        >
+          <p className="text-xs leading-relaxed text-foreground sm:text-sm">
+            Cakupan wilayah menghitung rute aktif yang melayani perhentian setempat, termasuk rute dari wilayah lain.
+            Tanpa rute berarti Belum tersedia. Satu rute berarti Koridor terbatas.
+            Mulai dua rute berarti Cakupan parsial, atau Jaringan luas jika sedikitnya 8 rute melayani
+            sedikitnya 100 perhentian berbeda. Label ini tidak menjamin cakupan lengkap, perjalanan dua arah,
+            sambungan antarrute, atau kepastian jadwal dan tarif.
+          </p>
+        </section>
+
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Contoh layanan di wilayah terpilih</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             Daftar ini hanya memuat sebagian layanan. Dalam satu kelompok wilayah pun, tidak semua halte terhubung.
             Periksa arah dan jadwal perjalanan di perencana rute.
           </p>
-          <div className="mt-3.5 space-y-5">
+          <div className="mt-4 space-y-5">
             {TENTANG_REGION_GROUPS.map((region) => (
-              <div key={region.code} className="space-y-3">
+              <div key={region.code} className="space-y-2.5">
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{region.label}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {(lookup(MODE_DESCRIPTIONS_BY_REGION, region.code) || []).map((item) => (
-                    <article key={`${region.code}:${item.key}`} className="rounded-control bg-muted p-4">
+                    <article key={`${region.code}:${item.key}`} className="rounded-control border border-border bg-subtle p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className={`rounded-pill px-2.5 py-0.5 text-[11px] font-bold ${item.badgeClass}`}>
                           {item.label}
@@ -561,7 +571,7 @@ export default function TentangPage() {
         </section>
 
         {/* Atribusi & Sumber Data Otomatis dari DB */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Sumber &amp; Atribusi Data</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             Daftar di bawah dimuat langsung dari tabel metadata <code className="rounded bg-muted px-1 py-0.5 text-foreground">data_sources</code>. Peta dan koordinat memanfaatkan <strong>OpenStreetMap</strong> (&copy; OpenStreetMap contributors, ODbL) serta <strong>Wikidata</strong> (P625, CC0). Data GTFS TransJakarta bersumber dari <strong>PT Transportasi Jakarta</strong> (lisensi <strong>CC BY 4.0</strong>) dan TUMI Data Hub untuk proyek portofolio non-komersial.
@@ -648,7 +658,7 @@ export default function TentangPage() {
         </section>
 
         {/* Disclaimer Tarif, Jam Operasional & Estimasi Waktu */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">
             Disclaimer Tarif, Jam Operasional &amp; Estimasi Waktu
           </h2>
@@ -669,7 +679,7 @@ export default function TentangPage() {
         </section>
 
         {/* Cara Kerja Laporan Komunitas */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">
             Cara Kerja Laporan Komunitas
           </h2>
@@ -687,17 +697,17 @@ export default function TentangPage() {
         </section>
 
         {/* Catatan Privasi */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-float sm:p-6">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
           <h2 className="text-base font-bold tracking-tight text-foreground">Catatan Privasi</h2>
           <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
             <li>
-              <strong>Tanpa akun / login:</strong> aplikasi menggunakan ID perangkat anonim (UUID acak) yang disimpan di <code className="rounded bg-muted px-1 py-0.5 text-foreground">localStorage</code> browser Anda hanya untuk membatasi spam, upvote tunggal, dan flag penyalahgunaan.
+              <strong>Tanpa akun / login:</strong> aplikasi menggunakan ID perangkat anonim (UUID acak) yang disimpan di <code className="rounded bg-muted px-1 py-0.5 text-foreground">localStorage</code> browser Anda hanya untuk membatasi spam, upvote tunggal, dan flag penyalahgunaan. Permintaan perencanaan rute tidak menyertakan ID perangkat komunitas.
+            </li>
+            <li>
+              <strong>Rute tersimpan &amp; preferensi lokal:</strong> rute favorit, riwayat pencarian, preferensi prioritas rute, dan pilihan tema (Terang / Gelap / Sistem) disimpan lokal di perangkat Anda tanpa sinkronisasi cloud.
             </li>
             <li>
               <strong>Lokasi perangkat:</strong> izin geolocation hanya dipakai sesaat di sisi klien saat Anda menekan tombol &ldquo;Lokasi saya&rdquo; atau &ldquo;Terdekat&rdquo; untuk mencari stasiun/halte dalam radius 3 km dan tidak disimpan sebagai riwayat perjalanan.
-            </li>
-            <li>
-              <strong>Preferensi tema:</strong> pilihan tema (Terang / Gelap / Sistem) disimpan lokal di perangkat Anda.
             </li>
           </ul>
         </section>
@@ -706,10 +716,10 @@ export default function TentangPage() {
       <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-label">
         <span>Nusantra · Proyek portofolio non-komersial</span>
         <div className="flex items-center gap-3">
-          <Link href="/" className="font-semibold text-foreground hover:underline">
+          <Link href="/" className="inline-flex min-h-[44px] items-center font-semibold text-foreground hover:underline lg:min-h-0">
             Beranda
           </Link>
-          <Link href="/admin" className="font-semibold text-foreground hover:underline">
+          <Link href="/admin" className="inline-flex min-h-[44px] items-center font-semibold text-foreground hover:underline lg:min-h-0">
             Moderasi Admin
           </Link>
         </div>

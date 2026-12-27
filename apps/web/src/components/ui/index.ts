@@ -11,3 +11,5 @@ export type { StatusBannerProps, StatusBannerTone } from './StatusBanner';
 export { Skeleton, SkeletonCardList, SkeletonStopDetail } from './Skeleton';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
+export { ConfirmActionDialog } from './ConfirmActionDialog';
+export type { ConfirmActionDialogProps } from './ConfirmActionDialog';
