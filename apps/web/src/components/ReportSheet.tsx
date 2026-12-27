@@ -5,59 +5,65 @@ import { lookup } from '@transit/shared';
 
 import type { FormEvent } from 'react';
 import type { ReportCategory } from '@transit/shared';
-
-
 import type { ReportSheetProps } from '../types/components';
-
 
 import { useEffect, useRef, useState } from 'react';
 import { REPORT_CATEGORY_LABELS, SEVERITY_OPTIONS, STATUS_META } from '../lib/statusStyles';
+import {
+  REPORT_NOTE_MAX_LENGTH,
+  mapReportSubmitError,
+  validateReportNote,
+} from '../lib/communityPresentation';
 import { API_URL, getShortModeBadge, getStopColor } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { findRecentOwnCategoryReport, recordOwnReport } from '../lib/communityStorage';
 import { StatusIcon } from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
-function mapSubmitError(status: number, rawError?: string) {
-  if (status === 429) {
-    return 'Kamu sudah mencapai batas pengiriman laporan (maks 5 laporan per jam). Tunggu sebentar lalu coba lagi.';
-  }
-  if (status === 403) {
-    return 'Perangkat ini sementara tidak dapat mengirim laporan.';
-  }
-  if (status === 404) {
-    return 'Stasiun atau halte ini tidak ditemukan atau sudah tidak aktif.';
-  }
-  return rawError || 'Gagal mengirim laporan. Periksa koneksi internet Anda lalu coba lagi.';
-}
-
 export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: ReportSheetProps) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const submittingRef = useRef(false);
   const [category, setCategory] = useState<ReportCategory>('crowding');
   const [severity, setSeverity] = useState('ramai');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isOffline, setIsOffline] = useState(false);
 
   useFocusTrap(sheetRef, isOpen, () => {
-    if (!submitting) onClose?.();
+    if (!submittingRef.current) onClose?.();
   });
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncOnline = () => setIsOffline(navigator.onLine === false);
+    syncOnline();
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (isOpen) {
+      submittingRef.current = false;
       setCategory('crowding');
       setSeverity('ramai');
       setNote('');
       setErrorMsg('');
+      setSubmitting(false);
     }
   }, [isOpen, stop?.id]);
 
   if (!isOpen || !stop) return null;
 
   const recentSameCategory = findRecentOwnCategoryReport(stop.id, category, 10);
+  const noteValidation = validateReportNote(note, REPORT_NOTE_MAX_LENGTH);
 
   function handleCategoryChange(nextCat: string) {
-    if (!isCategory(nextCat)) return;
+    if (!isCategory(nextCat) || submitting) return;
     setCategory(nextCat);
     setSeverity(SEVERITY_OPTIONS[nextCat][0].value);
     setErrorMsg('');
@@ -65,7 +71,20 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setErrorMsg('Anda sedang offline. Sambungkan internet untuk mengirim laporan komunitas.');
+      return;
+    }
+
+    const validation = validateReportNote(note, REPORT_NOTE_MAX_LENGTH);
+    if (!validation.valid) {
+      setErrorMsg(validation.error);
+      return;
+    }
+
+    submittingRef.current = true;
     setErrorMsg('');
     setSubmitting(true);
 
@@ -86,7 +105,7 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
       });
       const { ok, data: json } = await readApiJson(res, isReportCreated);
       if (!ok) {
-        setErrorMsg(mapSubmitError(res.status, json.error));
+        setErrorMsg(mapReportSubmitError(res.status, json.error));
         return;
       }
 
@@ -104,6 +123,7 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
     } catch {
       setErrorMsg('Tidak dapat menghubungi server. Periksa koneksi internet Anda.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -120,24 +140,36 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-sheet-title"
+        aria-describedby="report-sheet-desc"
         tabIndex={-1}
-        className="w-full max-w-lg rounded-t-card border border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-float outline-none sm:rounded-card"
+        className="tc-scroll max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-sheet border border-border-interactive bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-float outline-none sm:rounded-card"
       >
+        {/* Header: clear stop identity + accessible close */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase text-white"
+                className="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white"
                 style={{ backgroundColor: getStopColor(stop) }}
               >
                 {getShortModeBadge(stop.mode)}
               </span>
-              {stop.code && <span className="text-xs font-semibold text-label">{stop.code}</span>}
+              {stop.code && (
+                <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-foreground">
+                  {stop.code}
+                </span>
+              )}
+              <span className="rounded-pill bg-muted px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
+                Laporan komunitas
+              </span>
             </div>
-            <h2 id="report-sheet-title" className="mt-1 truncate text-base font-bold tracking-tight text-foreground">
+            <h2
+              id="report-sheet-title"
+              className="mt-1.5 break-words text-base font-bold leading-snug tracking-tight text-foreground"
+            >
               Laporkan kondisi · {stop.name}
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p id="report-sheet-desc" className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               Tanpa login. Kedaluwarsa otomatis 60 mnt (kepadatan) / 3 jam (gangguan).
             </p>
           </div>
@@ -146,7 +178,7 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
             disabled={submitting}
             onClick={onClose}
             aria-label="Tutup formulir laporan"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-border bg-muted text-foreground transition-colors hover:border-primary"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-border-interactive bg-muted text-foreground transition-colors hover:border-brand disabled:opacity-50"
           >
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -155,38 +187,56 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
           </button>
         </div>
 
+        {isOffline && (
+          <div
+            role="status"
+            className="mt-3 rounded-control border border-status-warning-fg/25 bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-fg"
+          >
+            Mode offline — pengiriman laporan membutuhkan koneksi internet aktif.
+          </div>
+        )}
+
         {recentSameCategory && (
           <div
             role="status"
-            className="mt-3 rounded-control border border-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-fg"
+            className="mt-3 rounded-control border border-status-warning-fg/25 bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-fg"
           >
             Kamu baru saja mengirim laporan {REPORT_CATEGORY_LABELS[category].toLowerCase()} di {stop.name}. Pastikan kondisinya memang berubah sebelum melapor ulang.
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {/* Ketukan 1: Kategori */}
           <div>
             <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-label">
               1. Kategori
             </div>
-            <div role="tablist" aria-label="Kategori laporan" className="grid grid-cols-2 rounded-pill bg-subtle p-1">
-              {['crowding', 'disruption'].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={category === cat}
-                  onClick={() => handleCategoryChange(cat)}
-                  className={`min-h-[44px] rounded-pill text-xs font-semibold transition lg:min-h-[40px] ${
-                    category === cat
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {lookup(REPORT_CATEGORY_LABELS, cat)}
-                </button>
-              ))}
+            <div
+              role="tablist"
+              aria-label="Kategori laporan"
+              className="grid grid-cols-2 gap-1 rounded-pill border border-border bg-subtle p-1"
+            >
+              {(['crowding', 'disruption'] as const).map((cat) => {
+                const active = category === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    disabled={submitting}
+                    aria-selected={active}
+                    onClick={() => handleCategoryChange(cat)}
+                    className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-pill px-3 text-xs font-semibold transition-colors lg:min-h-[40px] ${
+                      active
+                        ? 'bg-primary text-on-primary shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <StatusIcon icon={cat === 'crowding' ? 'users' : 'alert'} size={13} />
+                    <span>{lookup(REPORT_CATEGORY_LABELS, cat)}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -204,16 +254,17 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
                     key={opt.value}
                     type="button"
                     role="radio"
+                    disabled={submitting}
                     aria-checked={isSelected}
                     onClick={() => setSeverity(opt.value)}
-                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-control border px-2 text-xs font-semibold transition sm:text-sm ${
+                    className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-control border px-2 py-2 text-center text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-[13px] ${
                       isSelected
-                        ? `border-primary ${meta.badgeClass}`
-                        : 'border-transparent bg-muted text-muted-foreground hover:bg-subtle hover:text-foreground'
+                        ? `border-brand ring-1 ring-brand ${meta.badgeClass}`
+                        : 'border-border-interactive bg-card text-foreground hover:border-brand hover:bg-subtle'
                     }`}
                   >
-                    <StatusIcon icon={meta.icon} size={13} />
-                    <span>{opt.label}</span>
+                    <StatusIcon icon={meta.icon} size={14} />
+                    <span className="leading-tight">{opt.label}</span>
                   </button>
                 );
               })}
@@ -222,19 +273,32 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
 
           {/* Catatan opsional (tidak menambah ketukan wajib) */}
           <div>
-            <label htmlFor="sheet-report-note" className="mb-1 block text-[11px] font-semibold text-label">
-              Catatan singkat (opsional)
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="sheet-report-note" className="text-[11px] font-semibold text-label">
+                Catatan singkat (opsional)
+              </label>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  noteValidation.valid ? 'text-label' : 'font-bold text-status-danger-fg'
+                }`}
+              >
+                {note.length}/{REPORT_NOTE_MAX_LENGTH}
+              </span>
+            </div>
             <input
               id="sheet-report-note"
               type="text"
-              maxLength={140}
+              maxLength={REPORT_NOTE_MAX_LENGTH}
+              disabled={submitting}
+              aria-invalid={!noteValidation.valid}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                setNote(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
               placeholder="Misal: peron 2 antre panjang (maks 140 karakter)"
-              className="min-h-[44px] w-full rounded-control border border-transparent bg-muted px-3.5 text-sm text-foreground outline-none placeholder:text-label focus:border-primary focus:bg-card"
+              className="min-h-[44px] w-full rounded-control border border-border-interactive bg-card px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-label focus:border-brand disabled:opacity-60"
             />
-            <div className="mt-1 text-right text-[11px] text-label">{note.length}/140</div>
           </div>
 
           {errorMsg && (
@@ -249,8 +313,9 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
           {/* Ketukan 3: Kirim */}
           <button
             type="submit"
-            disabled={submitting}
-            className="min-h-[44px] w-full rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
+            disabled={submitting || isOffline}
+            aria-busy={submitting}
+            className="min-h-[44px] w-full rounded-control bg-primary px-4 text-sm font-semibold text-on-primary shadow-control transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Mengirim laporan...' : 'Kirim Laporan'}
           </button>

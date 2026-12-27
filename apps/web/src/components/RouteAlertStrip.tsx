@@ -29,10 +29,11 @@ export default function RouteAlertStrip({
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <StatusIcon icon={meta?.icon || 'alert'} size={14} />
-        <p className="truncate font-semibold">
+        <p className="min-w-0 break-words font-semibold leading-snug">
           {alert.count > 1
-            ? `${alert.count} gangguan baru di rute Anda (${alert.stopName})`
+            ? `${alert.count} laporan gangguan di rute Anda (${alert.stopName})`
             : `${meta?.label || 'GANGGUAN'} di ${alert.stopName}`}
+          <span className="ml-1.5 font-normal opacity-85">· laporan komunitas</span>
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">

@@ -92,5 +92,6 @@
 
 - **Bottom-sheet ergonomics:** Addressed in UI-V2.3 (3-state `peek`/`half`/`full` bottom sheet).
 - **Route timeline hierarchy:** Addressed in UI-V2.5 (hero metrics, justified comparison badges, cohesive vertical multimodal timeline, overnight/cross-timezone disclosures).
-- **Stop-detail polish:** Addressed in UI-V2.6 (marker visual-state hierarchy, cluster readability & reported badge indicator, map controls mobile-full visibility fix, ExplorePanel region/distance/quick-actions, SummaryCard origin/destination actions, and structured `/stops/[id]` page).
+- **Stop-detail polish:** Addressed in UI-V2.6 (marker visual-state hierarchy, cluster readability & reported badge indicator, map controls mobile-full visibility fix, ExplorePanel region/distance/quick-actions, SummaryCard origin/destination actions, and structured `/stops/[id]` page); 320px header wrapping polished in UI-V2.7.
+- **Community reporting & moderation polish:** Addressed in UI-V2.7 (`ReportSheet` 3-tap flow & accessible boundaries, `ReportCard`/`ReportList` chronological & provenance hierarchy, `FlagConfirmDialog`, `RouteAlertStrip` community attribution, and `/admin` restrained V2 refresh with accessible delete confirmation).
 - **Leaflet target-size limitations:** Dense Leaflet marker clusters retain known WCAG 2.2 target-size findings when clusters or individual markers crowd geographically (documented with exact selectors/dimensions in UI-V2.6; tracked separately from UI-01–UI-06).

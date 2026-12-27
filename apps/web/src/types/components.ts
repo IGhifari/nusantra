@@ -163,6 +163,7 @@ export interface SummaryCardProps {
   onSetAsOrigin?: StopAction;
   onSetAsDestination?: StopAction;
   onClearSelectedStop: Action;
+  suspendMobileFocusTrap?: boolean;
 }
 export interface ReportCardProps {
   report: Report;

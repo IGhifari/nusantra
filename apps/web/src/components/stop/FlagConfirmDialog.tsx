@@ -1,12 +1,23 @@
 'use client';
 
-
 import { useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
-export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onCancel }: { isOpen: boolean; busy?: boolean; onConfirm: () => void; onCancel: () => void }) {
+export default function FlagConfirmDialog({
+  isOpen,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  isOpen: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, isOpen, onCancel);
+  useFocusTrap(dialogRef, isOpen, () => {
+    if (!busy) onCancel?.();
+  });
 
   if (!isOpen) return null;
 
@@ -24,7 +35,7 @@ export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onC
         aria-labelledby="flag-dialog-title"
         aria-describedby="flag-dialog-desc"
         tabIndex={-1}
-        className="w-full max-w-md rounded-card border border-border bg-card p-5 shadow-float outline-none"
+        className="w-full max-w-md rounded-card border border-border-interactive bg-card p-5 shadow-float outline-none"
       >
         <div className="flex items-start gap-3">
           <span
@@ -41,7 +52,7 @@ export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onC
               Laporkan penyalahgunaan?
             </h2>
             <p id="flag-dialog-desc" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              Aksi ini menandai laporan sebagai spam, tidak pantas, atau informasi palsu untuk ditinjau moderator. Jika kondisi di stasiun/halte hanya sudah membaik, gunakan tombol <strong>&ldquo;Sudah normal&rdquo;</strong>.
+              Aksi ini menandai laporan komunitas sebagai spam, tidak pantas, atau informasi palsu untuk ditinjau moderator. Jika kondisi di stasiun/halte hanya sudah membaik, gunakan tombol <strong>&ldquo;Sudah normal&rdquo;</strong>.
             </p>
           </div>
         </div>
@@ -51,15 +62,16 @@ export default function FlagConfirmDialog({ isOpen, busy = false, onConfirm, onC
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="min-h-[44px] rounded-pill border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary disabled:opacity-50 lg:min-h-[38px]"
+            className="min-h-[44px] rounded-pill border border-border-interactive bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-brand disabled:opacity-50 lg:min-h-[38px]"
           >
             Batal
           </button>
           <button
             type="button"
             disabled={busy}
+            aria-busy={busy}
             onClick={onConfirm}
-            className="min-h-[44px] rounded-pill bg-destructive px-4 text-xs font-semibold text-on-destructive transition-opacity hover:opacity-90 disabled:opacity-50 lg:min-h-[38px]"
+            className="min-h-[44px] rounded-pill bg-destructive px-4 text-xs font-semibold text-on-destructive transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 lg:min-h-[38px]"
           >
             {busy ? 'Mengirim...' : 'Ya, laporkan penyalahgunaan'}
           </button>

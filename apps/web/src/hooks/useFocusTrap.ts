@@ -2,12 +2,18 @@
 
 import type { RefObject } from 'react';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen: boolean, onClose?: () => void) {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen || !containerRef.current) return;
 
@@ -22,8 +28,9 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
         e.preventDefault();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -50,5 +57,5 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, isOpen
         previousFocus.focus();
       }
     };
-  }, [containerRef, isOpen, onClose]);
+  }, [containerRef, isOpen]);
 }
