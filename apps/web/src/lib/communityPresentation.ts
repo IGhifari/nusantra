@@ -57,6 +57,17 @@ export function mapReportSubmitError(status: number, rawError?: string): string 
 }
 
 /**
+ * Maps confirmed HTTP 401 admin authorization failures to concise Indonesian copy
+ * while preserving distinct backend messages for other statuses (e.g. 429, 404, 500).
+ */
+export function mapAdminApiError(status: number, fallback: string, rawError?: string): string {
+  if (status === 401) {
+    return 'Kunci admin tidak valid atau belum terotorisasi. Periksa ADMIN_KEY Anda.';
+  }
+  return rawError || fallback;
+}
+
+/**
  * Formats an ISO report timestamp into a compact HH:MM local time string for chronological clarity.
  */
 export function formatReportClock(isoString?: string | null): string | null {

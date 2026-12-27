@@ -16,6 +16,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   filterAdminReports,
   getReportCategoryAccentClass,
+  mapAdminApiError,
   summarizeAdminModerationQueue,
   type AdminReportFilter,
 } from '../../lib/communityPresentation';
@@ -130,7 +131,7 @@ export default function AdminModerationPage() {
       });
       const { ok, data: json } = await readApiJson(res, isAdminResponse);
       if (!ok) {
-        setError(json.error || 'Gagal memuat laporan. Periksa ADMIN_KEY Anda.');
+        setError(mapAdminApiError(res.status, 'Gagal memuat laporan. Periksa ADMIN_KEY Anda.', json.error));
         setStatus('');
         setReports([]);
         setLogs([]);
@@ -171,7 +172,9 @@ export default function AdminModerationPage() {
         await loadLogs(trimmedKey);
       } else {
         const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
-        setActionError(json.error || 'Gagal memperbarui status visibilitas laporan.');
+        setActionError(
+          mapAdminApiError(res.status, 'Gagal memperbarui status visibilitas laporan.', json.error),
+        );
       }
     } catch {
       setActionError('Gagal memperbarui status visibilitas laporan.');
@@ -201,7 +204,7 @@ export default function AdminModerationPage() {
         await loadLogs(trimmedKey);
       } else {
         const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
-        setActionError(json.error || 'Gagal membuka kembali laporan.');
+        setActionError(mapAdminApiError(res.status, 'Gagal membuka kembali laporan.', json.error));
       }
     } catch {
       setActionError('Gagal membuka kembali laporan.');
@@ -233,7 +236,7 @@ export default function AdminModerationPage() {
         await loadLogs(trimmedKey);
       } else {
         const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
-        setActionError(json.error || 'Gagal menghapus tanda tinjauan.');
+        setActionError(mapAdminApiError(res.status, 'Gagal menghapus tanda tinjauan.', json.error));
       }
     } catch {
       setActionError('Gagal menghapus tanda tinjauan.');
@@ -259,7 +262,7 @@ export default function AdminModerationPage() {
         await loadLogs(trimmedKey);
       } else {
         const json = await readJson(res, isErrorEnvelope).catch((): { error?: string } => ({}));
-        setActionError(json.error || 'Gagal menghapus laporan.');
+        setActionError(mapAdminApiError(res.status, 'Gagal menghapus laporan.', json.error));
       }
     } catch {
       setActionError('Gagal menghapus laporan.');

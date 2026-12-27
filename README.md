@@ -44,25 +44,23 @@ Nusantra membantu mencari rute transportasi umum, membandingkan waktu dan tarif,
 | Lintas wilayah | — | — | 69 |
 | **Total** | **226** | **3.676** | **1.786** |
 
-Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
+Cakupan mencakup **31 wilayah terdaftar** (**30 wilayah** memiliki layanan rute termodelkan dan **1 wilayah** belum memiliki layanan routing aktif) pada **31 moda transportasi**. Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 
 ## Tampilan Aplikasi
 
-| Peta desktop | Rute mobile |
+| Perencana rute desktop | Hasil rute desktop |
 | :---: | :---: |
-| ![Peta utama desktop Nusantra](docs/screenshots/desktop-map-light.webp) | ![Hasil rute mobile](docs/screenshots/mobile-route-dark.webp) |
+| ![Perencana rute desktop Nusantra tema terang](docs/screenshots/desktop-planner-light.webp) | ![Hasil rute dan linimasa multimoda desktop Nusantra](docs/screenshots/desktop-results-light.webp) |
 
 <details>
-<summary>Tangkapan layar lainnya</summary>
+<summary>Tangkapan layar lainnya (tema gelap &amp; tampilan mobile)</summary>
 
-| Desktop | Mobile |
+| Desktop &amp; Mobile | Mobile |
 | :---: | :---: |
-| ![Peta desktop tema gelap](docs/screenshots/desktop-map-dark.webp) | ![Jaringan Yogyakarta–Solo di mobile](docs/screenshots/mobile-diy-solo.webp) |
-| ![Rute Jakarta ke Yogyakarta](docs/screenshots/desktop-cross-java-yogya.webp) | ![Detail stasiun di mobile](docs/screenshots/mobile-stop-detail-demo.webp) |
-| ![Perbandingan rute Jakarta–Bandung](docs/screenshots/desktop-jakarta-bandung-whoosh.webp) | ![Formulir laporan](docs/screenshots/mobile-report-sheet.webp) |
-| ![Rute Bogor ke Bundaran HI](docs/screenshots/desktop-route-bogor-hi.webp) | ![Jaringan Bandung Raya](docs/screenshots/desktop-bandung-raya.webp) |
-
-![Halaman Tentang Nusantra](docs/screenshots/desktop-about.webp)
+| ![Perencana rute desktop Nusantra tema gelap](docs/screenshots/desktop-planner-dark.webp) | ![Perencana rute mobile Nusantra](docs/screenshots/mobile-planner-light.webp) |
+| ![Hasil rute multimoda di mobile](docs/screenshots/mobile-results-light.webp) | ![Panel jelajah halte di mobile](docs/screenshots/mobile-explore-light.webp) |
+| ![Detail stasiun dan jadwal di mobile](docs/screenshots/mobile-stop-detail-light.webp) | ![Formulir laporan kondisi komunitas di mobile](docs/screenshots/mobile-report-sheet-light.webp) |
+| ![Perjalanan tersimpan dan riwayat di mobile](docs/screenshots/mobile-saved-journeys-light.webp) | |
 
 </details>
 
@@ -72,7 +70,7 @@ Lihat [rincian cakupan, koridor, dan sumber data](docs/coverage-and-sources.md).
 - Perencana rute multimoda pada koridor terhubung (Jawa–Sumatra–Bali–Lombok, Aceh–Sumut–Riau, serta Kalbar–Kalteng–Kalsel–Kaltim) melalui kereta, feri, dan bus penghubung; wilayah tanpa koneksi langsung tetap terisolasi.
 - Pilihan rute tercepat dan termurah, beserta tarif operator dan integrasi tarif yang berlaku.
 - Peta Leaflet mengikuti geometri rel dan jalan yang sudah tervalidasi dari OpenStreetMap; koridor lain memakai urutan halte.
-- Informasi waktu layanan lokal WIB dan WITA, termasuk jadwal per perjalanan untuk layanan kereta yang tersedia.
+- Informasi waktu layanan lokal WIB, WITA, dan WIT, termasuk jadwal per perjalanan untuk layanan kereta yang tersedia.
 - Laporan kepadatan dan gangguan secara langsung, dengan opsi mencari jalur alternatif.
 - PWA dengan dukungan offline, tema terang/gelap, dan tampilan aksesibel desktop serta mobile.
 
@@ -94,7 +92,7 @@ flowchart LR
   DB --> Java["Jawa–Bali–Sumbagsel–Jambi–Lombok; WIB/WITA"]
   DB --> Sumatra["Aceh–Sumut–Riau; Sumbar terisolasi; WIB"]
   DB --> Kalimantan["Kalbar–Kalteng–Kalsel–Kaltim; Kaltara terisolasi; WIB/WITA"]
-  DB --> East["Sulawesi & Nusa Tenggara (cakupan parsial/terbatas); WITA"]
+  DB --> East["Sulawesi, Nusa Tenggara, Maluku & Papua (cakupan parsial/terbatas); WITA/WIT"]
 ```
 
 Stack: **TypeScript strict / TSX**, Next.js PWA + Leaflet, Express, dan PostgreSQL/PostGIS. Web, API, dan konstanta bersama berada dalam workspace `@transit/*`. Detail ada di [arsitektur](docs/architecture.md) dan [spesifikasi produk](docs/prd.md).
@@ -117,7 +115,7 @@ Buka `http://localhost:3000` (API di `http://localhost:4000`). Pengguna macOS/Li
 
 ## Pengujian
 
-Suite saat ini: **599 tes API**, **33 tes unit web**, dan **138 tes Playwright E2E** (**770 tes regresi utama**) dengan Axe WCAG 2A/2AA pada desktop serta mobile 390 px, ditambah **243 kasus golden routing**.
+Snapshot pengujian (Desember 2026 / UI-V2.9A): **707 tes API**, **5 tes keamanan migrasi DB**, **93 tes unit web**, dan **261 tes Playwright E2E** (**1.066 tes regresi utama**) dengan pemeriksaan Axe WCAG 2.0/2.1 A/AA pada desktop serta mobile `390 px`, ditambah **243 kasus golden routing**.
 
 ```powershell
 npm run audit:types
