@@ -260,7 +260,7 @@ export default function HomePage() {
   useEffect(() => {
     if (!selectedStop) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !reportSheetStop) setSelectedStop(null);
+      if (e.key === 'Escape' && !e.defaultPrevented && !reportSheetStop) setSelectedStop(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -768,6 +768,7 @@ export default function HomePage() {
             onSetAsOrigin={handleSetStopAsOrigin}
             onSetAsDestination={handleSetStopAsDestination}
             onClearSelectedStop={() => setSelectedStop(null)}
+            suspendMobileFocusTrap={Boolean(reportSheetStop)}
           />
 
           <ReportSheet

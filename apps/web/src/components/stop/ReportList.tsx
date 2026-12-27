@@ -42,17 +42,25 @@ export default function ReportList({
   }, [reports, sortBy]);
 
   return (
-    <section className="rounded-card border border-border bg-card p-5 shadow-float">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold tracking-tight text-foreground">
-          Laporan Komunitas Aktif ({reports.length})
-        </h2>
+    <section
+      aria-labelledby="active-reports-heading"
+      className="rounded-card border border-border bg-card p-5 shadow-float"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 id="active-reports-heading" className="text-base font-bold tracking-tight text-foreground">
+            Laporan Komunitas Aktif ({reports.length})
+          </h2>
+          <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+            Kontribusi penumpang secara langsung, bukan pengumuman resmi operator.
+          </p>
+        </div>
 
         {reports.length > 1 && (
           <div
             role="radiogroup"
             aria-label="Urutan daftar laporan"
-            className="inline-flex rounded-pill bg-subtle p-0.5"
+            className="inline-flex rounded-pill border border-border bg-subtle p-0.5"
           >
             {[
               { id: 'newest', label: 'Terbaru' },
@@ -78,16 +86,16 @@ export default function ReportList({
       </div>
 
       {sortedReports.length === 0 ? (
-        <div className="mt-3">
+        <div className="mt-3.5">
           <EmptyState
             title="Belum ada laporan aktif"
-            description="Kondisi stasiun/halte ini belum memiliki laporan terbaru. Bagikan informasi kepadatan atau gangguan untuk membantu penumpang lain."
+            description="Kondisi stasiun/halte ini belum dilaporkan penumpang — ketiadaan laporan tidak berarti situasi sepi. Bagikan informasi kepadatan atau gangguan untuk membantu penumpang lain."
             actionLabel="Jadilah yang pertama melapor"
             onAction={onOpenReport}
           />
         </div>
       ) : (
-        <ul className="mt-3 space-y-2.5">
+        <ul aria-label="Daftar laporan komunitas aktif" className="mt-3.5 space-y-2.5">
           {sortedReports.map((rep) => {
             const numId = Number(rep.id);
             return (

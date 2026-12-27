@@ -34,6 +34,7 @@ export default function SummaryCard({
   onSetAsOrigin,
   onSetAsDestination,
   onClearSelectedStop,
+  suspendMobileFocusTrap = false,
 }: SummaryCardProps) {
   const selectedStopMeta = selectedStop ? getStatusMeta(selectedStop.live_status) : null;
   const selectedRegionLabel = selectedStop
@@ -49,7 +50,7 @@ export default function SummaryCard({
   // Mobile modal bottom sheet captures focus and closes with Escape when a stop is selected
   useFocusTrap(
     mobileSheetRef,
-    Boolean(selectedStop && typeof window !== 'undefined' && window.innerWidth < 1024),
+    Boolean(selectedStop && !suspendMobileFocusTrap && typeof window !== 'undefined' && window.innerWidth < 1024),
     onClearSelectedStop
   );
 

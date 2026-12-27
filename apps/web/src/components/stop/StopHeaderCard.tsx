@@ -31,8 +31,8 @@ export default function StopHeaderCard({
   return (
     <Surface as="section" variant="floating" padding="md" aria-label="Ringkasan perhentian">
       <div className="space-y-4">
-        {/* 1. Identity & Transport Mode */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* 1. Identity & Transport Mode (stacks cleanly on <640px so 320px stop names never break mid-word) */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -65,7 +65,7 @@ export default function StopHeaderCard({
             <button
               type="button"
               onClick={onOpenReport}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-pill bg-primary px-4 text-xs font-semibold text-on-primary shadow-control transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-pill bg-primary px-4 text-xs font-semibold text-on-primary shadow-control transition-opacity hover:opacity-90 sm:w-auto"
             >
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 5v14M5 12h14" />
