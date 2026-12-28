@@ -294,3 +294,38 @@ test.describe('UI-V2.6 Map, Stop Discovery, SummaryCard & Dedicated Stop Detail'
     await expect(page.getByText('Uji laporan aktif UI-V2.6')).toBeVisible();
   });
 });
+
+test('UNSLOP focus, short sheet transitions and operator display', async ({ page }) => {
+  await page.goto('/?from=1&to=2&at=08:00');
+  await expect(page.locator('#route-results-heading')).toBeAttached();
+  const origin = page.getByLabel('Stasiun atau halte asal', { exact: true });
+  const field = origin.locator('..');
+  await expect(field).toHaveCSS('border-color', 'rgb(127, 139, 134)');
+  await page.keyboard.press('Tab');
+  await origin.focus();
+  await expect(field).toHaveCSS('outline-color', 'rgb(15, 41, 55)');
+  await expect(field).toHaveCSS('outline-width', '2px');
+  await expect(field).toHaveCSS('outline-style', 'solid');
+  await origin.blur();
+  const value = await origin.inputValue();
+  const map = page.locator('.leaflet-container');
+  await expect(map).toHaveCount(1);
+  const controls = page.getByRole('group', { name: 'Kontrol peta' });
+  for (const [width, height] of [[640, 400], [720, 450]]) {
+    await page.setViewportSize({ width, height });
+    await expect(controls).toBeHidden();
+    await page.getByLabel('Perluas panel ke layar penuh').click();
+    await expect(controls).toBeHidden();
+    await page.getByLabel('Perkecil panel ke setengah layar').click();
+    await page.getByLabel('Perkecil panel ke tampilan peta').click();
+    await expect(controls).toBeVisible();
+    await page.getByLabel('Perbesar peta').click({ trial: true });
+    await page.getByLabel('Perluas panel perjalanan').click();
+    await expect(origin).toHaveValue(value);
+    await expect(page.locator('#route-results-heading')).toBeAttached();
+    await expect(map).toHaveCount(1);
+  }
+  await page.goto('/stops/1516');
+  await expect(page.getByText('Operator', { exact: true }).locator('..')).toContainText('BisKita Trans Wibawa Mukti');
+  await expect(page.getByText('trans_wibawa_mukti')).toHaveCount(0);
+});

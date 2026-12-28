@@ -184,10 +184,16 @@ test.describe('Phase 19.3: Active-Journey Disruption Replanning (RT-05)', () => 
 
     // E + F: HTTP 500 + rapid double-click -> only 1 request, previous route preserved, error toast shown
     mode = 'fail500';
+    await page.clock.install();
     await replanBtn.click();
     await replanBtn.click({ force: true }).catch(() => {});
     await expect(page.getByText('Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.')).toBeVisible({ timeout: 5000 });
     expect(replanCalls).toBe(1);
+    await page.clock.fastForward(6000);
+    const errorToast = page.getByRole('alert').filter({ hasText: 'Alternatif perjalanan belum tersedia' });
+    await expect(errorToast).toBeVisible();
+    await errorToast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+    await expect(errorToast).toHaveCount(0);
     await expect(
       page.locator('section[aria-label="Ringkasan rute aktif"]').getByRole('button', { name: /Favorit|Tersimpan/ })
     ).toBeVisible();

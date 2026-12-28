@@ -219,11 +219,18 @@ test.describe('Pencarian terpadu Jawa dan Bali tanpa RegionSwitcher', () => {
     await expectNoPageHorizontalOverflow(page, 'tab Halte');
   });
 
-  test('garis latar shaped tunggal tanpa fallback lurus pada koridor Jawa dan Bali', async ({ page, request }) => {
+  test('garis latar shaped tunggal tanpa fallback lurus pada koridor Jawa dan Bali', async ({ page, request, isMobile }) => {
     const response = await request.get(`${API_BASE_URL}/api/routes/shapes`);
     expect(response.ok()).toBe(true);
     const { shapes } = await response.json();
     await page.goto('/');
+    // National fit can clip the first (Bogor) path outside the mobile SVG.
+    // Check the overview first, then bring that corridor into view via the map UI.
+    if (isMobile) {
+      await expect(page.locator('.tc-route-shape-corridor:visible').first()).toBeVisible();
+      await page.getByRole('button', { name: 'Perkecil panel ke tampilan peta' }).click();
+      await page.getByRole('button', { name: 'Pusatkan peta' }).click();
+    }
     await expect(page.locator('.tc-route-shape-corridor').first()).toBeVisible();
 
     for (const routeId of new Set(shapes.map((shape) => shape.route_id))) {
