@@ -150,4 +150,188 @@ test.describe('Tema Gelap/Terang, Mode Offline, Halaman Tentang, dan Halaman 404
     ).toBeVisible();
     await expect(page.getByRole('link', { name: /Kembali ke Peta/i })).toBeVisible();
   });
+
+  test('ARCH-201-01 same-document theme sync across SettingsPanel, segmented toggle, mobile header, cross-tab, system scheme & zero extra requests', async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toBeVisible();
+
+    const nav = page.getByRole('navigation', { name: 'Navigasi utama' });
+    await nav.getByRole('button', { name: 'Setelan' }).click();
+
+    const main = page.locator('main#main-content');
+    const themeGroup = main.getByRole('group', { name: 'Pilih tema tampilan' });
+    const appearanceCard = themeGroup.locator('..');
+    const headerThemeBtn = page.getByRole('button', { name: /^Tema saat ini:/ });
+
+    await expect(appearanceCard).toContainText('Ikuti sistem');
+    await expect(themeGroup.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'true');
+    if (isMobile) {
+      await expect(headerThemeBtn).toHaveAttribute(
+        'aria-label',
+        'Tema saat ini: Ikuti sistem. Beralih ke tema terang'
+      );
+    }
+
+    // THEME-09: record network requests during theme changes
+    const themeTriggeredRequests = [];
+    const onRequest = (req) => {
+      const url = req.url();
+      if (
+        url.includes('/api/routes/plan') ||
+        url.includes('/api/stops') ||
+        url.includes('/api/routes/shapes')
+      ) {
+        themeTriggeredRequests.push(url);
+      }
+    };
+    page.on('request', onRequest);
+
+    // THEME-01: segmented control updates document, SettingsPanel status, selected state & mobile header immediately
+    await themeGroup.getByRole('button', { name: 'Gelap' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark');
+    await expect(appearanceCard).toContainText('Gelap');
+    await expect(themeGroup.getByRole('button', { name: 'Gelap' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(themeGroup.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'false');
+    if (isMobile) {
+      await expect(headerThemeBtn).toHaveAttribute(
+        'aria-label',
+        'Tema saat ini: Tema gelap. Ikuti tema sistem'
+      );
+
+      // THEME-02 & THEME-03: cycling via mobile header uses latest shared state (dark -> system -> light -> dark)
+      await headerThemeBtn.click();
+      await expect(page.locator('html')).not.toHaveClass(/dark/);
+      await expect(appearanceCard).toContainText('Ikuti sistem');
+      await expect(themeGroup.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'true');
+
+      await headerThemeBtn.click();
+      await expect(page.locator('html')).not.toHaveClass(/dark/);
+      await expect(appearanceCard).toContainText('Terang');
+      await expect(themeGroup.getByRole('button', { name: 'Terang' })).toHaveAttribute('aria-pressed', 'true');
+
+      await headerThemeBtn.click();
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await expect(appearanceCard).toContainText('Gelap');
+      await expect(themeGroup.getByRole('button', { name: 'Gelap' })).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    // THEME-04: cross-tab storage synchronization
+    const peer = await context.newPage();
+    await peer.goto('/tentang');
+    await peer.evaluate(() => localStorage.setItem('tc_theme', 'light'));
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(appearanceCard).toContainText('Terang');
+    await expect(themeGroup.getByRole('button', { name: 'Terang' })).toHaveAttribute('aria-pressed', 'true');
+    if (isMobile) {
+      await expect(headerThemeBtn).toHaveAttribute(
+        'aria-label',
+        'Tema saat ini: Tema terang. Beralih ke tema gelap'
+      );
+    }
+    await peer.close();
+
+    // THEME-05: prefers-color-scheme affects resolvedTheme only when system mode is active
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await themeGroup.getByRole('button', { name: 'Sistem' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+
+    // THEME-09: zero unnecessary route/stop/shape requests triggered by theme changes
+    expect(themeTriggeredRequests).toHaveLength(0);
+    page.off('request', onRequest);
+
+    // THEME-07: reload restores persisted preference
+    await themeGroup.getByRole('button', { name: 'Gelap' }).click();
+    expect(await page.evaluate(() => localStorage.getItem('tc_theme'))).toBe('dark');
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark');
+  });
+
+  test('ARCH-201-01 unavailable localStorage still synchronizes same-document theme controls (THEME-06)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.addInitScript(() => {
+      const origGet = Storage.prototype.getItem;
+      const origSet = Storage.prototype.setItem;
+      Storage.prototype.getItem = function (key) {
+        if (key === 'tc_theme') throw new DOMException('Blocked', 'SecurityError');
+        return origGet.call(this, key);
+      };
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'tc_theme') throw new DOMException('Blocked', 'SecurityError');
+        return origSet.call(this, key, value);
+      };
+    });
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('button', { name: 'Setelan' }).click();
+
+    const main = page.locator('main#main-content');
+    const themeGroup = main.getByRole('group', { name: 'Pilih tema tampilan' });
+    const appearanceCard = themeGroup.locator('..');
+    const headerThemeBtn = page.getByRole('button', { name: /^Tema saat ini:/ });
+
+    await themeGroup.getByRole('button', { name: 'Gelap' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(appearanceCard).toContainText('Gelap');
+    await expect(themeGroup.getByRole('button', { name: 'Gelap' })).toHaveAttribute('aria-pressed', 'true');
+
+    if (isMobile) {
+      await expect(headerThemeBtn).toHaveAttribute(
+        'aria-label',
+        'Tema saat ini: Tema gelap. Ikuti tema sistem'
+      );
+      await headerThemeBtn.click();
+      await expect(page.locator('html')).not.toHaveClass(/dark/);
+      await expect(appearanceCard).toContainText('Ikuti sistem');
+      await expect(themeGroup.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  test('ARCH-201-02 regional railway and DAMRI stops show truthful labels on dedicated stop detail pages', async ({
+    page,
+    request,
+  }) => {
+    const fetchFirstStop = async (params) => {
+      const res = await request.get(`${API_BASE_URL}/api/stops?${new URLSearchParams(params)}`);
+      expect(res.ok()).toBe(true);
+      const body = await res.json();
+      expect(Array.isArray(body.stops) && body.stops.length > 0).toBe(true);
+      return body.stops[0];
+    };
+
+    const sulselRail = await fetchFirstStop({ regions: 'sulsel', mode: 'ka_lokal', limit: '5' });
+    const kaltimDamri = await fetchFirstStop({ regions: 'kaltim', mode: 'damri', limit: '5' });
+    const bandungRail = await fetchFirstStop({ regions: 'bandung_raya', mode: 'ka_lokal', q: 'Bandung', limit: '5' });
+    const kertajatiDamri = await fetchFirstStop({ regions: 'bandung_raya', mode: 'damri', q: 'Kertajati', limit: '5' });
+
+    await page.goto(`/stops/${sulselRail.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: sulselRail.name })).toBeVisible();
+    await expect(page.getByText('KA Lokal / Antarkota')).toBeVisible();
+    await expect(page.getByText('Commuter Line Bandung Raya')).toHaveCount(0);
+
+    await page.goto(`/stops/${kaltimDamri.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: kaltimDamri.name })).toBeVisible();
+    await expect(page.getByText('DAMRI Bandara Kertajati')).toHaveCount(0);
+    await expect(page.getByText('DAMRI BANDARA')).toHaveCount(0);
+
+    await page.goto(`/stops/${bandungRail.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: bandungRail.name })).toBeVisible();
+    await expect(page.getByText('Commuter Line Bandung Raya')).toBeVisible();
+
+    await page.goto(`/stops/${kertajatiDamri.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: kertajatiDamri.name })).toBeVisible();
+    await expect(page.getByText('DAMRI Bandara Kertajati')).toBeVisible();
+  });
 });

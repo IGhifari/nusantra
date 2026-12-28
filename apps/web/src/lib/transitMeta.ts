@@ -455,6 +455,9 @@ export function getStopLineLabel(stop: Stop | null | undefined) {
     return 'KA Bandara Kualanamu – Medan';
   }
   if (stop.mode === 'ka_lokal') {
+    if (stop.metadata?.line === 'bandung_raya') {
+      return 'Commuter Line Bandung Raya';
+    }
     if (stop.metadata?.line === 'merak' || /^LM\d+/i.test(code)) {
       return 'Commuter Line Merak';
     }
@@ -477,7 +480,7 @@ export function getStopLineLabel(stop: Stop | null | undefined) {
       return 'KA Gunungjati / Cakrabuana (Pantura)';
     }
     if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
-      return pnLabel(stop.region_code, 'KA Pangandaran (Priangan Timur)', stop.name);
+      return pnLabel(stop.region_code, 'KA Pangandaran (Priangan Timur)', 'KA Lokal / Antarkota');
     }
     if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) {
       return 'KA Lodaya (Bandung – Yogyakarta – Solo)';
@@ -491,7 +494,21 @@ export function getStopLineLabel(stop: Stop | null | undefined) {
     if (stop.metadata?.line === 'KG' || /^KG\d+/i.test(code)) {
       return 'KA Kaligung (Pantura Jateng)';
     }
-    return 'Commuter Line Bandung Raya';
+    if (stop.region_code === 'surabaya_raya') {
+      if (stop.metadata?.line === 'SC' || /^SC\d+/i.test(code)) {
+        return 'KA Sancaka (Yogyakarta – Surabaya Gubeng)';
+      }
+      if (stop.metadata?.line === 'AE' || /^AE\d+/i.test(code)) {
+        return 'KA Ambarawa Ekspres (Semarang Poncol – Surabaya Pasarturi)';
+      }
+      if (stop.metadata?.line === 'PW' || /^PW\d+/i.test(code)) {
+        return 'KA Probowangi (Surabaya Gubeng – Ketapang)';
+      }
+      if (stop.metadata?.line === 'JG' || /^JG\d+/i.test(code)) {
+        return 'Commuter Line Jenggala (Surabaya Pasarturi – Mojokerto)';
+      }
+    }
+    return 'KA Lokal / Antarkota';
   }
   if (stop.mode === 'mjt') {
     if (stop.metadata?.service === 'mjt_feeder' || /^FD\d+/i.test(code)) {
@@ -512,10 +529,21 @@ export function getStopLineLabel(stop: Stop | null | undefined) {
     return 'BRT Trans Cirebon';
   }
   if (stop.mode === 'damri') {
-    if (stop.metadata?.service === 'damri_regional' || /^DM0[6-9]$/i.test(code)) {
-      return 'DAMRI Regional Jawa Barat';
+    if (
+      stop.region_code === 'bandung_raya' &&
+      (stop.metadata?.service === 'damri_bandara' || /^DM0[1-5]$/i.test(code))
+    ) {
+      return 'DAMRI Bandara Kertajati';
     }
-    return 'DAMRI Bandara Kertajati';
+    if (
+      stop.metadata?.service === 'damri_regional' ||
+      (stop.region_code === 'bandung_raya' && /^DM0[6-9]$/i.test(code))
+    ) {
+      return stop.region_code === 'bandung_raya'
+        ? 'DAMRI Regional Jawa Barat'
+        : 'DAMRI Regional';
+    }
+    return 'DAMRI';
   }
   if (stop.mode === 'krl_diy') {
     return 'KRL Yogyakarta–Palur';
@@ -607,11 +635,19 @@ export function getStopPopupModeLabel(stop: Stop | null | undefined) {
     if (stop.metadata?.line === 'garut_purwakarta' || /^CG\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'garut_east' || /^GR\d+/i.test(code)) return 'COMMUTER LINE GARUT';
     if (stop.metadata?.line === 'GJ' || /^GJ\d+/i.test(code)) return 'KA GUNUNGJATI';
-    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) return pnLabel(stop.region_code, 'KA Pangandaran', stop.name).toUpperCase();
+    if (stop.metadata?.line === 'PN' || /^PN\d+/i.test(code)) {
+      return pnLabel(stop.region_code, 'KA Pangandaran', 'KA LOKAL').toUpperCase();
+    }
     if (stop.metadata?.line === 'LD' || /^LD\d+/i.test(code)) return 'KA LODAYA';
     if (stop.metadata?.line === 'FU' || /^FU\d+/i.test(code)) return 'KA FAJAR UTAMA';
     if (stop.metadata?.line === 'JM' || /^JM\d+/i.test(code)) return 'KA JOGLOSEMARKERTO';
     if (stop.metadata?.line === 'KG' || /^KG\d+/i.test(code)) return 'KA KALIGUNG';
+    if (stop.region_code === 'surabaya_raya') {
+      if (stop.metadata?.line === 'SC' || /^SC\d+/i.test(code)) return 'KA SANCAKA';
+      if (stop.metadata?.line === 'AE' || /^AE\d+/i.test(code)) return 'KA AMBARAWA EKSPRES';
+      if (stop.metadata?.line === 'PW' || /^PW\d+/i.test(code)) return 'KA PROBOWANGI';
+      if (stop.metadata?.line === 'JG' || /^JG\d+/i.test(code)) return 'COMMUTER LINE JENGGALA';
+    }
     return 'KA LOKAL';
   }
   if (stop.mode === 'mjt') {
@@ -627,10 +663,19 @@ export function getStopPopupModeLabel(stop: Stop | null | undefined) {
   }
   if (stop.mode === 'trans_cirebon') return 'TRANS CIREBON';
   if (stop.mode === 'damri') {
-    if (stop.metadata?.service === 'damri_regional' || /^DM0[6-9]$/i.test(code)) {
+    if (
+      stop.region_code === 'bandung_raya' &&
+      (stop.metadata?.service === 'damri_bandara' || /^DM0[1-5]$/i.test(code))
+    ) {
+      return 'DAMRI BANDARA';
+    }
+    if (
+      stop.metadata?.service === 'damri_regional' ||
+      (stop.region_code === 'bandung_raya' && /^DM0[6-9]$/i.test(code))
+    ) {
       return 'DAMRI REGIONAL';
     }
-    return 'DAMRI BANDARA';
+    return 'DAMRI';
   }
   if (stop.mode === 'krl_diy') return 'KRL JOGJA–SOLO';
   if (stop.mode === 'ka_yia') return 'KA BANDARA YIA';
