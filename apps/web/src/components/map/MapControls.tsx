@@ -34,7 +34,7 @@ export default function MapControls({
         role="group"
         aria-label="Kontrol peta"
         className={`absolute right-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+52px)] z-[400] flex-col items-end gap-1.5 lg:right-4 lg:top-4 lg:flex lg:gap-2 ${
-          hideMobileControls ? 'hidden' : 'flex'
+          hideMobileControls ? 'hidden' : sheetSnap === 'half' ? 'flex tc-map-half' : 'flex'
         }`}
       >
         {onOpenSearch && (

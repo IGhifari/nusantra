@@ -468,3 +468,22 @@ body {
 .tc-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--ink-muted);
 }
+
+/* The half sheet leaves 38dvh - 56px above it. The control stack ends at 255px. */
+@media (max-width: 1023px) and (max-height: 819px) {
+  .tc-map-half {
+    display: none;
+  }
+}
+
+/* Short screens need one scroll area for the header and content together. */
+@media (max-width: 1023px) and (max-height: 480px) {
+  #main-content[data-sheet-state]:not([data-sheet-state="peek"]) {
+    overflow-y: auto;
+  }
+
+  #main-content[data-sheet-state] #home-sheet-body {
+    flex: none;
+    overflow: visible;
+  }
+}

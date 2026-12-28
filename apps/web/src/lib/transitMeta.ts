@@ -427,19 +427,28 @@ function pnLabel(region: string | null | undefined, pangandaran: string, fallbac
   return region === 'bandung_raya' ? pangandaran : fallback;
 }
 
+export const BODETABEK_OPERATORS = {
+  bus_tayo: 'Bus Tayo (Tangerang)',
+  trans_depok: 'BisKita Trans Depok',
+  trans_bekasi_patriot: 'BisKita Trans Bekasi Patriot',
+  trans_beken: 'Trans Beken (Bekasi)',
+  trans_wibawa_mukti: 'BisKita Trans Wibawa Mukti (Kab. Bekasi)',
+  trans_pakuan: 'BisKita Trans Pakuan (Bogor)',
+} as const;
+
 export function getStopLineLabel(stop: Stop | null | undefined) {
   if (!stop) return '';
   const code = String(stop.code || '');
   if (stop.mode === 'bus_bodetabek') {
     const op = stop.metadata?.operator;
-    if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return 'Bus Tayo (Tangerang)';
-    if (op === 'trans_depok' || /^TD\d+/i.test(code)) return 'BisKita Trans Depok';
-    if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return 'BisKita Trans Bekasi Patriot';
-    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return 'Trans Beken (Bekasi)';
+    if (op === 'bus_tayo' || /^TY\d+/i.test(code)) return BODETABEK_OPERATORS.bus_tayo;
+    if (op === 'trans_depok' || /^TD\d+/i.test(code)) return BODETABEK_OPERATORS.trans_depok;
+    if (op === 'trans_bekasi_patriot' || /^BK\d+/i.test(code)) return BODETABEK_OPERATORS.trans_bekasi_patriot;
+    if (op === 'trans_beken' || /^TB\d+/i.test(code)) return BODETABEK_OPERATORS.trans_beken;
     if (op === 'trans_wibawa_mukti' || /^WB\d+/i.test(code)) {
-      return 'BisKita Trans Wibawa Mukti (Kab. Bekasi)';
+      return BODETABEK_OPERATORS.trans_wibawa_mukti;
     }
-    if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return 'BisKita Trans Pakuan (Bogor)';
+    if (op === 'trans_pakuan' || /^TP\d+/i.test(code)) return BODETABEK_OPERATORS.trans_pakuan;
     return 'Bus Bodetabek';
   }
   if (stop.mode === 'ka_bandara') {

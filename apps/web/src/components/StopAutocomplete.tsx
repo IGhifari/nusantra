@@ -164,7 +164,7 @@ export default function StopAutocomplete({
 
   return (
     <div ref={wrapperRef} className="relative min-w-0">
-      <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-transparent bg-muted px-3 transition-colors focus-within:border-brand focus-within:bg-card">
+      <div className="flex min-h-[44px] items-center gap-2.5 rounded-control border border-border-interactive bg-muted px-3 transition-colors focus-within:[outline:var(--focus-ring-width)_solid_var(--color-ring)] focus-within:[outline-offset:var(--focus-ring-offset)] focus-within:bg-card">
         <span
           aria-hidden="true"
           className={

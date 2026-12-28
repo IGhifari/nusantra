@@ -1,3 +1,4 @@
+import { BODETABEK_OPERATORS } from './transitMeta';
 import type { EntityId, PlannedRoute, Region, Stop } from '../types/transit';
 
 export type StopMarkerState =
@@ -136,7 +137,14 @@ export function extractStopMetadataFacts(stop: Pick<Stop, 'metadata'> | null | u
   if (!meta) return [];
   const facts: StopMetadataFact[] = [];
   if (typeof meta.operator === 'string' && meta.operator.trim()) {
-    facts.push({ label: 'Operator', value: meta.operator.trim() });
+    const operator = meta.operator.trim();
+    const known = Object.entries(BODETABEK_OPERATORS).find(([id]) => id === operator);
+    const label = /^[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)+$/.test(operator)
+      ? operator.split('_').map(word => /^(lrt|mrt|kai|krl|brt)$/i.test(word)
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+      : operator;
+    facts.push({ label: 'Operator', value: known?.[1] ?? label });
   }
   if (typeof meta.line === 'string' && meta.line.trim()) {
     facts.push({ label: 'Lintas / Koridor', value: meta.line.trim() });

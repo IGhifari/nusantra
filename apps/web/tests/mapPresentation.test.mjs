@@ -11,6 +11,17 @@ import {
   resolveStopRegionLabel,
 } from '../src/lib/mapPresentation.ts';
 
+test('operator facts preserve branding and acronyms without exposing slugs', () => {
+  const label = operator => extractStopMetadataFacts({ metadata: { operator } })[0]?.value;
+  assert.equal(label('trans_wibawa_mukti'), 'BisKita Trans Wibawa Mukti (Kab. Bekasi)');
+  assert.equal(label('unknown_operator'), 'Unknown Operator');
+  assert.equal(label('lrt_jakarta'), 'LRT Jakarta');
+  assert.equal(label('ABC_express'), 'ABC Express');
+  assert.equal(label('KAI Commuter'), 'KAI Commuter');
+  assert.equal(label(undefined), undefined);
+  assert.equal(label('  '), undefined);
+});
+
 test('classifyStopMarkerState enforces deterministic visual priority without inventing state', () => {
   assert.equal(classifyStopMarkerState({}), 'normal');
   assert.equal(classifyStopMarkerState({ isNearby: true }), 'nearby');

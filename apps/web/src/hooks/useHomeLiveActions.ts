@@ -15,6 +15,7 @@ import {
 } from '../lib/routeAlertLifecycle';
 import { API_URL } from '../lib/transitMeta';
 import { useLiveReports } from './useLiveReports';
+import { createToastTimer } from '../lib/toastTimer';
 import type { EntityId, LegStop, PlannedRoute, Report, SavedRoute, Stop, Toast } from '../types/transit';
 import type { RouteAlert } from '../types/components';
 
@@ -43,20 +44,18 @@ export function useHomeLiveActions({
   const [reportSheetStop, setReportSheetStop] = useState<(LegStop & Partial<Stop>) | null>(null);
   const [homeToast, setHomeToast] = useState<Toast | null>(null);
   const [trackedUrgentReports, setTrackedUrgentReports] = useState<TrackedUrgentReport[]>([]);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [toastTimer] = useState(createToastTimer);
+  useEffect(() => toastTimer.cancel, [toastTimer]);
 
   const dismissToast = useCallback(() => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimer.cancel();
     setHomeToast(null);
-  }, []);
+  }, [toastTimer]);
 
   const showToast = useCallback((nextToast: Omit<Toast, 'id'>, autoHideMs = 5000) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setHomeToast({ id: Date.now(), ...nextToast });
-    if (autoHideMs > 0) {
-      toastTimerRef.current = setTimeout(() => setHomeToast(null), autoHideMs);
-    }
-  }, []);
+    toastTimer.schedule(nextToast.tone, autoHideMs, () => setHomeToast(null));
+  }, [toastTimer]);
 
   const activeRouteStopIds = useMemo(() => {
     const ids = new Set<number>();

@@ -2,6 +2,7 @@
 import { readJson, readApiJson, isStopDetail, isReportMessage, isErrorEnvelope, isUpvoteResult, isFlagResult, isResolveResult, errorMessage } from '../lib/contracts';
 
 
+import { createToastTimer } from '../lib/toastTimer';
 import type { EntityId, Report, StopDetail, Toast } from '../types/transit';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -56,7 +57,8 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const [busyActionIds, setBusyActionIds] = useState(() => new Set<number>());
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [toastTimer] = useState(createToastTimer);
+  useEffect(() => toastTimer.cancel, [toastTimer]);
   const wsBatchCountRef = useRef(0);
   const wsLastToastAtRef = useRef(0);
   const wsBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,17 +75,14 @@ export function useStopDetail(id: EntityId | null | undefined) {
   }, []);
 
   const dismissToast = useCallback(() => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimer.cancel();
     setToast(null);
-  }, []);
+  }, [toastTimer]);
 
   const showToast = useCallback((nextToast: Omit<Toast, "id">, autoHideMs = 5000) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ id: Date.now(), ...nextToast });
-    if (autoHideMs > 0) {
-      toastTimerRef.current = setTimeout(() => setToast(null), autoHideMs);
-    }
-  }, []);
+    toastTimer.schedule(nextToast.tone, autoHideMs, () => setToast(null));
+  }, [toastTimer]);
 
   const removeReportFromState = useCallback((reportId: EntityId) => {
     setData((prev) => {
@@ -152,10 +151,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
       clearTimeout(wsBatchTimerRef.current);
       wsBatchTimerRef.current = null;
     }
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
+    toastTimer.cancel();
     setToast(null);
     setLoading(true);
     loadStop();
@@ -168,7 +164,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
         abortControllerRef.current = null;
       }
     };
-  }, [loadStop]);
+  }, [loadStop, toastTimer]);
 
   // Live client-side report expiration and 30-minute crowding summary rollover
   const pruneExpiredReports = useCallback(() => {
@@ -466,13 +462,10 @@ export function useStopDetail(id: EntityId | null | undefined) {
         wsBatchTimerRef.current = null;
       }
       wsBatchCountRef.current = 0;
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = null;
-      }
+      toastTimer.cancel();
       closeActiveSocket();
     };
-  }, [id, loadStop, queueIncomingReportToast, removeReportFromState]);
+  }, [id, loadStop, queueIncomingReportToast, removeReportFromState, toastTimer]);
 
   const cancelReport = useCallback(
     async (reportId: EntityId) => {
