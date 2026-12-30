@@ -222,12 +222,56 @@ export function initialPreferences(sp: URLSearchParams, defaults: ReturnType<typ
   };
 }
 
-export function parseRouteUrlParams(availableModes: readonly string[] = ALL_ROUTE_MODES) {
+export interface ParsedRouteUrlParams {
+  from: string;
+  to: string;
+  modes: string[];
+  routeIdx: number;
+  departAt: string | null;
+  sortBy: string;
+  avoidDisruptions: boolean;
+}
+
+export interface SingleStopUrlParams {
+  from: string | null;
+  to: string | null;
+}
+
+const VALID_STOP_ID_PARAM_RE = /^[1-9]\d{0,15}$/;
+
+export function isValidStopIdParam(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  return VALID_STOP_ID_PARAM_RE.test(trimmed) && Number.isSafeInteger(Number(trimmed));
+}
+
+function resolveSearchParams(search?: string | URLSearchParams): URLSearchParams | null {
+  if (search instanceof URLSearchParams) return search;
+  if (typeof search === 'string') return new URLSearchParams(search);
   if (typeof window === 'undefined') return null;
-  const sp = new URLSearchParams(window.location.search);
-  const from = sp.get('from');
-  const to = sp.get('to');
-  if (!from || !to) return null;
+  return new URLSearchParams(window.location.search);
+}
+
+export function parseSingleStopUrlParams(search?: string | URLSearchParams): SingleStopUrlParams {
+  const sp = resolveSearchParams(search);
+  if (!sp) return { from: null, to: null };
+  const rawFrom = sp.get('from')?.trim();
+  const rawTo = sp.get('to')?.trim();
+  return {
+    from: isValidStopIdParam(rawFrom) ? rawFrom : null,
+    to: isValidStopIdParam(rawTo) ? rawTo : null,
+  };
+}
+
+export function parseRouteUrlParams(
+  availableModes: readonly string[] = ALL_ROUTE_MODES,
+  search?: string | URLSearchParams
+): ParsedRouteUrlParams | null {
+  const sp = resolveSearchParams(search);
+  if (!sp) return null;
+  const from = sp.get('from')?.trim();
+  const to = sp.get('to')?.trim();
+  if (!isValidStopIdParam(from) || !isValidStopIdParam(to) || from === to) return null;
 
   const allowedSet = new Set<string>(
     Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES

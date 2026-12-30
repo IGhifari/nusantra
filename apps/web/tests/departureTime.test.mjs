@@ -7,6 +7,7 @@ import {
   getLocalDateYMD,
   getLocalTimeHHMM,
   resolveOriginTimezone,
+  resolveSelectedOriginTimezone,
 } from '../src/lib/departureTime.ts';
 import { computeActiveFilterCount, summarizeRegionalCoverage } from '../src/lib/plannerFilters.ts';
 
@@ -134,4 +135,71 @@ test('computeActiveFilterCount and summarizeRegionalCoverage compute counts dyna
     { code: 'c', name: 'C', status: 'active', active_routes_count: 0, active_stops_count: 4, available_modes: [], coverage: { classification: 'unavailable', served_active_routes: 0, served_stops: 4, inactive_owned_routes: 2 } },
   ]);
   assert.deepEqual(summary, { registeredCount: 3, modeledServiceCount: 2, unavailableCount: 1 });
+});
+
+test('TZ-01..06: resolveSelectedOriginTimezone resolves WITA/WIT/WIB, rejects stale origin mismatch, and discloses unknown metadata honestly', () => {
+  const regions = [
+    { code: 'jabodetabek', timezone: 'Asia/Jakarta' },
+    { code: 'bali', timezone: 'Asia/Makassar' },
+    { code: 'sorong', timezone: 'Asia/Jayapura' },
+    { code: 'unknown_tz_region', timezone: undefined },
+  ];
+
+  // TZ-01: WITA origin outside national list
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({
+      fromId: '9001',
+      originStop: { id: 9001, region_code: 'bali' },
+      regions,
+    }),
+    { timeZone: 'Asia/Makassar', label: 'WITA', offset: '+08:00', resolved: true }
+  );
+
+  // TZ-02: WIT origin outside national list
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({
+      fromId: '9002',
+      originStop: { id: 9002, region_code: 'sorong' },
+      regions,
+    }),
+    { timeZone: 'Asia/Jayapura', label: 'WIT', offset: '+09:00', resolved: true }
+  );
+
+  // TZ-03: WIB origin and empty fromId
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({
+      fromId: '10',
+      originStop: { id: 10, region_code: 'jabodetabek' },
+      regions,
+    }),
+    { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: true }
+  );
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({ fromId: '', originStop: null, regions }),
+    { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: true }
+  );
+
+  // TZ-04: stale originStop from a different stop ID must NEVER be reused
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({
+      fromId: '10',
+      originStop: { id: 9001, region_code: 'bali' },
+      regions,
+    }),
+    { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: false }
+  );
+
+  // TZ-06: unresolved origin stop or unknown region timezone is disclosed honestly
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({ fromId: '99999', originStop: null, regions }),
+    { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: false }
+  );
+  assert.deepEqual(
+    resolveSelectedOriginTimezone({
+      fromId: '9003',
+      originStop: { id: 9003, region_code: 'unknown_tz_region' },
+      regions,
+    }),
+    { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: false }
+  );
 });

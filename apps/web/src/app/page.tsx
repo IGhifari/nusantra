@@ -35,10 +35,17 @@ import { SUPPORTED_REGION_CODES, NETWORK_REGION_CODE, useUnifiedNetwork } from '
 import { useStops } from '../hooks/useStops';
 import { useViewportStops } from '../hooks/useViewportStops';
 import type { MapViewport } from '../hooks/useViewportStops';
-import { extractDepartTimeHHMM, isValidDepartIso } from '../lib/routePlanHelpers';
+import {
+  extractDepartIsoDate,
+  extractDepartTimeHHMM,
+  getDefaultWibHHMM,
+  isValidDepartIso,
+  parseSingleStopUrlParams,
+} from '../lib/routePlanHelpers';
 import { parseRouteUrlParams, useRoutePlan } from '../hooks/useRoutePlan';
-import { extractDepartIsoDate, getDefaultWibHHMM } from '../lib/routePlanHelpers';
-import { resolveOriginTimezone } from '../lib/departureTime';
+import { resolveSelectedOriginTimezone } from '../lib/departureTime';
+import { createRouteStartupCoordinator } from '../lib/routeStartup';
+import { useResolvedStopMetadata } from '../hooks/useResolvedStopMetadata';
 import { useSavedRoutes } from '../hooks/useSavedRoutes';
 import { useHomeLiveActions } from '../hooks/useHomeLiveActions';
 import { useOriginLocator } from '../hooks/useOriginLocator';
@@ -72,13 +79,12 @@ export default function HomePage() {
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const hasRestoredUrlRef = useRef(false);
+  const [startupCoordinator] = useState(createRouteStartupCoordinator);
 
   const { network, availableModes, regionCodes, regions, ready: networkReady } = useUnifiedNetwork();
   const hasRouteDeepLink = useMemo(() => {
     if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return Boolean(params.get('from') && params.get('to'));
+    return Boolean(parseRouteUrlParams());
   }, []);
 
   const savedRoutes = useSavedRoutes();
@@ -125,57 +131,72 @@ export default function HomePage() {
     setDepartAtIso,
     setAvoidDisruptions,
     executePlan,
+    resetPlan: resetRoutePlan,
+    handleSwap: swapRouteEndpoints,
     selectedModes,
     planResult,
   } = routePlan;
 
+  // Start valid shared-route deep-link planning as soon as network modes are ready,
+  // without waiting serially for the full national stop dataset (START-01..07).
+  useEffect(() => {
+    if (!networkReady) return;
+    const claimed = startupCoordinator.tryClaimDeepLink(parseRouteUrlParams(availableModes));
+    if (!claimed) return;
+    setActiveTab('route');
+    setFromId(claimed.from);
+    setToId(claimed.to);
+    setSelectedModes(claimed.modes);
+    setSortBy(claimed.sortBy);
+    setAvoidDisruptions(Boolean(claimed.avoidDisruptions));
+    if (claimed.departAt) {
+      const hhmm = extractDepartTimeHHMM(claimed.departAt);
+      if (hhmm) {
+        setDepartMode('custom');
+        setDepartTime(hhmm);
+        setDepartAtIso(isValidDepartIso(claimed.departAt) ? claimed.departAt : null);
+      }
+    }
+    executePlan(claimed.from, claimed.to, {
+      modes: claimed.modes,
+      sortBy: claimed.sortBy,
+      routeIdx: claimed.routeIdx,
+      departAt: claimed.departAt,
+      avoidDisruptions: Boolean(claimed.avoidDisruptions),
+    });
+  }, [
+    networkReady,
+    startupCoordinator,
+    availableModes,
+    setFromId,
+    setToId,
+    setSelectedModes,
+    setSortBy,
+    setDepartMode,
+    setDepartTime,
+    setDepartAtIso,
+    setAvoidDisruptions,
+    executePlan,
+  ]);
+
   const handleInitialDefaults = useCallback(
     (srcId: string, dstId: string) => {
-      const urlParams = parseRouteUrlParams(availableModes);
-      if (urlParams && !hasRestoredUrlRef.current) {
-        hasRestoredUrlRef.current = true;
-        setActiveTab('route');
-        setFromId(urlParams.from);
-        setToId(urlParams.to);
-        setSelectedModes(urlParams.modes);
-        setSortBy(urlParams.sortBy);
-        setAvoidDisruptions(Boolean(urlParams.avoidDisruptions));
-        if (urlParams.departAt) {
-          const hhmm = extractDepartTimeHHMM(urlParams.departAt);
-          if (hhmm) {
-            setDepartMode('custom');
-            setDepartTime(hhmm);
-            setDepartAtIso(isValidDepartIso(urlParams.departAt) ? urlParams.departAt : null);
-          }
-        }
-        executePlan(urlParams.from, urlParams.to, {
-          modes: urlParams.modes,
-          sortBy: urlParams.sortBy,
-          routeIdx: urlParams.routeIdx,
-          departAt: urlParams.departAt,
-          avoidDisruptions: Boolean(urlParams.avoidDisruptions),
-        });
-        return;
-      }
-      const singleParams =
-        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-      const singleFrom = singleParams?.get('from')?.trim();
-      const singleTo = singleParams?.get('to')?.trim();
+      const claimedDefaults = startupCoordinator.tryClaimDefaults(
+        srcId,
+        dstId,
+        parseSingleStopUrlParams()
+      );
+      if (!claimedDefaults) return;
       setSelectedModes([...availableModes]);
-      setFromId(singleFrom || srcId);
-      setToId(singleTo || dstId);
+      setFromId(claimedDefaults.from);
+      setToId(claimedDefaults.to);
     },
     [
+      startupCoordinator,
       availableModes,
       setFromId,
       setToId,
       setSelectedModes,
-      setSortBy,
-      setDepartMode,
-      setDepartTime,
-      setDepartAtIso,
-      setAvoidDisruptions,
-      executePlan,
     ]
   );
 
@@ -206,7 +227,7 @@ export default function HomePage() {
   const { refreshViewport } = viewportStopsState;
 
   const handleWsReconnect = useCallback(() => {
-    retryFetchStops();
+    retryFetchStops({ coalesce: true });
     refreshViewport();
   }, [retryFetchStops, refreshViewport]);
 
@@ -245,6 +266,57 @@ export default function HomePage() {
     onStatusChange: setStatus,
   });
 
+  const liveSelectedStop = useMemo(() => {
+    if (!selectedStop) return null;
+    return (
+      stopsState.stops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
+      stopsState.allStops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
+      viewportStopsState.stops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
+      selectedStop
+    );
+  }, [selectedStop, stopsState.stops, stopsState.allStops, viewportStopsState.stops]);
+
+  const plannerAllStops = useMemo(() => {
+    const base = stopsState.allStops || [];
+    const extras = [planResult?.origin, planResult?.destination, liveSelectedStop].filter(
+      (stop): stop is Stop => Boolean(stop)
+    );
+    if (extras.length === 0) return base;
+    const seen = new Set(base.map((s) => Number(s.id)));
+    const merged = [...base];
+    for (const stop of extras) {
+      const id = Number(stop.id);
+      if (Number.isFinite(id) && !seen.has(id)) {
+        seen.add(id);
+        merged.push(stop);
+      }
+    }
+    return merged;
+  }, [stopsState.allStops, planResult, liveSelectedStop]);
+
+  const metadataKnownStops = useMemo(() => {
+    if (viewportStopsState.stops.length === 0) return plannerAllStops;
+    return [...plannerAllStops, ...viewportStopsState.stops];
+  }, [plannerAllStops, viewportStopsState.stops]);
+
+  const {
+    originStop,
+    recordStop: recordSelectedStop,
+    findStopById,
+  } = useResolvedStopMetadata({
+    originId: routePlan.fromId,
+    knownStops: metadataKnownStops,
+    enabled: networkReady,
+  });
+
+  const handleOriginStopLocated = useCallback(
+    (stop: Stop) => {
+      startupCoordinator.markUserInteraction();
+      recordSelectedStop(stop);
+    },
+    [startupCoordinator, recordSelectedStop]
+  );
+
   const {
     locatingOrigin,
     originLocationHint,
@@ -255,6 +327,7 @@ export default function HomePage() {
     requestLocation,
     selectedModes,
     setFromId,
+    onOriginStopResolved: handleOriginStopLocated,
   });
 
   useEffect(() => {
@@ -266,14 +339,15 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedStop, reportSheetStop]);
 
-  const liveSelectedStop = useMemo(() => {
-    if (!selectedStop) return null;
-    return (
-      stopsState.stops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
-      stopsState.allStops.find((s) => Number(s.id) === Number(selectedStop.id)) ||
-      selectedStop
-    );
-  }, [selectedStop, stopsState.stops, stopsState.allStops]);
+  const handleResetPlan = useCallback(() => {
+    startupCoordinator.markUserInteraction();
+    resetRoutePlan();
+  }, [startupCoordinator, resetRoutePlan]);
+
+  const handleSwapEndpoints = useCallback(() => {
+    startupCoordinator.markUserInteraction();
+    swapRouteEndpoints();
+  }, [startupCoordinator, swapRouteEndpoints]);
 
   const handleSelectSection = useCallback(
     (nextSection: HomeSection) => {
@@ -306,27 +380,32 @@ export default function HomePage() {
   const handlePlanSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      startupCoordinator.markUserInteraction();
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
       routePlan.executePlan(routePlan.fromId, routePlan.toId, { reveal: true });
     },
-    [routePlan]
+    [startupCoordinator, routePlan]
   );
 
   const handleSelectPreset = useCallback(
     (preset: Preset) => {
+      startupCoordinator.markUserInteraction();
       const src = String(preset.from!.id);
       const dst = String(preset.to!.id);
+      if (preset.from) recordSelectedStop(preset.from);
+      if (preset.to) recordSelectedStop(preset.to);
       setActiveTab('route');
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
       routePlan.setFromId(src);
       routePlan.setToId(dst);
       routePlan.executePlan(src, dst, { reveal: true });
     },
-    [routePlan]
+    [startupCoordinator, recordSelectedStop, routePlan]
   );
 
   const handleSelectSavedRoute = useCallback(
     (saved: SavedRoute) => {
+      startupCoordinator.markUserInteraction();
       const src = String(saved.fromId);
       const dst = String(saved.toId);
       const allowedSet = new Set<string>(availableModes);
@@ -346,7 +425,7 @@ export default function HomePage() {
       routePlan.setSortBy(nextSort);
       routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort, avoidDisruptions, reveal: true });
     },
-    [routePlan, availableModes]
+    [startupCoordinator, routePlan, availableModes]
   );
 
   const { completed, replanAvoidingDisruptions } = routePlan;
@@ -384,50 +463,38 @@ export default function HomePage() {
 
   const handleSetStopAsOrigin = useCallback(
     (stop: Stop) => {
+      startupCoordinator.markUserInteraction();
+      recordSelectedStop(stop);
       clearOriginLocationFeedback();
       routePlan.setFromId(String(stop.id));
       setActiveTab('route');
       setSelectedStop(null);
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
     },
-    [clearOriginLocationFeedback, routePlan]
+    [startupCoordinator, recordSelectedStop, clearOriginLocationFeedback, routePlan]
   );
 
   const handleSetStopAsDestination = useCallback(
     (stop: Stop) => {
+      startupCoordinator.markUserInteraction();
+      recordSelectedStop(stop);
       routePlan.setToId(String(stop.id));
       setActiveTab('route');
       setSelectedStop(null);
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
     },
-    [routePlan]
+    [startupCoordinator, recordSelectedStop, routePlan]
   );
 
-  const plannerAllStops = useMemo(() => {
-    const base = stopsState.allStops || [];
-    const extras = [planResult?.origin, planResult?.destination, liveSelectedStop].filter(
-      (stop): stop is Stop => Boolean(stop)
-    );
-    if (extras.length === 0) return base;
-    const seen = new Set(base.map((s) => Number(s.id)));
-    const merged = [...base];
-    for (const stop of extras) {
-      const id = Number(stop.id);
-      if (Number.isFinite(id) && !seen.has(id)) {
-        seen.add(id);
-        merged.push(stop);
-      }
-    }
-    return merged;
-  }, [stopsState.allStops, planResult, liveSelectedStop]);
-
-  const originStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.fromId));
-  const destStop = plannerAllStops.find((stop) => String(stop.id) === String(routePlan.toId));
+  const destStop = findStopById(routePlan.toId);
   const originCode = originStop?.region_code;
-  const originRegion = regions.find((region) => region.code === originCode);
-  const originTzInfo = resolveOriginTimezone(originRegion?.timezone);
+  const originTzInfo = resolveSelectedOriginTimezone({
+    fromId: routePlan.fromId,
+    originStop,
+    regions,
+  });
   const originTimezone = originTzInfo.timeZone;
-  const originTimezoneResolved = !originStop || originTzInfo.resolved;
+  const originTimezoneResolved = !routePlan.fromId.trim() || originTzInfo.resolved;
   useEffect(() => {
     if (routePlan.departMode === 'now') setDepartTime(getDefaultWibHHMM(originTimezone));
   }, [originTimezone, routePlan.departMode, setDepartTime]);
@@ -566,7 +633,7 @@ export default function HomePage() {
               onChangeSheetSnap={setSheetSnap}
             />
           }
-          onResetPlan={routePlan.resetPlan}
+          onResetPlan={handleResetPlan}
           onSelectTab={handleSelectSection}
         />
       }
@@ -600,12 +667,18 @@ export default function HomePage() {
                       originLocationHint={originLocationHint}
                       originLocationError={originLocationError}
                       onSelectFrom={(id) => {
+                        startupCoordinator.markUserInteraction();
                         clearOriginLocationFeedback();
                         routePlan.setFromId(id);
                       }}
-                      onSelectTo={routePlan.setToId}
+                      onSelectTo={(id) => {
+                        startupCoordinator.markUserInteraction();
+                        routePlan.setToId(id);
+                      }}
+                      onSelectFromStop={recordSelectedStop}
+                      onSelectToStop={recordSelectedStop}
                       onUseLocationAsOrigin={handleUseLocationAsOrigin}
-                      onSwap={routePlan.handleSwap}
+                      onSwap={handleSwapEndpoints}
                       onResetModes={routePlan.handleResetModes}
                     />
                   }
@@ -664,7 +737,7 @@ export default function HomePage() {
                     isCurrentFavorite={isCurrentFavorite}
                     shareFeedback={routePlan.shareFeedback}
                     onSelectRoute={routePlan.setSelectedRouteIdx}
-                    onResetPlan={routePlan.resetPlan}
+                    onResetPlan={handleResetPlan}
                     onResetModes={routePlan.handleResetModes}
                     onApplySuggestedTime={routePlan.handleApplySuggestedTime}
                     onToggleFavorite={handleToggleCurrentFavorite}

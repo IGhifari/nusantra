@@ -3,34 +3,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isStopsResponse, readApiJson } from '../lib/contracts';
 import { API_URL } from '../lib/transitMeta';
+import {
+  buildViewportCacheKey,
+  createViewportStopsController,
+  filterStopsByBbox,
+  stripLiveStatusFromStops,
+  VIEWPORT_MIN_ZOOM,
+  VIEWPORT_STOPS_LIMIT,
+} from '../lib/viewportStopsCache';
 import type { Stop } from '../types/transit';
 import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
 
 export interface MapViewport {
   bbox: string;
   zoom: number;
-}
-
-interface ViewportCacheEntry {
-  stops: Stop[];
-  totalCount: number;
-  truncated: boolean;
-}
-
-const VIEWPORT_STOPS_LIMIT = '1500';
-const VIEWPORT_MIN_ZOOM = 9;
-const MAX_VIEWPORT_CACHE_ENTRIES = 16;
-
-function filterStopsByBbox(stops: Stop[], bbox: string): Stop[] {
-  const parts = bbox.split(',').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return stops;
-  const [minLng, minLat, maxLng, maxLat] = parts;
-  return stops.filter((s) => {
-    if (s.latitude < minLat || s.latitude > maxLat) return false;
-    return minLng < maxLng
-      ? s.longitude >= minLng && s.longitude <= maxLng
-      : s.longitude >= minLng || s.longitude <= maxLng;
-  });
 }
 
 interface UseViewportStopsOptions {
@@ -56,7 +42,7 @@ export function useViewportStops({
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const cacheRef = useRef<Map<string, ViewportCacheEntry>>(new Map());
+  const [controller] = useState(createViewportStopsController);
   const fallbackRef = useRef<Stop[]>(fallbackStops);
   fallbackRef.current = fallbackStops;
 
@@ -68,28 +54,73 @@ export function useViewportStops({
   }, [regionCodes]);
 
   const bbox = viewport && viewport.zoom >= VIEWPORT_MIN_ZOOM ? viewport.bbox : '';
+  const activeCacheKey = useMemo(
+    () => (enabled && bbox ? buildViewportCacheKey(regionsKey, modeFilter, onlyReported, bbox) : ''),
+    [enabled, regionsKey, modeFilter, onlyReported, bbox]
+  );
+  const activeCacheKeyRef = useRef(activeCacheKey);
+  activeCacheKeyRef.current = activeCacheKey;
+
+  useEffect(() => {
+    controller.activate();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      controller.handleOffline();
+    }
+
+    function handleOffline() {
+      controller.handleOffline();
+      setLoading(false);
+      setStops((prev) => stripLiveStatusFromStops(prev));
+    }
+
+    function handleOnline() {
+      if (controller.requestRecovery(activeCacheKeyRef.current)) {
+        setRefreshNonce((n) => n + 1);
+      }
+    }
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      controller.dispose();
+    };
+  }, [controller]);
 
   useEffect(() => {
     if (!enabled || !bbox) {
+      controller.cancelActive();
       setHasLoaded(false);
-      return;
+      setLoading(false);
+      return undefined;
     }
 
-    const cacheKey = `${regionsKey}|${modeFilter}|${onlyReported ? '1' : '0'}|${bbox}`;
-    const cached = cacheRef.current.get(cacheKey);
+    const cacheKey = activeCacheKey;
+    const isBrowserOffline =
+      controller.isOffline() || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (isBrowserOffline) {
+      controller.handleOffline();
+      const offlineSubset = filterStopsByBbox(fallbackRef.current, bbox, { stripLive: true });
+      setStops(offlineSubset);
+      setTotalCount(offlineSubset.length);
+      setTruncated(false);
+      setHasLoaded(true);
+      setLoading(false);
+      return undefined;
+    }
+
+    const cached = controller.getCached(cacheKey);
     if (cached) {
-      // Refresh LRU position
-      cacheRef.current.delete(cacheKey);
-      cacheRef.current.set(cacheKey, cached);
       setStops(cached.stops);
       setTotalCount(cached.totalCount);
       setTruncated(cached.truncated);
       setHasLoaded(true);
       setLoading(false);
-      return;
+      return undefined;
     }
 
-    const controller = new AbortController();
+    const handle = controller.beginRequest(cacheKey);
     const params = new URLSearchParams({
       regions: regionsKey,
       bbox,
@@ -99,27 +130,27 @@ export function useViewportStops({
     if (onlyReported) params.set('has_reports', 'true');
 
     setLoading(true);
-    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: controller.signal })
+    fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: handle.signal })
       .then(async (res) => {
         const { ok, data } = await readApiJson(res, isStopsResponse);
         if (!ok) throw new Error(data.error || 'Gagal memuat perhentian viewport.');
         return data;
       })
       .then((data) => {
-        if (controller.signal.aborted) return;
+        if (!controller.isCurrent(handle)) return;
         const fromCache = Boolean(data?.cached);
-        const list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
-        const resolvedTotal = typeof data.total_count === 'number' ? data.total_count : (data.count ?? list.length);
+        const list = fromCache
+          ? stripLiveStatusFromStops(data.stops || [])
+          : data.stops || [];
+        const resolvedTotal =
+          typeof data.total_count === 'number' ? data.total_count : (data.count ?? list.length);
         const isTrunc = Boolean(data.truncated || data.has_more);
-        if (!fromCache) {
-          const entry: ViewportCacheEntry = { stops: list, totalCount: resolvedTotal, truncated: isTrunc };
-          const cache = cacheRef.current;
-          cache.set(cacheKey, entry);
-          if (cache.size > MAX_VIEWPORT_CACHE_ENTRIES) {
-            const oldestKey = cache.keys().next().value;
-            if (oldestKey !== undefined) cache.delete(oldestKey);
-          }
-        }
+        const committed = controller.commitSuccess(
+          handle,
+          { stops: list, totalCount: resolvedTotal, truncated: isTrunc },
+          fromCache
+        );
+        if (!committed) return;
         setStops(list);
         setTotalCount(resolvedTotal);
         setTruncated(isTrunc);
@@ -127,8 +158,8 @@ export function useViewportStops({
         setLoading(false);
       })
       .catch((err) => {
-        if (err?.name === 'AbortError' || controller.signal.aborted) return;
-        const offlineSubset = filterStopsByBbox(fallbackRef.current, bbox);
+        if (err?.name === 'AbortError' || !controller.finishError(handle)) return;
+        const offlineSubset = filterStopsByBbox(fallbackRef.current, bbox, { stripLive: true });
         setStops(offlineSubset);
         setTotalCount(offlineSubset.length);
         setTruncated(false);
@@ -136,13 +167,22 @@ export function useViewportStops({
         setLoading(false);
       });
 
-    return () => controller.abort();
-  }, [enabled, regionsKey, modeFilter, onlyReported, bbox, refreshNonce]);
+    return () => {
+      controller.cancelActive();
+    };
+  }, [controller, enabled, regionsKey, modeFilter, onlyReported, bbox, activeCacheKey, refreshNonce]);
 
   const refreshViewport = useCallback(() => {
-    cacheRef.current.clear();
-    setRefreshNonce((n) => n + 1);
-  }, []);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      controller.handleOffline();
+      setLoading(false);
+      setStops((prev) => stripLiveStatusFromStops(prev));
+      return;
+    }
+    if (controller.requestRecovery(activeCacheKeyRef.current)) {
+      setRefreshNonce((n) => n + 1);
+    }
+  }, [controller]);
 
   return {
     stops,

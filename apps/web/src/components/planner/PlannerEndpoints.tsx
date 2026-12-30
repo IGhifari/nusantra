@@ -17,6 +17,8 @@ export default function PlannerEndpoints({
   originLocationError,
   onSelectFrom,
   onSelectTo,
+  onSelectFromStop,
+  onSelectToStop,
   onUseLocationAsOrigin,
   onSwap,
   onResetModes,
@@ -30,6 +32,7 @@ export default function PlannerEndpoints({
           stops={allStops}
           valueId={fromId}
           onSelect={onSelectFrom}
+          onSelectStop={onSelectFromStop}
           activeRegionCode={activeRegionCode}
           regionCodes={regionCodes}
           regions={regions}
@@ -42,6 +45,7 @@ export default function PlannerEndpoints({
           stops={allStops}
           valueId={toId}
           onSelect={onSelectTo}
+          onSelectStop={onSelectToStop}
           activeRegionCode={activeRegionCode}
           regionCodes={regionCodes}
           regions={regions}

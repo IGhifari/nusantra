@@ -20,6 +20,7 @@ const MAX_PENDING_LIVE_EVENTS = 100;
 
 const STOPS_LIMIT = '5000';
 const SEARCH_DEBOUNCE_MS = 200;
+const RECOVERY_COALESCE_WINDOW_MS = 1500;
 
 interface StopsOptions {
   regionCodes?: readonly string[] | null;
@@ -48,6 +49,8 @@ export function useStops({
   const appliedReportIdsRef = useRef(createBoundedReportIdTracker());
   const removedReportIdsRef = useRef(createBoundedReportIdTracker());
   const fetchInFlightRef = useRef(false);
+  const fetchEpochRef = useRef(0);
+  const lastAuthoritativeFetchAtRef = useRef(0);
   const pendingDuringFetchRef = useRef<PendingHomeLiveEvent[]>([]);
   const liveSyncInFlightRef = useRef(false);
   const pendingDuringLiveSyncRef = useRef<PendingHomeLiveEvent[]>([]);
@@ -73,6 +76,7 @@ export function useStops({
     if (onlyReported) params.set('has_reports', 'true');
 
     const runFetch = () => {
+      const requestEpoch = fetchEpochRef.current;
       setStopsLoading(true);
       setStopsError('');
       fetchInFlightRef.current = true;
@@ -87,9 +91,12 @@ export function useStops({
           return data;
         })
         .then((data) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || requestEpoch !== fetchEpochRef.current) return;
           fetchInFlightRef.current = false;
           const fromCache = Boolean(data?.cached);
+          if (!fromCache) {
+            lastAuthoritativeFetchAtRef.current = Date.now();
+          }
           let list = (data.stops || []).map((s) => (fromCache ? { ...s, live_status: null } : s));
           if (!fromCache) {
             const pending = pendingDuringFetchRef.current;
@@ -190,15 +197,30 @@ export function useStops({
   }, [enabled, regionsKey, query, modeFilter, onlyReported, reloadNonce]);
 
   // Strip stale live crowding/disruption badges immediately when connection drops,
-  // and refresh fresh data once connectivity returns.
+  // and refresh fresh data once connectivity returns (coalescing rapid online/reconnect triggers).
+  const triggerCoalescedRefresh = useCallback(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (fetchInFlightRef.current) return;
+    if (
+      lastAuthoritativeFetchAtRef.current > 0 &&
+      Date.now() - lastAuthoritativeFetchAtRef.current < RECOVERY_COALESCE_WINDOW_MS
+    ) {
+      return;
+    }
+    setReloadNonce((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     function handleOffline() {
+      fetchEpochRef.current += 1;
+      fetchInFlightRef.current = false;
+      lastAuthoritativeFetchAtRef.current = 0;
       const stripLive = (prev: Stop[]) => prev.map((s) => (s.live_status ? { ...s, live_status: null } : s));
       setStops(stripLive);
       setAllStops(stripLive);
     }
     function handleOnline() {
-      setReloadNonce((n) => n + 1);
+      triggerCoalescedRefresh();
     }
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
@@ -206,11 +228,19 @@ export function useStops({
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, []);
+  }, [triggerCoalescedRefresh]);
 
-  const retryFetchStops = useCallback(() => {
-    setReloadNonce((n) => n + 1);
-  }, []);
+  const retryFetchStops = useCallback(
+    (options?: { coalesce?: boolean }) => {
+      if (options?.coalesce) {
+        triggerCoalescedRefresh();
+        return;
+      }
+      lastAuthoritativeFetchAtRef.current = 0;
+      setReloadNonce((n) => n + 1);
+    },
+    [triggerCoalescedRefresh]
+  );
 
   const hasActiveLiveStatus = useMemo(
     () => allStops.some((s) => Boolean(s.live_status)) || stops.some((s) => Boolean(s.live_status)),

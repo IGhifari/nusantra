@@ -25,6 +25,7 @@ export default function StopAutocomplete({
   stops,
   valueId,
   onSelect,
+  onSelectStop,
   activeRegionCode = null,
   regionCodes = null,
   mode = null,
@@ -97,6 +98,7 @@ export default function StopAutocomplete({
     cancelPendingSearch();
     setSelectedFallback(stop);
     onSelect(String(stop.id));
+    onSelectStop?.(stop);
     setText(stop.name);
     setOpen(false);
     setActiveIndex(-1);
