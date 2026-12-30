@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { buildBackgroundCorridors } from '../src/components/map/backgroundCorridors.ts';
+import {
+  buildBackgroundCorridors,
+  buildCorridorMembershipKey,
+} from '../src/components/map/backgroundCorridors.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const stopMarkersSource = fs.readFileSync(
+  path.resolve(__dirname, '../src/components/map/useStopMarkersLayer.ts'),
+  'utf8',
+);
 
 const shape = (routeId, directionId, coords, mode = 'krl') => ({
   route_id: routeId,
@@ -42,4 +54,49 @@ test('shared edges in opposite orientation are not drawn twice', () => {
 test('no OSM shape means no background line, including when stops are available', () => {
   assert.deepEqual(buildBackgroundCorridors(stops, []), []);
   assert.deepEqual(buildBackgroundCorridors(stops, [shape(1, 0, [[0, 0], [1, 1]], 'mrt')]), []);
+});
+
+test('CORRIDOR-01..03: corridorKey is stable across stop IDs, ordering, duplicates, and live_status updates', () => {
+  const batchA = [
+    { id: 1, mode: 'krl', live_status: null },
+    { id: 2, mode: 'mrt', live_status: null },
+    { id: 3, mode: 'krl', live_status: null },
+  ];
+  const batchB = [
+    { id: 99, mode: 'mrt', live_status: { severity: 'crowded', report_count: 3 } },
+    { id: 42, mode: 'krl', live_status: { severity: 'delay', report_count: 1 } },
+  ];
+
+  assert.equal(
+    buildCorridorMembershipKey(batchA, false),
+    buildCorridorMembershipKey(batchB, false),
+  );
+  assert.equal(buildCorridorMembershipKey(batchA, false), 'false:krl,mrt');
+});
+
+test('CORRIDOR-04..06: corridorKey changes on mode membership or active-route transitions and handles empty stops', () => {
+  const krlMrt = [{ mode: 'mrt' }, { mode: 'krl' }];
+  const krlOnly = [{ mode: 'krl' }];
+  const krlMrtLrt = [{ mode: 'lrt' }, { mode: 'krl' }, { mode: 'mrt' }];
+
+  assert.notEqual(
+    buildCorridorMembershipKey(krlMrt, false),
+    buildCorridorMembershipKey(krlOnly, false),
+  );
+  assert.notEqual(
+    buildCorridorMembershipKey(krlMrt, false),
+    buildCorridorMembershipKey(krlMrtLrt, false),
+  );
+  assert.notEqual(
+    buildCorridorMembershipKey(krlMrt, false),
+    buildCorridorMembershipKey(krlMrt, true),
+  );
+  assert.equal(buildCorridorMembershipKey([], false), 'false:');
+  assert.equal(buildCorridorMembershipKey([], true), 'true:');
+});
+
+test('CORRIDOR-07: useStopMarkersLayer derives corridorKey from sorted unique available modes, never stop.id', () => {
+  assert.match(stopMarkersSource, /buildCorridorMembershipKey/);
+  assert.doesNotMatch(stopMarkersSource, /stops\.map\(\(stop\)\s*=>\s*stop\.id\)/);
+  assert.match(stopMarkersSource, /\},\s*\[corridorKey,\s*routeShapes,\s*isDark\]\);/);
 });

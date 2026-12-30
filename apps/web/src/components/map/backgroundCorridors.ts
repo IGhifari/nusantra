@@ -11,6 +11,15 @@ function edgeKey(a: LatLngTuple, b: LatLngTuple) {
   return [key(a), key(b)].sort().join('|');
 }
 
+/** Stable membership key for background corridors based on active-route state and sorted unique modes. */
+export function buildCorridorMembershipKey(
+  stops: Pick<Stop, 'mode'>[],
+  hasActiveRoute: boolean,
+): string {
+  const modes = Array.from(new Set(stops.map((stop) => stop.mode))).sort();
+  return `${hasActiveRoute}:${modes.join(',')}`;
+}
+
 /** One OSM direction per route, with shared physical edges drawn only once. */
 export function buildBackgroundCorridors(stops: Pick<Stop, "mode">[], routeShapes: RouteShape[]) {
   const availableModes = new Set(stops.map((stop) => stop.mode));

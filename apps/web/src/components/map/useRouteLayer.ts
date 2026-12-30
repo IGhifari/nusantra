@@ -3,13 +3,16 @@ import { isRailMode, lookup } from '@transit/shared';
 
 
 import type { RouteLayerOptions } from '../../types/map';
-import type { RideLeg, RouteLeg, LegStop } from '../../types/transit';
+import type { RideLeg, LegStop } from '../../types/transit';
 
 import { useEffect } from 'react';
 import L from 'leaflet';
 import { getModeAccent, MODE_COLORS } from '../../lib/transitMeta';
-import { createHubIcon, createPinIcon, createStartIcon, getDesktopPadding } from './mapIcons';
+import { createHubIcon, createPinIcon, createStartIcon } from './mapIcons';
 import { formatSafeEndpointLabel } from './mapHtmlSafety';
+import { getLegMapCoordinates } from './routeGeometry';
+
+export { getLegMapCoordinates };
 
 function getLegStrokeColor(leg: RideLeg) {
   const isRailLeg = isRailMode(leg.mode);
@@ -24,16 +27,6 @@ function formatEndpointLabel(stop: LegStop | null | undefined) {
   return formatSafeEndpointLabel(stop);
 }
 
-export function getLegMapCoordinates(leg: RouteLeg): L.LatLngTuple[] {
-  const shape = leg.geometry?.type === 'LineString' && Array.isArray(leg.geometry.coordinates)
-    ? leg.geometry.coordinates : null;
-  if (shape && shape.length >= 2 && shape.every((point) => Array.isArray(point) &&
-      point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))) {
-    return shape.map<L.LatLngTuple>(([longitude, latitude]) => [latitude, longitude]);
-  }
-  return (leg.stops || []).map((stop) => [stop.latitude, stop.longitude]);
-}
-
 export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = false }: RouteLayerOptions) {
   useEffect(() => {
     const map = mapRef.current;
@@ -45,7 +38,6 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
 
     const casingColor = isDark ? '#0B1116' : '#FFFFFF';
     const walkStrokeColor = isDark ? '#94A3B8' : '#0F2937';
-    const routeBounds: L.LatLngTuple[] = [];
 
     for (let i = 0; i < activeRoute.legs.length; i++) {
       const leg = activeRoute.legs[i];
@@ -115,8 +107,6 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
           keyboard: false,
         }).addTo(layer);
       }
-
-      routeBounds.push(...coords);
     }
 
     const firstLeg = activeRoute.legs[0];
@@ -156,10 +146,6 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
           className: 'tc-pin-label',
         })
         .addTo(layer);
-    }
-
-    if (routeBounds.length > 0) {
-      map.fitBounds(routeBounds, { ...getDesktopPadding(), maxZoom: 14 });
     }
 
     // Keep permanent labels inside the map and clear of the mobile control rail.
