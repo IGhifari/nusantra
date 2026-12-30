@@ -1,5 +1,6 @@
 'use client';
 
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PlannerFiltersProps } from '../../types/components';
 import { ROUTE_SORT_OPTIONS } from '../../hooks/useRoutePlan';
@@ -10,6 +11,7 @@ import {
   resolveOriginTimezone,
 } from '../../lib/departureTime';
 import { computeActiveFilterCount } from '../../lib/plannerFilters';
+import { getRovingTabIndex, resolveRovingIndex } from '../../lib/rovingFocus';
 import GroupedModeFilter from './GroupedModeFilter';
 
 const DEPART_MODE_OPTIONS = [
@@ -50,6 +52,27 @@ export default function PlannerFilters({
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const sortRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const departModeRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const activeSortIndex = ROUTE_SORT_OPTIONS.findIndex((opt) => opt.id === sortBy);
+  const activeDepartModeIndex = DEPART_MODE_OPTIONS.findIndex((opt) => opt.id === departMode);
+
+  function handleSortKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const nextIdx = resolveRovingIndex(index, ROUTE_SORT_OPTIONS.length, e.key, 'radiogroup');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    onChangeSort(ROUTE_SORT_OPTIONS[nextIdx].id);
+    sortRefs.current[nextIdx]?.focus();
+  }
+
+  function handleDepartModeKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const nextIdx = resolveRovingIndex(index, DEPART_MODE_OPTIONS.length, e.key, 'radiogroup');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    onChangeDepartMode?.(DEPART_MODE_OPTIONS[nextIdx].id);
+    departModeRefs.current[nextIdx]?.focus();
+  }
 
   const activeFilterCount = computeActiveFilterCount({
     selectedModesCount: selectedModes.length,
@@ -146,15 +169,20 @@ export default function PlannerFilters({
             aria-label="Urutan alternatif rute"
             className="grid grid-cols-3 rounded-pill border border-border bg-subtle p-1"
           >
-            {ROUTE_SORT_OPTIONS.map((opt) => {
+            {ROUTE_SORT_OPTIONS.map((opt, idx) => {
               const active = sortBy === opt.id;
               return (
                 <button
                   key={opt.id}
+                  ref={(el) => {
+                    sortRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={getRovingTabIndex(idx, activeSortIndex)}
                   onClick={() => onChangeSort(opt.id)}
+                  onKeyDown={(e) => handleSortKeyDown(e, idx)}
                   className={`min-h-[44px] rounded-pill px-2 text-[11.5px] font-semibold transition-colors lg:min-h-[32px] ${
                     active
                       ? 'bg-brand text-brand-ink shadow-sm'
@@ -184,15 +212,20 @@ export default function PlannerFilters({
             aria-label="Waktu keberangkatan"
             className="grid grid-cols-2 rounded-pill border border-border bg-subtle p-1"
           >
-            {DEPART_MODE_OPTIONS.map((opt) => {
+            {DEPART_MODE_OPTIONS.map((opt, idx) => {
               const active = departMode === opt.id;
               return (
                 <button
                   key={opt.id}
+                  ref={(el) => {
+                    departModeRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={getRovingTabIndex(idx, activeDepartModeIndex)}
                   onClick={() => onChangeDepartMode?.(opt.id)}
+                  onKeyDown={(e) => handleDepartModeKeyDown(e, idx)}
                   className={`min-h-[44px] rounded-pill px-2.5 text-[11.5px] font-semibold transition-colors lg:min-h-[32px] ${
                     active
                       ? 'bg-brand text-brand-ink shadow-sm'

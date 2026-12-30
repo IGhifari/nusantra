@@ -15,6 +15,7 @@ import {
 } from '../lib/transitMeta';
 import StatusBadge from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useIsMobileViewport } from '../hooks/useResponsiveViewport';
 
 export default function SummaryCard({
   activeRegion,
@@ -47,17 +48,20 @@ export default function SummaryCard({
   const stopCount = Number(counts?.total || activeRegion?.active_stops_count) || 0;
   const reportTarget = selectedStop || planResult?.origin || defaultReportStop;
 
+  const isMobileViewport = useIsMobileViewport();
+  const mobileDialogOpen = Boolean(selectedStop && isMobileViewport);
+
   // Mobile modal bottom sheet captures focus and closes with Escape when a stop is selected
   useFocusTrap(
     mobileSheetRef,
-    Boolean(selectedStop && !suspendMobileFocusTrap && typeof window !== 'undefined' && window.innerWidth < 1024),
+    Boolean(mobileDialogOpen && !suspendMobileFocusTrap),
     onClearSelectedStop
   );
 
   return (
     <>
       {/* Mobile selected-stop bottom sheet dialog (focus-trapped & Escape-dismissible) */}
-      {selectedStop && (
+      {mobileDialogOpen && selectedStop && (
         <div
           className="fixed inset-x-0 bottom-0 z-[500] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
           role="dialog"

@@ -3,7 +3,7 @@ import type { EntityId } from '../../../types/transit';
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import OfflineBanner from '../../../components/OfflineBanner';
 import ThemeToggle from '../../../components/ThemeToggle';
 import ReportSheet from '../../../components/ReportSheet';
@@ -28,6 +28,19 @@ export default function StopDetailPage() {
   const [flagTargetId, setFlagTargetId] = useState<EntityId | null>(null);
   const [flagBusy, setFlagBusy] = useState(false);
   const [shareNote, setShareNote] = useState('');
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (shareTimerRef.current !== null) {
+        clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const {
     data,
@@ -63,8 +76,18 @@ export default function StopDetailPage() {
   async function handleShareStop() {
     if (typeof window === 'undefined') return;
     const copied = await copyTextToClipboard(window.location.href);
+    if (!mountedRef.current) return;
+    if (shareTimerRef.current !== null) {
+      clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = null;
+    }
     setShareNote(copied ? 'Tautan stasiun disalin' : 'Salin tautan dari bilah alamat browser');
-    setTimeout(() => setShareNote(''), 3500);
+    shareTimerRef.current = setTimeout(() => {
+      shareTimerRef.current = null;
+      if (mountedRef.current) {
+        setShareNote('');
+      }
+    }, 3500);
   }
 
   const latestReportAt =

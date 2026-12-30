@@ -3,14 +3,13 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useId, useState } from 'react';
 import type { Stop, LegStop, PlannedRoute } from '../types/transit';
-import { buildModeChain, getModeAccent } from '../lib/transitMeta';
+import { buildModeChain, getModeAccent, resolveLegColor } from '../lib/transitMeta';
 import {
   formatJourneyTimeWindow,
   resolveAlternativeBadge,
 } from '../lib/routePresentation';
 import {
   DepartureStationSignage,
-  resolveLegColor,
   RouteHeaderSummary,
   UnselectedRouteCard,
 } from './timeline/RouteSummaryCard';

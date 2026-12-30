@@ -60,7 +60,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     await expect(page.getByRole('tab', { name: /Halte \(\d+\)/ })).toBeVisible();
     await expect(page.getByRole('tab', { name: /Halte \(\d+\)/ })).toBeVisible();
 
-    // 1 karakter tidak memicu pencarian server-side
+    // 1 karakter tidak memicu pencarian server-side (tunggu melewati debounce 200ms)
     await originInput.focus();
     await originInput.fill('P');
     await page.waitForTimeout(300);
@@ -114,6 +114,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     page,
   }) => {
     let slowStarted = false;
+    let slowFulfilled = false;
     await page.route('**/api/stops**', async (route) => {
       const url = new URL(route.request().url());
       const q = url.searchParams.get('q');
@@ -137,6 +138,7 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
             ],
           }),
         });
+        slowFulfilled = true;
         return;
       }
       if (q === 'Depok') {
@@ -177,8 +179,8 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     const listbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
     await expect(listbox).toContainText('Stasiun Baru Depok Server');
 
-    // Tunggu lebih lama dari delay request lama (450ms) untuk memastikan hasil lama tidak menimpa
-    await page.waitForTimeout(550);
+    // Tunggu sampai request lama selesai dipenuhi untuk memastikan hasil lama tidak menimpa
+    await expect.poll(() => slowFulfilled, { timeout: 2000 }).toBe(true);
     await expect(listbox).toContainText('Stasiun Baru Depok Server');
     await expect(listbox).not.toContainText('Stasiun Lama Manggarai');
   });
@@ -207,8 +209,11 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
 
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
     await originInput.focus();
+    const errorSearchResp = page.waitForResponse(
+      (res) => res.url().includes('/api/stops') && res.url().includes('q=Bogor') && res.status() === 500
+    );
     await originInput.fill('Bogor');
-    await page.waitForTimeout(350);
+    await errorSearchResp;
 
     const originListbox = page.getByRole('listbox', { name: /Stasiun atau halte asal/i });
     await expect(originListbox).toContainText('Bogor');
@@ -223,7 +228,6 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     const destInput = page.getByRole('combobox', { name: 'Stasiun atau halte tujuan' });
     await destInput.focus();
     await destInput.fill('Bundaran HI');
-    await page.waitForTimeout(300);
 
     const destListbox = page.getByRole('listbox', { name: /Stasiun atau halte tujuan/i });
     await expect(destListbox).toBeVisible();

@@ -1,14 +1,13 @@
 'use client';
 
-import { lookup } from '@transit/shared';
 import Link from 'next/link';
-import type { LegStop, PlannedRoute, RideLeg, RouteLeg, Stop } from '../../types/transit';
+import type { LegStop, PlannedRoute, RouteLeg, Stop } from '../../types/transit';
 import {
   formatLegModeName,
   formatRupiah,
   getModeAccent,
   getShortModeBadge,
-  MODE_COLORS,
+  resolveLegColor,
 } from '../../lib/transitMeta';
 import {
   classifyRouteFare,
@@ -17,55 +16,7 @@ import {
   type JourneyTimeWindow,
 } from '../../lib/routePresentation';
 
-const DIRECT_LOOKUP_MODES = new Set([
-  'suroboyo_bus',
-  'trans_jatim',
-  'trans_metro_dewata',
-  'trans_sarbagita',
-  'kapal_feri',
-  'bus_antarkota',
-  'trans_metro_pekanbaru',
-  'ka_bandara',
-  'bacitra',
-  'trans_banjarbakula',
-  'trans_sulsel',
-  'trans_manado',
-  'trans_palu',
-]);
-
-export function resolveLegColor(leg: RideLeg): string | undefined {
-  const code = String(leg.route_code || '').trim().toUpperCase();
-  if (leg.mode === 'krl') {
-    if (code === 'A') return MODE_COLORS.krl_basoetta;
-    if (code === 'TP') return MODE_COLORS.krl_tanjung_priok;
-    if (code === 'T') return MODE_COLORS.krl_tangerang;
-    if (code === 'R') return MODE_COLORS.krl_rangkasbitung;
-    if (code === 'C') return MODE_COLORS.krl_cikarang;
-    return MODE_COLORS.krl_bogor;
-  }
-  if (leg.mode === 'mrt') return MODE_COLORS.mrt;
-  if (leg.mode === 'lrt') {
-    if (code === 'LJ') return MODE_COLORS.lrt_jakarta;
-    if (code === 'BK') return MODE_COLORS.lrt_bekasi;
-    return MODE_COLORS.lrt_cibubur;
-  }
-  if (leg.mode === 'ka_lokal') return MODE_COLORS.ka_lokal;
-  if (leg.mode === 'whoosh') return MODE_COLORS.whoosh;
-  if (leg.mode === 'krl_diy') return MODE_COLORS.krl_diy;
-  if (leg.mode === 'ka_yia') return MODE_COLORS.ka_yia;
-  if (leg.mode === 'bus_bodetabek') return MODE_COLORS.bus_bodetabek;
-  if (leg.mode === 'mjt') return MODE_COLORS.mjt;
-  if (leg.mode === 'tmb') return MODE_COLORS.tmb;
-  if (leg.mode === 'trans_cirebon') return MODE_COLORS.trans_cirebon;
-  if (leg.mode === 'damri') return MODE_COLORS.damri;
-  if (leg.mode === 'trans_jogja') return MODE_COLORS.trans_jogja;
-  if (leg.mode === 'trans_semarang') return MODE_COLORS.trans_semarang;
-  if (leg.mode === 'trans_jateng') return MODE_COLORS.trans_jateng;
-  if (leg.mode === 'batik_solo_trans') return MODE_COLORS.batik_solo_trans;
-  if (leg.mode === 'trans_banyumas') return MODE_COLORS.trans_banyumas;
-  if (DIRECT_LOOKUP_MODES.has(leg.mode)) return lookup(MODE_COLORS, leg.mode);
-  return MODE_COLORS.transjakarta;
-}
+export { resolveLegColor };
 
 function getLegWeightMinutes(leg: RouteLeg | null | undefined): number {
   if (!leg) return 2;

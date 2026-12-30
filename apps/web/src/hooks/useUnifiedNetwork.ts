@@ -2,6 +2,7 @@
 import { readJson, isRegionsResponse } from '../lib/contracts';
 
 
+import { MODE_ORDER } from '@transit/shared';
 import type { TransitMode } from '@transit/shared';
 import type { Region, UnifiedNetwork } from '../types/transit';
 
@@ -38,44 +39,15 @@ export const SUPPORTED_REGION_CODES = Object.freeze([
   'maluku',
   'sorong',
   'cenderawasih',
+  'madura',
+  'kepri',
+  'babel',
 ]);
 
 export const NETWORK_REGION_CODE = 'indonesia';
 export const NATIONAL_REGIONS_PARAM = 'all';
 
-export const MODE_DISPLAY_ORDER: readonly TransitMode[] = Object.freeze([
-  'krl',
-  'transjakarta',
-  'mrt',
-  'lrt',
-  'bus_bodetabek',
-  'ka_lokal',
-  'ka_bandara',
-  'mjt',
-  'tmb',
-  'whoosh',
-  'trans_cirebon',
-  'damri',
-  'krl_diy',
-  'ka_yia',
-  'trans_jogja',
-  'trans_semarang',
-  'trans_jateng',
-  'batik_solo_trans',
-  'trans_banyumas',
-  'suroboyo_bus',
-  'trans_jatim',
-  'trans_metro_dewata',
-  'trans_sarbagita',
-  'kapal_feri',
-  'bus_antarkota',
-  'trans_metro_pekanbaru',
-  'bacitra',
-  'trans_banjarbakula',
-  'trans_sulsel',
-  'trans_manado',
-  'trans_palu',
-]);
+export const MODE_DISPLAY_ORDER: readonly TransitMode[] = MODE_ORDER;
 
 const REGION_STORAGE_KEY = 'tc_region_v1';
 

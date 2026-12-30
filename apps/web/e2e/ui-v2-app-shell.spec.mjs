@@ -87,9 +87,9 @@ test.describe('UI-V2.3 App Shell, Floating Panel & Mobile Bottom Sheet', () => {
 
     // Select deterministic daytime departure (08:00 WIB) before recording baselines so CI stays clock-independent
     await selectDeterministicDepartureTime(page, '08:00');
+    await expect(cta).toBeEnabled();
 
     // Record baseline counts after initial load and time selection settle
-    await page.waitForTimeout(300);
     const baselinePlanCount = routePlanCalls.length;
     const baselineNationalStopCount = nationalStopCalls.length;
 

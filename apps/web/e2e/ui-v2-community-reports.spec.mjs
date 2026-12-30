@@ -260,8 +260,21 @@ test.describe('UI-V2.7 Community Reporting, Live Status & Moderation', () => {
   }) => {
     const { bogor, bundaranHi, manggarai } = await findStopsByHelper(request);
     const planRequests = [];
+    const deletedReportIds = [];
     page.on('request', (req) => {
       if (req.url().includes('/api/routes/plan')) planRequests.push(req.url());
+    });
+    page.on('websocket', (ws) => {
+      ws.on('framereceived', ({ payload }) => {
+        try {
+          const parsed = JSON.parse(String(payload));
+          if (parsed?.type === 'report_removed' && parsed?.report_id != null) {
+            deletedReportIds.push(Number(parsed.report_id));
+          }
+        } catch {
+          // Ignore non-JSON frames
+        }
+      });
     });
 
     await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
@@ -298,12 +311,12 @@ test.describe('UI-V2.7 Community Reporting, Live Status & Moderation', () => {
     // No automatic replan occurred
     expect(planRequests.length).toBe(1);
 
-    // Remove the unrelated report -> urgent Bogor alert MUST remain visible
+    // Remove the unrelated report -> wait for WS report_removed delivery -> urgent Bogor alert MUST remain visible
     const delOther = await request.delete(`${API_BASE_URL}/api/reports/${otherJson.report.id}/own`, {
       headers: { 'X-Device-Id': otherDev },
     });
     expect(delOther.ok()).toBe(true);
-    await page.waitForTimeout(350);
+    await expect.poll(() => deletedReportIds.includes(Number(otherJson.report.id)), { timeout: 5000 }).toBe(true);
     await expect(replanBtn).toBeVisible();
 
     // Passenger explicitly triggers Cari alternatif -> fires avoid_disruptions=true with deterministic 08:00

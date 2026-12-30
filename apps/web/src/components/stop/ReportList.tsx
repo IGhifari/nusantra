@@ -1,11 +1,17 @@
 'use client';
 
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { ReportListProps } from '../../types/components';
 
-
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { getRovingTabIndex, resolveRovingIndex } from '../../lib/rovingFocus';
 import ReportCard from './ReportCard';
 import { EmptyState } from '../StateFeedback';
+
+const REPORT_SORT_OPTIONS = [
+  { id: 'newest', label: 'Terbaru' },
+  { id: 'upvoted', label: 'Paling didukung' },
+] as const;
 
 export default function ReportList({
   reports,
@@ -24,6 +30,16 @@ export default function ReportList({
 }: ReportListProps) {
   // Default 'newest': commuters primarily need the most recent condition at the platform right now
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'upvoted'
+  const sortRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeSortIndex = REPORT_SORT_OPTIONS.findIndex((opt) => opt.id === sortBy);
+
+  function handleSortKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const nextIdx = resolveRovingIndex(index, REPORT_SORT_OPTIONS.length, e.key, 'radiogroup');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    setSortBy(REPORT_SORT_OPTIONS[nextIdx].id);
+    sortRefs.current[nextIdx]?.focus();
+  }
 
   const sortedReports = useMemo(() => {
     const copy = [...reports];
@@ -62,16 +78,18 @@ export default function ReportList({
             aria-label="Urutan daftar laporan"
             className="inline-flex rounded-pill border border-border bg-subtle p-0.5"
           >
-            {[
-              { id: 'newest', label: 'Terbaru' },
-              { id: 'upvoted', label: 'Paling didukung' },
-            ].map((opt) => (
+            {REPORT_SORT_OPTIONS.map((opt, idx) => (
               <button
                 key={opt.id}
+                ref={(el) => {
+                  sortRefs.current[idx] = el;
+                }}
                 type="button"
                 role="radio"
                 aria-checked={sortBy === opt.id}
+                tabIndex={getRovingTabIndex(idx, activeSortIndex)}
                 onClick={() => setSortBy(opt.id)}
+                onKeyDown={(e) => handleSortKeyDown(e, idx)}
                 className={`min-h-[44px] rounded-pill px-3 text-[11px] font-semibold transition-colors lg:min-h-[36px] ${
                   sortBy === opt.id
                     ? 'bg-primary text-on-primary shadow-sm'

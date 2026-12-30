@@ -1,4 +1,5 @@
-import { isRecord, TRANSIT_MODES } from '@transit/shared';
+import { isRecord, MODE_ORDER, TRANSIT_MODES } from '@transit/shared';
+import type { TransitMode } from '@transit/shared';
 import { readJson } from './storage';
 import type { EntityId } from '../types/transit';
 
@@ -23,16 +24,7 @@ export interface UrlState {
   clear?: boolean;
 }
 
-export const ALL_ROUTE_MODES = Object.freeze([
-  'krl',
-  'mrt',
-  'lrt',
-  'transjakarta',
-  'bus_bodetabek',
-  'ka_lokal',
-  'ka_bandara',
-  'mjt',
-]);
+export const ALL_ROUTE_MODES: readonly TransitMode[] = MODE_ORDER;
 
 const KNOWN_TRANSIT_MODES: readonly string[] = Object.freeze(Object.values(TRANSIT_MODES));
 
