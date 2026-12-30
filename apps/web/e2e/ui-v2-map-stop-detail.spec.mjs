@@ -329,3 +329,171 @@ test('UNSLOP focus, short sheet transitions and operator display', async ({ page
   await expect(page.getByText('Operator', { exact: true }).locator('..')).toContainText('BisKita Trans Wibawa Mukti');
   await expect(page.getByText('trans_wibawa_mukti')).toHaveCount(0);
 });
+
+test('ARCH-201-03 & ARCH-201-05: theme toggle preserves active-route viewport and corridors stay stable across same-mode stop updates', async ({
+  page,
+  request,
+  isMobile,
+}) => {
+  const { bogor, bundaranHi } = await findStopsByHelper(request);
+  expect(bogor && bundaranHi).toBeTruthy();
+
+  await page.goto(`/?from=${bogor.id}&to=${bundaranHi.id}&at=08:00`);
+  await expect(page.locator('#route-results-heading')).toBeVisible();
+  await expect(page.locator('.tc-pin-label')).toHaveCount(2);
+  await expect(page.locator('.tc-route-shape-leg').first()).toBeVisible();
+  await expect(page.locator('.tc-route-shape-corridor').first()).toBeAttached();
+
+  if (isMobile) {
+    const toPeek = page.getByRole('button', { name: 'Perkecil panel ke tampilan peta' });
+    if (await toPeek.isVisible()) {
+      await toPeek.click();
+      await expect(page.locator('main#main-content')).toHaveAttribute('data-sheet-state', 'peek');
+    }
+  }
+
+  // Wait for any initial fitBounds zoom animation to finish before zooming in (Leaflet ignores zoomIn mid-animation)
+  await expect(page.locator('.leaflet-container.leaflet-zoom-anim')).toHaveCount(0);
+  await page.waitForTimeout(300);
+
+  // Zoom in once so the viewport deliberately differs from active-route fitBounds,
+  // and wait for the resulting debounced bbox /api/stops fetch to complete before measuring theme toggles.
+  const initialProxy = await page.evaluate(
+    () => document.querySelector('.leaflet-proxy')?.getAttribute('style') ?? '',
+  );
+  const zoomStopsResponse = page.waitForResponse(
+    (res) => {
+      try {
+        const u = new URL(res.url());
+        return u.pathname === '/api/stops' && u.searchParams.has('bbox') && res.ok();
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 10000 },
+  );
+  await page.getByRole('button', { name: 'Perbesar peta' }).click();
+  await zoomStopsResponse;
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelector('.leaflet-proxy')?.getAttribute('style') ?? ''),
+      { timeout: 5000 },
+    )
+    .not.toBe(initialProxy);
+  await expect(page.locator('.leaflet-container.leaflet-zoom-anim')).toHaveCount(0);
+  await page.waitForTimeout(350);
+
+  const beforeTheme = await page.evaluate(() => {
+    window.__tcInitialMapEl = document.querySelector('.leaflet-container');
+    return {
+      pane: document.querySelector('.leaflet-map-pane')?.getAttribute('style') ?? '',
+      proxy: document.querySelector('.leaflet-proxy')?.getAttribute('style') ?? '',
+    };
+  });
+
+  const apiDuringTheme = [];
+  const onReq = (req) => {
+    try {
+      const url = new URL(req.url());
+      if (url.pathname === '/api/routes/plan' || url.pathname === '/api/stops' || url.pathname === '/api/routes/shapes') {
+        apiDuringTheme.push(url.pathname);
+      }
+    } catch {
+      // ignore
+    }
+  };
+  page.on('request', onReq);
+
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await page.waitForTimeout(450);
+  const afterDark = await page.evaluate(() => ({
+    pane: document.querySelector('.leaflet-map-pane')?.getAttribute('style') ?? '',
+    proxy: document.querySelector('.leaflet-proxy')?.getAttribute('style') ?? '',
+    sameContainer: document.querySelector('.leaflet-container') === window.__tcInitialMapEl,
+    containerCount: document.querySelectorAll('.leaflet-container').length,
+  }));
+
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await page.waitForTimeout(450);
+  const afterLight = await page.evaluate(() => ({
+    pane: document.querySelector('.leaflet-map-pane')?.getAttribute('style') ?? '',
+    proxy: document.querySelector('.leaflet-proxy')?.getAttribute('style') ?? '',
+    sameContainer: document.querySelector('.leaflet-container') === window.__tcInitialMapEl,
+    containerCount: document.querySelectorAll('.leaflet-container').length,
+  }));
+  page.off('request', onReq);
+
+  expect(afterDark.pane).toBe(beforeTheme.pane);
+  expect(afterDark.proxy).toBe(beforeTheme.proxy);
+  expect(afterLight.pane).toBe(beforeTheme.pane);
+  expect(afterLight.proxy).toBe(beforeTheme.proxy);
+  expect(afterDark.sameContainer).toBe(true);
+  expect(afterLight.sameContainer).toBe(true);
+  expect(afterLight.containerCount).toBe(1);
+  expect(apiDuringTheme).toEqual([]);
+  await expect(page.locator('.tc-pin-label')).toHaveCount(2);
+  expect(await page.locator('.tc-route-shape-leg').count()).toBeGreaterThan(0);
+
+  // Verify corridor paths are not torn down when a viewport pan keeps the same mode set
+  // by intercepting /api/stops to return reordered stop IDs with identical modes.
+  let interceptCount = 0;
+  await page.route('**/api/stops?*', async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    if (Array.isArray(json.stops) && json.stops.length > 1) {
+      json.stops = [...json.stops].reverse();
+      interceptCount += 1;
+    }
+    await route.fulfill({ response: res, json });
+  });
+
+  await page.evaluate(() => {
+    window.__tcCorridorMutations = 0;
+    const pane = document.querySelector('.leaflet-overlay-pane');
+    if (pane) {
+      window.__tcCorridorObserver = new MutationObserver((records) => {
+        for (const rec of records) {
+          for (const n of [...rec.removedNodes, ...rec.addedNodes]) {
+            if (n instanceof Element && n.classList.contains('tc-route-shape-corridor')) {
+              window.__tcCorridorMutations += 1;
+            }
+          }
+        }
+      });
+      window.__tcCorridorObserver.observe(pane, { childList: true, subtree: true });
+    }
+  });
+
+  // Small pan via keyboard arrow on focused map container keeps same mode membership in Jabodetabek
+  const panStopsResponse = page.waitForResponse(
+    (res) => {
+      try {
+        const u = new URL(res.url());
+        return u.pathname === '/api/stops' && u.searchParams.has('bbox') && res.ok();
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 10000 },
+  );
+  const mapEl = page.locator('.leaflet-container');
+  await mapEl.focus();
+  await page.keyboard.press('ArrowRight');
+  await panStopsResponse;
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+  const corridorMutations = await page.evaluate(() => {
+    window.__tcCorridorObserver?.disconnect();
+    return window.__tcCorridorMutations ?? 0;
+  });
+  await page.unroute('**/api/stops?*');
+  expect(interceptCount).toBeGreaterThanOrEqual(1);
+  expect(corridorMutations).toBe(0);
+
+  // Recenter control fits the active route back into view and keeps route leg visible
+  await page.getByRole('button', { name: 'Sesuaikan peta ke rute aktif' }).click();
+  await expect(page.locator('.tc-route-shape-leg').first()).toBeVisible();
+  await expect(page.locator('.leaflet-container')).toHaveCount(1);
+});

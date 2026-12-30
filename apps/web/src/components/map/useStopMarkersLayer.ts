@@ -18,7 +18,7 @@ import {
   getDesktopPadding,
 } from './mapIcons';
 import { buildActiveRouteStopRoles, type RouteStopRole } from '../../lib/mapPresentation';
-import { buildBackgroundCorridors } from './backgroundCorridors';
+import { buildBackgroundCorridors, buildCorridorMembershipKey } from './backgroundCorridors';
 
 function getStopSignature(
   stop: Stop,
@@ -63,10 +63,13 @@ export function useStopMarkersLayer({
     return () => controller.abort();
   }, []);
 
-  // Stable key for corridor membership so WebSocket status updates never redraw polylines.
-  const corridorKey = useMemo(() => {
-    return `${Boolean(activeRoute?.legs?.length)}:${stops.map((stop) => stop.id).join(',')}`;
-  }, [stops, activeRoute]);
+  // Stable key for corridor membership (active-route state + sorted unique available modes)
+  // so viewport stop IDs, ordering, and WebSocket status updates never redraw polylines.
+  const hasActiveRoute = Boolean(activeRoute?.legs?.length);
+  const corridorKey = useMemo(
+    () => buildCorridorMembershipKey(stops, hasActiveRoute),
+    [stops, hasActiveRoute],
+  );
 
   // Only verified OSM shapes appear in the background. No stop-to-stop lines.
   useEffect(() => {
@@ -74,7 +77,6 @@ export function useStopMarkersLayer({
     if (!corridorLayer) return;
 
     corridorLayer.clearLayers();
-    const hasActiveRoute = Boolean(activeRoute?.legs?.length);
 
     const shapes = buildBackgroundCorridors(stops, routeShapes);
     for (const shape of shapes) {

@@ -21,7 +21,8 @@ import {
   getDesktopPadding,
   prefersReducedMotion,
 } from './map/mapIcons';
-import { getLegMapCoordinates, useRouteLayer } from './map/useRouteLayer';
+import { getActiveRouteBoundsCoordinates } from './map/routeGeometry';
+import { useRouteLayer } from './map/useRouteLayer';
 import { useStopMarkersLayer } from './map/useStopMarkersLayer';
 
 function readIsDarkDocument() {
@@ -168,9 +169,8 @@ export default function TransitMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    const legs = activeRoute?.legs;
-    if (!map || !Array.isArray(legs) || legs.length === 0) return;
-    const coords = legs.flatMap(getLegMapCoordinates);
+    if (!map) return;
+    const coords = getActiveRouteBoundsCoordinates(activeRoute);
     if (coords.length === 0) return;
     hasFitInitialRef.current = true;
     map.fitBounds(coords, {
@@ -268,15 +268,13 @@ export default function TransitMap({
   const handleRecenter = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (activeRoute?.legs?.length) {
-      const coords = activeRoute.legs.flatMap(getLegMapCoordinates);
-      if (coords.length > 0) {
-        map.fitBounds(coords, {
-          ...getDesktopPadding(sheetSnapRef.current, hasSummaryCardRef.current),
-          maxZoom: 14,
-        });
-        return;
-      }
+    const coords = getActiveRouteBoundsCoordinates(activeRoute);
+    if (coords.length > 0) {
+      map.fitBounds(coords, {
+        ...getDesktopPadding(sheetSnapRef.current, hasSummaryCardRef.current),
+        maxZoom: 14,
+      });
+      return;
     }
     if (prefersReducedMotion()) {
       map.setView([regionCenterLat, regionCenterLng], regionZoom, { animate: false });
