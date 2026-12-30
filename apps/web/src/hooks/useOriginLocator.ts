@@ -5,7 +5,7 @@ import { errorMessage } from '../lib/contracts';
 import { fetchNearbyStops, selectNearestOriginStop } from '../lib/nearbyStops';
 import { API_URL } from '../lib/transitMeta';
 import { NATIONAL_REGIONS_PARAM } from './useUnifiedNetwork';
-import type { Coordinates } from '../types/transit';
+import type { Coordinates, Stop } from '../types/transit';
 
 interface OriginLocatorOptions {
   requestLocation: (
@@ -14,12 +14,14 @@ interface OriginLocatorOptions {
   ) => void;
   selectedModes: readonly string[];
   setFromId: (id: string) => void;
+  onOriginStopResolved?: (stop: Stop) => void;
 }
 
 export function useOriginLocator({
   requestLocation,
   selectedModes,
   setFromId,
+  onOriginStopResolved,
 }: OriginLocatorOptions) {
   const [locatingOrigin, setLocatingOrigin] = useState(false);
   const [originLocationHint, setOriginLocationHint] = useState('');
@@ -78,6 +80,7 @@ export function useOriginLocator({
             return;
           }
 
+          onOriginStopResolved?.(best);
           setFromId(String(best.id));
           setOriginLocationHint(
             `Titik asal otomatis: ${best.name} (${best.distance_m} m dari lokasi Anda)`
@@ -103,7 +106,7 @@ export function useOriginLocator({
         setLocatingOrigin(false);
       }
     );
-  }, [requestLocation, selectedModes, setFromId]);
+  }, [requestLocation, selectedModes, setFromId, onOriginStopResolved]);
 
   return {
     locatingOrigin,

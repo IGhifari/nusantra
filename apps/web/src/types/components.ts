@@ -1,6 +1,6 @@
 import type { FormEventHandler, ReactNode, RefObject } from 'react';
 import type { TransitMode } from '@transit/shared';
-import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, Stop, LegStop, LiveEvent, Toast, Region, UnifiedNetwork } from './transit';
+import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, SearchStop, Stop, LegStop, LiveEvent, Toast, Region, UnifiedNetwork } from './transit';
 import type { SheetSnap } from '../components/shell/sheetState';
 
 export type Action = () => void;
@@ -37,6 +37,7 @@ export interface StopAutocompleteProps {
   stops: Stop[];
   valueId: EntityId;
   onSelect: (id: string) => void;
+  onSelectStop?: (stop: SearchStop) => void;
   activeRegionCode?: string | null;
   regionCodes?: readonly string[] | null;
   mode?: string | null;
@@ -93,6 +94,8 @@ export interface PlannerEndpointsProps {
   originLocationError: string;
   onSelectFrom: (id: string) => void;
   onSelectTo: (id: string) => void;
+  onSelectFromStop?: (stop: SearchStop) => void;
+  onSelectToStop?: (stop: SearchStop) => void;
   onUseLocationAsOrigin: Action;
   onSwap: Action;
   onResetModes: Action;

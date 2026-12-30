@@ -40,6 +40,26 @@ export function resolveOriginTimezone(regionTimezone?: string | null): OriginTim
   return { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: false };
 }
 
+export function resolveSelectedOriginTimezone({
+  fromId,
+  originStop,
+  regions,
+}: {
+  fromId: string;
+  originStop: { id: string | number; region_code?: string | null } | null | undefined;
+  regions: readonly { code: string; timezone?: string | null }[];
+}): OriginTimezoneInfo {
+  const cleanFromId = fromId.trim();
+  if (!cleanFromId) {
+    return { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: true };
+  }
+  if (!originStop || String(originStop.id) !== cleanFromId) {
+    return { timeZone: 'Asia/Jakarta', label: 'WIB', offset: '+07:00', resolved: false };
+  }
+  const region = regions.find((candidate) => candidate.code === originStop.region_code);
+  return resolveOriginTimezone(region?.timezone);
+}
+
 export function getLocalDateYMD(timeZone: string, now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
