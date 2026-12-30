@@ -45,17 +45,31 @@ function friendlyActionError(status: number, rawError: string | undefined, fallb
   return rawError || fallback;
 }
 
+async function fetchStopDetailJson(id: EntityId, signal: AbortSignal): Promise<StopDetail> {
+  const res = await fetch(`${API_URL}/api/stops/${id}`, { signal });
+  const { ok, data: json } = await readApiJson(res, isStopDetail);
+  if (!ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
+  return json;
+}
+
 export function useStopDetail(id: EntityId | null | undefined) {
+  const stopIdKey = id != null ? String(id) : '';
   const [data, setData] = useState<StopDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedStopId, setLoadedStopId] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [error, setError] = useState('');
 
-  const [votedIds, setVotedIds] = useState(() => new Set<number>());
-  const [flaggedIds, setFlaggedIds] = useState(() => new Set<number>());
-  const [resolvedIds, setResolvedIds] = useState(() => new Set<number>());
-  const [ownReportIds, setOwnReportIds] = useState(() => new Set<number>());
+  const [votedIds, setVotedIds] = useState(getStoredUpvotedIds);
+  const [flaggedIds, setFlaggedIds] = useState(getStoredFlaggedIds);
+  const [resolvedIds, setResolvedIds] = useState(getStoredResolvedIds);
+  const [ownReportIds, setOwnReportIds] = useState(
+    () => new Set(getOwnReports().map((r) => Number(r.id)))
+  );
   const [busyActionIds, setBusyActionIds] = useState(() => new Set<number>());
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [toastState, setToastState] = useState<{ stopId: string; toast: Toast } | null>(null);
+
+  const loading = Boolean(stopIdKey) && (reloading || loadedStopId !== stopIdKey);
+  const toast = toastState && toastState.stopId === stopIdKey ? toastState.toast : null;
 
   const [toastTimer] = useState(createToastTimer);
   useEffect(() => toastTimer.cancel, [toastTimer]);
@@ -68,22 +82,18 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const requestSeqRef = useRef(0);
   const inFlightWsRef = useRef<{ added: Report[]; removed: Set<number> } | null>(null);
 
-  useEffect(() => {
-    setVotedIds(getStoredUpvotedIds());
-    setFlaggedIds(getStoredFlaggedIds());
-    setResolvedIds(getStoredResolvedIds());
-    setOwnReportIds(new Set(getOwnReports().map((r) => Number(r.id))));
-  }, []);
-
   const dismissToast = useCallback(() => {
     toastTimer.cancel();
-    setToast(null);
+    setToastState(null);
   }, [toastTimer]);
 
-  const showToast = useCallback((nextToast: Omit<Toast, "id">, autoHideMs = 5000) => {
-    setToast({ id: Date.now(), ...nextToast });
-    toastTimer.schedule(nextToast.tone, autoHideMs, () => setToast(null));
-  }, [toastTimer]);
+  const showToast = useCallback(
+    (nextToast: Omit<Toast, 'id'>, autoHideMs = 5000) => {
+      setToastState({ stopId: stopIdKey, toast: { id: Date.now(), ...nextToast } });
+      toastTimer.schedule(nextToast.tone, autoHideMs, () => setToastState(null));
+    },
+    [stopIdKey, toastTimer]
+  );
 
   const removeReportFromState = useCallback((reportId: EntityId) => {
     setData((prev) => {
@@ -98,8 +108,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
     });
   }, []);
 
-  const loadStop = useCallback(async () => {
-    if (!id) return;
+  const beginStopFetch = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -111,12 +120,16 @@ export function useStopDetail(id: EntityId | null | undefined) {
       removed: new Set<number>(),
     };
     inFlightWsRef.current = inFlightEvents;
+    return { controller, seq, inFlightEvents };
+  }, []);
+
+  const loadStop = useCallback(async () => {
+    if (!id) return;
+    const { controller, seq, inFlightEvents } = beginStopFetch();
 
     try {
-      const r = await fetch(`${API_URL}/api/stops/${id}`, { signal: controller.signal });
-      const { ok, data: json } = await readApiJson(r, isStopDetail);
+      const json = await fetchStopDetailJson(id, controller.signal);
       if (controller.signal.aborted || seq !== requestSeqRef.current) return;
-      if (!ok) throw new Error(json.error || 'Gagal memuat detail perhentian.');
       const nowMs = Date.now();
       const mergedReports = reconcileStopReports(
         json.reports,
@@ -139,10 +152,16 @@ export function useStopDetail(id: EntityId | null | undefined) {
         if (inFlightWsRef.current === inFlightEvents) {
           inFlightWsRef.current = null;
         }
-        setLoading(false);
+        setLoadedStopId(stopIdKey);
+        setReloading(false);
       }
     }
-  }, [id]);
+  }, [beginStopFetch, id, stopIdKey]);
+
+  const reload = useCallback(() => {
+    setReloading(true);
+    return loadStop();
+  }, [loadStop]);
 
   useEffect(() => {
     seenReportIdsRef.current.reset();
@@ -153,9 +172,46 @@ export function useStopDetail(id: EntityId | null | undefined) {
       wsBatchTimerRef.current = null;
     }
     toastTimer.cancel();
-    setToast(null);
-    setLoading(true);
-    loadStop();
+
+    if (!id) {
+      return () => {
+        requestSeqRef.current += 1;
+        inFlightWsRef.current = null;
+      };
+    }
+
+    const { controller, seq, inFlightEvents } = beginStopFetch();
+    fetchStopDetailJson(id, controller.signal)
+      .then((json) => {
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+        const nowMs = Date.now();
+        const mergedReports = reconcileStopReports(
+          json.reports,
+          inFlightEvents.added,
+          inFlightEvents.removed,
+          nowMs
+        );
+        seenReportIdsRef.current.recordMany(mergedReports.map((rep) => rep.id));
+        setData({
+          ...json,
+          reports: mergedReports,
+          summary: buildSummaryFromReports(mergedReports, nowMs),
+        });
+        setError('');
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+        setError(errorMessage(err) || 'Tidak dapat memuat detail stasiun/halte.');
+      })
+      .finally(() => {
+        if (seq === requestSeqRef.current) {
+          if (inFlightWsRef.current === inFlightEvents) {
+            inFlightWsRef.current = null;
+          }
+          setLoadedStopId(stopIdKey);
+          setReloading(false);
+        }
+      });
 
     return () => {
       requestSeqRef.current += 1;
@@ -165,7 +221,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
         abortControllerRef.current = null;
       }
     };
-  }, [loadStop, toastTimer]);
+  }, [beginStopFetch, id, stopIdKey, toastTimer]);
 
   // Live client-side report expiration and 30-minute crowding summary rollover
   const pruneExpiredReports = useCallback(() => {
@@ -351,7 +407,9 @@ export function useStopDetail(id: EntityId | null | undefined) {
     async (reportId: EntityId) => {
       const numId = Number(reportId);
       setBusyActionIds((prev) => new Set(prev).add(numId));
-      setToast((prev) => (prev ? { ...prev, undoBusy: true } : prev));
+      setToastState((prev) =>
+        prev ? { ...prev, toast: { ...prev.toast, undoBusy: true } } : prev
+      );
       try {
         const deviceId = getOrCreateDeviceId();
         const res = await fetch(`${API_URL}/api/reports/${numId}/own`, {
@@ -666,7 +724,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
     busyActionIds,
     toast,
     dismissToast,
-    reload: loadStop,
+    reload,
     handleReportSubmitted,
     upvoteReport,
     flagReport,

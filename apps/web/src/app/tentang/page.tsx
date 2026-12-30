@@ -404,10 +404,14 @@ export default function TentangPage() {
   const [error, setError] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  const handleRetry = () => {
     setLoading(true);
     setError('');
+    setReloadNonce((n) => n + 1);
+  };
+
+  useEffect(() => {
+    let active = true;
     const query = `?regions=${NATIONAL_REGIONS_PARAM}`;
     fetch(`${API_URL}/api/meta/sources${query}`)
       .then(async (res) => {
@@ -587,7 +591,7 @@ export default function TentangPage() {
               <ErrorState
                 title="Metadata sumber belum termuat"
                 message={error}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={handleRetry}
               />
             ) : (
               <div className="overflow-x-auto rounded-control border border-border">

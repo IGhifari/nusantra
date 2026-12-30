@@ -96,7 +96,7 @@ export function useSavedRoutes() {
   const favorites = useJourneys('tc_route_favorites_v1', 10);
   const history = useJourneys('tc_route_history_v1', 6);
   const { save: saveFavorite } = favorites;
-  const { save: saveHistory } = history;
+  const { save: saveHistory, update: updateHistory } = history;
   return {
     favorites: favorites.items,
     history: history.items,
@@ -107,6 +107,6 @@ export function useSavedRoutes() {
     recordHistory: useCallback((entry: SavedRouteInput) => saveHistory(entry, false), [saveHistory]),
     removeFavorite: favorites.remove,
     removeHistoryItem: history.remove,
-    clearHistory: () => history.update([], true),
+    clearHistory: useCallback(() => updateHistory([], true), [updateHistory]),
   };
 }

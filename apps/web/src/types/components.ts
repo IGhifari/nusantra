@@ -1,6 +1,6 @@
 import type { FormEventHandler, ReactNode, RefObject } from 'react';
 import type { TransitMode } from '@transit/shared';
-import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, SearchStop, Stop, LegStop, LiveEvent, Toast, Region, UnifiedNetwork } from './transit';
+import type { Coordinates, EntityId, PlannedRoute, Report, ReportSummary, RoutePlan, SavedRoute, SearchStop, Stop, LegStop, Toast, Region, UnifiedNetwork } from './transit';
 import type { SheetSnap } from '../components/shell/sheetState';
 
 export type Action = () => void;
@@ -15,7 +15,6 @@ export interface RouteAlert {
   affectsActiveRoute?: boolean;
 }
 export interface TransitMapProps {
-  lastLiveEvent?: LiveEvent | null;
   activeRegion?: UnifiedNetwork;
   stops: Stop[];
   selectedStop?: Stop | null;

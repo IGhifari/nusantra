@@ -57,13 +57,16 @@ export default function TransitMap({
   const userMarkerRef = useRef<L.CircleMarker<unknown> | null>(null);
   const hasFitInitialRef = useRef(false);
   const onViewportChangeRef = useRef(onViewportChange);
-  onViewportChangeRef.current = onViewportChange;
   const sheetSnapRef = useRef(sheetSnap);
-  sheetSnapRef.current = sheetSnap;
   const hasSummaryCardRef = useRef(hasSummaryCard);
-  hasSummaryCardRef.current = hasSummaryCard;
   const lastBboxRef = useRef('');
   const [isDarkMap, setIsDarkMap] = useState(readIsDarkDocument);
+
+  useEffect(() => {
+    onViewportChangeRef.current = onViewportChange;
+    sheetSnapRef.current = sheetSnap;
+    hasSummaryCardRef.current = hasSummaryCard;
+  }, [onViewportChange, sheetSnap, hasSummaryCard]);
 
   const regionCenterLat = activeRegion?.center?.lat ?? JABODETABEK_CENTER[0];
   const regionCenterLng = activeRegion?.center?.lng ?? JABODETABEK_CENTER[1];

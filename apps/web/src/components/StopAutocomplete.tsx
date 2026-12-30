@@ -33,7 +33,7 @@ export default function StopAutocomplete({
   showRegionLabels = false,
   markerVariant = 'solid', // 'solid' | 'ring'
 }: StopAutocompleteProps) {
-  const [text, setText] = useState('');
+  const [draftText, setDraftText] = useState('');
   const [open, setOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -60,15 +60,11 @@ export default function StopAutocomplete({
     mode,
     open,
     isFocused,
-    text,
+    text: isTyping ? draftText : '',
     isTyping,
   });
 
-  useEffect(() => {
-    if (!isTyping) {
-      setText(selectedName);
-    }
-  }, [selectedName, isTyping]);
+  const displayText = isTyping ? draftText : selectedName;
 
   function abandonEdit() {
     setIsTyping(false);
@@ -76,7 +72,7 @@ export default function StopAutocomplete({
     cancelPendingSearch();
     setOpen(false);
     setActiveIndex(-1);
-    setText(selectedName);
+    setDraftText('');
   }
 
   const safeActiveIndex =
@@ -99,7 +95,7 @@ export default function StopAutocomplete({
     setSelectedFallback(stop);
     onSelect(String(stop.id));
     onSelectStop?.(stop);
-    setText(stop.name);
+    setDraftText('');
     setOpen(false);
     setActiveIndex(-1);
   }
@@ -188,14 +184,14 @@ export default function StopAutocomplete({
               : undefined
           }
           aria-label={label}
-          value={text}
+          value={displayText}
           placeholder={placeholder}
           onFocus={() => {
             setIsTyping(true);
             setIsFocused(true);
             setOpen(true);
             setActiveIndex(-1);
-            if (selected && text === selected.name) setText('');
+            setDraftText(selected && displayText === selected.name ? '' : displayText);
           }}
           onBlur={(event) => {
             if (wrapperRef.current?.contains(event.relatedTarget)) return;
@@ -206,7 +202,7 @@ export default function StopAutocomplete({
             setIsTyping(true);
             pendingEnterQueryRef.current = '';
             setIsFocused(true);
-            setText(e.target.value);
+            setDraftText(e.target.value);
             setOpen(true);
             setActiveIndex(0);
           }}

@@ -2,7 +2,7 @@
 
 import type { FormEvent } from 'react';
 import type { UrlState } from '../lib/routePlanHelpers';
-import type { Stop, RoutePlan, SavedRoute } from '../types/transit';
+import type { Stop, RoutePlan, SavedRoute, UnifiedNetwork } from '../types/transit';
 import type { Preset } from '../types/components';
 
 import dynamic from 'next/dynamic';
@@ -79,9 +79,21 @@ export default function HomePage() {
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const activeTabRef = useRef<HomeSection>(activeTab);
+  const deepLinkReadyHandlerRef = useRef<((resolved: UnifiedNetwork) => void) | null>(null);
   const [startupCoordinator] = useState(createRouteStartupCoordinator);
 
-  const { network, availableModes, regionCodes, regions, ready: networkReady } = useUnifiedNetwork();
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const handleUnifiedNetworkReady = useCallback((resolved: UnifiedNetwork) => {
+    deepLinkReadyHandlerRef.current?.(resolved);
+  }, []);
+
+  const { network, availableModes, regionCodes, regions, ready: networkReady } = useUnifiedNetwork({
+    onReady: handleUnifiedNetworkReady,
+  });
   const hasRouteDeepLink = useMemo(() => {
     if (typeof window === 'undefined') return false;
     return Boolean(parseRouteUrlParams());
@@ -122,6 +134,9 @@ export default function HomePage() {
 
   const routePlan = useRoutePlan({ availableModes, onPlanSuccess: handlePlanSuccess });
   const {
+    defaults: routePlanDefaults,
+    fromId,
+    toId,
     setFromId,
     setToId,
     setSelectedModes,
@@ -140,32 +155,34 @@ export default function HomePage() {
   // Start valid shared-route deep-link planning as soon as network modes are ready,
   // without waiting serially for the full national stop dataset (START-01..07).
   useEffect(() => {
-    if (!networkReady) return;
-    const claimed = startupCoordinator.tryClaimDeepLink(parseRouteUrlParams(availableModes));
-    if (!claimed) return;
-    setActiveTab('route');
-    setFromId(claimed.from);
-    setToId(claimed.to);
-    setSelectedModes(claimed.modes);
-    setSortBy(claimed.sortBy);
-    setAvoidDisruptions(Boolean(claimed.avoidDisruptions));
-    if (claimed.departAt) {
-      const hhmm = extractDepartTimeHHMM(claimed.departAt);
-      if (hhmm) {
-        setDepartMode('custom');
-        setDepartTime(hhmm);
-        setDepartAtIso(isValidDepartIso(claimed.departAt) ? claimed.departAt : null);
+    deepLinkReadyHandlerRef.current = (resolvedNetwork: UnifiedNetwork) => {
+      const resolvedModes = resolvedNetwork.available_modes || availableModes;
+      const claimed = startupCoordinator.tryClaimDeepLink(parseRouteUrlParams(resolvedModes));
+      if (!claimed) return;
+      activeTabRef.current = 'route';
+      setActiveTab('route');
+      setFromId(claimed.from);
+      setToId(claimed.to);
+      setSelectedModes(claimed.modes);
+      setSortBy(claimed.sortBy);
+      setAvoidDisruptions(Boolean(claimed.avoidDisruptions));
+      if (claimed.departAt) {
+        const hhmm = extractDepartTimeHHMM(claimed.departAt);
+        if (hhmm) {
+          setDepartMode('custom');
+          setDepartTime(hhmm);
+          setDepartAtIso(isValidDepartIso(claimed.departAt) ? claimed.departAt : null);
+        }
       }
-    }
-    executePlan(claimed.from, claimed.to, {
-      modes: claimed.modes,
-      sortBy: claimed.sortBy,
-      routeIdx: claimed.routeIdx,
-      departAt: claimed.departAt,
-      avoidDisruptions: Boolean(claimed.avoidDisruptions),
-    });
+      executePlan(claimed.from, claimed.to, {
+        modes: claimed.modes,
+        sortBy: claimed.sortBy,
+        routeIdx: claimed.routeIdx,
+        departAt: claimed.departAt,
+        avoidDisruptions: Boolean(claimed.avoidDisruptions),
+      });
+    };
   }, [
-    networkReady,
     startupCoordinator,
     availableModes,
     setFromId,
@@ -220,6 +237,8 @@ export default function HomePage() {
     applyLiveReport,
     removeLiveReport,
     retryFetchStops,
+    setQuery,
+    setModeFilter,
     setOnlyReported,
     setStops,
     setStatus,
@@ -233,7 +252,6 @@ export default function HomePage() {
 
   const {
     wsLive,
-    lastLiveEvent,
     reportSheetStop,
     setReportSheetStop,
     homeToast,
@@ -258,6 +276,7 @@ export default function HomePage() {
   const nearby = useNearbyStops({
     requestLocation,
     onBeforeLocate: useCallback(() => {
+      activeTabRef.current = 'explore';
       setActiveTab('explore');
       setOnlyReported(false);
       setSelectedStop(null);
@@ -265,6 +284,7 @@ export default function HomePage() {
     onStopsLoaded: setStops,
     onStatusChange: setStatus,
   });
+  const { clearNearbyError } = nearby;
 
   const liveSelectedStop = useMemo(() => {
     if (!selectedStop) return null;
@@ -351,12 +371,12 @@ export default function HomePage() {
 
   const handleSelectSection = useCallback(
     (nextSection: HomeSection) => {
-      setActiveTab((prevSection) => {
-        setSheetSnap((prevSnap) =>
-          getSheetSnapForSectionChange(prevSnap, nextSection, prevSection)
-        );
-        return nextSection;
-      });
+      const prevSection = activeTabRef.current;
+      activeTabRef.current = nextSection;
+      setActiveTab(nextSection);
+      setSheetSnap((prevSnap) =>
+        getSheetSnapForSectionChange(prevSnap, nextSection, prevSection)
+      );
       if (nextSection !== 'explore') {
         setOnlyReported(false);
       }
@@ -365,6 +385,7 @@ export default function HomePage() {
   );
 
   const handleOpenSearch = useCallback(() => {
+    activeTabRef.current = 'explore';
     setActiveTab('explore');
     setOnlyReported(false);
     setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
@@ -372,6 +393,7 @@ export default function HomePage() {
   }, [setOnlyReported]);
 
   const handleOpenReportedStops = useCallback(() => {
+    activeTabRef.current = 'explore';
     setActiveTab('explore');
     setOnlyReported(true);
     setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
@@ -382,9 +404,9 @@ export default function HomePage() {
       e.preventDefault();
       startupCoordinator.markUserInteraction();
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
-      routePlan.executePlan(routePlan.fromId, routePlan.toId, { reveal: true });
+      executePlan(fromId, toId, { reveal: true });
     },
-    [startupCoordinator, routePlan]
+    [startupCoordinator, executePlan, fromId, toId]
   );
 
   const handleSelectPreset = useCallback(
@@ -394,13 +416,14 @@ export default function HomePage() {
       const dst = String(preset.to!.id);
       if (preset.from) recordSelectedStop(preset.from);
       if (preset.to) recordSelectedStop(preset.to);
+      activeTabRef.current = 'route';
       setActiveTab('route');
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
-      routePlan.setFromId(src);
-      routePlan.setToId(dst);
-      routePlan.executePlan(src, dst, { reveal: true });
+      setFromId(src);
+      setToId(dst);
+      executePlan(src, dst, { reveal: true });
     },
-    [startupCoordinator, recordSelectedStop, routePlan]
+    [startupCoordinator, recordSelectedStop, setFromId, setToId, executePlan]
   );
 
   const handleSelectSavedRoute = useCallback(
@@ -414,18 +437,29 @@ export default function HomePage() {
         : [];
       const nextModes =
         filteredSavedModes.length > 0 ? filteredSavedModes : [...availableModes];
-      const nextSort = saved.sort ?? routePlan.defaults.current.sortBy;
-      const avoidDisruptions = saved.avoidDisruptions ?? routePlan.defaults.current.avoidDisruptions;
-      routePlan.setAvoidDisruptions(avoidDisruptions);
+      const nextSort = saved.sort ?? routePlanDefaults.current.sortBy;
+      const avoidDisruptions = saved.avoidDisruptions ?? routePlanDefaults.current.avoidDisruptions;
+      setAvoidDisruptions(avoidDisruptions);
+      activeTabRef.current = 'route';
       setActiveTab('route');
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
-      routePlan.setFromId(src);
-      routePlan.setToId(dst);
-      routePlan.setSelectedModes(nextModes);
-      routePlan.setSortBy(nextSort);
-      routePlan.executePlan(src, dst, { modes: nextModes, sortBy: nextSort, avoidDisruptions, reveal: true });
+      setFromId(src);
+      setToId(dst);
+      setSelectedModes(nextModes);
+      setSortBy(nextSort);
+      executePlan(src, dst, { modes: nextModes, sortBy: nextSort, avoidDisruptions, reveal: true });
     },
-    [startupCoordinator, routePlan, availableModes]
+    [
+      startupCoordinator,
+      availableModes,
+      routePlanDefaults,
+      setAvoidDisruptions,
+      setFromId,
+      setToId,
+      setSelectedModes,
+      setSortBy,
+      executePlan,
+    ]
   );
 
   const { completed, replanAvoidingDisruptions } = routePlan;
@@ -454,36 +488,38 @@ export default function HomePage() {
   }, [completed, planResult, toggleFavorite]);
 
   const handleResetFilters = useCallback(() => {
-    stopsState.setQuery('');
-    stopsState.setModeFilter('all');
-    stopsState.setOnlyReported(false);
-    nearby.clearNearbyError();
-    stopsState.retryFetchStops();
-  }, [stopsState, nearby]);
+    setQuery('');
+    setModeFilter('all');
+    setOnlyReported(false);
+    clearNearbyError();
+    retryFetchStops();
+  }, [setQuery, setModeFilter, setOnlyReported, clearNearbyError, retryFetchStops]);
 
   const handleSetStopAsOrigin = useCallback(
     (stop: Stop) => {
       startupCoordinator.markUserInteraction();
       recordSelectedStop(stop);
       clearOriginLocationFeedback();
-      routePlan.setFromId(String(stop.id));
+      setFromId(String(stop.id));
+      activeTabRef.current = 'route';
       setActiveTab('route');
       setSelectedStop(null);
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
     },
-    [startupCoordinator, recordSelectedStop, clearOriginLocationFeedback, routePlan]
+    [startupCoordinator, recordSelectedStop, clearOriginLocationFeedback, setFromId]
   );
 
   const handleSetStopAsDestination = useCallback(
     (stop: Stop) => {
       startupCoordinator.markUserInteraction();
       recordSelectedStop(stop);
-      routePlan.setToId(String(stop.id));
+      setToId(String(stop.id));
+      activeTabRef.current = 'route';
       setActiveTab('route');
       setSelectedStop(null);
       setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev));
     },
-    [startupCoordinator, recordSelectedStop, routePlan]
+    [startupCoordinator, recordSelectedStop, setToId]
   );
 
   const destStop = findStopById(routePlan.toId);
@@ -602,7 +638,6 @@ export default function HomePage() {
           hasSummaryCard={hasDesktopSummaryCard}
           locatingNearby={nearby.nearbyLoading}
           userLocation={geo.userLocation}
-          lastLiveEvent={lastLiveEvent}
           onSelectStop={setSelectedStop}
           onReportStop={handleOpenReportSheet}
           onNearby={nearby.findNearby}

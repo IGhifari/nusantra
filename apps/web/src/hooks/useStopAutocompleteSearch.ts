@@ -103,6 +103,46 @@ export function buildStopSearchParams(
   return params;
 }
 
+export interface RemoteSearchState {
+  session: number;
+  query: string;
+  regions: string;
+  mode: string;
+  stops: SearchStop[] | null;
+}
+
+export function deriveRemoteSearchFlags(params: {
+  expectsRemote: boolean;
+  isOffline: boolean;
+  searchSession: number;
+  trimmedText: string;
+  regionsParam: string;
+  modeParam: string;
+  remoteState: RemoteSearchState;
+}): { hasFreshRemote: boolean; isSearching: boolean; searchFailed: boolean } {
+  const {
+    expectsRemote,
+    isOffline,
+    searchSession,
+    trimmedText,
+    regionsParam,
+    modeParam,
+    remoteState,
+  } = params;
+  const hasFreshRemote =
+    expectsRemote &&
+    !isOffline &&
+    remoteState.session === searchSession &&
+    remoteState.query === trimmedText &&
+    remoteState.regions === regionsParam &&
+    remoteState.mode === modeParam;
+  return {
+    hasFreshRemote,
+    isSearching: expectsRemote && !isOffline && !hasFreshRemote,
+    searchFailed: expectsRemote && (isOffline || (hasFreshRemote && remoteState.stops === null)),
+  };
+}
+
 export interface UseStopAutocompleteSearchParams {
   stops: SearchStop[];
   valueId: EntityId | null | undefined;
@@ -151,12 +191,8 @@ export function useStopAutocompleteSearch({
   const selectedName = selected ? selected.name : '';
 
 
-  const [remoteState, setRemoteState] = useState<{
-    query: string;
-    regions: string;
-    mode: string;
-    stops: SearchStop[] | null;
-  }>({
+  const [remoteState, setRemoteState] = useState<RemoteSearchState>({
+    session: 0,
     query: '',
     regions: '',
     mode: '',
@@ -211,21 +247,53 @@ export function useStopAutocompleteSearch({
 
   const expectsRemote = open && isFocused && !isShowingSelectedText && trimmedText.length >= REMOTE_SEARCH_MIN_CHARS;
 
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+
+  // Start a new search session whenever remote search becomes active again
+  // (e.g. close -> reopen, offline -> online, or query/filter change) so a prior
+  // failed response for the same query never flashes searchFailed=true before retry.
+  const activeSearchKey =
+    expectsRemote && !isOffline ? `${trimmedText}\0${regionsParam}\0${modeParam}` : '';
+  const [prevActiveSearchKey, setPrevActiveSearchKey] = useState(activeSearchKey);
+  const [searchSession, setSearchSession] = useState(0);
+  if (activeSearchKey !== prevActiveSearchKey) {
+    setPrevActiveSearchKey(activeSearchKey);
+    if (activeSearchKey !== '') {
+      setSearchSession((s) => s + 1);
+    }
+  }
+
   useEffect(() => {
-    if (!expectsRemote) {
+    if (typeof window === 'undefined') return undefined;
+    const handleOnline = () => {
+      setIsOffline(false);
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!expectsRemote || isOffline) {
       cancelPendingSearch();
-      setRemoteState({ query: '', regions: '', mode: '', stops: null });
       return undefined;
     }
 
-    const unavailable = { query: trimmedText, regions: regionsParam, mode: modeParam, stops: null };
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      cancelPendingSearch();
-      setRemoteState(unavailable);
-      return undefined;
-    }
-
-    setRemoteState({ query: '', regions: '', mode: '', stops: null });
+    const unavailable: RemoteSearchState = {
+      session: searchSession,
+      query: trimmedText,
+      regions: regionsParam,
+      mode: modeParam,
+      stops: null,
+    };
     const seq = ++requestSeqRef.current;
     const timerId = setTimeout(async () => {
       cancelPendingSearch();
@@ -252,6 +320,7 @@ export function useStopAutocompleteSearch({
           return;
         }
         setRemoteState({
+          session: searchSession,
           query: trimmedText,
           regions: regionsParam,
           mode: modeParam,
@@ -268,17 +337,22 @@ export function useStopAutocompleteSearch({
       clearTimeout(timerId);
       cancelPendingSearch();
     };
-  }, [expectsRemote, trimmedText, regionsParam, modeParam, cancelPendingSearch]);
+  }, [expectsRemote, isOffline, searchSession, trimmedText, regionsParam, modeParam, cancelPendingSearch]);
 
   const localFiltered = useMemo(
     () => filterLocalStops(stops, query, isShowingSelectedText, orderedRegions),
     [stops, query, isShowingSelectedText, orderedRegions]
   );
 
-  const hasFreshRemote = expectsRemote &&
-    remoteState.query === trimmedText &&
-    remoteState.regions === regionsParam &&
-    remoteState.mode === modeParam;
+  const { hasFreshRemote, isSearching, searchFailed } = deriveRemoteSearchFlags({
+    expectsRemote,
+    isOffline,
+    searchSession,
+    trimmedText,
+    regionsParam,
+    modeParam,
+    remoteState,
+  });
 
   const filtered = useMemo(() => {
     if (hasFreshRemote && remoteState.stops && remoteState.stops.length > 0) {
@@ -292,8 +366,8 @@ export function useStopAutocompleteSearch({
     selectedName,
     trimmedText,
     filtered,
-    isSearching: expectsRemote && !hasFreshRemote,
-    searchFailed: hasFreshRemote && remoteState.stops === null,
+    isSearching,
+    searchFailed,
     setSelectedFallback,
     cancelPendingSearch,
   };

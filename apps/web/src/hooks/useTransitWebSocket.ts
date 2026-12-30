@@ -33,7 +33,11 @@ export function useTransitWebSocket({
   onVisibilityChange,
   onDispose,
 }: UseTransitWebSocketOptions): { connected: boolean } {
-  const [connected, setConnected] = useState(false);
+  const connectionKey = enabled ? `${url}\0${subscribeMessage}` : '';
+  const [connectionState, setConnectionState] = useState<{ key: string; connected: boolean }>({
+    key: '',
+    connected: false,
+  });
   const callbacksRef = useRef({
     onMessage,
     onReconnect,
@@ -55,16 +59,14 @@ export function useTransitWebSocket({
   }, [onMessage, onReconnect, onOpen, onDisconnect, onVisibilityChange, onDispose]);
 
   useEffect(() => {
-    if (!enabled) {
-      setConnected(false);
-      return;
-    }
+    if (!enabled) return;
 
-    setConnected(false);
+    const activeKey = `${url}\0${subscribeMessage}`;
     const controller = createTransitWebSocketController({
       url,
       subscribeMessage,
-      onConnectedChange: setConnected,
+      onConnectedChange: (nextConnected) =>
+        setConnectionState({ key: activeKey, connected: nextConnected }),
       onMessage: (data) => callbacksRef.current.onMessage(data),
       onReconnect: () => callbacksRef.current.onReconnect?.(),
       onOpen: () => callbacksRef.current.onOpen?.(),
@@ -80,5 +82,6 @@ export function useTransitWebSocket({
     };
   }, [enabled, url, subscribeMessage]);
 
+  const connected = enabled && connectionState.key === connectionKey && connectionState.connected;
   return { connected };
 }
