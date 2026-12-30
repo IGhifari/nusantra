@@ -24,10 +24,6 @@ const config = [
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
-      // New React Compiler rules added by eslint-plugin-react-hooks v7 (bundled in eslint-config-next 16);
-      // keep existing hooks rules (rules-of-hooks, exhaustive-deps) enabled without unrelated component refactors.
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/refs': 'off',
     },
   },
 ];

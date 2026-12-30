@@ -95,14 +95,23 @@ export function useHomeLiveActions({
     stopNameByIdRef.current = stopNameById;
   }, [activeRouteStopIds, watchedStopIds, stopNameById]);
 
-  // Prune tracked urgent reports when authoritative allStops clears a stop (e.g. offline/resync/expiry).
-  useEffect(() => {
-    setTrackedUrgentReports((prev) => {
-      if (prev.length === 0) return prev;
-      const next = pruneTrackedUrgentReports(prev, allStops, Date.now());
-      return next.length === prev.length ? prev : next;
-    });
-  }, [allStops]);
+  // Permanently prune cleared stops from trackedUrgentReports state whenever
+  // authoritative allStops updates (e.g. offline/resync/hide/resolve) so a later
+  // non-urgent live_status before expiresAtMs cannot resurrect an old urgent alert.
+  const [prevAllStops, setPrevAllStops] = useState(allStops);
+  if (allStops !== prevAllStops) {
+    setPrevAllStops(allStops);
+    if (trackedUrgentReports.length > 0) {
+      const next = pruneTrackedUrgentReports(
+        trackedUrgentReports,
+        allStops,
+        Number.NEGATIVE_INFINITY
+      );
+      if (next.length !== trackedUrgentReports.length) {
+        setTrackedUrgentReports(next);
+      }
+    }
+  }
 
   // Schedule exact bounded expiration timer for tracked urgent reports & refresh on tab visibility recovery.
   useEffect(() => {
@@ -179,7 +188,7 @@ export function useHomeLiveActions({
     [removeLiveReport]
   );
 
-  const { wsLive, lastLiveEvent } = useLiveReports({
+  const { wsLive } = useLiveReports({
     onNewReport: handleIncomingWsReport,
     onReportRemoved: handleIncomingWsRemoved,
     onReconnect,
@@ -240,7 +249,6 @@ export function useHomeLiveActions({
 
   return {
     wsLive,
-    lastLiveEvent,
     reportSheetStop,
     setReportSheetStop,
     homeToast,

@@ -28,6 +28,15 @@ interface UseViewportStopsOptions {
   fallbackStops: Stop[];
 }
 
+interface ViewportFetchResult {
+  key: string;
+  stops: Stop[];
+  totalCount: number;
+  truncated: boolean;
+}
+
+const EMPTY_STOPS: Stop[] = [];
+
 export function useViewportStops({
   regionCodes = null,
   modeFilter,
@@ -36,15 +45,13 @@ export function useViewportStops({
   viewport,
   fallbackStops,
 }: UseViewportStopsOptions) {
-  const [stops, setStops] = useState<Stop[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [truncated, setTruncated] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+  const [fetchResult, setFetchResult] = useState<ViewportFetchResult | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [controller] = useState(createViewportStopsController);
   const fallbackRef = useRef<Stop[]>(fallbackStops);
-  fallbackRef.current = fallbackStops;
 
   const regionsKey = useMemo(() => {
     if (Array.isArray(regionCodes) && regionCodes.length > 0) {
@@ -59,7 +66,13 @@ export function useViewportStops({
     [enabled, regionsKey, modeFilter, onlyReported, bbox]
   );
   const activeCacheKeyRef = useRef(activeCacheKey);
-  activeCacheKeyRef.current = activeCacheKey;
+
+  useEffect(() => {
+    fallbackRef.current = fallbackStops;
+    activeCacheKeyRef.current = activeCacheKey;
+  }, [fallbackStops, activeCacheKey]);
+
+  const requestKey = enabled && bbox ? `${activeCacheKey}|${refreshNonce}` : '';
 
   useEffect(() => {
     controller.activate();
@@ -69,11 +82,12 @@ export function useViewportStops({
 
     function handleOffline() {
       controller.handleOffline();
-      setLoading(false);
-      setStops((prev) => stripLiveStatusFromStops(prev));
+      setIsOffline(true);
+      setFetchResult(null);
     }
 
     function handleOnline() {
+      setIsOffline(false);
       if (controller.requestRecovery(activeCacheKeyRef.current)) {
         setRefreshNonce((n) => n + 1);
       }
@@ -91,32 +105,19 @@ export function useViewportStops({
   useEffect(() => {
     if (!enabled || !bbox) {
       controller.cancelActive();
-      setHasLoaded(false);
-      setLoading(false);
       return undefined;
     }
 
     const cacheKey = activeCacheKey;
     const isBrowserOffline =
-      controller.isOffline() || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      isOffline || controller.isOffline() || (typeof navigator !== 'undefined' && navigator.onLine === false);
     if (isBrowserOffline) {
       controller.handleOffline();
-      const offlineSubset = filterStopsByBbox(fallbackRef.current, bbox, { stripLive: true });
-      setStops(offlineSubset);
-      setTotalCount(offlineSubset.length);
-      setTruncated(false);
-      setHasLoaded(true);
-      setLoading(false);
       return undefined;
     }
 
     const cached = controller.getCached(cacheKey);
     if (cached) {
-      setStops(cached.stops);
-      setTotalCount(cached.totalCount);
-      setTruncated(cached.truncated);
-      setHasLoaded(true);
-      setLoading(false);
       return undefined;
     }
 
@@ -129,7 +130,6 @@ export function useViewportStops({
     if (modeFilter !== 'all') params.set('mode', modeFilter);
     if (onlyReported) params.set('has_reports', 'true');
 
-    setLoading(true);
     fetch(`${API_URL}/api/stops?${params.toString()}`, { signal: handle.signal })
       .then(async (res) => {
         const { ok, data } = await readApiJson(res, isStopsResponse);
@@ -151,45 +151,113 @@ export function useViewportStops({
           fromCache
         );
         if (!committed) return;
-        setStops(list);
-        setTotalCount(resolvedTotal);
-        setTruncated(isTrunc);
-        setHasLoaded(true);
-        setLoading(false);
+        setFetchResult({
+          key: requestKey,
+          stops: list,
+          totalCount: resolvedTotal,
+          truncated: isTrunc,
+        });
       })
       .catch((err) => {
         if (err?.name === 'AbortError' || !controller.finishError(handle)) return;
         const offlineSubset = filterStopsByBbox(fallbackRef.current, bbox, { stripLive: true });
-        setStops(offlineSubset);
-        setTotalCount(offlineSubset.length);
-        setTruncated(false);
-        setHasLoaded(true);
-        setLoading(false);
+        setFetchResult({
+          key: requestKey,
+          stops: offlineSubset,
+          totalCount: offlineSubset.length,
+          truncated: false,
+        });
       });
 
     return () => {
       controller.cancelActive();
     };
-  }, [controller, enabled, regionsKey, modeFilter, onlyReported, bbox, activeCacheKey, refreshNonce]);
+  }, [
+    controller,
+    enabled,
+    isOffline,
+    regionsKey,
+    modeFilter,
+    onlyReported,
+    bbox,
+    activeCacheKey,
+    requestKey,
+    refreshNonce,
+  ]);
 
   const refreshViewport = useCallback(() => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       controller.handleOffline();
-      setLoading(false);
-      setStops((prev) => stripLiveStatusFromStops(prev));
+      setIsOffline(true);
+      setFetchResult(null);
       return;
     }
+    setIsOffline(false);
     if (controller.requestRecovery(activeCacheKeyRef.current)) {
       setRefreshNonce((n) => n + 1);
     }
   }, [controller]);
 
+  const offlineSubset = useMemo(
+    () =>
+      enabled && bbox && isOffline
+        ? filterStopsByBbox(fallbackStops, bbox, { stripLive: true })
+        : null,
+    [enabled, bbox, isOffline, fallbackStops]
+  );
+
+  const cachedEntry = enabled && bbox && !isOffline ? controller.peekCached(activeCacheKey) : null;
+
+  if (!enabled || !bbox) {
+    return {
+      stops: EMPTY_STOPS,
+      totalCount: 0,
+      truncated: false,
+      hasLoaded: false,
+      loading: false,
+      refreshViewport,
+    };
+  }
+
+  if (offlineSubset !== null) {
+    return {
+      stops: offlineSubset,
+      totalCount: offlineSubset.length,
+      truncated: false,
+      hasLoaded: true,
+      loading: false,
+      refreshViewport,
+    };
+  }
+
+  if (cachedEntry !== null) {
+    return {
+      stops: cachedEntry.stops,
+      totalCount: cachedEntry.totalCount,
+      truncated: cachedEntry.truncated,
+      hasLoaded: true,
+      loading: false,
+      refreshViewport,
+    };
+  }
+
+  if (fetchResult && fetchResult.key === requestKey) {
+    return {
+      stops: fetchResult.stops,
+      totalCount: fetchResult.totalCount,
+      truncated: fetchResult.truncated,
+      hasLoaded: true,
+      loading: false,
+      refreshViewport,
+    };
+  }
+
   return {
-    stops,
-    totalCount,
-    truncated,
-    hasLoaded,
-    loading,
+    stops: fetchResult?.stops ?? EMPTY_STOPS,
+    totalCount: fetchResult?.totalCount ?? 0,
+    truncated: fetchResult?.truncated ?? false,
+    hasLoaded: Boolean(fetchResult),
+    loading: true,
     refreshViewport,
   };
 }

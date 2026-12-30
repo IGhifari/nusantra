@@ -5,7 +5,7 @@ import { readJson, isRegionsResponse } from '../lib/contracts';
 import type { TransitMode } from '@transit/shared';
 import type { Region, UnifiedNetwork } from '../types/transit';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../lib/transitMeta';
 
 // Discover all active networks together; the API keeps unconnected regions isolated.
@@ -153,15 +153,21 @@ function buildUnifiedNetwork(apiRegions: Region[]) {
   };
 }
 
-export function useUnifiedNetwork() {
+export function useUnifiedNetwork(options: { onReady?: (network: UnifiedNetwork) => void } = {}) {
   const [regions, setRegions] = useState<Region[]>([]);
   const [network, setNetwork] = useState(UNIFIED_NETWORK_FALLBACK);
   const [cached, setCached] = useState(false);
   const [ready, setReady] = useState(false);
+  const onReadyRef = useRef(options.onReady);
+
+  useEffect(() => {
+    onReadyRef.current = options.onReady;
+  }, [options.onReady]);
 
   useEffect(() => {
     stripLegacyRegionState();
     let active = true;
+    let resolvedNetwork = UNIFIED_NETWORK_FALLBACK;
 
     fetch(`${API_URL}/api/regions`)
       .then(async (res) => {
@@ -171,15 +177,21 @@ export function useUnifiedNetwork() {
       })
       .then((data) => {
         if (!active) return;
+        resolvedNetwork = buildUnifiedNetwork(data?.regions || []);
         setCached(data.cached);
         setRegions(data?.regions || []);
-        setNetwork(buildUnifiedNetwork(data?.regions || []));
+        setNetwork(resolvedNetwork);
       })
       .catch(() => {
-        if (active) setNetwork(UNIFIED_NETWORK_FALLBACK);
+        if (active) {
+          resolvedNetwork = UNIFIED_NETWORK_FALLBACK;
+          setNetwork(resolvedNetwork);
+        }
       })
       .finally(() => {
-        if (active) setReady(true);
+        if (!active) return;
+        setReady(true);
+        onReadyRef.current?.(resolvedNetwork);
       });
 
     return () => {

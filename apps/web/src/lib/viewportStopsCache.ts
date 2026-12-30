@@ -22,6 +22,7 @@ export interface ViewportStopsControllerOptions {
 
 export interface ViewportStopsController {
   activate(): void;
+  peekCached(key: string): ViewportCacheEntry | null;
   getCached(key: string): ViewportCacheEntry | null;
   beginRequest(key: string): ViewportRequestHandle;
   isCurrent(handle: ViewportRequestHandle): boolean;
@@ -104,6 +105,10 @@ export function createViewportStopsController(
   return {
     activate: () => {
       disposed = false;
+    },
+    peekCached: (key) => {
+      if (disposed || offline) return null;
+      return cache.get(key) ?? null;
     },
     getCached: (key) => {
       if (disposed || offline) return null;

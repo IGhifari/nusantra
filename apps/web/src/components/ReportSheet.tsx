@@ -20,7 +20,15 @@ import { findRecentOwnCategoryReport, recordOwnReport } from '../lib/communitySt
 import { StatusIcon } from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
-export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: ReportSheetProps) {
+function ReportSheetDialog({
+  stop,
+  onClose,
+  onSubmitted,
+}: {
+  stop: NonNullable<ReportSheetProps['stop']>;
+  onClose?: ReportSheetProps['onClose'];
+  onSubmitted?: ReportSheetProps['onSubmitted'];
+}) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const submittingRef = useRef(false);
   const [category, setCategory] = useState<ReportCategory>('crowding');
@@ -28,36 +36,24 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [isOffline, setIsOffline] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
 
-  useFocusTrap(sheetRef, isOpen, () => {
+  useFocusTrap(sheetRef, true, () => {
     if (!submittingRef.current) onClose?.();
   });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncOnline = () => setIsOffline(navigator.onLine === false);
-    syncOnline();
     window.addEventListener('online', syncOnline);
     window.addEventListener('offline', syncOnline);
     return () => {
       window.removeEventListener('online', syncOnline);
       window.removeEventListener('offline', syncOnline);
     };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (isOpen) {
-      submittingRef.current = false;
-      setCategory('crowding');
-      setSeverity('ramai');
-      setNote('');
-      setErrorMsg('');
-      setSubmitting(false);
-    }
-  }, [isOpen, stop?.id]);
-
-  if (!isOpen || !stop) return null;
+  }, []);
 
   const recentSameCategory = findRecentOwnCategoryReport(stop.id, category, 10);
   const noteValidation = validateReportNote(note, REPORT_NOTE_MAX_LENGTH);
@@ -322,5 +318,17 @@ export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: Repo
         </form>
       </div>
     </div>
+  );
+}
+
+export default function ReportSheet({ isOpen, stop, onClose, onSubmitted }: ReportSheetProps) {
+  if (!isOpen || !stop) return null;
+  return (
+    <ReportSheetDialog
+      key={String(stop.id)}
+      stop={stop}
+      onClose={onClose}
+      onSubmitted={onSubmitted}
+    />
   );
 }

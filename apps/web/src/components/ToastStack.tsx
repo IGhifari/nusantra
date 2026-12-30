@@ -5,23 +5,43 @@ import type { ToastStackProps } from '../types/components';
 
 import { useEffect, useState } from 'react';
 
-export default function ToastStack({ toast, onDismiss }: ToastStackProps) {
-  const [remainingSec, setRemainingSec] = useState(0);
+export function computeRemainingSec(expiresAt: number, nowMs = Date.now()) {
+  return Math.max(0, Math.ceil((expiresAt - nowMs) / 1000));
+}
+
+function ToastUndoButton({
+  expiresAt,
+  undoBusy,
+  onUndo,
+}: {
+  expiresAt: number;
+  undoBusy?: boolean;
+  onUndo: () => void;
+}) {
+  const [remainingSec, setRemainingSec] = useState(() => computeRemainingSec(expiresAt));
 
   useEffect(() => {
-    if (!toast?.undoExpiresAt) {
-      setRemainingSec(0);
-      return;
-    }
-    const update = () => {
-      const left = Math.max(0, Math.ceil((toast.undoExpiresAt! - Date.now()) / 1000));
-      setRemainingSec(left);
-    };
-    update();
-    const timer = setInterval(update, 1000);
+    const timer = setInterval(() => {
+      setRemainingSec(computeRemainingSec(expiresAt));
+    }, 1000);
     return () => clearInterval(timer);
-  }, [toast?.id, toast?.undoExpiresAt]);
+  }, [expiresAt]);
 
+  if (remainingSec <= 0) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onUndo}
+      disabled={undoBusy}
+      className="min-h-[44px] rounded-pill bg-primary px-3 text-[11px] font-bold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-50 lg:min-h-[36px]"
+    >
+      {undoBusy ? 'Membatalkan...' : `Batalkan (${remainingSec} dtk)`}
+    </button>
+  );
+}
+
+export default function ToastStack({ toast, onDismiss }: ToastStackProps) {
   if (!toast) return null;
 
   const toneClass =
@@ -48,16 +68,14 @@ export default function ToastStack({ toast, onDismiss }: ToastStackProps) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {toast.onUndo && remainingSec > 0 && (
-            <button
-              type="button"
-              onClick={toast.onUndo}
-              disabled={toast.undoBusy}
-              className="min-h-[44px] rounded-pill bg-primary px-3 text-[11px] font-bold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-50 lg:min-h-[36px]"
-            >
-              {toast.undoBusy ? 'Membatalkan...' : `Batalkan (${remainingSec} dtk)`}
-            </button>
-          )}
+          {toast.onUndo && toast.undoExpiresAt ? (
+            <ToastUndoButton
+              key={`${toast.id}-${toast.undoExpiresAt}`}
+              expiresAt={toast.undoExpiresAt}
+              undoBusy={toast.undoBusy}
+              onUndo={toast.onUndo}
+            />
+          ) : null}
           <button
             type="button"
             onClick={onDismiss}

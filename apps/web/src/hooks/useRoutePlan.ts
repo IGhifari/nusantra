@@ -1,7 +1,7 @@
 'use client';
 
 import { writeLocal } from '../lib/storage';
-import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 import {
   PREFS_KEY, initialPreferences, readPreferences,
@@ -49,19 +49,125 @@ interface RoutePlanOptions {
   onPlanSuccess?: (plan: RoutePlan, options: UrlState) => void;
 }
 
+interface PlannerPreferencesSnapshot {
+  readonly savedDefaults: { readonly sortBy: string; readonly avoidDisruptions: boolean };
+  readonly initialSortBy: string;
+  readonly initialAvoidDisruptions: boolean;
+}
+
+const SERVER_PREFS_SNAPSHOT: PlannerPreferencesSnapshot = Object.freeze({
+  savedDefaults: Object.freeze({ sortBy: 'fastest', avoidDisruptions: false }),
+  initialSortBy: 'fastest',
+  initialAvoidDisruptions: false,
+});
+
+function createPlannerPreferencesStore() {
+  let snapshot: PlannerPreferencesSnapshot = SERVER_PREFS_SNAPSHOT;
+  let initialized = false;
+  const listeners = new Set<() => void>();
+  let detachStorage: (() => void) | null = null;
+
+  const notify = () => {
+    for (const listener of Array.from(listeners)) {
+      listener();
+    }
+  };
+
+  const ensureInitialized = () => {
+    if (initialized || typeof window === 'undefined') return;
+    initialized = true;
+    const loaded = readPreferences();
+    const initial = initialPreferences(new URLSearchParams(window.location.search), loaded);
+    snapshot = Object.freeze({
+      savedDefaults: Object.freeze({ ...loaded }),
+      initialSortBy: initial.sortBy,
+      initialAvoidDisruptions: initial.avoidDisruptions,
+    });
+  };
+
+  const setSavedDefaults = (next: { sortBy: string; avoidDisruptions: boolean }) => {
+    ensureInitialized();
+    if (
+      snapshot.savedDefaults.sortBy === next.sortBy &&
+      snapshot.savedDefaults.avoidDisruptions === next.avoidDisruptions
+    ) {
+      return;
+    }
+    snapshot = Object.freeze({
+      ...snapshot,
+      savedDefaults: Object.freeze({ ...next }),
+    });
+    notify();
+  };
+
+  const subscribe = (listener: () => void) => {
+    const wasEmpty = listeners.size === 0;
+    listeners.add(listener);
+    if (wasEmpty && typeof window !== 'undefined') {
+      ensureInitialized();
+      // Other tabs update future defaults only, never the current journey.
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === PREFS_KEY || event.key === null) {
+          setSavedDefaults(readPreferences());
+        }
+      };
+      window.addEventListener('storage', onStorage);
+      detachStorage = () => {
+        window.removeEventListener('storage', onStorage);
+        detachStorage = null;
+      };
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0 && detachStorage) {
+        detachStorage();
+      }
+    };
+  };
+
+  const getSnapshot = (): PlannerPreferencesSnapshot => {
+    ensureInitialized();
+    return snapshot;
+  };
+
+  const getServerSnapshot = (): PlannerPreferencesSnapshot => SERVER_PREFS_SNAPSHOT;
+
+  return {
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+    setSavedDefaults,
+  };
+}
+
 export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }: RoutePlanOptions = {}) {
   const normalizedAvailableModes = useMemo<readonly string[]>(
     () => (Array.isArray(availableModes) && availableModes.length > 0 ? availableModes : ALL_ROUTE_MODES),
     [availableModes]
   );
+  const [prefsStore] = useState(createPlannerPreferencesStore);
+  const prefsSnapshot = useSyncExternalStore(
+    prefsStore.subscribe,
+    prefsStore.getSnapshot,
+    prefsStore.getServerSnapshot
+  );
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
   const [selectedModes, setSelectedModes] = useState<string[]>(() => [...normalizedAvailableModes]);
-  const [sortBy, setSortBy] = useState('fastest');
+  const [sortByOverride, setSortByOverride] = useState<string | null>(null);
   const [departMode, setDepartMode] = useState<'now' | 'custom'>('now');
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
   const [departAtIso, setDepartAtIso] = useState<string | null>(null);
-  const [avoidDisruptions, setAvoidDisruptions] = useState(false);
+  const [avoidDisruptionsOverride, setAvoidDisruptionsOverride] = useState<boolean | null>(null);
+  const sortBy = sortByOverride ?? prefsSnapshot.initialSortBy;
+  const avoidDisruptions = avoidDisruptionsOverride ?? prefsSnapshot.initialAvoidDisruptions;
+  const savedDefaults = prefsSnapshot.savedDefaults;
+  const setSortBy = useCallback((nextSort: string) => {
+    setSortByOverride(nextSort);
+  }, []);
+  const setAvoidDisruptions = useCallback((nextAvoid: boolean) => {
+    setAvoidDisruptionsOverride(nextAvoid);
+  }, []);
   const [result, setResult] = useState<RoutePlanResultState | null>(null);
   const planResult = result?.plan ?? null;
   const completed = result?.request;
@@ -105,32 +211,22 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   }, [planResult, planning, planError]);
 
   const defaults = useRef({ sortBy: 'fastest', avoidDisruptions: false });
-  const [savedDefaults, setSavedDefaults] = useState({ sortBy: 'fastest', avoidDisruptions: false });
   useEffect(() => {
-    const loaded = readPreferences();
-    defaults.current = loaded;
-    setSavedDefaults(loaded);
-    const initial = initialPreferences(new URLSearchParams(window.location.search), loaded);
-    setSortBy(initial.sortBy);
-    setAvoidDisruptions(initial.avoidDisruptions);
-    // Other tabs update future defaults only, never the current journey.
-    const sync = (event: StorageEvent) => {
-      if (event.key === PREFS_KEY || event.key === null) {
-        const synced = readPreferences();
-        defaults.current = synced;
-        setSavedDefaults(synced);
-      }
+    defaults.current = {
+      sortBy: savedDefaults.sortBy,
+      avoidDisruptions: savedDefaults.avoidDisruptions,
     };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [savedDefaults]);
 
-  const savePreference = useCallback((patch: Partial<typeof defaults.current>) => {
-    const next = { ...defaults.current, ...patch };
-    defaults.current = next;
-    setSavedDefaults(next);
-    return writeLocal(PREFS_KEY, JSON.stringify(next));
-  }, []);
+  const savePreference = useCallback(
+    (patch: Partial<typeof defaults.current>) => {
+      const next = { ...defaults.current, ...patch };
+      defaults.current = next;
+      prefsStore.setSavedDefaults(next);
+      return writeLocal(PREFS_KEY, JSON.stringify(next));
+    },
+    [prefsStore]
+  );
 
   // SettingsPanel updates future defaults (tc_planner_prefs_v1) without auto-replanning an active journey.
   const updateDefaultPreference = useCallback(
@@ -150,20 +246,20 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       }
       return persisted;
     },
-    [planResult, savePreference]
+    [planResult, savePreference, setSortBy, setAvoidDisruptions]
   );
 
   const resetDefaultPreferences = useCallback(() => {
     const reset = { sortBy: 'fastest', avoidDisruptions: false };
     defaults.current = reset;
-    setSavedDefaults(reset);
+    prefsStore.setSavedDefaults(reset);
     const cleared = writeLocal(PREFS_KEY, null);
     if (!planResult) {
       setSortBy('fastest');
       setAvoidDisruptions(false);
     }
     return cleared;
-  }, [planResult]);
+  }, [planResult, prefsStore, setSortBy, setAvoidDisruptions]);
 
   const activeDepartAt =
     departMode === 'custom'
@@ -380,7 +476,16 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         departAt: null,
       });
     }
-  }, [normalizedAvailableModes, savePreference, planResult, fromId, toId, executePlan]);
+  }, [
+    normalizedAvailableModes,
+    savePreference,
+    planResult,
+    fromId,
+    toId,
+    executePlan,
+    setSortBy,
+    setAvoidDisruptions,
+  ]);
 
   const handleChangeSort = useCallback(
     (nextSort: string) => {
@@ -391,7 +496,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         executePlan(fromId, toId, { modes: selectedModes, sortBy: nextSort });
       }
     },
-    [planResult, fromId, toId, selectedModes, executePlan, savePreference]
+    [planResult, fromId, toId, selectedModes, executePlan, savePreference, setSortBy]
   );
 
   const handleToggleAvoidDisruptions = useCallback(() => {
@@ -405,7 +510,17 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
         avoidDisruptions: next,
       });
     }
-  }, [savePreference, avoidDisruptions, planResult, fromId, toId, selectedModes, sortBy, executePlan]);
+  }, [
+    savePreference,
+    avoidDisruptions,
+    planResult,
+    fromId,
+    toId,
+    selectedModes,
+    sortBy,
+    executePlan,
+    setAvoidDisruptions,
+  ]);
 
   const handleSwap = useCallback(() => {
     const nextFrom = toId;

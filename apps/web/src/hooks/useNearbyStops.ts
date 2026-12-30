@@ -99,10 +99,14 @@ export function useNearbyStops({
     );
   }, [regionsKey, requestLocation, onStopsLoaded, onBeforeLocate, onStatusChange]);
 
+  const clearNearbyError = useCallback(() => {
+    setNearbyError('');
+  }, []);
+
   return {
     nearbyLoading,
     nearbyError,
     findNearby,
-    clearNearbyError: () => setNearbyError(''),
+    clearNearbyError,
   };
 }
