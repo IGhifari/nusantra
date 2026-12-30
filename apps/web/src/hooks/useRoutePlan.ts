@@ -2,14 +2,12 @@
 
 import { writeLocal } from '../lib/storage';
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
-import { readApiJson, isRoutePlan } from '../lib/contracts';
 import { API_URL, formatLegModeName } from '../lib/transitMeta';
 import {
   PREFS_KEY, initialPreferences, readPreferences,
   ALL_ROUTE_MODES,
   ROUTE_SORT_OPTIONS,
   VALID_SORTS_SET,
-  buildPlanQueryParams,
   buildShareUrl,
   copyTextToClipboard,
   extractDepartTimeHHMM,
@@ -19,12 +17,13 @@ import {
   isValidTimeHHMM,
   parseRouteUrlParams,
   syncBrowserUrl,
-  toFriendlyRouteError,
 } from '../lib/routePlanHelpers';
 import {
-  buildDisruptionReplanRequest,
-  isRouteStillAffectedByStop,
-} from '../lib/disruptionReplan';
+  createPlannerRequestLifecycle,
+  executeDisruptionReplanRequest,
+  executePlanRequest,
+} from '../lib/routePlanLifecycle';
+import type { ReplanOutcome, RoutePlanResultState } from '../lib/routePlanLifecycle';
 import {
   buildScheduledDepartAt,
   extractDepartIsoOffset,
@@ -35,11 +34,7 @@ import { extractDepartIsoDate } from '../lib/routePlanHelpers';
 import type { PlanOverrides, UrlState } from '../lib/routePlanHelpers';
 import type { EntityId, RoutePlan } from '../types/transit';
 
-export type ReplanOutcome =
-  | { status: 'replaced'; stillAffected: false }
-  | { status: 'still_affected'; stillAffected: true }
-  | { status: 'empty' | 'failed' | 'offline'; message: string }
-  | { status: 'ignored' | 'superseded' };
+export type { ReplanOutcome };
 
 export {
   ALL_ROUTE_MODES,
@@ -67,10 +62,7 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const [departTime, setDepartTime] = useState(() => getDefaultWibHHMM());
   const [departAtIso, setDepartAtIso] = useState<string | null>(null);
   const [avoidDisruptions, setAvoidDisruptions] = useState(false);
-  const [result, setResult] = useState<{
-    plan: RoutePlan;
-    request: Readonly<UrlState> | null;
-  } | null>(null);
+  const [result, setResult] = useState<RoutePlanResultState | null>(null);
   const planResult = result?.plan ?? null;
   const completed = result?.request;
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
@@ -81,24 +73,18 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
   const [shareFeedback, setShareFeedback] = useState('');
 
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const planSeqRef = useRef(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const replanInFlightRef = useRef(false);
+  const [lifecycle] = useState(createPlannerRequestLifecycle);
 
   useEffect(() => {
+    lifecycle.activate();
     return () => {
-      planSeqRef.current += 1;
-      replanInFlightRef.current = false;
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-        abortControllerRef.current = null;
-      }
+      lifecycle.dispose();
       if (shareTimerRef.current) {
         clearTimeout(shareTimerRef.current);
         shareTimerRef.current = null;
       }
     };
-  }, []);
+  }, [lifecycle]);
 
   const revealResults = useRef(false);
   useEffect(() => {
@@ -184,196 +170,69 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
       ? departAtIso ?? (isValidTimeHHMM(departTime) ? departTime.trim() : null)
       : null;
 
+  const getRequestDeps = useCallback(
+    () => ({
+      apiUrl: API_URL,
+      isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+      isMobileViewport: () => window.matchMedia('(max-width: 1023px)').matches,
+      isPlanning: () => planning,
+      setPlanning,
+      setReplanning,
+      setResult,
+      setSelectedRouteIdx,
+      setPlanError,
+      setModeHint,
+      setRevealResults: (value: boolean) => {
+        revealResults.current = value;
+      },
+      syncUrl: syncBrowserUrl,
+      onPlanSuccess,
+    }),
+    [onPlanSuccess, planning]
+  );
+
   const executePlan = useCallback(
     async (srcId: EntityId, dstId: EntityId, opts: PlanOverrides = {}) => {
-      const activeModes = Array.isArray(opts.modes) && opts.modes.length > 0 ? opts.modes : selectedModes;
-      const activeSort = opts.sortBy || sortBy;
-      const preferredRouteIdx = Number.isInteger(opts.routeIdx) ? opts.routeIdx! : 0;
-      const effectiveDepartAt =
-        opts.departAt !== undefined
-          ? isValidDepartAt(opts.departAt)
-            ? opts.departAt.trim()
-            : null
-          : activeDepartAt;
-      const effectiveAvoidDisruptions =
-        opts.avoidDisruptions !== undefined ? Boolean(opts.avoidDisruptions) : avoidDisruptions;
-
-      const seq = ++planSeqRef.current;
-      replanInFlightRef.current = false;
-      setReplanning(false);
-      revealResults.current = Boolean(opts.reveal) && window.matchMedia('(max-width: 1023px)').matches;
-      setPlanning(false);
-      setPlanError('');
-      setModeHint('');
-      setResult(null);
-      if (!srcId || !dstId) {
-        setPlanError('Pilih stasiun atau halte asal dan tujuan terlebih dahulu.');
-        return;
-      }
-      if (String(srcId) === String(dstId)) {
-        setPlanError('Asal dan tujuan tidak boleh sama. Pilih titik tujuan yang berbeda.');
-        return;
-      }
-
-      setPlanning(true);
-      try {
-        const params = buildPlanQueryParams({
-          fromId: srcId,
-          toId: dstId,
-          modes: activeModes,
+      await executePlanRequest(
+        lifecycle,
+        {
+          srcId,
+          dstId,
+          selectedModes,
           availableModes: normalizedAvailableModes,
-          sortBy: activeSort,
-          departAt: effectiveDepartAt,
-          avoidDisruptions: effectiveAvoidDisruptions,
-        });
-
-        const res = await fetch(`${API_URL}/api/routes/plan?${params.toString()}`);
-        const { ok, data } = await readApiJson(res, isRoutePlan);
-        if (seq !== planSeqRef.current) return;
-        if (!ok) {
-          setPlanError(toFriendlyRouteError(res.status, data.error));
-        } else {
-          const safeIdx =
-            data.routes?.length > 0
-              ? Math.min(preferredRouteIdx, data.routes.length - 1)
-              : 0;
-          const request = Object.freeze({
-            fromId: srcId,
-            toId: dstId,
-            modes: Object.freeze([...activeModes]),
-            availableModes: normalizedAvailableModes,
-            sortBy: activeSort,
-            departAt: effectiveDepartAt,
-            avoidDisruptions: effectiveAvoidDisruptions,
-          });
-          setResult({ plan: data, request: data.routes.length ? request : null });
-          setSelectedRouteIdx(safeIdx);
-          syncBrowserUrl({ ...request, routeIdx: safeIdx });
-          onPlanSuccess?.(data, request);
-        }
-      } catch {
-        if (seq !== planSeqRef.current) return;
-        setPlanError(
-          'Tidak dapat terhubung ke layanan rute. Periksa koneksi internet Anda lalu coba lagi.'
-        );
-      } finally {
-        if (seq === planSeqRef.current) {
-          setPlanning(false);
-        }
-      }
+          sortBy,
+          activeDepartAt,
+          avoidDisruptions,
+          overrides: opts,
+        },
+        getRequestDeps()
+      );
     },
     [
-      onPlanSuccess,
+      lifecycle,
       selectedModes,
       normalizedAvailableModes,
       sortBy,
       activeDepartAt,
       avoidDisruptions,
+      getRequestDeps,
     ]
   );
 
   // Passenger-controlled replanning from the completed journey snapshot (RT-05).
   // Preserves previous usable itinerary & snapshot on failure/empty/offline and never mutates global preferences.
   const replanAvoidingDisruptions = useCallback(
-    async (affectedStopId?: EntityId): Promise<ReplanOutcome> => {
-      if (replanInFlightRef.current || planning) {
-        return { status: 'ignored' };
-      }
-      const replanReq = buildDisruptionReplanRequest(completed);
-      if (!replanReq) {
-        return { status: 'ignored' };
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        return {
-          status: 'offline',
-          message: 'Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.',
-        };
-      }
-
-      const seq = ++planSeqRef.current;
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-      replanInFlightRef.current = true;
-      setReplanning(true);
-
-      const effectiveModes = replanReq.modes ?? [...normalizedAvailableModes];
-      const effectiveAvailableModes = replanReq.availableModes ?? normalizedAvailableModes;
-      const effectiveSort = replanReq.sortBy || 'fastest';
-
-      try {
-        const params = buildPlanQueryParams({
-          fromId: replanReq.fromId,
-          toId: replanReq.toId,
-          modes: effectiveModes,
-          availableModes: effectiveAvailableModes,
-          sortBy: effectiveSort,
-          departAt: replanReq.departAt,
-          avoidDisruptions: true,
-        });
-
-        const res = await fetch(`${API_URL}/api/routes/plan?${params.toString()}`, {
-          signal: controller.signal,
-        });
-        const { ok, data } = await readApiJson(res, isRoutePlan);
-        if (controller.signal.aborted || seq !== planSeqRef.current) {
-          return { status: 'superseded' };
-        }
-        if (!ok) {
-          return {
-            status: 'failed',
-            message: 'Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.',
-          };
-        }
-        if (!data.routes || data.routes.length === 0) {
-          return {
-            status: 'empty',
-            message: 'Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.',
-          };
-        }
-
-        const request = Object.freeze({
-          fromId: replanReq.fromId,
-          toId: replanReq.toId,
-          modes: Object.freeze([...effectiveModes]),
-          availableModes: effectiveAvailableModes,
-          sortBy: effectiveSort,
-          departAt: replanReq.departAt,
-          avoidDisruptions: true,
-        });
-
-        revealResults.current = window.matchMedia('(max-width: 1023px)').matches;
-        setPlanError('');
-        setResult({ plan: data, request });
-        setSelectedRouteIdx(0);
-        syncBrowserUrl({ ...request, routeIdx: 0 });
-        onPlanSuccess?.(data, request);
-
-        const stillAffected = isRouteStillAffectedByStop(data, 0, affectedStopId);
-        return stillAffected
-          ? { status: 'still_affected', stillAffected: true }
-          : { status: 'replaced', stillAffected: false };
-      } catch {
-        if (controller.signal.aborted || seq !== planSeqRef.current) {
-          return { status: 'superseded' };
-        }
-        return {
-          status: 'failed',
-          message: 'Alternatif perjalanan belum tersedia. Rute sebelumnya tetap ditampilkan.',
-        };
-      } finally {
-        if (seq === planSeqRef.current) {
-          if (abortControllerRef.current === controller) {
-            abortControllerRef.current = null;
-          }
-          replanInFlightRef.current = false;
-          setReplanning(false);
-        }
-      }
-    },
-    [completed, normalizedAvailableModes, onPlanSuccess, planning]
+    async (affectedStopId?: EntityId): Promise<ReplanOutcome> =>
+      executeDisruptionReplanRequest(
+        lifecycle,
+        {
+          completed,
+          availableModes: normalizedAvailableModes,
+          affectedStopId,
+        },
+        getRequestDeps()
+      ),
+    [lifecycle, completed, normalizedAvailableModes, getRequestDeps]
   );
 
   const handleSelectRouteIdx = useCallback(
@@ -560,19 +419,14 @@ export function useRoutePlan({ availableModes = ALL_ROUTE_MODES, onPlanSuccess }
 
   const resetPlan = useCallback(() => {
     revealResults.current = false;
-    planSeqRef.current += 1;
-    replanInFlightRef.current = false;
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    lifecycle.reset();
     setPlanning(false);
     setReplanning(false);
     setResult(null);
     setPlanError('');
     setSelectedRouteIdx(0);
     syncBrowserUrl({ clear: true });
-  }, []);
+  }, [lifecycle]);
 
   const shareCurrentRoute = useCallback(async () => {
     if (!completed) return;
