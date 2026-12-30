@@ -176,11 +176,11 @@ test('closed, failed and superseded plans do not create history', async ({ page,
   const sent = plan(page);
   await page.goto(path+'08:00',{waitUntil:'domcontentloaded'});
   await sent;
+  const staleAborted = page.waitForEvent('requestfailed', r => r.url().includes('/api/routes/plan?'));
   await page.locator('main form').first().evaluate(form=>form.requestSubmit());
   await expect(button(page,'Coba cari lagi')).toBeVisible();
-  const stale = page.waitForResponse(r=>r.url().includes('/api/routes/plan?'),{timeout:5000});
+  await staleAborted;
   release();
-  await stale;
   await page.waitForLoadState('networkidle');
   await expect(button(page,'Coba cari lagi')).toBeVisible();
   expect(await read(page,hist)).toBeNull();
