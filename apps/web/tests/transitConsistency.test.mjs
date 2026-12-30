@@ -9,7 +9,7 @@ import {
 } from '@transit/shared';
 import { countStopsByMode } from '../src/lib/stopCounts.ts';
 
-test('shared MODE_ORDER and TRANSIT_MODE_CATEGORY cover all 28 transit modes consistently', () => {
+test('shared MODE_ORDER and TRANSIT_MODE_CATEGORY cover all canonical transit modes consistently', () => {
   const allModes = Object.values(TRANSIT_MODES);
   assert.equal(MODE_ORDER.length, allModes.length);
   assert.equal(Object.keys(TRANSIT_MODE_CATEGORY).length, allModes.length);

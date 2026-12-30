@@ -3,7 +3,7 @@ import { readApiJson, isReportCreated, isCategory } from '../lib/contracts';
 
 import { lookup } from '@transit/shared';
 
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { ReportCategory } from '@transit/shared';
 import type { ReportSheetProps } from '../types/components';
 
@@ -17,8 +17,11 @@ import {
 import { API_URL, getShortModeBadge, getStopColor } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { findRecentOwnCategoryReport, recordOwnReport } from '../lib/communityStorage';
+import { getRovingTabIndex, resolveRovingIndex } from '../lib/rovingFocus';
 import { StatusIcon } from './StatusBadge';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+
+const REPORT_CATEGORIES = ['crowding', 'disruption'] as const;
 
 function ReportSheetDialog({
   stop,
@@ -31,6 +34,8 @@ function ReportSheetDialog({
 }) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const submittingRef = useRef(false);
+  const categoryRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const severityRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [category, setCategory] = useState<ReportCategory>('crowding');
   const [severity, setSeverity] = useState('ramai');
   const [note, setNote] = useState('');
@@ -57,12 +62,33 @@ function ReportSheetDialog({
 
   const recentSameCategory = findRecentOwnCategoryReport(stop.id, category, 10);
   const noteValidation = validateReportNote(note, REPORT_NOTE_MAX_LENGTH);
+  const severityOptions = SEVERITY_OPTIONS[category];
+  const activeCategoryIndex = REPORT_CATEGORIES.indexOf(category);
+  const activeSeverityIndex = severityOptions.findIndex((opt) => opt.value === severity);
 
   function handleCategoryChange(nextCat: string) {
     if (!isCategory(nextCat) || submitting) return;
     setCategory(nextCat);
     setSeverity(SEVERITY_OPTIONS[nextCat][0].value);
     setErrorMsg('');
+  }
+
+  function handleCategoryKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (submitting) return;
+    const nextIdx = resolveRovingIndex(index, REPORT_CATEGORIES.length, e.key, 'tablist');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    handleCategoryChange(REPORT_CATEGORIES[nextIdx]);
+    categoryRefs.current[nextIdx]?.focus();
+  }
+
+  function handleSeverityKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (submitting) return;
+    const nextIdx = resolveRovingIndex(index, severityOptions.length, e.key, 'radiogroup');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    setSeverity(severityOptions[nextIdx].value);
+    severityRefs.current[nextIdx]?.focus();
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -212,16 +238,21 @@ function ReportSheetDialog({
               aria-label="Kategori laporan"
               className="grid grid-cols-2 gap-1 rounded-pill border border-border bg-subtle p-1"
             >
-              {(['crowding', 'disruption'] as const).map((cat) => {
+              {REPORT_CATEGORIES.map((cat, idx) => {
                 const active = category === cat;
                 return (
                   <button
                     key={cat}
+                    ref={(el) => {
+                      categoryRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="tab"
                     disabled={submitting}
                     aria-selected={active}
+                    tabIndex={getRovingTabIndex(idx, activeCategoryIndex)}
                     onClick={() => handleCategoryChange(cat)}
+                    onKeyDown={(e) => handleCategoryKeyDown(e, idx)}
                     className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-pill px-3 text-xs font-semibold transition-colors lg:min-h-[40px] ${
                       active
                         ? 'bg-primary text-on-primary shadow-sm'
@@ -242,17 +273,22 @@ function ReportSheetDialog({
               2. Tingkat kondisi
             </div>
             <div role="radiogroup" aria-label="Tingkat kondisi" className="grid grid-cols-3 gap-2">
-              {SEVERITY_OPTIONS[category].map((opt) => {
+              {severityOptions.map((opt, idx) => {
                 const meta = lookup(STATUS_META, opt.value) || STATUS_META.lainnya;
                 const isSelected = severity === opt.value;
                 return (
                   <button
                     key={opt.value}
+                    ref={(el) => {
+                      severityRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="radio"
                     disabled={submitting}
                     aria-checked={isSelected}
+                    tabIndex={getRovingTabIndex(idx, activeSeverityIndex)}
                     onClick={() => setSeverity(opt.value)}
+                    onKeyDown={(e) => handleSeverityKeyDown(e, idx)}
                     className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-control border px-2 py-2 text-center text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-[13px] ${
                       isSelected
                         ? `border-brand ring-1 ring-brand ${meta.badgeClass}`

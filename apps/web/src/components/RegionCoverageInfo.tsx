@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import type { CoverageClass, Region } from '@transit/shared';
 import { summarizeRegionalCoverage } from '../lib/plannerFilters';

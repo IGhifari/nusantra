@@ -13,9 +13,12 @@ async function setTheme(page, mode) {
     document.documentElement.classList.toggle('dark', nextMode === 'dark');
     document.documentElement.dataset.themeMode = nextMode;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (typeof document.getAnimations === 'function') {
+      const transitions = document.getAnimations().filter((anim) => anim.playState === 'running');
+      await Promise.allSettled(transitions.map((anim) => anim.finished));
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   }, mode);
-  // Allow 150ms CSS color transitions to settle deterministically before Axe contrast scan
-  await page.waitForTimeout(200);
 }
 
 function extractContrastData(node) {
@@ -408,5 +411,137 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
     }
     const summaryBox = await page.getByText('Statistik nasional per moda').boundingBox();
     expect(summaryBox.height).toBeGreaterThanOrEqual(43.5);
+  });
+
+  test('Phase 20.2G: keyboard navigation on PlannerFilters, SettingsPanel, ReportSheet & ReportList radio/tab controls', async ({
+    page,
+    request,
+    isMobile,
+  }) => {
+    const { manggarai } = await findStopsByHelper(request);
+
+    // 1. PlannerFilters radiogroups (Urutan alternatif rute + Waktu keberangkatan)
+    await page.goto('/');
+    await expect(page.getByRole('combobox', { name: 'Stasiun atau halte asal' })).toBeVisible();
+    if (isMobile) {
+      await page.getByRole('button', { name: /Filter & Opsi/i }).click();
+    }
+
+    const sortGroup = page.getByRole('radiogroup', { name: 'Urutan alternatif rute' });
+    const sortRadios = sortGroup.getByRole('radio');
+    await expect(sortRadios.nth(0)).toHaveAttribute('aria-checked', 'true');
+    await expect(sortRadios.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(sortRadios.nth(1)).toHaveAttribute('tabindex', '-1');
+
+    await sortRadios.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(sortRadios.nth(1)).toBeFocused();
+    await expect(sortRadios.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(sortRadios.nth(1)).toHaveAttribute('tabindex', '0');
+    await expect(sortRadios.nth(0)).toHaveAttribute('tabindex', '-1');
+
+    await page.keyboard.press('End');
+    await expect(sortRadios.nth(2)).toBeFocused();
+    await expect(sortRadios.nth(2)).toHaveAttribute('aria-checked', 'true');
+
+    await page.keyboard.press('Home');
+    await expect(sortRadios.nth(0)).toBeFocused();
+    await expect(sortRadios.nth(0)).toHaveAttribute('aria-checked', 'true');
+
+    const departGroup = page.getByRole('radiogroup', { name: 'Waktu keberangkatan' });
+    const departRadios = departGroup.getByRole('radio');
+    await departRadios.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(departRadios.nth(1)).toBeFocused();
+    await expect(departRadios.nth(1)).toHaveAttribute('aria-checked', 'true');
+
+    // 2. SettingsPanel radiogroup + zero orphaned tabpanels when switching to saved/settings
+    await page.getByRole('button', { name: /Tersimpan/i }).first().click();
+    await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Setelan/i }).first().click();
+    await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+
+    const settingsSortGroup = page.getByRole('radiogroup', { name: 'Prioritas rute bawaan' });
+    const settingsRadios = settingsSortGroup.getByRole('radio');
+    await settingsRadios.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(settingsRadios.nth(1)).toBeFocused();
+    await expect(settingsRadios.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(settingsRadios.nth(1)).toHaveAttribute('tabindex', '0');
+
+    // 3. Stop detail: ReportList radiogroup + ReportSheet tablist & radiogroup
+    for (let i = 0; i < 2; i += 1) {
+      const res = await request.post(`${API_BASE_URL}/api/reports`, {
+        headers: { 'X-Device-Id': `77777777-7777-4777-8777-77777777777${i}` },
+        data: {
+          stop_id: manggarai.id,
+          category: 'crowding',
+          severity: i === 0 ? 'ramai' : 'lengang',
+          note: `Uji keyboard report list ${i + 1}`,
+        },
+      });
+      expect(res.ok()).toBe(true);
+    }
+
+    await page.goto(`/stops/${manggarai.id}`);
+    const listSortGroup = page.getByRole('radiogroup', { name: 'Urutan daftar laporan' });
+    const listSortRadios = listSortGroup.getByRole('radio');
+    await expect(listSortRadios.nth(0)).toHaveAttribute('aria-checked', 'true');
+    await expect(listSortRadios.nth(0)).toHaveAttribute('tabindex', '0');
+    await listSortRadios.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(listSortRadios.nth(1)).toBeFocused();
+    await expect(listSortRadios.nth(1)).toHaveAttribute('aria-checked', 'true');
+
+    await page.getByRole('button', { name: 'Laporkan kondisi' }).click();
+    const categoryTabs = page.getByRole('tablist', { name: 'Kategori laporan' }).getByRole('tab');
+    await expect(categoryTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(categoryTabs.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(categoryTabs.nth(1)).toHaveAttribute('tabindex', '-1');
+    await categoryTabs.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(categoryTabs.nth(1)).toBeFocused();
+    await expect(categoryTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+    const severityRadios = page.getByRole('radiogroup', { name: 'Tingkat kondisi' }).getByRole('radio');
+    await expect(severityRadios.nth(0)).toHaveAttribute('aria-checked', 'true');
+    await expect(severityRadios.nth(0)).toHaveAttribute('tabindex', '0');
+    await severityRadios.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(severityRadios.nth(1)).toBeFocused();
+    await expect(severityRadios.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('Phase 20.2G: SummaryCard responsive focus trap adapts across mobile/desktop resize without orphaned modal', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByRole('tab', { name: /Halte \(/ }).click();
+    const firstStopBtn = page.locator('main ul[aria-label="Daftar stasiun dan halte"] li button').first();
+    await expect(firstStopBtn).toBeVisible();
+    await firstStopBtn.click();
+
+    // On mobile (<1024px), SummaryCard opens a modal dialog with focus trap
+    const mobileDialog = page.getByRole('dialog', { name: /Ringkasan / });
+    await expect(mobileDialog).toBeVisible();
+    const focusInsideMobile = await mobileDialog.evaluate((el) => el.contains(document.activeElement));
+    expect(focusInsideMobile).toBe(true);
+
+    // Resize to desktop (>=1024px) while selectedStop stays open -> modal dialog unmounts, desktop summary section renders non-modally
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(mobileDialog).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Ringkasan perhentian aktif' })).toBeVisible();
+
+    // Resize back to mobile (<1024px) while selectedStop is still open -> mobile dialog mounts and traps focus again
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(mobileDialog).toBeVisible();
+    const focusInsideMobileAgain = await mobileDialog.evaluate((el) => el.contains(document.activeElement));
+    expect(focusInsideMobileAgain).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(mobileDialog).toHaveCount(0);
   });
 });

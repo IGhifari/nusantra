@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import ThemeToggle from '../ThemeToggle';
 import { useTheme } from '../../hooks/useTheme';
 import { ROUTE_SORT_OPTIONS } from '../../lib/routePlanHelpers';
+import { getRovingTabIndex, resolveRovingIndex } from '../../lib/rovingFocus';
 import {
   arePlannerDefaultsCustomized,
   describeThemeMode,
@@ -40,8 +42,18 @@ export function SettingsPanel({
   const { mode } = useTheme();
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
   const [feedback, setFeedback] = useState('');
+  const sortRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeSortIndex = ROUTE_SORT_OPTIONS.findIndex((opt) => opt.id === savedDefaults.sortBy);
 
   const prefsCustomized = arePlannerDefaultsCustomized(savedDefaults);
+
+  function handleSortKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const nextIdx = resolveRovingIndex(index, ROUTE_SORT_OPTIONS.length, e.key, 'radiogroup');
+    if (nextIdx === null) return;
+    e.preventDefault();
+    handleSelectDefaultSort(ROUTE_SORT_OPTIONS[nextIdx].id);
+    sortRefs.current[nextIdx]?.focus();
+  }
 
   function handleSelectDefaultSort(sortId: string) {
     const persisted = onUpdateDefaultPreference({ sortBy: sortId });
@@ -136,15 +148,20 @@ export function SettingsPanel({
             aria-label="Prioritas rute bawaan"
             className="grid grid-cols-3 gap-1.5"
           >
-            {ROUTE_SORT_OPTIONS.map((opt) => {
+            {ROUTE_SORT_OPTIONS.map((opt, idx) => {
               const selected = savedDefaults.sortBy === opt.id;
               return (
                 <button
                   key={opt.id}
+                  ref={(el) => {
+                    sortRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={getRovingTabIndex(idx, activeSortIndex)}
                   onClick={() => handleSelectDefaultSort(opt.id)}
+                  onKeyDown={(e) => handleSortKeyDown(e, idx)}
                   className={`min-h-[44px] rounded-control border px-2 py-2 text-center text-[11.5px] font-semibold transition-colors lg:min-h-[38px] ${
                     selected
                       ? 'border-accent-selected bg-accent-selected-bg text-accent-selected'

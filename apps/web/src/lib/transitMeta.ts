@@ -1,4 +1,4 @@
-import { isOneOf } from '@transit/shared';
+import { isOneOf, lookup } from '@transit/shared';
 import type { TransitMode } from '@transit/shared';
 import type { Stop, RideLeg, RouteLeg, Report } from '../types/transit';
 
@@ -231,34 +231,6 @@ export function getExploreModeFilters(availableModes?: readonly TransitMode[] | 
   ];
 }
 
-export const MODE_FILTERS = Object.freeze([
-  { id: 'all', label: 'Semua' },
-  { id: 'krl', label: 'KRL' },
-  { id: 'mrt', label: 'MRT' },
-  { id: 'lrt', label: 'LRT' },
-  { id: 'transjakarta', label: 'TransJakarta' },
-  { id: 'bus_bodetabek', label: 'Bus Bodetabek' },
-  { id: 'ka_lokal', label: 'KA Lokal' },
-  { id: 'ka_bandara', label: 'KA Bandara' },
-  { id: 'mjt', label: 'MJT' },
-  { id: 'tmb', label: 'TMB' },
-  { id: 'whoosh', label: 'Whoosh' },
-  { id: 'trans_cirebon', label: 'Trans Cirebon' },
-  { id: 'damri', label: 'DAMRI' },
-  { id: 'suroboyo_bus', label: 'Suroboyo Bus' },
-  { id: 'trans_jatim', label: 'Trans Jatim' },
-  { id: 'trans_metro_dewata', label: 'Trans Metro Dewata' },
-  { id: 'trans_sarbagita', label: 'Trans Sarbagita' },
-  { id: 'kapal_feri', label: 'Kapal Feri' },
-  { id: 'bus_antarkota', label: 'Bus Antarkota' },
-  { id: 'trans_metro_pekanbaru', label: 'Trans Metro Pekanbaru' },
-  { id: 'bacitra', label: 'Bacitra' },
-  { id: 'trans_banjarbakula', label: 'Trans Banjarbakula' },
-  { id: 'trans_sulsel', label: 'Trans Sulsel' },
-  { id: 'trans_manado', label: 'Trans Manado' },
-  { id: 'trans_palu', label: 'Trans Palu' },
-]);
-
 export const MODE_COLORS = Object.freeze({
   krl: '#D62828',
   krl_bogor: '#D62828',
@@ -380,6 +352,25 @@ export function getShortModeBadge(mode?: string) {
   if (mode === 'trans_banyumas') return 'Trans Banyumas';
   if (isOneOf(mode, ['suroboyo_bus', 'trans_jatim', 'trans_metro_dewata', 'trans_sarbagita', 'kapal_feri', 'bus_antarkota', 'trans_metro_pekanbaru', 'bacitra', 'trans_banjarbakula', 'trans_sulsel', 'trans_manado', 'trans_palu'])) return MODE_UI_META[mode].label;
   return mode === 'transjakarta' ? 'TJ' : 'Transportasi';
+}
+
+export function resolveLegColor(leg: RideLeg): string {
+  const code = String(leg.route_code || '').trim().toUpperCase();
+  if (leg.mode === 'krl') {
+    if (code === 'A') return MODE_COLORS.krl_basoetta;
+    if (code === 'TP') return MODE_COLORS.krl_tanjung_priok;
+    if (code === 'T') return MODE_COLORS.krl_tangerang;
+    if (code === 'R') return MODE_COLORS.krl_rangkasbitung;
+    if (code === 'C') return MODE_COLORS.krl_cikarang;
+    return MODE_COLORS.krl_bogor;
+  }
+  if (leg.mode === 'mrt') return MODE_COLORS.mrt;
+  if (leg.mode === 'lrt') {
+    if (code === 'LJ') return MODE_COLORS.lrt_jakarta;
+    if (code === 'BK') return MODE_COLORS.lrt_bekasi;
+    return MODE_COLORS.lrt_cibubur;
+  }
+  return lookup(MODE_COLORS, leg.mode) ?? MODE_COLORS.transjakarta;
 }
 
 export function getStopColor(stop: Partial<Stop> | null | undefined) {

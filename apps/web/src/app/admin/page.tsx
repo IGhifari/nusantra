@@ -6,13 +6,12 @@ import type { AdminReport, ModerationLog } from '../../types/pages';
 import type { EntityId } from '../../types/transit';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import OfflineBanner from '../../components/OfflineBanner';
 import ThemeToggle from '../../components/ThemeToggle';
 import StatusBadge from '../../components/StatusBadge';
 import { EmptyState, ErrorState, SkeletonCardList } from '../../components/StateFeedback';
-import { Chip, Surface } from '../../components/ui';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { Chip, ConfirmActionDialog, Surface } from '../../components/ui';
 import {
   filterAdminReports,
   getReportCategoryAccentClass,
@@ -34,56 +33,34 @@ function DeleteConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, Boolean(report), () => {
-    if (!busy) onCancel();
-  });
-
-  if (!report) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[650] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onCancel();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="admin-delete-title"
-        aria-describedby="admin-delete-desc"
-        tabIndex={-1}
-        className="w-full max-w-md rounded-card border border-border-interactive bg-card p-5 shadow-float outline-none"
-      >
-        <h2 id="admin-delete-title" className="text-base font-bold tracking-tight text-foreground">
-          Hapus laporan <span className="font-mono tabular-nums">#{report.id}</span>?
-        </h2>
-        <p id="admin-delete-desc" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-          Laporan komunitas di <strong>{report.stop_name}</strong> akan dihapus permanen dari daftar moderasi dan tidak dapat dikembalikan.
-        </p>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onCancel}
-            className="min-h-[44px] rounded-pill border border-border-interactive bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-brand disabled:opacity-50 lg:min-h-[38px]"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={onConfirm}
-            className="min-h-[44px] rounded-pill bg-destructive px-4 text-xs font-semibold text-on-destructive transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 lg:min-h-[38px]"
-          >
-            {busy ? 'Menghapus...' : 'Ya, hapus permanen'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmActionDialog
+      isOpen={Boolean(report)}
+      busy={busy}
+      maxWidth="md"
+      tone="destructive"
+      title={
+        report ? (
+          <>
+            Hapus laporan <span className="font-mono tabular-nums">#{report.id}</span>?
+          </>
+        ) : (
+          ''
+        )
+      }
+      description={
+        report ? (
+          <>
+            Laporan komunitas di <strong>{report.stop_name}</strong> akan dihapus permanen dari daftar moderasi dan tidak dapat dikembalikan.
+          </>
+        ) : (
+          ''
+        )
+      }
+      confirmLabel={busy ? 'Menghapus...' : 'Ya, hapus permanen'}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 

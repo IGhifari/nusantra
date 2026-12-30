@@ -674,12 +674,14 @@ export default function HomePage() {
       }
       panelBody={
         <>
-          <div
-            id={HOME_TABPANEL_IDS.route}
-            role="tabpanel"
-            aria-labelledby={HOME_TAB_IDS.route}
-            hidden={activeTab !== 'route'}
-          >
+          {(activeTab === 'route' || activeTab === 'explore') && (
+            <>
+              <div
+                id={HOME_TABPANEL_IDS.route}
+                role="tabpanel"
+                aria-labelledby={HOME_TAB_IDS.route}
+                hidden={activeTab !== 'route'}
+              >
             {activeTab === 'route' && (
               <>
                 {savedRoutes.temporary && <p role="status">Perubahan favorit atau riwayat hanya berlaku di halaman ini.</p>}
@@ -828,7 +830,9 @@ export default function HomePage() {
                 onResetFilters={handleResetFilters}
               />
             )}
-          </div>
+              </div>
+            </>
+          )}
           {activeTab === 'saved' && (
             <SavedPanel
               availableModes={availableModes}
