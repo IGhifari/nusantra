@@ -6,7 +6,7 @@ import { createToastTimer } from '../lib/toastTimer';
 import type { EntityId, Report, StopDetail, Toast } from '../types/transit';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API_URL, WS_URL } from '../lib/transitMeta';
+import { API_URL } from '../lib/transitMeta';
 import { getOrCreateDeviceId } from '../lib/deviceId';
 import { createBoundedReportIdTracker } from '../lib/liveReportTracker';
 import {
@@ -15,7 +15,8 @@ import {
   getNextReportTransitionMs,
   reconcileStopReports,
 } from '../lib/stopReportState';
-import { computeReconnectDelayMs, WS_HEALTHY_CONNECTION_MS } from '../lib/wsReconnect';
+import { useTransitWebSocket } from './useTransitWebSocket';
+import type { TransitWebSocketDisconnectReason } from '../lib/transitWebSocket';
 import {
   getOwnReports,
   getStoredFlaggedIds,
@@ -48,7 +49,6 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const [data, setData] = useState<StopDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [wsConnected, setWsConnected] = useState(false);
 
   const [votedIds, setVotedIds] = useState(() => new Set<number>());
   const [flaggedIds, setFlaggedIds] = useState(() => new Set<number>());
@@ -62,6 +62,7 @@ export function useStopDetail(id: EntityId | null | undefined) {
   const wsBatchCountRef = useRef(0);
   const wsLastToastAtRef = useRef(0);
   const wsBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const seenReportIdsRef = useRef(createBoundedReportIdTracker());
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
@@ -244,228 +245,107 @@ export function useStopDetail(id: EntityId | null | undefined) {
   }, [showToast]);
 
   // FR-15: WebSocket live updates with bounded exponential reconnect & 15s polling fallback
-  useEffect(() => {
-    if (!id) return;
-    let ws: WebSocket | null = null;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let healthyTimer: ReturnType<typeof setTimeout> | null = null;
-    let connectionGen = 0;
-    let attempt = 0;
-    let hasConnectedOnce = false;
-    let needsResyncOnOpen = false;
-    let disposed = false;
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
 
-    const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
-    const isTabVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  const startPolling = useCallback(() => {
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    if (!online || !visible) return;
+    if (pollTimerRef.current === null) {
+      pollTimerRef.current = setInterval(loadStop, 15_000);
+    }
+  }, [loadStop]);
 
-    const stopPolling = () => {
-      if (pollTimer !== null) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
-
-    const startPolling = () => {
-      if (disposed || !isOnline() || !isTabVisible()) return;
-      if (pollTimer === null) {
-        pollTimer = setInterval(loadStop, 15000);
-      }
-    };
-
-    const clearReconnectTimers = () => {
-      if (reconnectTimer !== null) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      if (healthyTimer !== null) {
-        clearTimeout(healthyTimer);
-        healthyTimer = null;
-      }
-    };
-
-    const closeActiveSocket = () => {
-      connectionGen += 1;
-      const prev = ws;
-      ws = null;
-      if (prev && prev.readyState <= 1) {
-        try {
-          prev.close();
-        } catch {
-          // Ignore close error on already dropped socket
-        }
-      }
-    };
-
-    const scheduleReconnect = () => {
-      if (disposed || reconnectTimer !== null || !isOnline() || !isTabVisible()) return;
-      const delay = computeReconnectDelayMs(attempt);
-      attempt += 1;
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        connect();
-      }, delay);
-    };
-
-    const connect = () => {
-      if (disposed || !isOnline()) {
-        setWsConnected(false);
-        return;
-      }
-      if (ws && ws.readyState <= 1) return;
-      clearReconnectTimers();
-      const gen = ++connectionGen;
+  const handleWsMessage = useCallback(
+    (raw: unknown) => {
+      if (typeof raw !== 'string') return;
       try {
-        const socket = new WebSocket(WS_URL);
-        ws = socket;
-        socket.onopen = () => {
-          if (disposed || gen !== connectionGen || ws !== socket) return;
-          setWsConnected(true);
-          stopPolling();
-          try {
-            socket.send(JSON.stringify({ type: 'subscribe', stopId: String(id) }));
-          } catch {
-            // Socket closed immediately after open; onclose handles reconnect
+        const msg: unknown = JSON.parse(raw);
+        if (!isReportMessage(msg)) return;
+        if (msg.type === 'new_report' && msg.data) {
+          const incomingReport = msg.data;
+          const isNew = seenReportIdsRef.current.record(incomingReport.id);
+          if (inFlightWsRef.current && inFlightWsRef.current.added.length < MAX_IN_FLIGHT_WS_EVENTS) {
+            inFlightWsRef.current.added.unshift(incomingReport);
           }
-          healthyTimer = setTimeout(() => {
-            healthyTimer = null;
-            if (!disposed && gen === connectionGen && ws === socket && socket.readyState === 1) {
-              attempt = 0;
-            }
-          }, WS_HEALTHY_CONNECTION_MS);
-          if (needsResyncOnOpen) {
-            needsResyncOnOpen = false;
-            loadStop();
+          setData((prev) => {
+            if (!prev) return prev;
+            const exists = prev.reports.some((r) => Number(r.id) === Number(incomingReport.id));
+            if (exists) return prev;
+            const nowMs = Date.now();
+            const nextReports = filterActiveReports([incomingReport, ...prev.reports], nowMs);
+            return {
+              ...prev,
+              reports: nextReports,
+              summary: buildSummaryFromReports(nextReports, nowMs),
+            };
+          });
+          if (isNew && !isOwnReportId(incomingReport.id)) {
+            queueIncomingReportToast();
           }
-          hasConnectedOnce = true;
-        };
-        socket.onmessage = (event) => {
-          if (disposed || gen !== connectionGen || ws !== socket) return;
-          try {
-            const msg: unknown = JSON.parse(event.data);
-            if (!isReportMessage(msg)) return;
-            if (msg.type === 'new_report' && msg.data) {
-              const incomingReport = msg.data;
-              const isNew = seenReportIdsRef.current.record(incomingReport.id);
-              if (inFlightWsRef.current && inFlightWsRef.current.added.length < MAX_IN_FLIGHT_WS_EVENTS) {
-                inFlightWsRef.current.added.unshift(incomingReport);
-              }
-              setData((prev) => {
-                if (!prev) return prev;
-                const exists = prev.reports.some((r) => Number(r.id) === Number(incomingReport.id));
-                if (exists) return prev;
-                const nowMs = Date.now();
-                const nextReports = filterActiveReports([incomingReport, ...prev.reports], nowMs);
-                return {
-                  ...prev,
-                  reports: nextReports,
-                  summary: buildSummaryFromReports(nextReports, nowMs),
-                };
-              });
-              if (isNew && !isOwnReportId(incomingReport.id)) {
-                queueIncomingReportToast();
-              }
-            } else if (msg.type === 'report_removed' && msg.report_id != null) {
-              if (inFlightWsRef.current) {
-                inFlightWsRef.current.removed.add(Number(msg.report_id));
-              }
-              removeReportFromState(msg.report_id);
-            }
-          } catch {
-            // Ignore malformed WS message
+        } else if (msg.type === 'report_removed' && msg.report_id != null) {
+          if (inFlightWsRef.current) {
+            inFlightWsRef.current.removed.add(Number(msg.report_id));
           }
-        };
-        socket.onclose = () => {
-          if (disposed || gen !== connectionGen || ws !== socket) return;
-          if (healthyTimer !== null) {
-            clearTimeout(healthyTimer);
-            healthyTimer = null;
-          }
-          ws = null;
-          setWsConnected(false);
-          if (hasConnectedOnce) {
-            needsResyncOnOpen = true;
-          }
-          startPolling();
-          scheduleReconnect();
-        };
-        socket.onerror = () => {
-          if (disposed || gen !== connectionGen || ws !== socket) return;
-          setWsConnected(false);
-          startPolling();
-          if (socket.readyState >= 2) {
-            ws = null;
-            if (hasConnectedOnce) {
-              needsResyncOnOpen = true;
-            }
-            scheduleReconnect();
-          }
-        };
-      } catch {
-        ws = null;
-        setWsConnected(false);
-        if (hasConnectedOnce) {
-          needsResyncOnOpen = true;
+          removeReportFromState(msg.report_id);
         }
+      } catch {
+        // Ignore malformed WS message
+      }
+    },
+    [queueIncomingReportToast, removeReportFromState]
+  );
+
+  const handleWsDisconnect = useCallback(
+    (reason: TransitWebSocketDisconnectReason) => {
+      if (reason === 'offline') {
+        stopPolling();
+      } else {
         startPolling();
-        scheduleReconnect();
       }
-    };
+    },
+    [startPolling, stopPolling]
+  );
 
-    const handleOffline = () => {
-      clearReconnectTimers();
-      stopPolling();
-      closeActiveSocket();
-      setWsConnected(false);
-      if (hasConnectedOnce) {
-        needsResyncOnOpen = true;
-      }
-    };
-
-    const handleOnline = () => {
-      if (disposed) return;
-      attempt = 0;
-      if (!ws || ws.readyState >= 2) {
-        clearReconnectTimers();
-        connect();
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (disposed) return;
-      if (!isTabVisible()) {
+  const handleWsVisibilityChange = useCallback(
+    (visible: boolean, { online, socketActive }: { online: boolean; socketActive: boolean }) => {
+      if (!visible) {
         stopPolling();
         return;
       }
-      if (!isOnline()) return;
-      if (!ws || ws.readyState >= 2) {
-        clearReconnectTimers();
+      if (online && !socketActive) {
         startPolling();
-        connect();
       }
-    };
+    },
+    [startPolling, stopPolling]
+  );
 
-    connect();
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('online', handleOnline);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+  const handleWsDispose = useCallback(() => {
+    stopPolling();
+    if (wsBatchTimerRef.current) {
+      clearTimeout(wsBatchTimerRef.current);
+      wsBatchTimerRef.current = null;
+    }
+    wsBatchCountRef.current = 0;
+    toastTimer.cancel();
+  }, [stopPolling, toastTimer]);
 
-    return () => {
-      disposed = true;
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('online', handleOnline);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearReconnectTimers();
-      stopPolling();
-      if (wsBatchTimerRef.current) {
-        clearTimeout(wsBatchTimerRef.current);
-        wsBatchTimerRef.current = null;
-      }
-      wsBatchCountRef.current = 0;
-      toastTimer.cancel();
-      closeActiveSocket();
-    };
-  }, [id, loadStop, queueIncomingReportToast, removeReportFromState, toastTimer]);
+  const subscribeMessage = id ? JSON.stringify({ type: 'subscribe', stopId: String(id) }) : '';
+  const { connected: wsConnected } = useTransitWebSocket({
+    enabled: Boolean(id),
+    subscribeMessage,
+    onMessage: handleWsMessage,
+    onOpen: stopPolling,
+    onReconnect: loadStop,
+    onDisconnect: handleWsDisconnect,
+    onVisibilityChange: handleWsVisibilityChange,
+    onDispose: handleWsDispose,
+  });
 
   const cancelReport = useCallback(
     async (reportId: EntityId) => {
