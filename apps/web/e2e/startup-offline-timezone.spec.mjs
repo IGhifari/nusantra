@@ -395,6 +395,12 @@ test.describe('Phase 20.2D: Startup, Offline Viewport Cache & Origin Timezone (A
       });
     });
 
+    // Deterministic UTC clock at 2026-12-31T15:30:00Z:
+    // - WIB  (+07:00): 2026-12-31 22:30 (minLocalDate = 2026-12-31)
+    // - WITA (+08:00): 2026-12-31 23:30 (minLocalDate = 2026-12-31)
+    // - WIT  (+09:00): 2027-01-01 00:30 (minLocalDate = 2027-01-01; crosses local midnight & year rollover)
+    await page.clock.setFixedTime(new Date('2026-12-31T15:30:00Z'));
+
     await page.goto('/');
     const originInput = page.getByRole('combobox', { name: 'Stasiun atau halte asal' });
     await expect(originInput).not.toHaveValue('', { timeout: 15000 });
@@ -414,16 +420,18 @@ test.describe('Phase 20.2D: Startup, Offline Viewport Cache & Origin Timezone (A
       page.getByText(/Zona waktu wilayah asal belum teridentifikasi/i)
     ).toHaveCount(0);
 
-    // TZ-05: Explicit date + time uses +08:00 (WITA) offset
+    // TZ-05: Explicit date + time uses +08:00 (WITA) offset and enforces WITA minLocalDate
     await page
       .getByRole('radiogroup', { name: 'Waktu keberangkatan' })
       .getByRole('radio', { name: 'Pilih jam' })
       .click();
-    await page.getByLabel('Tanggal keberangkatan (WITA)').fill('2026-12-30');
+    const witaDateInput = page.getByLabel('Tanggal keberangkatan (WITA)');
+    await expect(witaDateInput).toHaveAttribute('min', '2026-12-31');
+    await witaDateInput.fill('2026-12-31');
     await page.getByLabel('Jam keberangkatan (WITA)').fill('08:30');
     await page.getByRole('button', { name: 'Cari Rute Gabungan' }).click();
     await expect.poll(() => capturedDepartAt.length, { timeout: 5000 }).toBe(1);
-    expect(capturedDepartAt[0]).toBe('2026-12-30T08:30:00+08:00');
+    expect(capturedDepartAt[0]).toBe('2026-12-31T08:30:00+08:00');
 
     // TZ-02: Select WIT stop outside truncated national list via remote search
     await originInput.click();
@@ -435,10 +443,14 @@ test.describe('Phase 20.2D: Startup, Offline Viewport Cache & Origin Timezone (A
     await witOption.click();
 
     await expect(page.getByText('Waktu keberangkatan (WIT)')).toBeVisible();
-    await page.getByLabel('Tanggal keberangkatan (WIT)').fill('2026-12-31');
+    const witDateInput = page.getByLabel('Tanggal keberangkatan (WIT)');
+    await expect(witDateInput).toHaveAttribute('min', '2027-01-01');
+    await witDateInput.fill('2027-01-01');
     await page.getByLabel('Jam keberangkatan (WIT)').fill('09:15');
-    await expect.poll(() => capturedDepartAt.length, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
-    expect(capturedDepartAt[capturedDepartAt.length - 1]).toBe('2026-12-31T09:15:00+09:00');
+    await expect
+      .poll(() => capturedDepartAt[capturedDepartAt.length - 1], { timeout: 5000 })
+      .toBe('2027-01-01T09:15:00+09:00');
+    expect(capturedDepartAt.length).toBeGreaterThanOrEqual(2);
 
     // TZ-04: Swap WIT origin with WIB destination -> must switch back to WIB immediately
     await page.getByRole('button', { name: 'Tukar asal dan tujuan' }).click();
