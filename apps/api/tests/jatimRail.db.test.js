@@ -281,7 +281,7 @@ describeWithDb(
         WHERE sf.mode IN ('ka_lokal', 'krl_diy') AND st.mode IN ('ka_lokal', 'krl_diy')
           AND (sf.external_id LIKE 'sby:ka:%' OR st.external_id LIKE 'sby:ka:%')
       `);
-      expect(transferCheck.rowCount).toBe(27);
+      expect(transferCheck.rowCount).toBe(29);
       for (const row of transferCheck.rows) {
         expect(row.actual_m).toBeLessThanOrEqual(450);
         expect(row.walk_distance_m).toBeLessThanOrEqual(450);

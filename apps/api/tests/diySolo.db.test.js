@@ -209,6 +209,7 @@ describeWithDb('Yogyakarta–Solo (diy_solo) region data & routing (real Postgre
       'gapeka-2026-batara-kresna',
       'gapeka-2026-bias',
       'gapeka-2026-prameks',
+      'java-rail-transfer-kt-yk-2026',
       'diy-krl-palur',
       'diy-ka-yia',
       'diy-trans-jogja',

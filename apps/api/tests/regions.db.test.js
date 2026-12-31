@@ -370,8 +370,8 @@ describeWithDb('Fase A: Multi-region foundation (real PostgreSQL + PostGIS)', ()
       [codes]
     );
     const { routes, stops, transfers } = expected.rows[0];
-    // Clean migration 060: 1577 after the two removals, minus 11 Phase 1B transfers.
-    expect({ routes, stops, transfers }).toEqual({ routes: 152, stops: 3112, transfers: 1566 });
+    // Clean migration 060: 1577 after the two removals, minus 11 Phase 1B transfers, plus 3 rail links from 094.
+    expect({ routes, stops, transfers }).toEqual({ routes: 152, stops: 3112, transfers: 1569 });
 
     const metaRes = await request(app).get(`/api/meta/sources?regions=${codes.join(',')}`);
     expect(metaRes.status).toBe(200);

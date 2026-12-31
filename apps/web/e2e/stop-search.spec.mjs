@@ -190,10 +190,10 @@ test.describe('StopAutocomplete Server-Side Search, Anti Race-Condition, Offline
     context,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('tab', { name: /Halte \(\d+\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Halte \([1-9]\d*\)/ })).toBeVisible();
 
-    // 1. Simulasi error 500 khusus request pencarian ?q=
-    await page.route('**/api/stops**', async (route) => {
+    // 1. Simulasi error 500 khusus request pencarian ?q= (context.route tetap mencegat saat SW aktif)
+    await context.route('**/api/stops**', async (route) => {
       const url = new URL(route.request().url());
       if (url.searchParams.has('q')) {
         await route.fulfill({
