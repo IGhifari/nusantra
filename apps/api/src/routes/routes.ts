@@ -4,7 +4,52 @@ import { Router } from 'express';
 import { VALID_MODES } from '@transit/shared';
 import { planRoutes, VALID_ROUTE_SORTS } from '../services/routing.js';
 import { parsePositiveIntId } from '../utils/validators.js';
-import { attachLegShapes, getRouteWithShapes, listRouteShapes } from '../services/routeShapes.service.js';
+import { attachLegShapes, getRouteShapesPayload, getRouteWithShapes } from '../services/routeShapes.service.js';
+
+const REGION_CODE_RE = /^[a-z0-9_]{2,40}$/;
+const MIN_GZIP_BYTES = 1024;
+
+function matchesIfNoneMatch(headerValue: string | undefined, etag: string): boolean {
+  if (!headerValue) return false;
+  const trimmed = headerValue.trim();
+  if (trimmed === '*') return true;
+  const normalize = (tag: string) => tag.trim().replace(/^W\//i, '');
+  const target = normalize(etag);
+  return trimmed.split(',').some((candidate) => normalize(candidate) === target);
+}
+
+/**
+ * RFC 9110 Accept-Encoding parser for gzip negotiation.
+ * Explicitly rejects `gzip;q=0` (never serves compressed output to clients refusing gzip).
+ */
+function acceptsGzip(headerValue: string | undefined): boolean {
+  if (!headerValue) return false;
+  let gzipQ: number | null = null;
+  let wildcardQ: number | null = null;
+
+  for (const part of headerValue.split(',')) {
+    const tokens = part.trim().split(';').map((t) => t.trim()).filter(Boolean);
+    if (tokens.length === 0) continue;
+    const coding = tokens[0].toLowerCase();
+    let q = 1;
+    for (let i = 1; i < tokens.length; i++) {
+      const m = /^q\s*=\s*([0-9]*\.?[0-9]+)$/i.exec(tokens[i]);
+      if (m) {
+        const parsed = Number(m[1]);
+        if (Number.isFinite(parsed)) q = Math.max(0, Math.min(1, parsed));
+      }
+    }
+    if (coding === 'gzip' || coding === 'x-gzip') {
+      gzipQ = gzipQ === null ? q : Math.max(gzipQ, q);
+    } else if (coding === '*') {
+      wildcardQ = wildcardQ === null ? q : Math.max(wildcardQ, q);
+    }
+  }
+
+  if (gzipQ !== null) return gzipQ > 0;
+  if (wildcardQ !== null) return wildcardQ > 0;
+  return false;
+}
 
 export function createRoutesRouter(routePlanLimiter?: RequestHandler) {
   const router = Router();
@@ -79,12 +124,38 @@ export function createRoutesRouter(routePlanLimiter?: RequestHandler) {
   router.get('/plan', ...middlewares, handlePlan);
   router.post('/plan', ...middlewares, handlePlan);
 
-  router.get('/shapes', async (_req, res, next) => {
+  router.get('/shapes', async (req, res, next) => {
     try {
+      let regionCode: string | null = null;
+      if (req.query.region !== undefined && String(req.query.region).trim() !== '') {
+        const rawRegion = String(req.query.region).trim().toLowerCase();
+        if (!REGION_CODE_RE.test(rawRegion)) {
+          return res.status(400).json({ error: 'Query parameter "region" must be a valid region code' });
+        }
+        regionCode = rawRegion;
+      }
+
+      const payload = await getRouteShapesPayload({ regionCode });
       res.set('Cache-Control', 'public, max-age=300');
-      res.json({ shapes: await listRouteShapes() });
+      res.set('ETag', payload.etag);
+      res.set('Vary', 'Accept-Encoding');
+
+      if (matchesIfNoneMatch(req.headers['if-none-match'], payload.etag)) {
+        return res.status(304).end();
+      }
+
+      const acceptEncoding = typeof req.headers['accept-encoding'] === 'string'
+        ? req.headers['accept-encoding']
+        : undefined;
+      const wantsGzip = acceptsGzip(acceptEncoding) && payload.jsonBuffer.length >= MIN_GZIP_BYTES;
+      res.set('Content-Type', 'application/json; charset=utf-8');
+      if (wantsGzip) {
+        res.set('Content-Encoding', 'gzip');
+        return res.status(200).send(payload.gzipBuffer);
+      }
+      return res.status(200).send(payload.jsonBuffer);
     } catch (err) {
-      next(err);
+      return next(err);
     }
   });
 

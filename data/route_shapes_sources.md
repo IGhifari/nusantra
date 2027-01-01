@@ -81,3 +81,17 @@ Sembilan arah pada lima rute/varian menambah cakupan menjadi **148 arah pada 81 
   - Feri ASDP Kayangan–Poto Tano (`lombok`): [15408738](https://www.openstreetmap.org/relation/15408738) / [15408739](https://www.openstreetmap.org/relation/15408739) (19,9 km, maks 212,0 m)
   - TransJakarta BRT (`jabodetabek`, arah 1): TJ 4 [14717456](https://www.openstreetmap.org/relation/14717456) (maks 28,8 m), TJ 6 [16935748](https://www.openstreetmap.org/relation/16935748) (maks 37,7 m), TJ 10 [6198075](https://www.openstreetmap.org/relation/6198075) (maks 74,9 m), TJ 12 [6198077](https://www.openstreetmap.org/relation/6198077) (maks 66,7 m)
 - **Ditunda setelah gerbang kualitas PostGIS (6 arah):** Feri Padangbai–Lembar (`15408920`/`15408921`, ujung 502,2 m > 250 m), TransJakarta 3 arah 1 (`6194223`, ujung 981,5 m), TransJakarta 14 arah 1 (`16732068`, halte 343,7 m), dan Trans Metro Dewata K1 (`15412461`/`15412634`, graf way bercabang `odd_deg=4`).
+
+## Phase 23.4C & 23.6 — migrasi 097
+
+[Migrasi 097](../db/migrations/097_add_phase234_236_loop_rail_and_ferry_shapes.sql) menambah **4 arah pada 3 rute aktif** (`route_shapes` 186 → **190**; rute aktif dengan geometri 102 → **105** dari 226; cakupan rel 63/79 → **65/79**; feri 2/14 → **3/14**). Sumber: relasi rute [OpenStreetMap API v0.6](https://wiki.openstreetmap.org/wiki/API_v0.6), © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright); diverifikasi 1 Januari 2027.
+
+- **Rel Loop Jawa Timur (Phase 23.4C, 2 rute / 2 arah, dibuka oleh pemotongan occurrence-aware `geometrySlice.ts`):**
+  - Commuter Line Dhoho (`surabaya_raya`, arah 0): [18068768](https://www.openstreetmap.org/relation/18068768) (`3.343 → 526` vertex, 351,9 km, maks 54,7 m, seluruh 37 stasiun lolos pemotongan monotonik)
+  - Commuter Line Penataran (`surabaya_raya`, arah 0): [18099420](https://www.openstreetmap.org/relation/18099420) (`3.387 → 529` vertex, 351,9 km, maks 55,8 m, seluruh 10 stasiun lolos pemotongan monotonik)
+- **Feri Kepulauan Riau (Phase 23.6, 1 rute / 2 arah penuh):**
+  - Feri ASDP RoRo Batam–Bintan (`kepri`, Telaga Punggur ↔ Tanjung Uban): [15409043](https://www.openstreetmap.org/relation/15409043) / [15409042](https://www.openstreetmap.org/relation/15409042) (`23 → 18` vertex, 13,2 km, maks 188,1 m, 0 backtrack)
+- **Ditunda dengan bukti audit:**
+  - `krl:cikarang-line-senen` (`2922163`): urutan stasiun 19 halte pada DB tidak cocok monotonik dengan lintasan full-racket relasi OSM (`fullSlice = null`).
+  - `bali:feri:padangbai-lembar` (`15408920`/`15408921`): `TERMINAL_ALIGNMENT_REQUIRED` — halte DB berada di gedung terminal (`450,9 m` di Padangbai, `461,6 m` di Lembar dari dermaga awal/akhir OSM); koordinat halte kanonik tidak digeser pada cabang geometri ini.
+  - `sumbagsel:feri:merak-bakauheni`: `SOURCE_UNAVAILABLE` — belum tersedia relasi `route=ferry` OSM.
