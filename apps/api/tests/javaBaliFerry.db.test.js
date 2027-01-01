@@ -96,7 +96,8 @@ describeWithDb('Java-Bali ferry bridge', () => {
     expect(Number(before.stops)).toBe(44);
     // 3 ferry/Bali bus routes + 2 bus_antarkota routes (049) + 2 Sultra ASDP ferry routes (057) + 1 Padangbai-Lembar ferry (059) + 1 Express Bahari Kupang-Rote (065) + 1 Kayangan-Poto Tano ferry (066) + 1 Kariangau-Penajam ferry (070) + 1 Tarakan-Tanjung Selor speedboat (071) + 1 Lampung airport shuttle (074) + 1 Aceh Trans Koetaradja 2A (075) + 1 Malut KM Express Cantika 08 Sofifi (081) + 1 Maluku ASDP Hunimua-Waipirit (082) + 1 Malut KM Express Cantika 08 Jailolo (083) + 1 Sorong Belibis Waisai-Sorong (084) + 1 Cenderawasih ASDP KMP Masirei (085) + 1 Kepri ASDP Batam-Bintan (087) + 1 Babel Express Bahari PGK-TJQ (088)
     expect(Number(before.routes)).toBe(21);
-    expect(Number(before.shapes)).toBe(2);
+    // 2 Ketapang-Gilimanuk ferry shapes (044) + 2 Kayangan-Poto Tano ferry shapes (096)
+    expect(Number(before.shapes)).toBe(4);
     const fixture = await request(app).get('/api/stops').query({ region: 'semarang_fixture' });
     if (fixture.status === 200 && fixture.body.stops?.length) {
       const result = await request(app).get('/api/routes/plan').query({ from: ids.get('bali:bus:10595428184'), to: fixture.body.stops[0].id });
