@@ -130,15 +130,28 @@ test.describe('Uji Aksesibilitas Otomatis (WCAG 2A/2AA) & Navigasi Keyboard', ()
       await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
       await expectNoSeriousA11yViolations(page, `hasil rute (${theme})`);
 
-      // 2b. Hasil rute dengan badge Tarif Integrasi JakLingko (TJ BRT + MRT)
+      // 2b. Hasil rute dengan badge Tarif Integrasi JakLingko (TJ BRT + MRT, tanggal 2026 sebelum transisi tarif TJ 2027)
       const { stops } = await findStopsByHelper(request);
       const tjBalaiKota = stops.find(
         (s) => s.mode === 'transjakarta' && /balai kota/i.test(s.name)
       );
       const mrtLebakBulus = stops.find((s) => s.code === 'M01');
       if (tjBalaiKota && mrtLebakBulus) {
+        const jaklingkoDepartAt = '2026-12-16T08:00:00+07:00';
+        const jaklingkoPlan = page.waitForResponse(
+          (r) => r.url().includes('/api/routes/plan?') && r.status() === 200
+        );
         await page.goto(
-          `/?from=${tjBalaiKota.id}&to=${mrtLebakBulus.id}&modes=transjakarta,mrt&at=08:00`
+          '/?' +
+            new URLSearchParams({
+              from: String(tjBalaiKota.id),
+              to: String(mrtLebakBulus.id),
+              modes: 'transjakarta,mrt',
+              at: jaklingkoDepartAt,
+            })
+        );
+        expect(new URL((await jaklingkoPlan).url()).searchParams.get('depart_at')).toBe(
+          jaklingkoDepartAt
         );
         await setTheme(page, theme);
         await expect(
