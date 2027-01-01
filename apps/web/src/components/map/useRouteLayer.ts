@@ -67,22 +67,25 @@ export function useRouteLayer({ mapRef, routeLayerRef, activeRoute, isDark = fal
         }).addTo(layer);
       } else {
         const { isRailLeg, color: strokeColor } = getLegStrokeColor(leg);
+        const isVerifiedShape = Boolean(leg.geometry_source);
 
         // High-contrast outer casing (#FFFFFF light / #0B1116 dark)
         L.polyline(coords, {
           color: casingColor,
           weight: isRailLeg ? 9.5 : 8.5,
-          opacity: 0.96,
+          opacity: isVerifiedShape ? 0.96 : 0.88,
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);
 
-        // Mode-colored inner wayfinding polyline
+        // Mode-colored inner wayfinding polyline: solid for verified OSM shapes,
+        // subtly dashed for stop-to-stop fallback legs (explicit metadata, not heuristic).
         L.polyline(coords, {
           color: strokeColor,
           weight: isRailLeg ? 5.2 : 4.5,
-          opacity: 1,
-          className: leg.geometry_source ? 'tc-route-shape-leg' : undefined,
+          opacity: isVerifiedShape ? 1 : 0.88,
+          dashArray: isVerifiedShape ? undefined : '8 6',
+          className: isVerifiedShape ? 'tc-route-shape-leg' : 'tc-route-fallback-leg',
           lineCap: 'round',
           lineJoin: 'round',
         }).addTo(layer);

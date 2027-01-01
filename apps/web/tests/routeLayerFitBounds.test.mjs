@@ -139,3 +139,9 @@ test('MAP-07..08: TransitMap is the single active-route fitBounds owner with she
     /useEffect\(\(\) => \{[\s\S]*?getActiveRouteBoundsCoordinates\(activeRoute\)[\s\S]*?hasFitInitialRef\.current = true;[\s\S]*?map\.fitBounds\(coords,\s*\{[\s\S]*?getDesktopPadding\(sheetSnapRef\.current,\s*hasSummaryCardRef\.current\)[\s\S]*?maxZoom:\s*14[\s\S]*?\}\);[\s\S]*?\},\s*\[activeRoute\]\);/,
   );
 });
+
+test('MAP-09: useRouteLayer visually distinguishes verified geometry (solid) from fallback stop-to-stop geometry (dashed) via explicit metadata', () => {
+  assert.match(useRouteLayerSource, /Boolean\(leg\.geometry_source\)/);
+  assert.match(useRouteLayerSource, /tc-route-fallback-leg/);
+  assert.match(useRouteLayerSource, /dashArray:\s*isVerifiedShape\s*\?\s*undefined\s*:\s*'8 6'/);
+});

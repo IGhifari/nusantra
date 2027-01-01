@@ -121,13 +121,148 @@ describe('Phase 14.4: Route shapes bounded TTL cache', () => {
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 
-  it('sets public Cache-Control header on GET /api/routes/shapes and preserves response contract', async () => {
+  it('sets public Cache-Control, ETag, and Vary headers on GET /api/routes/shapes and preserves response contract', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [makeShapeRow(10)] });
     const app = createApp();
     const res = await request(app).get('/api/routes/shapes');
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=300');
+    expect(res.headers.etag).toMatch(/^W\/"[a-f0-9]{16}"$/);
+    expect(res.headers.vary).toMatch(/Accept-Encoding/i);
     expect(res.body).toEqual({ shapes: [makeShapeRow(10)] });
+  });
+
+  it('returns 304 Not Modified with empty body when If-None-Match matches ETag and invalidates on geometry change', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [makeShapeRow(10)] });
+    const app = createApp();
+    const first = await request(app).get('/api/routes/shapes');
+    expect(first.status).toBe(200);
+    const etag1 = first.headers.etag;
+
+    const notModified = await request(app)
+      .get('/api/routes/shapes')
+      .set('If-None-Match', etag1);
+    expect(notModified.status).toBe(304);
+    expect(notModified.text).toBe('');
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+
+    // After cache invalidation + updated geometry -> ETag changes and 200 is returned
+    invalidateRouteShapesCache();
+    mockQuery.mockResolvedValueOnce({ rows: [makeShapeRow(10), makeShapeRow(11)] });
+    const updated = await request(app)
+      .get('/api/routes/shapes')
+      .set('If-None-Match', etag1);
+    expect(updated.status).toBe(200);
+    expect(updated.headers.etag).not.toBe(etag1);
+    expect(updated.body.shapes).toHaveLength(2);
+  });
+
+  it('negotiates Accept-Encoding strictly (gzip, gzip;q=0, identity, missing, quality weights) and validates If-None-Match variants', async () => {
+    const manyShapes = Array.from({ length: 15 }, (_, idx) => makeShapeRow(idx + 1));
+    mockQuery.mockResolvedValueOnce({ rows: manyShapes });
+    const app = createApp();
+
+    // Accept-Encoding: gzip -> compressed response
+    const gzRes = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', 'gzip');
+    expect(gzRes.status).toBe(200);
+    expect(gzRes.headers['content-encoding']).toBe('gzip');
+    expect(gzRes.headers['content-type']).toMatch(/application\/json/i);
+    expect(gzRes.headers.vary).toMatch(/Accept-Encoding/i);
+    expect(gzRes.body.shapes).toHaveLength(15);
+    const etag = gzRes.headers.etag;
+
+    // Accept-Encoding: gzip;q=0 -> MUST NOT compress
+    const rejectGzip = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', 'gzip;q=0');
+    expect(rejectGzip.status).toBe(200);
+    expect(rejectGzip.headers['content-encoding']).toBeUndefined();
+    expect(rejectGzip.body.shapes).toHaveLength(15);
+
+    // Accept-Encoding: br, gzip;q=0.0 -> MUST NOT compress
+    const rejectGzipMulti = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', 'br, gzip;q=0.0');
+    expect(rejectGzipMulti.status).toBe(200);
+    expect(rejectGzipMulti.headers['content-encoding']).toBeUndefined();
+
+    // Accept-Encoding: identity -> uncompressed
+    const identityRes = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', 'identity');
+    expect(identityRes.status).toBe(200);
+    expect(identityRes.headers['content-encoding']).toBeUndefined();
+
+    // Missing Accept-Encoding -> uncompressed
+    const missingEnc = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', '');
+    expect(missingEnc.status).toBe(200);
+    expect(missingEnc.headers['content-encoding']).toBeUndefined();
+
+    // Multiple encodings with positive gzip quality weight -> compressed
+    const weightedGzip = await request(app)
+      .get('/api/routes/shapes')
+      .set('Accept-Encoding', 'deflate;q=0.5, gzip;q=0.8');
+    expect(weightedGzip.status).toBe(200);
+    expect(weightedGzip.headers['content-encoding']).toBe('gzip');
+
+    // If-None-Match: strong equivalent, multiple tags, wildcard *, and non-matching
+    const strongTag = etag.replace(/^W\//, '');
+    const weakMatch = await request(app).get('/api/routes/shapes').set('If-None-Match', strongTag);
+    expect(weakMatch.status).toBe(304);
+    expect(weakMatch.text).toBe('');
+
+    const multiMatch = await request(app)
+      .get('/api/routes/shapes')
+      .set('If-None-Match', `W/"deadbeef00000000", ${etag}`);
+    expect(multiMatch.status).toBe(304);
+    expect(multiMatch.text).toBe('');
+
+    const starMatch = await request(app).get('/api/routes/shapes').set('If-None-Match', '*');
+    expect(starMatch.status).toBe(304);
+    expect(starMatch.text).toBe('');
+
+    const nonMatch = await request(app)
+      .get('/api/routes/shapes')
+      .set('If-None-Match', 'W/"0000000000000000"');
+    expect(nonMatch.status).toBe(200);
+
+    // All of the above served from warm cache (1 DB query total)
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('isolates national vs region-scoped caches, rejects malformed region, and does not cache empty nonexistent regions', async () => {
+    const app = createApp();
+    mockQuery.mockResolvedValueOnce({ rows: [makeShapeRow(1), makeShapeRow(2)] });
+    const allRes = await request(app).get('/api/routes/shapes');
+    expect(allRes.status).toBe(200);
+    expect(allRes.body.shapes).toHaveLength(2);
+
+    // Region-scoped query is isolated from national cache
+    mockQuery.mockResolvedValueOnce({ rows: [makeShapeRow(42)] });
+    const diyRes = await request(app).get('/api/routes/shapes?region=diy_solo');
+    expect(diyRes.status).toBe(200);
+    expect(diyRes.body.shapes).toHaveLength(1);
+    expect(diyRes.body.shapes[0].route_id).toBe(42);
+    expect(diyRes.headers.etag).not.toBe(allRes.headers.etag);
+
+    // Nonexistent region returning 0 rows does NOT pollute cache
+    const entriesBefore = getRouteShapesCacheStats().entries;
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    const emptyRes = await request(app).get('/api/routes/shapes?region=nonexistent_region');
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.shapes).toEqual([]);
+    expect(getRouteShapesCacheStats().entries).toBe(entriesBefore);
+
+    // Malformed region query is rejected with HTTP 400 without hitting DB or cache
+    const callsBefore = mockQuery.mock.calls.length;
+    const badRes = await request(app).get('/api/routes/shapes?region=bad;DROP');
+    expect(badRes.status).toBe(400);
+    expect(mockQuery.mock.calls.length).toBe(callsBefore);
+    expect(getRouteShapesCacheStats().entries).toBe(entriesBefore);
   });
 });
