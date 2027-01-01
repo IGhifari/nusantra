@@ -149,33 +149,56 @@ describe('Phase 16.3E: Fare validity monitor pure evaluation', () => {
   });
 });
 
-describeDb('Phase 16.3E: Fare validity monitor against real isolated test database', () => {
-  it('produces exact expected findings on 2026-12-24, 2026-12-31, and 2027-01-01 in read-only mode', async () => {
+describeDb('Phase 16.3E / 16.7B: Fare validity monitor against real isolated test database', () => {
+  it('produces exact expected findings across 2026-12-24, 2026-12-31, 2027-01-01, and 2027-01-02 in read-only mode', async () => {
     assertTestDatabaseUrl(process.env.DATABASE_URL_TEST);
     const connectionString = process.env.DATABASE_URL_TEST;
 
     const dec24 = await runFareAuditFromDb({ connectionString, referenceDate: '2026-12-24', horizonDays: 60 });
-    expect(dec24.totals.active_rules).toBe(143);
+    expect(dec24.totals.active_rules).toBe(146);
     expect(dec24.covered_transition.map((r) => [r.code, r.successor_code, r.days_remaining])).toEqual([
       ['BODETABEK-DEPOK', 'BODETABEK-DEPOK-2027', 7],
+      ['TJ-MIKRO', 'TJ-MIKRO-2027', 8],
     ]);
-    expect(dec24.upcoming_tariff.map((r) => r.code)).toEqual(['BODETABEK-DEPOK-2027']);
-    expect(dec24.upcoming_expiry.map((r) => [r.code, r.days_remaining])).toEqual([['TJ-REG', 7]]);
+    expect(dec24.upcoming_tariff.map((r) => r.code).sort()).toEqual([
+      'BODETABEK-DEPOK-2027',
+      'TJ-MIKRO-2027',
+      'TJ-REG-2027',
+      'TJ-TRANSJABODETABEK-2027',
+    ]);
+    expect(dec24.upcoming_expiry).toEqual([]);
     expect(dec24.expired_without_replacement).toEqual([]);
-    expect(dec24.validity_gap).toEqual([]);
+    // Intentional 1-day transitional holiday gap on 2027-01-01 between TJ-REG (..2026-12-31) and TJ-REG-2027 (2027-01-02..).
+    expect(dec24.validity_gap.map((r) => [r.code, r.successor_code, r.gap_days])).toEqual([
+      ['TJ-REG', 'TJ-REG-2027', 1],
+    ]);
     expect(dec24.overlapping_validity).toEqual([]);
 
     const dec31 = await runFareAuditFromDb({ connectionString, referenceDate: '2026-12-31', horizonDays: 60 });
-    expect(dec31.covered_transition.map((r) => [r.code, r.days_remaining])).toEqual([['BODETABEK-DEPOK', 0]]);
-    expect(dec31.upcoming_expiry.map((r) => [r.code, r.days_remaining])).toEqual([['TJ-REG', 0]]);
+    expect(dec31.covered_transition.map((r) => [r.code, r.days_remaining])).toEqual([
+      ['BODETABEK-DEPOK', 0],
+      ['TJ-MIKRO', 1],
+    ]);
     expect(dec31.expired_without_replacement).toEqual([]);
 
     const jan1 = await runFareAuditFromDb({ connectionString, referenceDate: '2027-01-01', horizonDays: 60 });
     expect(jan1.upcoming_expiry).toEqual([]);
-    expect(jan1.covered_transition).toEqual([]);
+    expect(jan1.covered_transition.map((r) => [r.code, r.days_remaining])).toEqual([['TJ-MIKRO', 0]]);
+    // On 2027-01-01 (intentional 1-day Nataru Rp1 gap), TJ-REG has expired while TJ-REG-2027 starts 2027-01-02.
     expect(jan1.expired_without_replacement.map((r) => [r.code, r.days_since_expiry])).toEqual([['TJ-REG', 1]]);
+    expect(jan1.validity_gap.map((r) => [r.code, r.successor_code, r.gap_days])).toEqual([
+      ['TJ-REG', 'TJ-REG-2027', 1],
+    ]);
     expect(jan1.totals.historical_covered_transitions).toBe(1);
     // TJ-PAGI stays open-ended and is NEVER falsely classified as expired
     expect(jan1.expired_without_replacement.some((r) => r.code === 'TJ-PAGI')).toBe(false);
+
+    const jan2 = await runFareAuditFromDb({ connectionString, referenceDate: '2027-01-02', horizonDays: 60 });
+    expect(jan2.totals.active_rules).toBe(146);
+    expect(jan2.totals.historical_covered_transitions).toBe(3);
+    expect(jan2.upcoming_expiry).toEqual([]);
+    expect(jan2.expired_without_replacement).toEqual([]);
+    expect(jan2.validity_gap).toEqual([]);
+    expect(jan2.overlapping_validity).toEqual([]);
   });
 });

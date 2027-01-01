@@ -37,6 +37,8 @@ export const JAKLINGKO_BASE_FARE_IDR = 2500;
 export const JAKLINGKO_PER_KM_IDR = 250;
 export const JAKLINGKO_MAX_FARE_IDR = 10000;
 export const JAKLINGKO_MAX_DURATION_MINUTES = 180;
+export const TJ_2027_EFFECTIVE_DATE = '2027-01-02';
+export const TJ_2027_INTEGRATION_WINDOW_MINUTES = 180;
 export const MJT_INTEGRATION_WINDOW_MINUTES = 120;
 export const BALI_INTEGRATION_WINDOW_MINUTES = 180;
 export const BACITRA_INTEGRATION_WINDOW_MINUTES = 90;
@@ -45,10 +47,22 @@ export const TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES = 90;
 // TransJakarta BRT corridors & cross-corridor/express BRT (1..14 with optional letter suffix or L prefix, e.g. 1, 6B, 13E, L13E).
 // Excludes non-BRT / TransJabodetabek / feeder / Mikrotrans codes such as P11, B*, D*, S*, T*, JAK*.
 const TJ_BRT_ROUTE_CODE_RE = /^L?(?:[1-9]|1[0-4])[A-Z]*$/i;
+const TJ_MIKROTRANS_ROUTE_CODE_RE = /^JAK\d|^MIKRO/i;
+const TJ_TRANSJABODETABEK_ROUTE_CODE_RE = /^P\d+/i;
 
 export function isTransJakartaBrtRoute(routeCode?: unknown): boolean {
   if (!routeCode) return false;
   return TJ_BRT_ROUTE_CODE_RE.test(String(routeCode).trim());
+}
+
+export function isMikrotransRoute(routeCode?: unknown): boolean {
+  if (!routeCode) return false;
+  return TJ_MIKROTRANS_ROUTE_CODE_RE.test(String(routeCode).trim());
+}
+
+export function isTransjabodetabekRoute(routeCode?: unknown): boolean {
+  if (!routeCode) return false;
+  return TJ_TRANSJABODETABEK_ROUTE_CODE_RE.test(String(routeCode).trim());
 }
 
 /**

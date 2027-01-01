@@ -120,12 +120,12 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
     expect(jan1.body.routes[0].warnings).toContain(NATARU_RP1_PROMO_WARNING);
     expect(jan1.body.routes[0].warnings).toContain(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
 
-    // Jan 2, 2027 regular (10:00 WIB): TJ-REG unavailable + transition notice, NO Nataru Rp1
+    // Jan 2, 2027 regular (10:00 WIB): Pergub 31/2026 TJ-REG-2027 Rp5.000 active, NO Nataru Rp1, NO unavailable warning
     const jan2 = await plan('tj:P00017', 'tj:G00016', '2027-01-02T10:00:00+07:00', { modes: 'transjakarta' }).expect(200);
-    expect(jan2.body.routes[0].total_est_fare_idr).toBeNull();
-    expect(jan2.body.routes[0].fare_unavailable).toBe(true);
+    expect(jan2.body.routes[0].total_est_fare_idr).toBe(5000);
+    expect(jan2.body.routes[0].fare_unavailable).toBeUndefined();
     expect(jan2.body.routes[0].warnings).not.toContain(NATARU_RP1_PROMO_WARNING);
-    expect(jan2.body.routes[0].warnings).toContain(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
+    expect(jan2.body.routes[0].warnings).not.toContain(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
 
     // Jan 2, 2027 morning (06:00 WIB): Policy A3 TJ-PAGI Rp2.000 with fare_estimated=true + pending-adjustment uncertainty warning
     const jan2Pagi = await plan('tj:P00017', 'tj:G00016', '2027-01-02T06:00:00+07:00', { modes: 'transjakarta' }).expect(200);
@@ -133,12 +133,16 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
     expect(jan2Pagi.body.routes[0].fare_estimated).toBe(true);
     expect(jan2Pagi.body.routes[0].warnings).toContain(TJ_2027_PAGI_UNCERTAIN_WARNING);
 
-    // Transjabodetabek P11: Rp3.500 on Dec 31, fare_unavailable on Jan 2 regular hours
+    // Transjabodetabek P11: Rp3.500 on Dec 31, fare_unavailable on Jan 1, Pergub 31/2026 Rp10.000 (estimated) on Jan 2
     const p11Dec31 = await plan('tj:B08181P', 'tj:B08174P', '2026-12-31T10:00:00+07:00', { modes: 'transjakarta' }).expect(200);
     expect(p11Dec31.body.routes[0].total_est_fare_idr).toBe(3500);
+    const p11Jan1 = await plan('tj:B08181P', 'tj:B08174P', '2027-01-01T10:00:00+07:00', { modes: 'transjakarta' }).expect(200);
+    expect(p11Jan1.body.routes[0].total_est_fare_idr).toBeNull();
+    expect(p11Jan1.body.routes[0].fare_unavailable).toBe(true);
     const p11Jan2 = await plan('tj:B08181P', 'tj:B08174P', '2027-01-02T10:00:00+07:00', { modes: 'transjakarta' }).expect(200);
-    expect(p11Jan2.body.routes[0].total_est_fare_idr).toBeNull();
-    expect(p11Jan2.body.routes[0].fare_unavailable).toBe(true);
+    expect(p11Jan2.body.routes[0].total_est_fare_idr).toBe(10000);
+    expect(p11Jan2.body.routes[0].fare_estimated).toBe(true);
+    expect(p11Jan2.body.routes[0].fare_unavailable).toBeUndefined();
   });
 
   it('preserves MRT Jakarta, LRT Jakarta, LRT Jabodebek, and KRL fares on Jan 1-2 and excludes Mikrotrans & non-DKI modes from Nataru Rp1', async () => {
@@ -199,12 +203,12 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
       fareIdr: null, estimated: true, unavailable: true, ruleCode: null,
     });
 
-    // Live API sort=cheapest on 2027-01-02 (Blok M -> Bundaran HI): known MRT Rp8.000 outranks unavailable TJ
-    const cheapestJan2 = await plan('mrt:M06', 'mrt:M13', '2027-01-02T10:00:00+07:00', { sort: 'cheapest' }).expect(200);
-    expect(cheapestJan2.body.routes[0].total_est_fare_idr).toBe(8000);
-    expect(cheapestJan2.body.routes[0].fare_unavailable).toBeUndefined();
+    // Live API sort=cheapest on 2027-01-01 (Blok M -> Bundaran HI): known MRT Rp8.000 outranks unavailable TJ
+    const cheapestJan1 = await plan('mrt:M06', 'mrt:M13', '2027-01-01T10:00:00+07:00', { sort: 'cheapest' }).expect(200);
+    expect(cheapestJan1.body.routes[0].total_est_fare_idr).toBe(8000);
+    expect(cheapestJan1.body.routes[0].fare_unavailable).toBeUndefined();
 
-    // Connecting TJ -> TJ legs on 2027-01-02: BOTH legs have est_fare_idr=null (second leg is NEVER 0)
+    // Connecting TJ -> TJ legs on 2027-01-01 (transitional day): BOTH legs have est_fare_idr=null (second leg is NEVER 0)
     const stopsById = new Map<number, NetworkStop>([
       [1, mkStop(1, 'P00017', 'transjakarta')],
       [2, mkStop(2, 'G00016', 'transjakarta')],
@@ -214,10 +218,11 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
       [6, mkStop(6, 'LJ01', 'lrt')],
       [7, mkStop(7, 'LJ05', 'lrt')],
     ]);
+    const jan1Date = new Date('2027-01-01T10:00:00+07:00');
     const jan2Date = new Date('2027-01-02T10:00:00+07:00');
     const tj1 = mkRideLeg(1, 'transjakarta', '1', 'P00017', 'G00016');
     const tj2 = mkRideLeg(2, 'transjakarta', '6', 'G00016', 'G00012');
-    const tjChain = priceRouteLegs([tj1, tj2], stopsById, fares, { ...getWibParts(jan2Date), date: jan2Date });
+    const tjChain = priceRouteLegs([tj1, tj2], stopsById, fares, { ...getWibParts(jan1Date), date: jan1Date });
     expect(tj1.est_fare_idr).toBeNull();
     expect(tj2.est_fare_idr).toBeNull();
     expect(tjChain.fareUnavailable).toBe(true);
@@ -234,18 +239,26 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
     expect(histJk.applied).toBe(true);
     expect(histJk.fare_idr).toBeLessThan(10500);
 
-    // TJ BRT + MRT after transition (2027-01-02) -> unavailable, JakLingko NOT applied
+    // TJ BRT + MRT on transitional 2027-01-01 -> unavailable, JakLingko NOT applied
+    const jan1Mrt = mkRideLeg(4, 'mrt', 'M', 'M01', 'M05');
+    const jan1Tj = mkRideLeg(1, 'transjakarta', '1', 'P00017', 'G00016');
+    const jan1TjMrt = priceRouteLegs([jan1Mrt, jan1Tj], stopsById, fares, { ...getWibParts(jan1Date), date: jan1Date });
+    expect(jan1TjMrt.fareUnavailable).toBe(true);
+    expect(jan1TjMrt.totalFareIdr).toBeNull();
+    expect(calculateJakLingkoIntegration([jan1Mrt, jan1Tj]).applied).toBe(false);
+
+    // TJ BRT + MRT on 2027-01-02 (Pergub 31/2026 Rp5.000 + Rp7.000 = Rp12.000) -> JakLingko RESUMES
     const postMrt = mkRideLeg(4, 'mrt', 'M', 'M01', 'M05');
     const postTj = mkRideLeg(1, 'transjakarta', '1', 'P00017', 'G00016');
     const postTjMrt = priceRouteLegs([postMrt, postTj], stopsById, fares, { ...getWibParts(jan2Date), date: jan2Date });
-    expect(postTjMrt.fareUnavailable).toBe(true);
-    expect(postTjMrt.totalFareIdr).toBeNull();
-    expect(calculateJakLingkoIntegration([postMrt, postTj]).applied).toBe(false);
+    expect(postTjMrt.fareUnavailable).toBe(false);
+    expect(postTjMrt.totalFareIdr).toBe(12000);
+    expect(calculateJakLingkoIntegration([postMrt, postTj]).applied).toBe(true);
 
-    // TJ BRT + LRT Jakarta after transition (2027-01-02) -> unavailable, JakLingko NOT applied
+    // TJ BRT + LRT Jakarta on transitional 2027-01-01 -> unavailable, JakLingko NOT applied
     const postLj = mkRideLeg(6, 'lrt', 'LJ', 'LJ01', 'LJ05');
     const postTj2 = mkRideLeg(1, 'transjakarta', '1', 'P00017', 'G00016');
-    const postTjLj = priceRouteLegs([postLj, postTj2], stopsById, fares, { ...getWibParts(jan2Date), date: jan2Date });
+    const postTjLj = priceRouteLegs([postLj, postTj2], stopsById, fares, { ...getWibParts(jan1Date), date: jan1Date });
     expect(postTjLj.fareUnavailable).toBe(true);
     expect(postTjLj.totalFareIdr).toBeNull();
     expect(calculateJakLingkoIntegration([postLj, postTj2]).applied).toBe(false);
@@ -289,41 +302,44 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
     expect(computeFare('mrt', 5, expiredMrt, { now: jan2Date, fromCode: 'M01', toCode: 'M05', warn }).unavailable).toBe(true);
   });
 
-  it('proves rollback-isolated DB versioned replacement rule (TJ-REG-2027) reactivates pricing without persisting hypothetical tariffs', async () => {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(`
-        INSERT INTO fares (code, mode, region_code, service_name, scheme, base_fare_idr, max_fare_idr, active_hours, valid_from, valid_to, is_active, notes)
-        VALUES ('TJ-REG-2027', 'transjakarta', 'jabodetabek', 'Synthetic Test TJ 2027', 'flat', 5000, 5000, '07:00-24:00', DATE '2027-01-01', NULL, TRUE, 'rollback test only')
-      `);
-      const { rows } = await client.query<FareRow>(`SELECT * FROM fares WHERE is_active = TRUE`);
-      const jan2Reg = computeFare('transjakarta', 5, rows, { now: new Date('2027-01-02T10:00:00+07:00'), warn: () => {} });
-      expect(jan2Reg).toEqual({ fareIdr: 5000, estimated: false, ruleCode: 'TJ-REG-2027' });
-      const dec31Reg = computeFare('transjakarta', 5, rows, { now: new Date('2026-12-31T10:00:00+07:00'), warn: () => {} });
-      expect(dec31Reg).toEqual({ fareIdr: 3500, estimated: false, ruleCode: 'TJ-REG' });
-      await client.query('ROLLBACK');
-    } finally {
-      client.release();
-    }
-    const { rows: persisted } = await pool.query(`SELECT code FROM fares WHERE code = 'TJ-REG-2027'`);
-    expect(persisted).toHaveLength(0);
+  it('verifies persisted Pergub 31/2026 TJ-REG-2027 activates on 2027-01-02 while preserving 2026-12-31 Rp3.500 and 2027-01-01 unavailable', async () => {
+    const { rows } = await pool.query<FareRow>(`SELECT * FROM fares WHERE is_active = TRUE`);
+    expect(computeFare('transjakarta', 5, rows, { now: new Date('2026-12-31T10:00:00+07:00'), warn: () => {} })).toEqual({
+      fareIdr: 3500, estimated: false, ruleCode: 'TJ-REG',
+    });
+    expect(computeFare('transjakarta', 5, rows, { now: new Date('2027-01-01T10:00:00+07:00'), warn: () => {} })).toEqual({
+      fareIdr: null, estimated: true, unavailable: true, ruleCode: null,
+    });
+    expect(computeFare('transjakarta', 5, rows, { now: new Date('2027-01-02T10:00:00+07:00'), warn: () => {} })).toEqual({
+      fareIdr: 5000, estimated: false, ruleCode: 'TJ-REG-2027',
+    });
   });
 
   it('verifies JT-05 provenance registration, source document existence, and migration 091 2-pass idempotency', async () => {
     const sql = await readFile(MIGRATION_091, 'utf8');
-    await pool.query(sql);
-    await pool.query(sql);
+    // Replay 091 inside a rolled-back transaction so migration 095 updates survive.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query(sql);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
 
     const { rows: fareRows } = await pool.query<{ code: string; valid_to: string | null }>(
-      `SELECT code, to_char(valid_to, 'YYYY-MM-DD') AS valid_to FROM fares WHERE code IN ('TJ-REG','TJ-PAGI','TJ-MIKRO','MRT-REG','LRT-JKT') ORDER BY code`
+      `SELECT code, to_char(valid_to, 'YYYY-MM-DD') AS valid_to FROM fares WHERE code IN ('TJ-REG','TJ-REG-2027','TJ-PAGI','TJ-MIKRO','TJ-MIKRO-2027','TJ-TRANSJABODETABEK-2027','MRT-REG','LRT-JKT') ORDER BY code`
     );
     expect(Object.fromEntries(fareRows.map((r) => [r.code, r.valid_to]))).toEqual({
       'LRT-JKT': null,
       'MRT-REG': null,
-      'TJ-MIKRO': null,
+      'TJ-MIKRO': '2027-01-01',
+      'TJ-MIKRO-2027': null,
       'TJ-PAGI': null,
       'TJ-REG': '2026-12-31',
+      'TJ-REG-2027': null,
+      'TJ-TRANSJABODETABEK-2027': null,
     });
 
     const { rows: dsRows } = await pool.query<{ code: string; status: string; source_url: string; doc_path: string }>(

@@ -1,28 +1,31 @@
-# Jakarta 2027 Tariff Transition & Nataru Rp1 Promo Sources (Phase 16.3D / 16.3D.1)
+# Jakarta 2027 Tariff Transition & Pergub DKI Jakarta No. 31/2026 Sources (Phase 16.3D / 16.7A–C)
 
-Registered in migration `091_update_jakarta_2027_fare_validity.sql` (`data_sources.code = 'fare-jakarta-2027-transition'`, `status = 'partial'`, accessed `2026-12-24`).
+Registered in migrations `091_update_jakarta_2027_fare_validity.sql` and `095_add_jakarta_2027_pergub31_fares.sql` (`data_sources.code = 'fare-jakarta-2027-transition'`, `status = 'partial'`, re-verified `2027-01-01`).
 
-## Official & Corroborated Sources (Accessed `2026-12-24`)
-1. **PT Transportasi Jakarta (Official Press Release, published `2026-12-23`):**
+## Official & Corroborated Sources
+1. **Pemprov DKI Jakarta — Pergub DKI Jakarta No. 31 Tahun 2026 tentang Tarif Layanan Transjakarta (verified `2027-01-01`, HTTP 200):**
+   - Official Dishub DKI Jakarta publication: https://dishub.jakarta.go.id/dekat-bersahabat-jauh-lebih-hemat-tarif-integrasi-transum-jakarta-rp250-per-kilometer-maksimal-rp10-000/
+   - Official Pemprov DKI Berita Jakarta (effective date `2027-01-02` & integrated tariff policy): https://www.beritajakarta.id/read/157712/pemprov-dki-terapkan-tarif-integrasi-transportasi-mulai-2-januari-2027
+   - Official Pemprov DKI Berita Jakarta (Transjakarta max Rp5.000 from 2 January): https://www.beritajakarta.id/potret-jakarta/album/20510/transjakarta-terapkan-tarif-maksimal-rp-5000-mulai-2-januari
+   - Official Pemprov DKI Berita Jakarta (Non-BRT border routes Ciputat & UI Rp5.000): https://www.beritajakarta.id/read/157827/tarif-transjakarta-rute-ciputat-dan-ui-ditetapkan-rp5000
+   - **JDIH DKI Jakarta verbatim PDF status**: No direct `jdih.jakarta.go.id` PDF URL for Pergub 31/2026 was directly retrievable as of `2027-01-01`; therefore verbatim article-level clauses for operational edge cases (inclusive vs exclusive 180-minute boundary, walk/wait time accounting vs actual tap-in/tap-out timestamps, re-entry semantics, reset after unrelated transport modes, and midnight crossing) remain **modeling assumptions** and multi-leg Transjakarta journeys on `>= 2027-01-02` are marked `fare_estimated: true` with contextual disclosure.
+   - Verified tariff provisions:
+     - Effective date: **2 January 2027** (following the 1 January 2027 New Year Rp1 special tariff).
+     - **Transjakarta Intramoda (BRT & Non-BRT)**: **Rp5.000** for up to **3 hours (180 minutes)**, including free transfers across BRT, Non-BRT, and Mikrotrans using the same card with mandatory tap-in and tap-out.
+     - **Mikrotrans**: **Rp2.000** for up to **3 hours** standalone; when transferring to Transjakarta BRT/Non-BRT within 3 hours, total fare is capped at **Rp5.000** (+Rp3.000 top-up).
+     - **Transjabodetabek** (excluding Transbandara; modeled route `P11` Bogor–Blok M): maximum **Rp10.000** for up to **3 hours**, including integrated transfers.
+     - **Cross-Operator JakLingko Integration** (Transjakarta BRT + MRT Jakarta + LRT Jakarta): continues at **Rp2.500 + Rp250/km**, maximum **Rp10.000** within **3 hours**.
+2. **PT Transportasi Jakarta (Official Press Release, published `2026-12-23`, accessed `2026-12-24`):**
    - URL: https://transjakarta.co.id/berita/pemprov-dki-jakarta-dan-transjakarta-hadirkan-tarif-khusus-rp1-selama-libur-natal-dan-tahun-baru
-   - Claims: Pemprov DKI Jakarta and Transjakarta apply a special **Rp1** tariff on **24 Dec 2026, 25 Dec 2026, 31 Dec 2026, and 1 Jan 2027** (`00:00–23:59 WIB`) for paid Pemprov DKI BUMD transit services (**Transjakarta** BRT, Non-BRT, Transjabodetabek; **MRT Jakarta**; **LRT Jakarta**). Tap-in/tap-out with KUE or app remains mandatory; existing free services (Mikrotrans Rp0) remain free. Does **not** apply Dec 26–30, nor to KRL Commuter Line or LRT Jabodebek.
-2. **Pemprov DKI Jakarta / Governor Pramono Anung (accessed `2026-12-24`):**
-   - [Beritajakarta, 3 December 2026](https://www.beritajakarta.id/read/157243/pramono-pastikan-masyarakat-rentan-terproteksi-penyesuaian-tarif-transjakarta) reports the planned 1 January adjustment and expansion from 15 to 21 groups. It does not establish a replacement amount or a change to TJ-PAGI.
-   - The announcement concerns Transjakarta. The planner's cutoff for the shared regular fare is a precaution. This report alone does not establish a separate Transjabodetabek tariff or a legally binding effective date.
+   - Special **Rp1** tariff on **24–25 Dec 2026 & 31 Dec 2026–1 Jan 2027** (`00:00–23:59 WIB`) for paid Pemprov DKI BUMD transit services (Transjakarta, MRT Jakarta, LRT Jakarta; Mikrotrans remains Rp0; excludes KRL & LRT Jabodebek). Planner totals exclude the Rp1 promo.
 
 ## Per-Rule Decision Matrix
 
-| Fare Rule / Mode | Policy | Modeled Behavior | Evidence Basis |
+| Fare Rule / Mode | Validity | Modeled Behavior | Confidence & Limitations |
 |---|---|---|---|
-| `TJ-REG` (Transjakarta BRT, Non-BRT, & modeled Transjabodetabek `P11` regular hours) | **A2** (Confirmed adjustment date, unknown replacement) | `valid_to = 2026-12-31`. Returns Rp3.500 through `2026-12-31`; returns `fare_unavailable` (`null`, never Rp0 or stale Rp3.500) from `2027-01-01` onward with explicit transition notice. | Confirmed Jan 1, 2027 regular tariff adjustment; final Pergub nominal unannounced. `P11` is the sole modeled Transjabodetabek route and uses `TJ-REG`/`TJ-PAGI`. |
-| `TJ-PAGI` (Transjakarta `05:00–07:00 WIB`) | **A3** (Adjustment announced without confirmed morning-tier expiry) | `valid_to = NULL` preserved strictly for `05:00–06:59 WIB` (never leaked into regular hours). From `2027-01-01` onward, returns Rp2.000 with `estimated: true` and pending-adjustment uncertainty notice until official confirmation. | No official statement explicitly confirms expiry of the Rp2.000 morning tier; morning expiry is not inferred from regular-tariff adjustment. |
-| `TJ-MIKRO` (Mikrotrans) | **A4** (Unaffected free service) | `valid_to = NULL`, Rp0. Excluded from Nataru Rp1 promo notice so free services are never implied to cost Rp1. | Free Rp0 service unaffected; 0 Mikrotrans routes modeled in `routes` today, rule preserved. |
-| `MRT-REG` (MRT Jakarta) | **A4** (Unaffected) | `valid_to = NULL`, Pergub DKI No. 34/2019 matrix (`Rp3.000–Rp14.000`). Eligible for 4-day Nataru Rp1 informational notice. | No enacted expiry or tariff change for Jan 1, 2027. |
-| `LRT-JKT` (LRT Jakarta `LJ`) | **A4** (Unaffected) | `valid_to = NULL`, Rp5.000 flat. Eligible for 4-day Nataru Rp1 informational notice. | No enacted expiry or tariff change for Jan 1, 2027. |
-| `LRT-JB-PEAK` / `LRT-JB-OFFPEAK` (LRT Jabodebek `CB`/`BK`) & `KRL-REG` | **A4** (Unaffected) | Unchanged. Excluded from Pemprov DKI Nataru Rp1 notice. | Central government (PT KAI / Kemenhub), outside Pemprov DKI BUMD scope. |
-| JakLingko Integrated Tariff (`Rp10.000` cap) | **A2-safe** | Disabled whenever any eligible leg has `est_fare_idr === null` (e.g., TJ BRT + MRT/LRT on/after `2027-01-01`). Preserved for historical journeys (`<= 2026-12-31`) and unaffected MRT + LRT Jakarta journeys. | Prevents applying the old Rp10.000 cap over an unverified 2027 component tariff. |
-
-## Nataru Rp1 Promotion Disclosure Rules
-- **Eligible WIB boarding dates:** `2026-12-24`, `2026-12-25`, `2026-12-31`, `2027-01-01` (hidden on `2026-12-23`, `2026-12-26..30`, and `2027-01-02+`).
-- **Eligible modeled services:** Paid `jabodetabek` `transjakarta` (BRT, Non-BRT, `P11`), `mrt`, and `lrt` (`LJ` only). Excludes Mikrotrans (`JAK*`/free services), `krl`, LRT Jabodebek (`CB`/`BK`), `bus_bodetabek`, `ka_lokal`, `whoosh`, and all regional routes.
-- **Disclosure requirement:** Notice explicitly states that planner fare totals exclude the Rp1 promotion.
+| `TJ-REG` | `2026-01-01..2026-12-31` | Rp3.500 regular hours (`07:00–24:00 WIB`). On `2027-01-01` (transitional Nataru Rp1 holiday), returns `fare_unavailable` (`null`) with Policy A2 notice. | Verified historical & Jan 1 transition. |
+| `TJ-REG-2027` | `2027-01-02..NULL` | **Rp5.000** standalone (`fare_estimated: false`) BRT/Non-BRT regular hours (`07:00–24:00 WIB`); multi-leg 180-minute intramodal journeys marked `fare_estimated: true` with disclosure. | Verified via Dishub DKI & Berita Jakarta; JDIH PDF edge clauses unretrieved (modeled as estimated on multi-leg). |
+| `TJ-MIKRO` / `TJ-MIKRO-2027` | `..2027-01-01` (Rp0) / `2027-01-02..` (Rp2.000) | Rp0 through `2027-01-01`; **Rp2.000** standalone (`fare_estimated: false`) from `2027-01-02`; multi-leg TJ combinations marked `fare_estimated: true` and capped at **Rp5.000** within 180 min. (0 Mikrotrans routes currently in `routes`.) | Verified via Dishub DKI & Berita Jakarta. |
+| `TJ-TRANSJABODETABEK-2027` | `2027-01-02..NULL` | **Rp10.000** (`estimated: true`) for modeled `P11` (Bogor–Blok M) with 180-min intramodal cap. | Verified max Rp10.000 / 3h; marked `estimated: true` pending per-stop/short-hop tariff detail. |
+| `TJ-PAGI` | `2026-01-01..NULL` | Rp2.000 (`05:00–06:59 WIB`). Policy A3: `estimated: true` + uncertainty warning from `2027-01-01` onward. | Official confirmation of morning-tier survival under Pergub 31/2026 remains unverified. |
+| JakLingko Cross-Operator (`TJ BRT + MRT + LRT Jakarta`) | Active | `Rp2.500 + Rp250/km`, max `Rp10.000` within `180 min`. Disabled on `2027-01-01` when TJ leg is `fare_unavailable`; resumes on `>= 2027-01-02` with `TJ-REG-2027` Rp5.000. | Verified via Dishub DKI Jakarta. |

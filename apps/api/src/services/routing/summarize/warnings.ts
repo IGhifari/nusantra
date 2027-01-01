@@ -24,6 +24,9 @@ export const TJ_2027_TARIFF_UNAVAILABLE_WARNING =
 export const TJ_2027_PAGI_UNCERTAIN_WARNING =
   'Tarif pagi Transjakarta Rp2.000 (05.00–07.00 WIB) mulai 1 Jan 2027 bersifat perkiraan; kebijakan tarif pagi setelah penyesuaian tarif 2027 Pemprov DKI Jakarta belum dikonfirmasi resmi.';
 
+export const TJ_2027_PERGUB31_INTEGRATION_WARNING =
+  'Tarif integrasi intramoda 3 jam Transjakarta Pergub DKI No. 31/2026 (berlaku 2 Jan 2027) bersifat perkiraan; perhitungan batas waktu, pindah moda, masuk ulang, dan lintas tengah malam mengikuti aturan tap-in/tap-out resmi dengan kartu yang sama.';
+
 function isFreeTransJakartaServiceLeg(leg: RideLeg, prevRideLeg: RideLeg | null): boolean {
   if (leg.mode !== 'transjakarta') return false;
   const code = String(leg.route_code || '').trim().toUpperCase();
@@ -151,6 +154,7 @@ export function collectRouteWarnings(
   let hasAssumedHours = false;
   let elapsedMinutes = 0;
   let prevRideLeg: RideLeg | null = null;
+  let seenTj2027Leg = false;
   for (let legIdx = 0; legIdx < legs.length; legIdx++) {
     const leg = legs[legIdx];
     if (leg.type === 'transfer') {
@@ -223,6 +227,11 @@ export function collectRouteWarnings(
           pushWarning(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
         } else if (leg.est_fare_idr === 2000 && legWib.hour >= 5 && legWib.hour < 7) {
           pushWarning(TJ_2027_PAGI_UNCERTAIN_WARNING);
+        } else if (legWibDate >= '2027-01-02') {
+          if (seenTj2027Leg || /^P\d+/i.test(String(leg.route_code || '').trim())) {
+            pushWarning(TJ_2027_PERGUB31_INTEGRATION_WARNING);
+          }
+          seenTj2027Leg = true;
         }
       }
     }
