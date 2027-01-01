@@ -24,7 +24,17 @@ test('saved JakLingko intent replays fresh without changing passenger defaults',
   const { stops } = await findStopsByHelper(request);
   const from = stops.find(s => s.mode === 'transjakarta' && /balai kota/i.test(s.name));
   const to = stops.find(s => s.code === 'M01');
-  await page.goto('/?from='+from.id+'&to='+to.id+'&at=08:00&modes=transjakarta,mrt&sort=cheapest&avoid_disruptions=1');
+  const jaklingkoDepartAt = '2026-12-16T08:00:00+07:00';
+  const initialPlan = plan(page);
+  await page.goto('/?' + new URLSearchParams({
+    from: String(from.id),
+    to: String(to.id),
+    at: jaklingkoDepartAt,
+    modes: 'transjakarta,mrt',
+    sort: 'cheapest',
+    avoid_disruptions: '1',
+  }));
+  expect(new URL((await initialPlan).url()).searchParams.get('depart_at')).toBe(jaklingkoDepartAt);
   await expect(page.getByText('Tarif Integrasi JakLingko').first()).toBeVisible();
   await button(page, 'Simpan ke rute favorit').click();
   expect(await read(page, prefs)).toBeNull();

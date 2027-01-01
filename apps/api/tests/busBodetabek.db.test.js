@@ -7,7 +7,9 @@ import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
 
 const TEST_DB_URL = process.env.DATABASE_URL_TEST;
 const describeDb = TEST_DB_URL ? describe : describe.skip;
-const DAYTIME_DEPART = '09:00';
+// Explicit 2026 ISO timestamp keeps historical Rp0 Depok promo assertions deterministic past 2027-01-01.
+const DAYTIME_DEPART = encodeURIComponent('2026-12-16T09:00:00+07:00');
+const DAYTIME_DEPART_2027 = encodeURIComponent('2027-01-01T09:00:00+07:00');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATION_019_PATH = path.resolve(
@@ -309,6 +311,23 @@ describeDb('Bus Bodetabek (Jabodetabek mode bus_bodetabek) DB integration tests'
     expect(multimodal.total_est_fare_idr).toBe(3000);
     expect(multimodal.fare_unavailable).toBeUndefined();
     expect(multimodal.jaklingko.applied).toBe(false);
+
+    // On 2027-01-01 (migration 089), the same multimodal itinerary prices TD-K1 at Rp6.000 (total Rp9.000).
+    const res2027 = await request(app).get(
+      `/api/routes/plan?from=${stopIds['krl:B19']}&to=${stopIds['lrt:CB12']}&modes=krl,bus_bodetabek,lrt&sort=cheapest&depart_at=${DAYTIME_DEPART_2027}`
+    );
+    expect(res2027.status).toBe(200);
+    const multimodal2027 = res2027.body.routes.find((r) => {
+      const modes = new Set(r.legs.filter((l) => l.type === 'ride').map((l) => l.mode));
+      return modes.has('krl') && modes.has('bus_bodetabek');
+    });
+    expect(multimodal2027).toBeTruthy();
+    const depokLeg2027 = multimodal2027.legs.find((l) => l.type === 'ride' && l.mode === 'bus_bodetabek');
+    expect(depokLeg2027.route_code).toBe('TD-K1');
+    expect(depokLeg2027.est_fare_idr).toBe(6000);
+    expect(multimodal2027.total_est_fare_idr).toBe(9000);
+    expect(multimodal2027.fare_unavailable).toBeUndefined();
+    expect(multimodal2027.jaklingko.applied).toBe(false);
   });
 
   it('plans multimodal Bus Tayo K3 -> TransJakarta CBD Ciledug and BisKita Bekasi -> LRT Bekasi Barat without JakLingko or free TJ transfer', async () => {

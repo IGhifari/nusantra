@@ -209,10 +209,19 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
     expect(tjBalaiKota).toBeTruthy();
     expect(mrtLebakBulus).toBeTruthy();
 
+    const jaklingkoDepartAt = '2026-12-16T08:00:00+07:00';
     await page.goto(
-      `/?from=${tjBalaiKota.id}&to=${mrtLebakBulus.id}&modes=transjakarta,mrt&at=08:00`
+      '/?' +
+        new URLSearchParams({
+          from: String(tjBalaiKota.id),
+          to: String(mrtLebakBulus.id),
+          modes: 'transjakarta,mrt',
+          at: jaklingkoDepartAt,
+        })
     );
 
+    const planRes = await planResponse;
+    expect(new URL(planRes.url()).searchParams.get('depart_at')).toBe(jaklingkoDepartAt);
     await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
     await expect(
       page.locator('main').getByText('Tarif Integrasi JakLingko').first()
@@ -222,7 +231,9 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       page.locator('main').getByText(/aplikasi JakLingko atau KUE teraktivasi/i)
     ).toBeVisible();
     await expect(page.locator('main').getByText(/180 menit/i)).toBeVisible();
-    const { routes } = await (await planResponse).json();
+    const { routes } = await planRes.json();
+    expect(routes[0].jaklingko?.applied).toBe(true);
+    expect(routes[0].fare_unavailable).toBeUndefined();
     const labels = page.locator('.tc-pin-label');
     await expect(labels).toHaveCount(2);
     if (page.viewportSize().width < 1024) {
@@ -246,6 +257,43 @@ test.describe('Perencana Rute, Deep-Link, Favorit/Riwayat, dan Penanganan Error'
       expect((await sent).postDataJSON().stop_id).toBe(Number(stop.id));
       await dialog.getByLabel('Tutup formulir laporan').click();
     }
+  });
+
+  test('rute gabungan TransJakarta BRT + MRT pada 1 Jan 2027 menampilkan tarif belum tersedia tanpa klaim Tarif Integrasi JakLingko', async ({
+    page,
+    request,
+  }) => {
+    const { stops } = await findStopsByHelper(request);
+    const tjBalaiKota = stops.find(
+      (s) => s.mode === 'transjakarta' && /balai kota/i.test(s.name)
+    );
+    const mrtLebakBulus = stops.find((s) => s.code === 'M01');
+    expect(tjBalaiKota).toBeTruthy();
+    expect(mrtLebakBulus).toBeTruthy();
+
+    const depart2027 = '2027-01-01T08:00:00+07:00';
+    const planResponse = page.waitForResponse((r) => r.url().includes('/api/routes/plan?'));
+    await page.goto(
+      '/?' +
+        new URLSearchParams({
+          from: String(tjBalaiKota.id),
+          to: String(mrtLebakBulus.id),
+          modes: 'transjakarta,mrt',
+          at: depart2027,
+        })
+    );
+
+    const planRes = await planResponse;
+    expect(new URL(planRes.url()).searchParams.get('depart_at')).toBe(depart2027);
+    const { routes } = await planRes.json();
+    expect(routes[0].total_est_fare_idr).toBeNull();
+    expect(routes[0].fare_unavailable).toBe(true);
+    expect(routes[0].jaklingko?.applied).toBe(false);
+
+    await expect(page.getByText(/\d+ alternatif ditemukan/)).toBeVisible();
+    await expect(page.locator('main').getByText(/Tarif belum tersedia/i).first()).toBeVisible();
+    await expect(page.locator('main').getByText('Tarif Integrasi JakLingko')).toHaveCount(0);
+    await expect(page.locator('main').getByText(/Hemat Rp\s*[\d.]+/i)).toHaveCount(0);
   });
 
   test('simulasi kegagalan API / jaringan 500 pada pencarian rute menampilkan pesan ramah dan tombol coba lagi', async ({
