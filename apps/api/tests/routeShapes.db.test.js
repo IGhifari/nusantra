@@ -9,6 +9,7 @@ const migration = new URL('../../../db/migrations/039_add_route_shapes.sql', imp
 const batch2Migration = new URL('../../../db/migrations/040_add_route_shapes_batch_2.sql', import.meta.url);
 const batch3Migration = new URL('../../../db/migrations/041_add_route_shapes_batch_3.sql', import.meta.url);
 const batch4Migration = new URL('../../../db/migrations/043_add_route_shapes_batch_4.sql', import.meta.url);
+const phase23Migration = new URL('../../../db/migrations/096_add_phase23_verified_route_shapes.sql', import.meta.url);
 const batch2Refs = [...new Set([...readFileSync(batch2Migration, 'utf8').matchAll(/relation\/\d+/g)]
   .map(([ref]) => ref))];
 const batch3Refs = [...new Set([...readFileSync(batch3Migration, 'utf8').matchAll(/relation\/\d+/g)]
@@ -44,14 +45,14 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     return [rows[0].id, rows.at(-1).id];
   }
 
-  it('keeps exactly 89 routes and 164 directional OSM shapes, with no distant stops', async () => {
+  it('keeps exactly 102 routes and 186 directional OSM shapes, with no distant stops', async () => {
     const { rows: [counts] } = await pool.query(`
       SELECT COUNT(*)::int AS directions, COUNT(DISTINCT route_id)::int AS routes,
              COUNT(*) FILTER (WHERE source_type NOT IN ('osm_relation', 'osm_way_chain') OR license <> 'ODbL 1.0')::int AS invalid_source,
              COUNT(*) FILTER (WHERE NOT ST_IsValid(geom) OR ST_NPoints(geom) < 2)::int AS invalid_geometry
       FROM route_shapes
     `);
-    expect(counts).toEqual({ directions: 164, routes: 89, invalid_source: 0, invalid_geometry: 0 });
+    expect(counts).toEqual({ directions: 186, routes: 102, invalid_source: 0, invalid_geometry: 0 });
     const { rows: [audit] } = await pool.query(`
       SELECT COUNT(*) FILTER (
         WHERE ST_Distance(sh.geom::geography, s.geom::geography) > 250
@@ -99,7 +100,7 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     expect(detail.body.route.shapes).toHaveLength(2);
     const list = await request(app).get('/api/routes/shapes');
     expect(list.status).toBe(200);
-    expect(list.body.shapes).toHaveLength(164);
+    expect(list.body.shapes).toHaveLength(186);
     for (const shape of list.body.shapes) {
       expect(shape.stop_points.length).toBeGreaterThanOrEqual(2);
       expect(shape.stop_points.every(([lat, lng]) =>
@@ -289,5 +290,63 @@ describeWithDb('OSM route shapes (migration 039)', () => {
     await pool.query(readFileSync(batch4Migration, 'utf8'));
     const { rows: [after] } = await pool.query('SELECT COUNT(*)::int AS shapes FROM route_shapes');
     expect(after).toEqual(before);
+  });
+
+  it('validates Phase 23 (migration 096) verified rail, ferry, and BRT shapes and remains idempotent', async () => {
+    const phase23Refs = [
+      'relation/17997845', 'relation/17997844',
+      'relation/18306828', 'relation/18306829',
+      'relation/17922481', 'relation/17922480',
+      'relation/15097650', 'relation/15097646',
+      'relation/22518201', 'relation/22518202',
+      'relation/22562528', 'relation/22562529',
+      'relation/21607746', 'relation/21607747',
+      'relation/21615775', 'relation/21615776',
+      'relation/15408738', 'relation/15408739',
+      'relation/14717456', 'relation/16935748', 'relation/6198075', 'relation/6198077',
+    ];
+    const { rows: [audit] } = await pool.query(`
+      WITH positions AS (
+        SELECT sh.route_id, sh.direction_id, rs.stop_sequence,
+               ST_IsValid(sh.geom) AS is_valid,
+               ST_SRID(sh.geom) AS srid,
+               ST_Distance(sh.geom::geography, s.geom::geography) AS distance_m,
+               ST_LineLocatePoint(sh.geom, s.geom::geometry) AS fraction
+        FROM route_shapes sh JOIN route_stops rs
+          ON rs.route_id = sh.route_id AND rs.direction_id = sh.direction_id
+        JOIN stops s ON s.id = rs.stop_id WHERE sh.source_ref = ANY($1)
+      ), ordered AS (
+        SELECT *, LAG(fraction) OVER (
+          PARTITION BY route_id, direction_id ORDER BY stop_sequence
+        ) AS previous_fraction FROM positions
+      )
+      SELECT COUNT(DISTINCT (route_id, direction_id))::int AS directions,
+             COUNT(DISTINCT route_id)::int AS routes,
+             BOOL_AND(is_valid) AS all_valid,
+             BOOL_AND(srid = 4326) AS all_srid_4326,
+             ROUND(MAX(distance_m)::numeric, 1) AS max_distance_m,
+             COUNT(*) FILTER (WHERE previous_fraction IS NOT NULL AND fraction < previous_fraction - 0.0001)::int AS backtracks
+      FROM ordered
+    `, [phase23Refs]);
+    expect(audit.directions).toBe(22);
+    expect(audit.routes).toBe(13);
+    expect(audit.all_valid).toBe(true);
+    expect(audit.all_srid_4326).toBe(true);
+    expect(Number(audit.max_distance_m)).toBeLessThanOrEqual(250);
+    expect(audit.backtracks).toBe(0);
+
+    const { rows: [before] } = await pool.query('SELECT COUNT(*)::int AS shapes FROM route_shapes');
+    await pool.query(readFileSync(phase23Migration, 'utf8'));
+    await pool.query(readFileSync(phase23Migration, 'utf8'));
+    const { rows: [after] } = await pool.query('SELECT COUNT(*)::int AS shapes FROM route_shapes');
+    expect(after).toEqual(before);
+
+    const [from, to] = await endpoints('java:gapeka-2026:batara-kresna', 0);
+    const result = await request(app).get('/api/routes/plan').query({
+      from, to, depart_at: '2026-12-16T06:00:00+07:00',
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.routes.some((route) => route.legs.some((leg) =>
+      leg.geometry_source === 'osm_relation' && leg.direction_id === 0))).toBe(true);
   });
 });

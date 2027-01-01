@@ -63,3 +63,21 @@ Audit seluruh 124 shape sebelumnya menemukan **10 LineString tidak sederhana**: 
 ## Batch 7 ? migrasi 047
 
 Sembilan arah pada lima rute/varian menambah cakupan menjadi **148 arah pada 81 dari 170 rute**. Relasi Pariaman 21520606/21520607 dipakai juga untuk potongan Padang-Naras; Lembah Anai 21522278/21522279; Minangkabau 21522496/21522497 (arah balik dibalik orientasinya); TMP Pandau?Ramayana STC 19442437. Semua urutan, jarak stop dan endpoint <=250 m lolos PostGIS. [Sumber dan detail pemotongan](sumbar_riau_sources.md).
+
+## Phase 23.2–23.3 — migrasi 096
+
+[Migrasi 096](../db/migrations/096_add_phase23_verified_route_shapes.sql) menambah **22 arah pada 13 rute aktif** (`route_shapes` 164 → **186**; rute aktif dengan geometri 89 → **102** dari 226; cakupan rel 55/79 → **63/79**; arah aktif 164/438 → **186/438**). Sumber: relasi rute [OpenStreetMap API v0.6](https://wiki.openstreetmap.org/wiki/API_v0.6), © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright); diverifikasi 1 Januari 2027. Seluruh geometri disusun dari `way` asli tanpa segmen buatan, disederhanakan Douglas–Peucker 8 m (`36.207` → `5.297` vertex, -85,4%), dan lolos validasi PostGIS: `ST_IsValid = TRUE`, SRID 4326, jarak seluruh halte dan ujung ≤250 m, serta nol proyeksi halte yang mundur.
+
+- **Rel Jawa & Sulawesi, 8 rute / 16 arah (dua arah penuh):**
+  - KA Batara Kresna (`diy_solo`): [17997845](https://www.openstreetmap.org/relation/17997845) / [17997844](https://www.openstreetmap.org/relation/17997844) (36,6 km, maks 107,7 m)
+  - Commuter Line Blorasura (`surabaya_raya`): [18306828](https://www.openstreetmap.org/relation/18306828) / [18306829](https://www.openstreetmap.org/relation/18306829) (140,0 km, maks 220,4 m)
+  - KA Kutojaya Selatan (`bandung_raya`): [17922481](https://www.openstreetmap.org/relation/17922481) / [17922480](https://www.openstreetmap.org/relation/17922480) (319,2 km, maks 127,8 m)
+  - KA Serayu (`bandung_raya`): [15097650](https://www.openstreetmap.org/relation/15097650) / [15097646](https://www.openstreetmap.org/relation/15097646) (441,9 km, maks 204,8 m)
+  - KA Gunungjati / Cakrabuana (`bandung_raya`): [22518201](https://www.openstreetmap.org/relation/22518201) / [22518202](https://www.openstreetmap.org/relation/22518202) (214,5 km, maks 132,8 m)
+  - KA Bengawan (`jabodetabek`): [22562528](https://www.openstreetmap.org/relation/22562528) / [22562529](https://www.openstreetmap.org/relation/22562529) (566,7 km, maks 97,1 m)
+  - KA Lontara (`sulsel`): [21607746](https://www.openstreetmap.org/relation/21607746) / [21607747](https://www.openstreetmap.org/relation/21607747) (81,6 km, maks 50,8 m)
+  - KA Andalan Celebes (`sulsel`): [21615775](https://www.openstreetmap.org/relation/21615775) / [21615776](https://www.openstreetmap.org/relation/21615776) (55,6 km, maks 50,3 m)
+- **Feri & Bus BRT, 5 rute / 6 arah:**
+  - Feri ASDP Kayangan–Poto Tano (`lombok`): [15408738](https://www.openstreetmap.org/relation/15408738) / [15408739](https://www.openstreetmap.org/relation/15408739) (19,9 km, maks 212,0 m)
+  - TransJakarta BRT (`jabodetabek`, arah 1): TJ 4 [14717456](https://www.openstreetmap.org/relation/14717456) (maks 28,8 m), TJ 6 [16935748](https://www.openstreetmap.org/relation/16935748) (maks 37,7 m), TJ 10 [6198075](https://www.openstreetmap.org/relation/6198075) (maks 74,9 m), TJ 12 [6198077](https://www.openstreetmap.org/relation/6198077) (maks 66,7 m)
+- **Ditunda setelah gerbang kualitas PostGIS (6 arah):** Feri Padangbai–Lembar (`15408920`/`15408921`, ujung 502,2 m > 250 m), TransJakarta 3 arah 1 (`6194223`, ujung 981,5 m), TransJakarta 14 arah 1 (`16732068`, halte 343,7 m), dan Trans Metro Dewata K1 (`15412461`/`15412634`, graf way bercabang `odd_deg=4`).
