@@ -35,12 +35,16 @@ import {
   BALI_INTEGRATION_WINDOW_MINUTES,
   calculateJakLingkoIntegration,
   getJakLingkoEligibleMode,
+  isMikrotransRoute,
+  isTransjabodetabekRoute,
   isTransJakartaBrtRoute,
   JAKLINGKO_BASE_FARE_IDR,
   JAKLINGKO_MAX_DURATION_MINUTES,
   JAKLINGKO_MAX_FARE_IDR,
   JAKLINGKO_PER_KM_IDR,
   MJT_INTEGRATION_WINDOW_MINUTES,
+  TJ_2027_EFFECTIVE_DATE,
+  TJ_2027_INTEGRATION_WINDOW_MINUTES,
   TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES,
   type JakLingkoIntegration,
   type TransitLeg,
@@ -65,12 +69,16 @@ export {
   calculateJakLingkoIntegration,
   getJakLingkoEligibleMode,
   isLrtJabodebekPeakWib,
+  isMikrotransRoute,
+  isTransjabodetabekRoute,
   isTransJakartaBrtRoute,
   JAKLINGKO_BASE_FARE_IDR,
   JAKLINGKO_MAX_DURATION_MINUTES,
   JAKLINGKO_MAX_FARE_IDR,
   JAKLINGKO_PER_KM_IDR,
   MJT_INTEGRATION_WINDOW_MINUTES,
+  TJ_2027_EFFECTIVE_DATE,
+  TJ_2027_INTEGRATION_WINDOW_MINUTES,
   TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES,
 };
 
@@ -341,26 +349,57 @@ export function computeFare(
     return computeJabodetabekKaLokalFare(activeForMode, today, warn, options);
   }
 
-  // Mikrotrans (JAK*) remains free Rp0 when TJ-MIKRO is active and valid
+  // Mikrotrans (JAK*): Rp0 through 2027-01-01 (TJ-MIKRO), Rp2.000 from 2027-01-02 (TJ-MIKRO-2027, Pergub 31/2026)
   const normalizedTjRoute = String(options.routeCode || '').trim().toUpperCase();
-  if (/^JAK\d|^MIKRO/i.test(normalizedTjRoute)) {
-    const mikroRule = activeForMode.find(
-      (f) => f.code === 'TJ-MIKRO' && isRuleValidOnDate(f, today)
+  const isMikroRule = (code: string) => code === 'TJ-MIKRO' || /^TJ-MIKRO-\d{4}/.test(code);
+  const isTransjaboRule = (code: string) => /^TJ-TRANSJABODETABEK(?:-\d{4})?/.test(code);
+  if (isMikrotransRoute(normalizedTjRoute)) {
+    const validMikroPool = activeForMode.filter(
+      (f) => isMikroRule(f.code) && isRuleValidOnDate(f, today)
     );
-    if (mikroRule) {
+    if (validMikroPool.length > 0) {
+      const { rule, estimated } = pickPreferredRule(
+        validMikroPool,
+        ['TJ-MIKRO'],
+        today,
+        warn,
+        'Mikrotrans'
+      );
       return {
-        fareIdr: calculateFlatNonNegativeAmount(mikroRule),
-        estimated: false,
+        fareIdr: calculateFlatNonNegativeAmount(rule),
+        estimated,
         unavailable: false,
-        ruleCode: mikroRule.code,
+        ruleCode: rule.code,
       };
     }
     return { fareIdr: null, estimated: true, unavailable: true, ruleCode: null };
   }
 
-  // TransJakarta BRT / Non-BRT (exclude free TJ-MIKRO Rp0 rule from paid fallback)
+  // Transjabodetabek (e.g. P11 Bogor-Blok M): from 2027-01-02 Pergub 31/2026 sets max Rp10.000 / 3 hours (estimated).
+  if (isTransjabodetabekRoute(normalizedTjRoute) && today >= TJ_2027_EFFECTIVE_DATE) {
+    const validTransjaboPool = activeForMode.filter(
+      (f) => isTransjaboRule(f.code) && isRuleValidOnDate(f, today)
+    );
+    if (validTransjaboPool.length > 0) {
+      const { rule } = pickPreferredRule(
+        validTransjaboPool,
+        ['TJ-TRANSJABODETABEK-2027'],
+        today,
+        warn,
+        'Transjabodetabek'
+      );
+      return {
+        fareIdr: calculateFlatPaidAmount(rule),
+        estimated: true,
+        unavailable: false,
+        ruleCode: rule.code,
+      };
+    }
+  }
+
+  // TransJakarta BRT / Non-BRT (exclude Mikrotrans and Transjabodetabek-only rules from paid fallback)
   const paidTjPool = activeForMode.filter(
-    (f) => f.code !== 'TJ-MIKRO' && Number(f.base_fare_idr) > 0
+    (f) => !isMikroRule(f.code) && !isTransjaboRule(f.code) && Number(f.base_fare_idr) > 0
   );
   if (paidTjPool.length === 0) {
     throw new Error('No paid TransJakarta fare rules configured');
@@ -399,9 +438,9 @@ export function computeFare(
     warn,
     'TransJakarta'
   );
-  // Policy A3: TJ-PAGI (05:00-06:59 WIB) is preserved without confirmed expiry when TJ-REG is expired on >=2027-01-01;
-  // mark estimated=true so callers disclose pending-adjustment uncertainty.
-  const morningPending2027 = rule.code === 'TJ-PAGI' && today >= '2027-01-01' && !regRule;
+  // Policy A3: TJ-PAGI (05:00-06:59 WIB) has no confirmed post-2027 Pergub status;
+  // mark estimated=true from 2027-01-01 onward so callers disclose pending-adjustment uncertainty.
+  const morningPending2027 = rule.code === 'TJ-PAGI' && today >= '2027-01-01';
   return {
     fareIdr: calculateFlatPaidAmount(rule),
     estimated: estimated || morningPending2027,

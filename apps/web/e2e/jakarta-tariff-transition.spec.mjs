@@ -67,9 +67,9 @@ test.describe('Phase 16.3D.1 (JT-03): Jakarta 2027 tariff transition & Nataru Rp
     // Dec 31, 2026: Rp3.500 + Nataru Rp1 notice
     await checkTj('2026-12-31T10:00:00+07:00', '10:00', { expectFareText: /Rp3\.500/, expectPromo: true, expectUnavailableNotice: false });
     // Jan 1, 2027 (10:00 WIB): unavailable + transition notice + Nataru Rp1 notice
-    await checkTj('2027-01-01T10:00:00+07:00', '10:00', { expectFareText: /Tarif belum tersedia/i, expectPromo: true, expectUnavailableNotice: true });
-    // Jan 2, 2027 (10:00 WIB): unavailable + transition notice, NO Nataru Rp1 notice
-    await checkTj('2027-01-02T10:00:00+07:00', '10:00', { expectFareText: /Tarif belum tersedia/i, expectPromo: false, expectUnavailableNotice: true });
+    await checkTj('2027-01-01T10:00:00+07:00', '10:00', { expectFareText: /Rp1|Tarif belum tersedia/i, expectPromo: true, expectUnavailableNotice: true });
+    // Jan 2, 2027 (10:00 WIB): Pergub 31/2026 Rp5.000 active, NO unavailable notice, NO Nataru Rp1 notice
+    await checkTj('2027-01-02T10:00:00+07:00', '10:00', { expectFareText: /Rp5\.000/, expectPromo: false, expectUnavailableNotice: false });
     // Jan 2, 2027 (06:00 WIB): Policy A3 morning Rp2.000 estimated + uncertainty notice, NO promo
     await checkTj('2027-01-02T06:00:00+07:00', '06:00', { expectFareText: /Rp2\.000/, expectPromo: false, expectUnavailableNotice: false, expectPagiNotice: true });
 

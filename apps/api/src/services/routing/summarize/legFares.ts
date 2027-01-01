@@ -3,15 +3,19 @@ import type { FareOptions } from '../../fare.service.js';
 import type { NetworkRoute, NetworkStop, RideLeg, RouteLeg, DepartInfo } from '../types.js';
 interface RailGroup { distanceKm: number; paidSoFar: number | null }
 interface IntegrationGroup { active: boolean; elapsedMin: number }
-interface FareState { stopsById: Map<number, NetworkStop>; routesById?: Map<number, NetworkRoute>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; prevTjFareUnavailable: boolean; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
+interface TjIntramodalGroup { active: boolean; elapsedMin: number; paidCapIdr: number }
+interface FareState { stopsById: Map<number, NetworkStop>; routesById?: Map<number, NetworkRoute>; prevOperator: string | null; prevTjRouteCode: string | null; prevTjWalkTransfer: boolean; prevTjFareUnavailable: boolean; seenTj2027: boolean; tjIntramodal: TjIntramodalGroup; krl: RailGroup; lrtJb: RailGroup; mjt: IntegrationGroup; bali: IntegrationGroup; bacitra: IntegrationGroup; banjarbakula: IntegrationGroup; manado: IntegrationGroup; fareEstimated: boolean; fareUnavailable: boolean; tjTransitFareUncertain: boolean }
 import {
   computeFare,
   isTransJakartaBrtRoute,
   MJT_INTEGRATION_WINDOW_MINUTES,
   BALI_INTEGRATION_WINDOW_MINUTES,
   BACITRA_INTEGRATION_WINDOW_MINUTES,
+  TJ_2027_EFFECTIVE_DATE,
+  TJ_2027_INTEGRATION_WINDOW_MINUTES,
   TRANS_BANJARBAKULA_INTEGRATION_WINDOW_MINUTES,
 } from '../../fare.service.js';
+import { getWibParts } from '../../../utils/wibTime.js';
 import { DEFAULT_REGION_CODE } from '../../region.service.js';
 
 const AIRPORT_CITY_CODES = new Set(['B09', 'C11', 'C09']);
@@ -84,6 +88,14 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
     state.lrtJb.distanceKm = 0;
     state.lrtJb.paidSoFar = 0;
   };
+  const resetTjIntramodal = () => {
+    state.tjIntramodal.active = false;
+    state.tjIntramodal.elapsedMin = 0;
+    state.tjIntramodal.paidCapIdr = 0;
+  };
+  if (leg.mode !== 'transjakarta') {
+    resetTjIntramodal();
+  }
 
   if (leg.mode === 'krl' && leg.route_code === 'A') {
     resetRailGroups();
@@ -230,21 +242,85 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
     return;
   }
 
-  if (leg.mode === 'transjakarta' && state.prevOperator === 'transjakarta') {
-    if (state.prevTjFareUnavailable) {
+  if (leg.mode === 'transjakarta') {
+    resetRailGroups();
+    const legNow = fareOptsBase.now instanceof Date ? fareOptsBase.now : new Date();
+    const legWibDate = getWibParts(legNow).isoDate;
+    const legDuration = (Number(leg.est_wait_minutes) || 0) + (Number(leg.est_ride_minutes) || 0);
+    const tjOpts: FareOptions = { ...fareOptsBase, routeCode: leg.route_code };
+
+    // Pergub DKI Jakarta No. 31/2026 (effective 2027-01-02): 3-hour (180 min) intramodal integration
+    // across BRT, Non-BRT, Mikrotrans, and Transjabodetabek (capped at highest tier within 180 min).
+    // Standalone single-leg TJ-REG-2027 / TJ-MIKRO-2027 fares remain exact; any 2nd+ TJ leg relies
+    // on unverified operational edge-case assumptions (180-min boundary, walk/wait timing, re-entry,
+    // reset after unrelated modes, midnight crossing) and is therefore marked estimated.
+    if (legWibDate >= TJ_2027_EFFECTIVE_DATE) {
+      if (state.seenTj2027) {
+        state.fareEstimated = true;
+      }
+      state.seenTj2027 = true;
+      const fareResult = computeFare('transjakarta', leg.distance_km, fareRules, tjOpts);
+      if (fareResult.unavailable || fareResult.fareIdr === null) {
+        leg.est_fare_idr = null;
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+        state.prevTjFareUnavailable = true;
+        resetTjIntramodal();
+      } else if (
+        state.tjIntramodal.active &&
+        !state.prevTjFareUnavailable &&
+        state.tjIntramodal.elapsedMin <= TJ_2027_INTEGRATION_WINDOW_MINUTES
+      ) {
+        const targetCap = Math.max(state.tjIntramodal.paidCapIdr, fareResult.fareIdr);
+        leg.est_fare_idr = Math.max(0, targetCap - state.tjIntramodal.paidCapIdr);
+        state.tjIntramodal.paidCapIdr = targetCap;
+        state.tjIntramodal.elapsedMin += legDuration;
+        if (fareResult.estimated) state.fareEstimated = true;
+      } else {
+        leg.est_fare_idr = fareResult.fareIdr;
+        if (fareResult.estimated) state.fareEstimated = true;
+        state.prevTjFareUnavailable = false;
+        state.tjIntramodal.active = true;
+        state.tjIntramodal.elapsedMin = legDuration;
+        state.tjIntramodal.paidCapIdr = fareResult.fareIdr;
+      }
+      state.prevOperator = 'transjakarta';
+      state.prevTjRouteCode = leg.route_code || null;
+      state.prevTjWalkTransfer = false;
+      return;
+    }
+
+    // Historical (<= 2027-01-01): preserve existing TransJakarta transfer semantics verbatim.
+    if (state.prevOperator === 'transjakarta') {
+      if (state.prevTjFareUnavailable) {
+        leg.est_fare_idr = null;
+        state.fareUnavailable = true;
+        state.fareEstimated = true;
+      } else {
+        leg.est_fare_idr = 0;
+      }
+      const involvesNonBrt =
+        !isTransJakartaBrtRoute(state.prevTjRouteCode) || !isTransJakartaBrtRoute(leg.route_code);
+      if (involvesNonBrt || state.prevTjWalkTransfer) {
+        state.fareEstimated = true;
+        state.tjTransitFareUncertain = true;
+      }
+      state.prevOperator = 'transjakarta';
+      state.prevTjRouteCode = leg.route_code || null;
+      state.prevTjWalkTransfer = false;
+      return;
+    }
+
+    const fareResult = computeFare('transjakarta', leg.distance_km, fareRules, tjOpts);
+    if (fareResult.unavailable || fareResult.fareIdr === null) {
       leg.est_fare_idr = null;
       state.fareUnavailable = true;
       state.fareEstimated = true;
+      state.prevTjFareUnavailable = true;
     } else {
-      leg.est_fare_idr = 0;
-    }
-    // Flag uncertainty without altering fare amount when free TJ transfer involves
-    // a non-BRT route (e.g. P11) or a walking transfer leg (not same-stop BRT -> BRT).
-    const involvesNonBrt =
-      !isTransJakartaBrtRoute(state.prevTjRouteCode) || !isTransJakartaBrtRoute(leg.route_code);
-    if (involvesNonBrt || state.prevTjWalkTransfer) {
-      state.fareEstimated = true;
-      state.tjTransitFareUncertain = true;
+      leg.est_fare_idr = fareResult.fareIdr;
+      if (fareResult.estimated) state.fareEstimated = true;
+      state.prevTjFareUnavailable = false;
     }
     state.prevOperator = 'transjakarta';
     state.prevTjRouteCode = leg.route_code || null;
@@ -258,14 +334,14 @@ function priceJabodetabekRideLeg(leg: RideLeg, fareRules: FareRow[], fareOptsBas
     leg.est_fare_idr = null;
     state.fareUnavailable = true;
     state.fareEstimated = true;
-    state.prevTjFareUnavailable = leg.mode === 'transjakarta';
+    state.prevTjFareUnavailable = false;
   } else {
     leg.est_fare_idr = fareResult.fareIdr;
     if (fareResult.estimated) state.fareEstimated = true;
     state.prevTjFareUnavailable = false;
   }
   state.prevOperator = leg.mode;
-  state.prevTjRouteCode = leg.mode === 'transjakarta' ? leg.route_code || null : null;
+  state.prevTjRouteCode = null;
   state.prevTjWalkTransfer = false;
 }
 
@@ -490,6 +566,8 @@ export function priceRouteLegs(
     prevTjRouteCode: null,
     prevTjWalkTransfer: false,
     prevTjFareUnavailable: false,
+    seenTj2027: false,
+    tjIntramodal: { active: false, elapsedMin: 0, paidCapIdr: 0 },
     krl: { distanceKm: 0, paidSoFar: 0 },
     lrtJb: { distanceKm: 0, paidSoFar: 0 },
     mjt: { active: false, elapsedMin: 0 },
@@ -556,6 +634,9 @@ export function priceRouteLegs(
         state.banjarbakula.elapsedMin += Number(leg.est_minutes) || 0;
       }
       if (state.manado.active) state.manado.elapsedMin += Number(leg.est_minutes) || 0;
+      if (state.tjIntramodal.active) {
+        state.tjIntramodal.elapsedMin += Number(leg.est_minutes) || 0;
+      }
       const isInternalBrtTransfer =
         state.prevOperator === 'transjakarta' &&
         typeof leg.walk_distance_m === 'number' &&
