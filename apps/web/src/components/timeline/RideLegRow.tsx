@@ -95,6 +95,14 @@ export default function RideLegRow({
             Jam perkiraan
           </span>
         )}
+        {!leg.geometry_source && (
+          <span
+            title="Garis putus-putus pada peta menghubungkan antarhalte (geometri koridor resmi belum tersedia)"
+            className="rounded-pill border border-border bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          >
+            Jalur peta perkiraan
+          </span>
+        )}
       </div>
 
       {leg.service_warning && (
