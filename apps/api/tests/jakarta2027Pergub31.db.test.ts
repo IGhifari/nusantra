@@ -15,6 +15,7 @@ import { assertTestDatabaseUrl } from './helpers/testDbGuard.js';
 
 const describeDb = process.env.DATABASE_URL_TEST ? describe : describe.skip;
 const MIGRATION_095 = new URL('../../../db/migrations/095_add_jakarta_2027_pergub31_fares.sql', import.meta.url);
+const MIGRATION_098 = new URL('../../../db/migrations/098_expire_tj_pagi_pergub31_2026.sql', import.meta.url);
 
 function mkStop(id: number, code: string, mode = 'transjakarta'): NetworkStop {
   return { id, code, name: code, mode, region_code: 'jabodetabek', latitude: -6.2, longitude: 106.8, metadata: {} };
@@ -214,14 +215,64 @@ describeDb('Phase 16.7A-C: Jakarta 2027 Pergub 31/2026 fare policy & 3-hour intr
     expect(jk.applied).toBe(true);
     expect(jk.fare_idr).toBeLessThanOrEqual(10000);
 
-    // FARE-17: Morning TJ-PAGI (06:00 WIB) on Jan 2, 2027 remains Policy A3 estimated Rp2.000 + uncertainty warning
+    // FARE-17 (Phase 25A): Pergub 31/2026 Pasal 12 abolished TJ-PAGI -> 06:00 WIB on Jan 2, 2027 is flat Rp5.000 (exact)
     const jan2Pagi = new Date('2027-01-02T06:00:00+07:00');
     const pagiLeg = mkRide(1, '1', 'transjakarta', 5, 15);
     const p17 = priceRouteLegs([pagiLeg], stopsById, fares, { ...getWibParts(jan2Pagi), date: jan2Pagi });
-    expect(p17.totalFareIdr).toBe(2000);
-    expect(p17.fareEstimated).toBe(true);
+    expect(p17.totalFareIdr).toBe(5000);
+    expect(p17.fareEstimated).toBe(false);
     const w17 = collectRouteWarnings([pagiLeg], { departInfo: { ...getWibParts(jan2Pagi), date: jan2Pagi } });
-    expect(w17.warnings).toContain(TJ_2027_PAGI_UNCERTAIN_WARNING);
+    expect(w17.warnings).not.toContain(TJ_2027_PAGI_UNCERTAIN_WARNING);
+
+    // Phase 25A.3: Full 9 WIB time-boundary matrix across 2026-12-31, 2027-01-01, 2027-01-02, and 2027-03-15
+    const warn = () => {};
+    const timeMatrix: Array<[string, number | null, string | null, boolean]> = [
+      // Historical 2026-12-31 (AMARI 00:00-04:59 Rp3.500, TJ-PAGI 05:00-06:59 Rp2.000, regular 07:00-23:59 Rp3.500)
+      ['2026-12-31T00:00:00+07:00', 3500, 'TJ-REG', false],
+      ['2026-12-31T04:59:59+07:00', 3500, 'TJ-REG', false],
+      ['2026-12-31T05:00:00+07:00', 2000, 'TJ-PAGI', false],
+      ['2026-12-31T05:00:01+07:00', 2000, 'TJ-PAGI', false],
+      ['2026-12-31T06:59:59+07:00', 2000, 'TJ-PAGI', false],
+      ['2026-12-31T07:00:00+07:00', 3500, 'TJ-REG', false],
+      ['2026-12-31T23:59:59+07:00', 3500, 'TJ-REG', false],
+      // Transitional 2027-01-01 (Nataru Rp1 holiday; both TJ-REG and TJ-PAGI expired -> unavailable all day)
+      ['2027-01-01T00:00:00+07:00', null, null, true],
+      ['2027-01-01T05:00:00+07:00', null, null, true],
+      ['2027-01-01T06:59:59+07:00', null, null, true],
+      ['2027-01-01T23:59:59+07:00', null, null, true],
+      // Pergub 31/2026 effective 2027-01-02 & later 2027-03-15 (flat 24h Rp5.000 incl. AMARI & morning)
+      ['2027-01-02T00:00:00+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T00:00:01+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T04:59:59+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T05:00:00+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T05:00:01+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T06:59:59+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T07:00:00+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-01-02T07:00:01+07:00', 5000, 'TJ-REG-2027', false],
+      ['2027-03-15T06:15:00+07:00', 5000, 'TJ-REG-2027', false],
+    ];
+    for (const [iso, expectedFare, expectedRule, expectedEst] of timeMatrix) {
+      const res = computeFare('transjakarta', 5, fares, { now: new Date(iso), routeCode: '1', warn });
+      expect(res.fareIdr, `fare at ${iso}`).toBe(expectedFare);
+      expect(res.ruleCode, `rule at ${iso}`).toBe(expectedRule);
+      expect(res.estimated, `estimated at ${iso}`).toBe(expectedEst);
+    }
+
+    // Phase 25A.5: 179m vs 180m vs 181m minute-precision integration boundary
+    const at179A = mkRide(1, '1', 'transjakarta', 10, 164); // 174m + 5m walk = 179m
+    const at179B = mkRide(2, '6', 'transjakarta', 5, 20);
+    const p179 = priceRouteLegs([at179A, mkWalk(5), at179B], stopsById, fares, depJan2);
+    expect(p179.totalFareIdr).toBe(5000);
+    expect(p179.fareEstimated).toBe(true);
+
+    // Migration 098 idempotency replay
+    const sql098 = await readFile(MIGRATION_098, 'utf8');
+    await pool.query(sql098);
+    await pool.query(sql098);
+    const { rows: [pagiRow] } = await pool.query<{ valid_to: string; active_hours: string }>(
+      `SELECT to_char(valid_to, 'YYYY-MM-DD') AS valid_to, active_hours FROM fares WHERE code = 'TJ-PAGI'`
+    );
+    expect(pagiRow.valid_to).toBe('2026-12-31');
 
     // FARE-18: Midnight crossing Jan 1 23:50 WIB -> Jan 2 00:10 WIB (first leg unavailable on Jan 1, second leg Jan 2)
     const lateJan1 = new Date('2027-01-01T23:50:00+07:00');

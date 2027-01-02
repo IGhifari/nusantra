@@ -90,8 +90,13 @@ export function isCompatibleSuccessor(rule, candidate) {
   if (candidate.code === rule.code) return false;
   if ((candidate.region_code || 'jabodetabek') !== (rule.region_code || 'jabodetabek')) return false;
   if (candidate.mode !== rule.mode) return false;
-  if (getFareFamilyBaseCode(candidate.code) !== getFareFamilyBaseCode(rule.code)) return false;
-  if (normalizeActiveHours(candidate.active_hours) !== normalizeActiveHours(rule.active_hours)) return false;
+  const explicitSuccessor = rule.pricing_details?.superseded_by;
+  if (explicitSuccessor) {
+    if (candidate.code !== explicitSuccessor) return false;
+  } else {
+    if (getFareFamilyBaseCode(candidate.code) !== getFareFamilyBaseCode(rule.code)) return false;
+    if (normalizeActiveHours(candidate.active_hours) !== normalizeActiveHours(rule.active_hours)) return false;
+  }
   const ruleFrom = toIsoDate(rule.valid_from);
   const ruleTo = toIsoDate(rule.valid_to);
   const candFrom = toIsoDate(candidate.valid_from);
@@ -430,7 +435,7 @@ export async function runFareAuditFromDb(options = {}) {
         SELECT code, mode, region_code, service_name, scheme, base_fare_idr, active_hours,
                to_char(valid_from, 'YYYY-MM-DD') AS valid_from,
                to_char(valid_to, 'YYYY-MM-DD') AS valid_to,
-               is_active
+               is_active, pricing_details
         FROM fares
         ORDER BY region_code, mode, code
       `),
