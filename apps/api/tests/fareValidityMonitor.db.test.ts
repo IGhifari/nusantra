@@ -21,6 +21,7 @@ interface MockFare {
   valid_from: string | null;
   valid_to: string | null;
   is_active: boolean;
+  pricing_details?: Record<string, unknown>;
 }
 
 function mkFare(overrides: Partial<MockFare>): MockFare {
@@ -147,6 +148,46 @@ describe('Phase 16.3E: Fare validity monitor pure evaluation', () => {
       })
     ).toThrow(/Malformed fare validity data/);
   });
+
+  it('validates pricing_details.superseded_by safety: accepts valid same-mode/region successor, rejects nonexistent/wrong-mode/wrong-region, and still detects gaps', () => {
+    const validSuperseded = mkFare({
+      code: 'TJ-PAGI',
+      active_hours: '05:00-07:00',
+      valid_from: '2026-01-01',
+      valid_to: '2026-12-31',
+      pricing_details: { superseded_by: 'TJ-REG-2027' },
+    });
+    const validTarget = mkFare({
+      code: 'TJ-REG-2027',
+      active_hours: '00:00-24:00',
+      valid_from: '2027-01-03',
+      valid_to: null,
+    });
+    const wrongModeTarget = mkFare({
+      code: 'MRT-2027',
+      mode: 'mrt',
+      valid_from: '2027-01-01',
+      valid_to: null,
+    });
+    const wrongRegionTarget = mkFare({
+      code: 'BDG-2027',
+      region_code: 'bandung_raya',
+      valid_from: '2027-01-01',
+      valid_to: null,
+    });
+    expect(isCompatibleSuccessor(validSuperseded, validTarget)).toBe(true);
+    expect(isCompatibleSuccessor({ ...validSuperseded, pricing_details: { superseded_by: 'MRT-2027' } }, wrongModeTarget)).toBe(false);
+    expect(isCompatibleSuccessor({ ...validSuperseded, pricing_details: { superseded_by: 'BDG-2027' } }, wrongRegionTarget)).toBe(false);
+
+    // Unintended 2-day gap (Jan 1..2) is STILL detected even with valid superseded_by
+    const gapReport = evaluateFareValidity({ fares: [validSuperseded, validTarget], referenceDate: '2026-12-24', horizonDays: 60 });
+    expect(gapReport.validity_gap.map((r) => [r.code, r.successor_code, r.gap_days])).toEqual([['TJ-PAGI', 'TJ-REG-2027', 2]]);
+
+    // Nonexistent superseded_by target cannot silently suppress expired_without_replacement
+    const missingTarget = { ...validSuperseded, pricing_details: { superseded_by: 'DOES-NOT-EXIST' } };
+    const missingReport = evaluateFareValidity({ fares: [missingTarget], referenceDate: '2027-01-02', horizonDays: 60 });
+    expect(missingReport.expired_without_replacement.map((r) => r.code)).toEqual(['TJ-PAGI']);
+  });
 });
 
 describeDb('Phase 16.3E / 16.7B: Fare validity monitor against real isolated test database', () => {
@@ -168,8 +209,9 @@ describeDb('Phase 16.3E / 16.7B: Fare validity monitor against real isolated tes
     ]);
     expect(dec24.upcoming_expiry).toEqual([]);
     expect(dec24.expired_without_replacement).toEqual([]);
-    // Intentional 1-day transitional holiday gap on 2027-01-01 between TJ-REG (..2026-12-31) and TJ-REG-2027 (2027-01-02..).
+    // Intentional 1-day transitional holiday gap on 2027-01-01 between TJ-PAGI/TJ-REG (..2026-12-31) and TJ-REG-2027 (2027-01-02..).
     expect(dec24.validity_gap.map((r) => [r.code, r.successor_code, r.gap_days])).toEqual([
+      ['TJ-PAGI', 'TJ-REG-2027', 1],
       ['TJ-REG', 'TJ-REG-2027', 1],
     ]);
     expect(dec24.overlapping_validity).toEqual([]);
@@ -184,18 +226,20 @@ describeDb('Phase 16.3E / 16.7B: Fare validity monitor against real isolated tes
     const jan1 = await runFareAuditFromDb({ connectionString, referenceDate: '2027-01-01', horizonDays: 60 });
     expect(jan1.upcoming_expiry).toEqual([]);
     expect(jan1.covered_transition.map((r) => [r.code, r.days_remaining])).toEqual([['TJ-MIKRO', 0]]);
-    // On 2027-01-01 (intentional 1-day Nataru Rp1 gap), TJ-REG has expired while TJ-REG-2027 starts 2027-01-02.
-    expect(jan1.expired_without_replacement.map((r) => [r.code, r.days_since_expiry])).toEqual([['TJ-REG', 1]]);
+    // On 2027-01-01 (intentional 1-day Nataru Rp1 gap), both TJ-PAGI and TJ-REG expired while TJ-REG-2027 starts 2027-01-02.
+    expect(jan1.expired_without_replacement.map((r) => [r.code, r.days_since_expiry])).toEqual([
+      ['TJ-PAGI', 1],
+      ['TJ-REG', 1],
+    ]);
     expect(jan1.validity_gap.map((r) => [r.code, r.successor_code, r.gap_days])).toEqual([
+      ['TJ-PAGI', 'TJ-REG-2027', 1],
       ['TJ-REG', 'TJ-REG-2027', 1],
     ]);
     expect(jan1.totals.historical_covered_transitions).toBe(1);
-    // TJ-PAGI stays open-ended and is NEVER falsely classified as expired
-    expect(jan1.expired_without_replacement.some((r) => r.code === 'TJ-PAGI')).toBe(false);
 
     const jan2 = await runFareAuditFromDb({ connectionString, referenceDate: '2027-01-02', horizonDays: 60 });
     expect(jan2.totals.active_rules).toBe(146);
-    expect(jan2.totals.historical_covered_transitions).toBe(3);
+    expect(jan2.totals.historical_covered_transitions).toBe(4);
     expect(jan2.upcoming_expiry).toEqual([]);
     expect(jan2.expired_without_replacement).toEqual([]);
     expect(jan2.validity_gap).toEqual([]);

@@ -127,11 +127,11 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
     expect(jan2.body.routes[0].warnings).not.toContain(NATARU_RP1_PROMO_WARNING);
     expect(jan2.body.routes[0].warnings).not.toContain(TJ_2027_TARIFF_UNAVAILABLE_WARNING);
 
-    // Jan 2, 2027 morning (06:00 WIB): Policy A3 TJ-PAGI Rp2.000 with fare_estimated=true + pending-adjustment uncertainty warning
+    // Jan 2, 2027 morning (06:00 WIB): Pergub 31/2026 Pasal 12 abolished TJ-PAGI -> flat Rp5.000 (TJ-REG-2027), NOT Rp2.000
     const jan2Pagi = await plan('tj:P00017', 'tj:G00016', '2027-01-02T06:00:00+07:00', { modes: 'transjakarta' }).expect(200);
-    expect(jan2Pagi.body.routes[0].total_est_fare_idr).toBe(2000);
-    expect(jan2Pagi.body.routes[0].fare_estimated).toBe(true);
-    expect(jan2Pagi.body.routes[0].warnings).toContain(TJ_2027_PAGI_UNCERTAIN_WARNING);
+    expect(jan2Pagi.body.routes[0].total_est_fare_idr).toBe(5000);
+    expect(jan2Pagi.body.routes[0].fare_estimated).toBe(false);
+    expect(jan2Pagi.body.routes[0].warnings).not.toContain(TJ_2027_PAGI_UNCERTAIN_WARNING);
 
     // Transjabodetabek P11: Rp3.500 on Dec 31, fare_unavailable on Jan 1, Pergub 31/2026 Rp10.000 (estimated) on Jan 2
     const p11Dec31 = await plan('tj:B08181P', 'tj:B08174P', '2026-12-31T10:00:00+07:00', { modes: 'transjakarta' }).expect(200);
@@ -336,7 +336,7 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
       'MRT-REG': null,
       'TJ-MIKRO': '2027-01-01',
       'TJ-MIKRO-2027': null,
-      'TJ-PAGI': null,
+      'TJ-PAGI': '2026-12-31',
       'TJ-REG': '2026-12-31',
       'TJ-REG-2027': null,
       'TJ-TRANSJABODETABEK-2027': null,
@@ -346,8 +346,8 @@ describeDb('Phase 16.3D / 16.3D.1: Jakarta 2027 tariff transition, Nataru Rp1 pr
       `SELECT code, status, source_url, doc_path FROM data_sources WHERE code = 'fare-jakarta-2027-transition'`
     );
     expect(dsRows).toHaveLength(1);
-    expect(dsRows[0].status).toBe('partial');
-    expect(dsRows[0].source_url).toBe('https://transjakarta.co.id/berita/pemprov-dki-jakarta-dan-transjakarta-hadirkan-tarif-khusus-rp1-selama-libur-natal-dan-tahun-baru');
+    expect(dsRows[0].status).toBe('verified');
+    expect(dsRows[0].source_url).toBe('https://jdih.jakarta.go.id/dokumen/detail/15203/peraturan-gubernur-nomor-31-tahun-2026tentang-tarif-layanan-angkutan-penumpang-umum-transjakarta');
     expect(dsRows[0].doc_path).toBe('data/jakarta_2027_tariff_transition_sources.md');
     await expect(access(new URL(dsRows[0].doc_path, REPO_ROOT))).resolves.toBeUndefined();
   });
