@@ -55,9 +55,10 @@ export default function PlannerEndpoints({
         <button
           type="button"
           onClick={onSwap}
-          title="Tukar asal dan tujuan"
+          disabled={!fromId && !toId}
+          title={!fromId && !toId ? 'Pilih asal atau tujuan terlebih dahulu untuk menukar' : 'Tukar asal dan tujuan'}
           aria-label="Tukar asal dan tujuan"
-          className="col-start-2 row-start-1 row-span-2 flex h-11 w-11 self-center items-center justify-center rounded-pill border border-border-interactive bg-card text-foreground shadow-control transition-colors hover:border-brand lg:h-9 lg:w-9"
+          className="col-start-2 row-start-1 row-span-2 flex h-11 w-11 self-center items-center justify-center rounded-pill border border-border-interactive bg-card text-foreground shadow-control transition-colors hover:border-brand disabled:cursor-not-allowed disabled:opacity-45 lg:h-9 lg:w-9"
         >
           <svg
             aria-hidden="true"
